@@ -105,4 +105,6 @@ nx-lifecycle checks the stages and bindings whenever Nx builds the project graph
 | A hook is empty, or named `_` (the anchor)        | `"hooks": ["_"]`                                 |
 | Two stages generate the same target               | stage `build:run` beside `build`'s hook `run`    |
 
-A bound target that no project declares is a warning, not an error, since it is usually a typo. Targets created by other Nx plugins aren't declared in `project.json`, so they trigger it too. The plugin's [`warnUnusedBindings: false`](/packages/nx-lifecycle/reference/configuration#warnunusedbindings) turns it off.
+A stage with a field other than `hooks` and `dependsOn` is an error as well, so a misspelled `dependsOn` can't go unnoticed.
+
+Two mistakes are warnings, not errors. One is a stage that depends on a name that is neither a stage nor a target of any project, which Nx runs nothing for. The other is a bound target that no project has, since it is usually a typo. The plugin's [`warnUnusedBindings: false`](/packages/nx-lifecycle/reference/configuration#warnunusedbindings) turns the second off.

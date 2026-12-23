@@ -61,7 +61,7 @@ In `nx.json`, the executor adds each lifecycle target to `targetDefaults`, using
 
 In each `project.json`, it adds an empty entry for each lifecycle target (`"build:run": {}`), and appends the lifecycle dependency to the `dependsOn` of each bound target that has one. Projects without a `project.json` (for example, inferred from a `package.json` alone) are skipped, as with the plugin.
 
-Don't edit generated targets by hand, because the next run replaces them. A target of your own with the same name as a lifecycle target fails the run instead of being replaced. That is one in `targetDefaults` without the `__lifecycle` configuration, or one in `project.json` with an `executor` or `command`. Lifecycle targets that are no longer configured are removed, along with any `dependsOn` entries on them. Your own entries in a bound target's `dependsOn` are kept, before the lifecycle dependency:
+Don't edit generated targets by hand, because the next run replaces them. A target of your own with the same name as a lifecycle target fails the run instead of being replaced. That is one in `targetDefaults` without the `__lifecycle` configuration, or one in `project.json` with an `executor` or `command`, or with anything else in it before the lifecycle is first written. A `package.json` script with the name of a stage is a warning: Nx runs the script instead of the stage, so rename it and bind it to a hook. Lifecycle targets that are no longer configured are removed, along with any `dependsOn` entries on them. Your own entries in a bound target's `dependsOn` are kept, before the lifecycle dependency:
 
 ```json
 // project.json

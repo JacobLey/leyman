@@ -15,6 +15,7 @@ import { createNodesFromFiles, logger, readJsonFile } from '@nx/devkit';
 import { deepEqual } from 'fast-equals';
 import { NOOP_EXECUTOR, stageOutputs } from '#internal/lifecycle/constants.js';
 import { planLifecycle } from '#internal/lifecycle/processor.js';
+import { findUndefinedTargets } from '#internal/lifecycle/typos.js';
 import { assertProjectJson } from '#schemas';
 import { assertLifecyclePluginOptions } from './schema.js';
 
@@ -117,11 +118,20 @@ export const planPluginOptions = (options: LifecyclePluginOptions | undefined): 
         assertLifecyclePluginOptions(options);
     } catch (err) {
         // Ajv errors, which Nx would not print
-        const issues = (err as Error).cause as { instancePath: string; message: string }[];
+        const issues = (err as Error).cause as {
+            instancePath: string;
+            message: string;
+            params: { additionalProperty?: string };
+        }[];
         throw new Error(
             [
                 'Invalid nx-lifecycle plugin options in nx.json:',
-                ...issues.map(({ instancePath, message }) => `- options${instancePath} ${message}`),
+                ...issues.map(({ instancePath, message, params: { additionalProperty } }) => {
+                    // Ajv's message leaves out the name of the property
+                    const property =
+                        additionalProperty === undefined ? '' : `: ${additionalProperty}`;
+                    return `- options${instancePath} ${message}${property}`;
+                }),
             ].join('\n'),
             { cause: err }
         );
@@ -249,10 +259,11 @@ export const createDependencies = (
         );
     }
 
-    for (const targetName of lifecyclePlan.boundTargets.keys()) {
-        if (options?.warnUnusedBindings !== false && !definedTargets.has(targetName)) {
-            logger.warn(`Bound target ${targetName} is not defined in any project. Is it a typo?`);
-        }
+    const warnings = findUndefinedTargets(lifecyclePlan, definedTargets, {
+        bindings: options?.warnUnusedBindings !== false,
+    });
+    for (const warning of warnings) {
+        logger.warn(warning);
     }
 
     return [];

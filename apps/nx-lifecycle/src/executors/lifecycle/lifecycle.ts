@@ -22,7 +22,7 @@ export const lifecycle = async (
     await lifecycleInternal(options, {
         root: context.root,
         projects: Object.entries(context.projectsConfigurations.projects).map(
-            ([name, { root }]) => ({ name, root })
+            ([name, { root, targets }]) => ({ name, root, targets })
         ),
     });
 

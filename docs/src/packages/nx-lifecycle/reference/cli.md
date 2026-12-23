@@ -22,6 +22,8 @@ npx nx-lifecycle --config-file ./my-lifecycle.json --dry-run
 | `--check`, `--ci` | `boolean` | `true` in CI     | Write nothing, and fail if any file is out of date. |
 | `--dry-run`       | `boolean` | `false`          | Write nothing.                                      |
 
+`check` and `dryRun` in the config file are the defaults of these flags, and the flags win: `--no-check` writes whatever the file says.
+
 ## `explain`
 
 Prints what runs, in which order, for the stages of a project: each stage after the stages it depends on, its hooks, and the bound targets the project declares. A `^` dependency lists the upstream projects it runs.

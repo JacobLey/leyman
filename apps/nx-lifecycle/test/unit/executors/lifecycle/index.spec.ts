@@ -45,7 +45,7 @@ suite('lifecycle executor', () => {
             projectsConfigurations: {
                 version: 2,
                 projects: {
-                    a: { name: 'a', root: 'packages/a' },
+                    a: { name: 'a', root: 'packages/a', targets: { compile: {} } },
                 },
             },
         };
@@ -173,19 +173,26 @@ suite('lifecycle executor', () => {
             expect(ctx.warn.callCount).to.equal(1);
             expect(
                 ctx.warn.calledWith(
-                    'Bound target typo is not declared in any project.json. Is it a typo?'
+                    'Bound target typo is not defined in any project. Is it a typo?'
                 )
             ).to.equal(true);
         });
 
         withWorkspace.test('Warns about bindings when no project has targets', async ctx => {
             await writeJson(ctx.projectJsonPath, { name: 'a' });
+            const context = {
+                ...ctx.context,
+                projectsConfigurations: {
+                    version: 2,
+                    projects: { a: { name: 'a', root: 'packages/a' } },
+                },
+            };
 
-            await lifecycle({ stages, bindings, check: false, dryRun: true }, ctx.context);
+            await lifecycle({ stages, bindings, check: false, dryRun: true }, context);
 
             expect(
                 ctx.warn.calledWith(
-                    'Bound target compile is not declared in any project.json. Is it a typo?'
+                    'Bound target compile is not defined in any project. Is it a typo?'
                 )
             ).to.equal(true);
         });

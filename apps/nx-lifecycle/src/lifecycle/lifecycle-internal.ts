@@ -1,5 +1,6 @@
 import type { NxJson, ProjectJson } from '#schemas';
 import type { NormalizedOptions } from './normalizer.js';
+import type { LifecyclePlan } from './processor.js';
 import type { LifecycleOptionsOrConfig } from './schema.js';
 import type { NxContext } from './types.js';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -7,9 +8,11 @@ import { deepEqual } from 'fast-equals';
 import { formatFiles } from 'format-file';
 import { getErrorMessage, hasCode } from 'unknown-error';
 import { assertNxJson, assertProjectJson } from '#schemas';
+import { NOOP_EXECUTOR } from './constants.js';
 import { NxLifecycleError } from './errors.js';
 import { normalizeOptions } from './normalizer.js';
-import { processNxAndProjectJsons } from './processor.js';
+import { planLifecycle, processNxAndProjectJsons } from './processor.js';
+import { findUndefinedTargets } from './typos.js';
 
 interface LoadedJsonConfig<T> {
     name: string;
@@ -86,26 +89,35 @@ const loadJsonConfigs = async ({
 };
 
 /**
- * A binding that no project declares is usually a typo.
- * Only a warning, as targets inferred by Nx plugins are not declared in `project.json`.
+ * Warns of what the written files can't make run: a name no project has a target for, and a stage whose target in a
+ * project comes from elsewhere, such as a `package.json` script. Nx keeps that one over the stage's.
  *
- * @param bindings - target names mapped to their hooks
- * @param projectJsons - loaded project configs
+ * @param plan - lifecycle targets and bindings
+ * @param context - every project, with the targets Nx finds
+ * @param withProjectJson - names of the projects that get lifecycle targets
  */
-const warnUndeclaredBindings = (
-    bindings: NormalizedOptions['bindings'],
-    projectJsons: ProjectJson[]
+const warnUnwired = (
+    plan: LifecyclePlan,
+    { projects }: NxContext,
+    withProjectJson: ReadonlySet<string>
 ): void => {
-    const declaredTargets = new Set(
-        projectJsons.flatMap(projectJson => Object.keys(projectJson.targets ?? {}))
-    );
-    for (const targetName of Object.keys(bindings)) {
-        if (!declaredTargets.has(targetName)) {
-            // eslint-disable-next-line no-console -- Reported to the terminal the lifecycle command runs in
-            console.warn(
-                `Bound target ${targetName} is not declared in any project.json. Is it a typo?`
-            );
-        }
+    const targetNames = new Set(projects.flatMap(({ targets = {} }) => Object.keys(targets)));
+    const replaced = projects
+        .filter(({ name }) => withProjectJson.has(name))
+        .flatMap(({ name, targets = {} }) =>
+            plan.lifecycleTargets
+                .keys()
+                .filter(target => (targets[target]?.executor ?? NOOP_EXECUTOR) !== NOOP_EXECUTOR)
+                .map(
+                    target =>
+                        `${name} already has a target named ${target}, such as a package.json script, which Nx runs instead of the stage. Rename it, and bind it to a hook`
+                )
+                .toArray()
+        );
+    const warnings = [...findUndefinedTargets(plan, targetNames, { bindings: true }), ...replaced];
+    for (const warning of warnings) {
+        // eslint-disable-next-line no-console -- Reported to the terminal the lifecycle command runs in
+        console.warn(warning);
     }
 };
 
@@ -176,11 +188,6 @@ export const lifecycleInternal = async (
 
     const { nxJson, projectJsons } = await loadJsonConfigs(normalized);
 
-    warnUndeclaredBindings(
-        normalized.bindings,
-        projectJsons.map(({ data }) => data)
-    );
-
     let processed: ReturnType<typeof processNxAndProjectJsons>;
     try {
         processed = processNxAndProjectJsons({
@@ -193,6 +200,8 @@ export const lifecycleInternal = async (
         throw new NxLifecycleError(getErrorMessage(err), { cause: err });
     }
     const { processedNxJson, processedProjectJsons } = processed;
+
+    warnUnwired(planLifecycle(normalized), context, new Set(projectJsons.map(({ name }) => name)));
 
     await saveJsonConfigs({
         jsons: [

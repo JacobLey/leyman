@@ -366,6 +366,56 @@ suite('LifecyclePlugin', () => {
             expect(ctx.warn.callCount).to.equal(0);
         });
 
+        withWorkspace.test('Warns about a stage that waits for nothing', ctx => {
+            const project = {
+                targets: {
+                    'build:_': {
+                        executor: 'nx:noop',
+                        dependsOn: ['^biuld', { target: 'codgen', projects: ['foo'] }],
+                    },
+                    build: { executor: 'nx:noop', dependsOn: ['build:_'] },
+                },
+            };
+            createDependencies(
+                {
+                    stages: {
+                        build: {
+                            dependsOn: ['^biuld', { target: 'codgen', projects: ['foo'] }],
+                        },
+                    },
+                    bindings: {},
+                    warnUnusedBindings: false,
+                },
+                contextFor({ foo: project })
+            );
+            expect(ctx.warn.args).to.deep.equal([
+                [
+                    'Stage build depends on ^biuld, which is not a stage, or a target of any project. Is it a typo?',
+                ],
+                [
+                    'Stage build depends on codgen, which is not a stage, or a target of any project. Is it a typo?',
+                ],
+            ]);
+        });
+
+        withWorkspace.test('Accepts every way to name a dependency of a stage', ctx => {
+            // A stage, another target, one of a single project, and a pattern
+            const dependsOn = ['^build', 'gen:types', 'foo:gen:types', 'compile-*'];
+            createDependencies(
+                { stages: { build: { dependsOn } }, bindings: {} },
+                contextFor({
+                    foo: {
+                        targets: {
+                            'build:_': { executor: 'nx:noop', dependsOn },
+                            build: { executor: 'nx:noop', dependsOn: ['build:_'] },
+                            'gen:types': {},
+                        },
+                    },
+                })
+            );
+            expect(ctx.warn.args).to.deep.equal([]);
+        });
+
         withWorkspace.test('Fails on invalid options', () => {
             expect(() => createDependencies(undefined, contextFor({}))).to.throw(
                 Error,
@@ -388,7 +438,19 @@ suite('LifecyclePlugin', () => {
                     { ...options, extra: true } as unknown as LifecyclePluginOptions,
                     contextFor({})
                 )
-            ).to.throw(Error, '- options must NOT have additional properties');
+            ).to.throw(Error, '- options must NOT have additional properties: extra');
+            expect(() =>
+                createDependencies(
+                    {
+                        stages: { build: { dependOn: ['^build'] } },
+                        bindings: {},
+                    } as unknown as LifecyclePluginOptions,
+                    contextFor({})
+                )
+            ).to.throw(
+                Error,
+                '- options/stages/build must NOT have additional properties: dependOn'
+            );
         });
 
         suite('Fails on unwired targets', () => {

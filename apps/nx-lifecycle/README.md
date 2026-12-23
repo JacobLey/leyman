@@ -143,6 +143,8 @@ Register it as a target in a `project.json`. Because `lifecycle` manages depende
 
 `nx-lifecycle` reads your stage and binding configuration, then writes `dependsOn` entries into `nx.json` and all relevant `project.json` files. The generated targets use the [noop](https://nx.dev/nx-api/nx/executors/noop) executor and should never be invoked directly or have their configuration edited by hand. Commit the generated output to version control, and rerun the executor whenever you add, remove, or rename targets.
 
+A target of your own with the name of a stage or hook fails the run, rather than being replaced: rename it, and bind it to a hook. A `package.json` script with that name is a warning, since Nx runs the script instead of the stage.
+
 Your own targets can depend on lifecycle-managed targets, and that is how it is meant to be used. Your targets depend on the abstract stages, and `nx-lifecycle` wires each stage to the concrete targets bound to it.
 
 You can pass `stages` and `bindings` inline in the executor's `options` in `project.json`, or point the executor at a separate JSON file. `configFile` (default `lifecycle.json`) is resolved from `cwd`, which defaults to the workspace root, so set `cwd` to `{projectRoot}` for a file beside `project.json`. The file can also set `check` and `dryRun`, and its JSON Schema ships as `out/schema.json` (`"$schema": "./node_modules/nx-lifecycle/out/schema.json"`).
@@ -224,7 +226,7 @@ Declares the abstract workflow stages that `nx-lifecycle` will own. Each key is 
 
 **Note:** If a stage declares `hooks`, bindings must reference a specific hook (`build:run`), not the stage name alone (`build`). A stage without hooks still generates an anchor: `lint:_ → eslint → lint`.
 
-The config is checked whenever Nx builds the project graph, and fails for a binding that names a hook that doesn't exist, a stage that has hooks, an anchor (`build:_`) or a lifecycle target, for a stage `dependsOn` on another stage's anchor or hook, and for hook and stage names that don't form distinct targets: an empty hook, a hook listed twice, a hook named `_` (the anchor), or a stage whose name another stage's target already has (stage `build:run` beside `build`'s hook `run`).
+The config is checked whenever Nx builds the project graph, and fails for a binding that names a hook that doesn't exist, a stage that has hooks, an anchor (`build:_`) or a lifecycle target, for a stage `dependsOn` on another stage's anchor or hook, for a field of a stage other than `hooks` and `dependsOn`, and for hook and stage names that don't form distinct targets: an empty hook, a hook listed twice, a hook named `_` (the anchor), or a stage whose name another stage's target already has (stage `build:run` beside `build`'s hook `run`).
 
 ```json
 {
@@ -295,7 +297,7 @@ Multiple targets from different languages or toolchains can bind to the same hoo
 }
 ```
 
-A binding applies to every project that defines the target, through `targetDefaults` or its own `project.json`. A project opts in by defining it (e.g. `"tsc": {}`). A warning is logged for a binding that no `project.json` declares, since it is usually a typo. Targets inferred by Nx plugins are not declared in `project.json`, so they trigger the warning too. The plugin's `"warnUnusedBindings": false` turns it off, for bindings that cover targets projects add later.
+A binding applies to every project that defines the target, through `targetDefaults` or its own `project.json`. A project opts in by defining it (e.g. `"tsc": {}`). A warning is logged for a binding whose target no project has, since it is usually a typo. The plugin's `"warnUnusedBindings": false` turns it off, for bindings that cover targets projects add later. A stage `dependsOn` that names neither a stage nor a target of any project is a warning too, as Nx would run nothing for it.
 
 #### Project-specific dependencies
 
@@ -349,6 +351,8 @@ pnpx nx-lifecycle --config-file ./my-lifecycle.json --dry-run
 | `--dry-run`       | `boolean` | `false`          | Compute changes without writing files.   |
 | `--check`, `--ci` | `boolean` | `true` in CI     | Fail if any file is out of sync.         |
 | `--cwd`           | `string`  | `.`              | Directory other paths are resolved from. |
+
+`check` and `dryRun` in the config file are the defaults of `--check` and `--dry-run`, and the flags win (`--no-check` writes whatever the file says).
 
 ### `explain`
 

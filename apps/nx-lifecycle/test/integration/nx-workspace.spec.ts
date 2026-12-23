@@ -327,6 +327,53 @@ suite('Nx workspace', () => {
         );
 
         withConfig.test(
+            'Takes check from the config file, unless a flag says otherwise',
+            async function (this: Context, { root, lifecycle }) {
+                this.timeout(60_000);
+                await writeJson(Path.join(root, 'lifecycle.json'), {
+                    check: true,
+                    stages,
+                    bindings,
+                });
+
+                const thrown: unknown = await expect(lifecycle([])).to.be.rejectedWith(Error);
+                expect(thrown)
+                    .to.have.property('stderr')
+                    .that.includes('These files are out of date with the lifecycle config.');
+
+                await lifecycle(['--no-check', '--dry-run']);
+                expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.equal('{}');
+
+                await lifecycle(['--no-check']);
+                expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.include('build:run');
+            }
+        );
+
+        withConfig.test(
+            'Warns of names no project has, and of a script with the name of a stage',
+            async function (this: Context, { root, lifecycle }) {
+                this.timeout(60_000);
+                await writeJson(Path.join(root, 'packages/a/package.json'), {
+                    name: 'a',
+                    scripts: { build: 'echo script', unit: 'echo unit' },
+                });
+                await writeJson(Path.join(root, 'lifecycle.json'), {
+                    stages: { ...stages, test: { dependsOn: ['biuld'] } },
+                    // `unit` is only a package.json script
+                    bindings: { ...bindings, unit: 'test', lnit: 'test' },
+                });
+
+                const { stderr } = await lifecycle([]);
+
+                expect(stderr.trim().split('\n')).to.deep.equal([
+                    'Bound target lnit is not defined in any project. Is it a typo?',
+                    'Stage test depends on biuld, which is not a stage, or a target of any project. Is it a typo?',
+                    'a already has a target named build, such as a package.json script, which Nx runs instead of the stage. Rename it, and bind it to a hook',
+                ]);
+            }
+        );
+
+        withConfig.test(
             'Fails on a missing config file',
             async function (this: Context, { root, lifecycle }) {
                 this.timeout(60_000);

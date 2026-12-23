@@ -1,6 +1,5 @@
 import type { Command, LifecycleCommandInput } from './lib/types.js';
 import { createProjectGraphAsync, workspaceRoot } from '@nx/devkit';
-import { isCI } from 'ci-info';
 import { bind } from 'haywire';
 import { NxLifecycleError } from '#internal/lifecycle/errors.js';
 import { lifecycleInternal } from '#internal/lifecycle/lifecycle-internal.js';
@@ -8,8 +7,8 @@ import { commandId } from './lib/types.js';
 
 interface LifecycleCommandExtendedInput extends LifecycleCommandInput {
     configFile: string;
-    ci: boolean;
-    dryRun: boolean;
+    ci: boolean | undefined;
+    dryRun: boolean | undefined;
 }
 
 /**
@@ -29,16 +28,15 @@ export const lifecycleCommand: Command<LifecycleCommandExtendedInput> = {
                     default: 'lifecycle.json',
                 },
                 ci: {
-                    describe: 'Fail if file is not up to date. Implies --dry-run',
+                    describe:
+                        'Fail if file is not up to date. Implies --dry-run. Defaults to the config file, then to whether it runs in CI',
                     type: 'boolean',
-                    default: isCI,
                     alias: 'check',
                 },
                 dryRun: {
                     alias: 'dry-run',
-                    describe: 'Do not write file',
+                    describe: 'Do not write file. Defaults to the config file',
                     type: 'boolean',
-                    default: false,
                 },
             })
             .strict(),
@@ -49,14 +47,16 @@ export const lifecycleCommand: Command<LifecycleCommandExtendedInput> = {
                 {
                     configFile: options.configFile,
                     cwd: options.cwd,
-                    check: options.ci,
-                    dryRun: options.dryRun,
+                    // A flag not given is left out, so the config file decides
+                    ...(options.ci !== undefined && { check: options.ci }),
+                    ...(options.dryRun !== undefined && { dryRun: options.dryRun }),
                 },
                 {
                     root: workspaceRoot,
                     projects: Object.values(projectGraph.nodes).map(node => ({
                         name: node.name,
                         root: node.data.root,
+                        targets: node.data.targets,
                     })),
                 }
             );
