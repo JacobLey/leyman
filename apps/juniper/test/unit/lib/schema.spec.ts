@@ -6,6 +6,7 @@ import {
     arraySchema,
     components,
     customSchema,
+    enumSchema,
     isSchema,
     mergeSchema,
     nullSchema,
@@ -38,6 +39,34 @@ suite('schema', () => {
             expectTypeOf(schema).toExtend<Schema<number>>();
             expect(schema).to.be.an.instanceOf(NumberSchema);
         });
+    });
+
+    test('A default in the constructor does not narrow the type', () => {
+        const text = stringSchema({ default: 'abc' });
+        const limit = numberSchema({ type: 'integer', minimum: 1, default: 20 });
+        const list = arraySchema({ items: stringSchema(), default: ['a'] });
+        const point = objectSchema({
+            properties: { x: numberSchema() },
+            required: ['x'],
+            default: { x: 1 },
+        });
+
+        expectTypeOf<SchemaType<typeof text>>().toEqualTypeOf<string>();
+        expectTypeOf<SchemaType<typeof limit>>().toEqualTypeOf<number>();
+        expectTypeOf<SchemaType<typeof list>>().toEqualTypeOf<string[]>();
+        expectTypeOf<SchemaType<typeof point>>().toEqualTypeOf<{ x: number }>();
+        expect(limit.default(4).toJSON()).to.deep.equal({
+            type: 'integer',
+            minimum: 1,
+            default: 4,
+        });
+        expect(text.toJSON()).to.deep.equal({ type: 'string', default: 'abc' });
+        expect(list.toJSON().default).to.deep.equal(['a']);
+        expect(point.toJSON().default).to.deep.equal({ x: 1 });
+        // @ts-expect-error
+        stringSchema({ default: 1 });
+        // @ts-expect-error
+        enumSchema({ enum: ['a', 'b'] as const, default: 'c' });
     });
 
     suite('isSchema', () => {

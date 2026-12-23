@@ -28,7 +28,7 @@ const oneOfSym = Symbol('oneOf');
 export const refSym = Symbol('ref');
 
 export interface SchemaParams<T> {
-    default?: T;
+    default?: NoInfer<T>;
     deprecated?: boolean;
     description?: string | null;
     readOnly?: boolean;
