@@ -24,6 +24,8 @@ To run one test, use the play button in VS Code ([`vscode-tests`](../../../leyma
 
 Coverage is per package: only the package's own tests count, not tests of packages that depend on it.
 
+100% is the floor, not the goal: two `if`s are fully covered by two tests but have four paths. If code is hard to cover, first try controlling its real inputs: write fixtures to a temp dir, or run the CLI as a subprocess (coverage of child processes counts). Reach for `haywire` DI only when the real dependency can't be put into the needed state (see "Dependency injection" in the [coding-patterns skill](../coding-patterns/SKILL.md#dependency-injection-when-to-use-it-when-not-to)). Never reach into internals instead.
+
 Checks that span packages, which no single package can test, go in a test-only package under `e2e/` (see [create-package](../create-package/SKILL.md#e2e-packages)). These have no source of their own, so no coverage report.
 
 Packages whose job is talking to a service (e.g. leyman's [`lease-cache`](../../../tools/lease-cache/) on Valkey, and demos in `demos/`, see [create-package](../create-package/SKILL.md#demo-packages)) test against the real service, running as a devcontainer sidecar and a Dagger service, rather than a mock. A mock could only assume how the service behaves, and that behavior (atomicity, expiry) is what these packages rely on. Each test isolates its keys (e.g. by a unique prefix) rather than clearing the shared service.
@@ -47,8 +49,6 @@ Get each test's database from [`pg-dolly`](../../../tools/pg-dolly/) (a dev depe
 - It exports a `withDatabase()` fixture, called inside each suite that needs one: it clones in `beforeEach`, and keeps a failed test's database (`database.keep()`) in `afterEach`, so it can be inspected (`psql` with the printed name).
 - The test connects with the package's own client code, from `database.url`, with a small pool, and closes it in `afterEach`.
 - Data a test starts from is inserted by the test (or a fixture builder next to it). Don't assert values the database makes up (`now()`, generated ids) unless the test passes them in.
-
-100% is the floor, not the goal: two `if`s are fully covered by two tests but have four paths. If code is hard to cover, first try controlling its real inputs: write fixtures to a temp dir, or run the CLI as a subprocess (coverage of child processes counts). Reach for `haywire` DI only when the real dependency can't be put into the needed state — see "Dependency injection" in the [coding-patterns skill](../coding-patterns/SKILL.md#dependency-injection-when-to-use-it-when-not-to). Never reach into internals instead.
 
 <!-- fork-manifest:repo-only -->
 
