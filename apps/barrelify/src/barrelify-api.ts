@@ -2,7 +2,7 @@ import type { Directory } from 'parse-cwd';
 import { isCI } from 'ci-info';
 import { parseCwd } from 'parse-cwd';
 import { barrelFiles } from './lib/barrel.js';
-import { BarrelifyCheckError } from './lib/errors.js';
+import { BarrelifyCheckError, BarrelifyNoBarrelsError } from './lib/errors.js';
 
 interface BarrelifyOptions {
     /**
@@ -41,6 +41,13 @@ interface BarrelifyOptions {
      * that would export it. A matched subdirectory index file leaves that subdirectory out
      */
     exclude?: readonly string[] | undefined;
+    /**
+     * Resolve to an empty array when there is no barrel, rather than reject, for a script that runs in every package.
+     * `unsafe` because a wrong `cwd` or `ignore` then passes too
+     *
+     * @default false
+     */
+    unsafeAllowNone?: boolean | undefined;
 }
 
 /**
@@ -51,8 +58,9 @@ interface BarrelifyOptions {
  * @param [options] - Optional
  * @returns Absolute paths of the barrel files that were updated (or would be, with `dryRun`)
  * @rejects {BarrelifyCheckError} with `check`, the default, if any barrel is out of date
+ * @rejects {BarrelifyNoBarrelsError} if there is no barrel, unless `unsafeAllowNone`
  * @rejects {TypeError} if both `check` and `unsafeCheckInCi` are given
- * @rejects {Error} `Directory not found: <path>` if `cwd` doesn't exist, if a barrel's nearest `package.json` is malformed, if an index file starts with `// AUTO-BARREL` but has anything else on that line than ` subdirectories`, or if a barrel has a line that barrelify doesn't write
+ * @rejects {Error} `Directory not found: <path>` if `cwd` doesn't exist, if a barrel's nearest `package.json` is malformed, if an index file has a marker that isn't exact, or isn't its first line, or if a barrel has a line that barrelify doesn't write
  */
 export type Barrelify = (this: void, options?: BarrelifyOptions) => Promise<string[]>;
 
@@ -78,16 +86,20 @@ const shouldCheck = ({ check, dryRun = false, unsafeCheckInCi }: BarrelifyOption
 
 export const barrelify: Barrelify = async (options = {}) => {
     const isCheck = shouldCheck(options);
-    const changed = await barrelFiles({
-        cwd: await parseCwd(options.cwd ?? null),
+    const cwd = await parseCwd(options.cwd ?? null);
+    const { barrelCount, updated } = await barrelFiles({
+        cwd,
         dryRun: isCheck || (options.dryRun ?? false),
         ignore: options.ignore ?? [],
         exclude: options.exclude ?? [],
     });
-    if (isCheck && changed.length > 0) {
-        throw new BarrelifyCheckError(changed, {
+    if (barrelCount === 0 && options.unsafeAllowNone !== true) {
+        throw new BarrelifyNoBarrelsError(cwd);
+    }
+    if (isCheck && updated.length > 0) {
+        throw new BarrelifyCheckError(updated, {
             isDefaultCheck: options.check === undefined && options.unsafeCheckInCi !== true,
         });
     }
-    return changed;
+    return updated;
 };

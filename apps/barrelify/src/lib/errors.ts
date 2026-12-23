@@ -28,3 +28,24 @@ export class BarrelifyCheckError extends BarrelifyError {
         this.files = files;
     }
 }
+
+/**
+ * There is no barrel, so there is nothing to check or write.
+ */
+export class BarrelifyNoBarrelsError extends BarrelifyError {
+    /**
+     * Absolute path of the directory that was searched.
+     */
+    public readonly cwd: string;
+
+    /**
+     * @param cwd - directory that was searched
+     */
+    public constructor(cwd: string) {
+        super(
+            `No barrel files in ${cwd}. Pass \`unsafeAllowNone: true\` to accept a directory without any.`
+        );
+        this.name = 'BarrelifyNoBarrelsError';
+        this.cwd = cwd;
+    }
+}

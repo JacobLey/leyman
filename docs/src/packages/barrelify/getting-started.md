@@ -35,7 +35,7 @@ Barrelify never creates files. Create the barrel yourself, with `// AUTO-BARREL`
 // AUTO-BARREL
 ```
 
-Any `index.ts`, `index.tsx`, `index.cts` or `index.mts` can be a barrel. Index files without the marker are left alone, so hand-written barrels can sit next to generated ones. The first line must be exactly that, or `// AUTO-BARREL subdirectories`: barrelify fails on any other line that starts with the marker, so a misspelt `subdirectories` can't silently drop exports.
+Any `index.ts`, `index.tsx`, `index.cts` or `index.mts` can be a barrel. Index files without the marker are left alone, so hand-written barrels can sit next to generated ones. The first line must be exactly that, or `// AUTO-BARREL subdirectories`. Barrelify fails on a marker that is written another way (`//AUTO-BARREL`, or a misspelt `subdirectories`) or is on another line, rather than leave the file as it is.
 
 ## Generate barrels
 
@@ -111,6 +111,8 @@ npx barrelify
 ```
 
 Without `--write`, barrelify computes every barrel but writes nothing, prints the barrels that would change, and exits with an error if any would. The error ends with how to update them: run the same command with `--write`.
+
+It also fails when it finds no barrel, as a wrong directory or a missing marker would otherwise look the same as barrels that are up to date. For a script that runs in every package, including those without barrels, add `--unsafe-allow-none`.
 
 Run barrelify before compiling, so the compiler sees up-to-date barrels. In an Nx workspace, a cached target per project does that:
 

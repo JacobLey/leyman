@@ -109,8 +109,24 @@ suite('cli', () => {
                     expect(thrown)
                         .to.have.property('stderr')
                         .that.matches(
-                            /^The first line of a barrel must be .+\n.+index\.ts: .+\n$/v
+                            /^The first line of a barrel must be .+\n.+index\.ts:1: .+\n$/v
                         );
+                });
+
+                withTmpDir.test('Finding no barrel fails without a stack', async ctx => {
+                    await ctx.writeFiles({ 'empty/a.ts': '' });
+                    const path = ctx.resolve('empty');
+                    const thrown: unknown = await expect(
+                        execAsync(`./bin.mjs --cwd ${path}`)
+                    ).to.be.rejectedWith(Error);
+                    expect(thrown).to.have.property(
+                        'stderr',
+                        `No barrel files in ${path}. If that is fine, run the same command with --unsafe-allow-none\n`
+                    );
+
+                    expect(
+                        await execAsync(`./bin.mjs --cwd ${path} --unsafe-allow-none`)
+                    ).to.deep.equal({ stdout: '', stderr: '' });
                 });
 
                 const withStaleFile = withTmpDir.beforeEach(async ctx => {

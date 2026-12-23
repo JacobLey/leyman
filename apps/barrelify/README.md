@@ -108,7 +108,7 @@ By default barrels are checked: nothing is written, and barrelify fails when one
 barrelify $(test -n "$CI" || echo --write)
 ```
 
-Mark any `index.ts` (or `index.tsx`, `index.cts`, `index.mts`) file you want managed with `// AUTO-BARREL` as the first line of the file. The first line must be exactly that, or `// AUTO-BARREL subdirectories`: barrelify fails on any other line that starts with the marker, so a misspelt `subdirectories` can't silently drop exports. Barrelify doesn't create new index files, and only rewrites files that are already opted in. Each barrel re-exports its sibling `.ts`, `.cts`, `.mts` and `.tsx` files, sorted by name in UTF-16 code unit order, so `Zeta.ts` comes before `alpha.ts` (if `foo.ts` and `foo.tsx` both exist, `./foo.js` is exported once). Subdirectories are only re-exported when the marker is `// AUTO-BARREL subdirectories`, and then each subdirectory with its own index file is exported as `export * from './sub/index.js';`. Declaration files (`.d.ts`, `.d.css.ts`) are skipped. `export *` leaves out default exports, and TypeScript reports two files that export the same name as an error (TS2308), so rename one of the exports or `exclude` a file. `.tsx` files follow the same ESM/CJS rules as `.ts`, and are exported as `.js`, matching TypeScript's `react-jsx` output.
+Mark any `index.ts` (or `index.tsx`, `index.cts`, `index.mts`) file you want managed with `// AUTO-BARREL` as the first line of the file. The first line must be exactly that, or `// AUTO-BARREL subdirectories`. Barrelify fails on a marker that is written another way (`//AUTO-BARREL`, or a misspelt `subdirectories`) or is on another line, rather than leave the file as it is. Barrelify doesn't create new index files, and only rewrites files that are already opted in. Each barrel re-exports its sibling `.ts`, `.cts`, `.mts` and `.tsx` files, sorted by name in UTF-16 code unit order, so `Zeta.ts` comes before `alpha.ts` (if `foo.ts` and `foo.tsx` both exist, `./foo.js` is exported once). Subdirectories are only re-exported when the marker is `// AUTO-BARREL subdirectories`, and then each subdirectory with its own index file is exported as `export * from './sub/index.js';`. Declaration files (`.d.ts`, `.d.css.ts`) are skipped. `export *` leaves out default exports, and TypeScript reports two files that export the same name as an error (TS2308), so rename one of the exports or `exclude` a file. `.tsx` files follow the same ESM/CJS rules as `.ts`, and are exported as `.js`, matching TypeScript's `react-jsx` output.
 
 To re-export a file's types only, change its line to `export type * from './foo.js';`. Barrelify keeps it type-only when it rewrites the file.
 
@@ -142,7 +142,7 @@ Programmatic entry point. Scans for `// AUTO-BARREL` index files and checks that
 
 **Returns** `Promise<string[]>`, the absolute paths of the barrel files that changed (or would change, with `dryRun`), sorted by UTF-16 code unit.
 
-**Throws** (rejects) a `BarrelifyCheckError` with `check` (the default) when any barrel is out of date. Its `files` are their absolute paths. It is exported, and extends the abstract `BarrelifyError`. A `TypeError` when both `check` and `unsafeCheckInCi` are given. An `Error` with `Directory not found: <path>` if `cwd` doesn't exist, if the nearest `package.json` of a barrel is malformed, if the first line of an index file starts with the marker but isn't one, or if a barrel has a line that barrelify doesn't write, before writing any barrel.
+**Throws** (rejects) a `BarrelifyCheckError` with `check` (the default) when any barrel is out of date. Its `files` are their absolute paths. A `BarrelifyNoBarrelsError`, with the directory in `cwd`, when there is no barrel, unless `unsafeAllowNone` is set. Both errors are exported, and extend the abstract `BarrelifyError`. A `TypeError` when both `check` and `unsafeCheckInCi` are given. An `Error` with `Directory not found: <path>` if `cwd` doesn't exist, if the nearest `package.json` of a barrel is malformed, if an index file has a marker that isn't exact or isn't its first line, or if a barrel has a line that barrelify doesn't write, before writing any barrel.
 
 ```ts
 import { barrelify } from 'barrelify';
@@ -162,6 +162,7 @@ The options type isn't exported by name. Use `Parameters<typeof barrelify>[0]` t
 | `dryRun`          | `boolean`           | `false`                          | If `true`, writes nothing and doesn't fail on barrels that are out of date, so the result says what would be written. With `check: true` it still fails.                                                       |
 | `ignore`          | `readonly string[]` | `[]`                             | Glob patterns for index files to skip (not rewritten), relative to `cwd`. Files they match are still exported.                                                                                                 |
 | `exclude`         | `readonly string[]` | `[]`                             | Glob patterns for files to leave out of barrels (not exported), relative to `cwd`, such as `'**/*.test.tsx'`.                                                                                                  |
+| `unsafeAllowNone` | `boolean`           | `false`                          | If `true`, a directory without any barrel passes, for a script that runs in every package. Otherwise it fails, as a wrong `cwd` or a missing marker would look the same as barrels that are up to date.        |
 
 ## CLI
 
@@ -179,6 +180,7 @@ npx barrelify [options]
 | `--dry-run`            | Compute barrel output without writing files. Prints the barrel files that would change, and doesn't fail on them unless `--check` is given.                                                             |
 | `--ignore <globs...>`  | Glob patterns for index files to skip (not rewritten), relative to `--cwd`. Files they match are still exported.                                                                                        |
 | `--exclude <globs...>` | Glob patterns for files to leave out of barrels (not exported), relative to `--cwd`.                                                                                                                    |
+| `--unsafe-allow-none`  | Pass when there is no barrel, for a script that runs in every package. Otherwise that fails.                                                                                                            |
 
 ```sh
 npx barrel                        # fail if any barrel file is out of date

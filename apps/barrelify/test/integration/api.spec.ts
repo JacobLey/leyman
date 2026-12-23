@@ -1,7 +1,7 @@
 import { symlink } from 'node:fs/promises';
 import Path from 'node:path';
 import { expect } from '@leyman/expect';
-import { barrelify } from 'barrelify';
+import { barrelify, BarrelifyError, BarrelifyNoBarrelsError } from 'barrelify';
 import { beforeEach, suite, test } from 'mocha-chain';
 import { barrel, createTmpDir, HEADER } from './lib/fixtures.js';
 
@@ -183,11 +183,13 @@ suite('barrelify', () => {
             ]);
         });
 
-        withTmpDir.test('Ignores index files without header', async ctx => {
-            const content = `// Not a barrel\n${HEADER}\n`;
-            await ctx.writeFiles({ 'a.ts': '', 'index.ts': content });
+        withTmpDir.test('Leaves index files without a marker alone', async ctx => {
+            const content = `// Written by hand, not an ${HEADER.slice(3)}\nexport const barrel = '${HEADER}';\n`;
+            await ctx.writeFiles({ 'a.ts': '', 'b/index.ts': HEADER, 'index.ts': content });
 
-            expect(await barrelify({ check: false, cwd: ctx.tmpDir.path })).to.deep.equal([]);
+            expect(await barrelify({ check: false, cwd: ctx.tmpDir.path })).to.deep.equal([
+                ctx.resolve('b/index.ts'),
+            ]);
             expect(await ctx.read('index.ts')).to.equal(content);
         });
 
@@ -349,22 +351,50 @@ suite('barrelify', () => {
             }
         );
 
-        withTmpDir.test('Refuses misspelt markers, before writing anything', async ctx => {
+        withTmpDir.test('Refuses stray markers, before writing anything', async ctx => {
             await ctx.writeFiles({
                 'a.ts': '',
                 'index.ts': HEADER,
                 'b/index.ts': `${HEADER}LED by hand\n`,
                 'c/index.ts': `${HEADER} Subdirectories\n`,
+                'd/index.ts': `// eslint-disable\r\n${HEADER}\r\n`,
+                'e/index.cts': '//AUTO-BARREL',
+                'f/index.mts': '/* auto_barrel */\n',
+                'g/index.tsx': `\n\n// Auto barrel subdirs\n`,
             });
 
             await expect(barrelify({ check: false, cwd: ctx.tmpDir.path })).to.be.rejectedWith(
                 [
-                    'The first line of a barrel must be exactly "// AUTO-BARREL" or "// AUTO-BARREL subdirectories":',
-                    `${ctx.resolve('b/index.ts')}: // AUTO-BARRELLED by hand`,
-                    `${ctx.resolve('c/index.ts')}: // AUTO-BARREL Subdirectories`,
+                    'The first line of a barrel must be exactly "// AUTO-BARREL" or "// AUTO-BARREL subdirectories". Correct these lines, or remove them if the file is not a barrel:',
+                    `${ctx.resolve('b/index.ts')}:1: // AUTO-BARRELLED by hand`,
+                    `${ctx.resolve('c/index.ts')}:1: // AUTO-BARREL Subdirectories`,
+                    `${ctx.resolve('d/index.ts')}:2: // AUTO-BARREL`,
+                    `${ctx.resolve('e/index.cts')}:1: //AUTO-BARREL`,
+                    `${ctx.resolve('f/index.mts')}:1: /* auto_barrel */`,
+                    `${ctx.resolve('g/index.tsx')}:3: // Auto barrel subdirs`,
                 ].join('\n')
             );
             expect(await ctx.read('index.ts')).to.equal(HEADER);
+        });
+
+        withTmpDir.test('Refuses to find no barrel, unless unsafeAllowNone', async ctx => {
+            await ctx.writeFiles({ 'a.ts': '', 'index.ts': "export * from './a.js';\n" });
+            const { path: cwd } = ctx.tmpDir;
+
+            for (const options of [{}, { check: false }, { dryRun: true }]) {
+                const thrown: unknown = await expect(
+                    barrelify({ ...options, cwd })
+                ).to.be.rejectedWith(
+                    BarrelifyNoBarrelsError,
+                    `No barrel files in ${cwd}. Pass \`unsafeAllowNone: true\` to accept a directory without any.`
+                );
+                expect(thrown).to.be.instanceOf(BarrelifyError);
+                expect(thrown).to.have.property('cwd', cwd);
+
+                expect(await barrelify({ ...options, cwd, unsafeAllowNone: true })).to.deep.equal(
+                    []
+                );
+            }
         });
 
         withTmpDir.test('Only exports sibling files', async ctx => {

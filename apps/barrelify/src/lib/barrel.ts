@@ -109,46 +109,58 @@ export const parseBarrel = (
     return { types, unknownLines };
 };
 
-/**
- * An index file that starts with a marker.
- */
-interface Barrel {
+interface IndexFile {
     readonly filePath: string;
     readonly data: string;
+    // The first line, which makes the file a barrel if it is one of the markers
     readonly marker: string;
 }
 
 /**
- * Read an index file, if it is a barrel.
+ * Load an index file as text, where a byte order mark can't hide its marker.
  *
  * @param filePath - fully resolved path to file
- * @returns barrel, or null if its first line isn't a marker, or anything that looks like one
+ * @returns its content, without a byte order mark
  */
-const readBarrel = async (filePath: string): Promise<Barrel | null> => {
+const readIndexFile = async (filePath: string): Promise<IndexFile> => {
     const raw = await readFile(filePath, 'utf8');
     const data = raw.startsWith(byteOrderMark) ? raw.slice(byteOrderMark.length) : raw;
-    return data.startsWith(MARKER)
-        ? { filePath, data, marker: data.split(/\r?\n/v, 1)[0]!.trimEnd() }
-        : null;
+    return { filePath, data, marker: data.split(/\r?\n/v, 1)[0]!.trimEnd() };
 };
 
+const isBarrel = ({ marker }: IndexFile): boolean =>
+    marker === MARKER || marker === SUBDIRECTORIES_MARKER;
+
 /**
- * Refuse first lines that only start with the marker. Reading a misspelt `subdirectories` as the plain marker would drop
- * the exports it asks for.
- *
- * @param barrels - every barrel
- * @throws {ExpectedError} naming each file with an unknown marker
+ * A comment that is nothing but a marker, however it is written.
  */
-const assertKnownMarkers = (barrels: readonly Barrel[]): void => {
-    const unknown = barrels
-        .filter(({ marker }) => marker !== MARKER && marker !== SUBDIRECTORIES_MARKER)
-        .map(({ filePath, marker }) => `${filePath}: ${marker}`)
-        .toSorted(compare);
-    if (unknown.length > 0) {
+const markerPattern = /^\/[*\/]+\s*auto[\s\-_]?barrel(?:\s+subdir\w*)?\s*(?:\*\/)?$/iv;
+
+/**
+ * Refuse a marker that has no effect: one that isn't on the first line, or isn't exact. Its file would be left as it is,
+ * and reading a misspelt `subdirectories` as the plain marker would drop the exports it asks for.
+ *
+ * @param indexFiles - index files that aren't barrels
+ * @throws {ExpectedError} naming the line of each such marker
+ */
+const assertNoStrayMarkers = (indexFiles: readonly IndexFile[]): void => {
+    const strays = indexFiles
+        .toSorted((a, b) => compare(a.filePath, b.filePath))
+        .flatMap(({ filePath, data }) =>
+            data
+                .split('\n')
+                .map((line, index) => ({ line: index + 1, text: line.trim() }))
+                .filter(
+                    ({ line, text }) =>
+                        markerPattern.test(text) || (line === 1 && text.startsWith(MARKER))
+                )
+                .map(({ line, text }) => `${filePath}:${line}: ${text}`)
+        );
+    if (strays.length > 0) {
         throw new ExpectedError(
             [
-                `The first line of a barrel must be exactly "${MARKER}" or "${SUBDIRECTORIES_MARKER}":`,
-                ...unknown,
+                `The first line of a barrel must be exactly "${MARKER}" or "${SUBDIRECTORIES_MARKER}". Correct these lines, or remove them if the file is not a barrel:`,
+                ...strays,
             ].join('\n')
         );
     }
@@ -160,7 +172,7 @@ const assertKnownMarkers = (barrels: readonly Barrel[]): void => {
  * @param barrels - every barrel
  * @throws {ExpectedError} naming each line that barrelify doesn't write
  */
-const assertOnlyExports = (barrels: readonly Barrel[]): void => {
+const assertOnlyExports = (barrels: readonly IndexFile[]): void => {
     const unknown = barrels
         .toSorted((a, b) => compare(a.filePath, b.filePath))
         .flatMap(({ filePath, data }) =>
@@ -188,7 +200,7 @@ const assertOnlyExports = (barrels: readonly Barrel[]): void => {
  * @returns true if updated
  */
 const didUpdateBarrelFile = async (
-    { filePath, data, marker }: Barrel,
+    { filePath, data, marker }: IndexFile,
     {
         dryRun,
         excluded,
@@ -228,15 +240,15 @@ const didUpdateBarrelFile = async (
  *
  * Optionally ignore some index files, leave some files out of barrels, and skip writes ("dry run").
  *
- * Returns list of all files that got updated, in code-unit order.
+ * Updated files are in code-unit order.
  *
  * @param param - params
  * @param param.cwd - directory to search/update index files
  * @param param.dryRun - if true, skip writes
  * @param param.ignore - list of files/blobs to ignore when searching for index files
  * @param param.exclude - globs of files to leave out of every barrel's exports
- * @returns list of all files that got updated
- * @rejects {ExpectedError} if the first line of an index file starts with the marker, but isn't one, or if a barrel has a line that barrelify doesn't write
+ * @returns how many barrels there are, and the ones that got updated
+ * @rejects {ExpectedError} if an index file has a marker that isn't exact or isn't its first line, or if a barrel has a line that barrelify doesn't write
  */
 export const barrelFiles = async ({
     cwd,
@@ -248,7 +260,7 @@ export const barrelFiles = async ({
     dryRun: boolean;
     ignore: readonly string[];
     exclude: readonly string[];
-}): Promise<string[]> => {
+}): Promise<{ barrelCount: number; updated: string[] }> => {
     // Loaded once: every index file is inside `cwd`, so the same rules cover all of them
     const [isGitignored, excluded] = await Promise.all([
         loadGitignore(cwd),
@@ -257,11 +269,11 @@ export const barrelFiles = async ({
     const indexFiles = await findIndexFiles({ dir: cwd, ignore, isGitignored });
 
     const candidates = await Promise.all(
-        indexFiles.map(async file => readBarrel(Path.resolve(cwd, file)))
+        indexFiles.map(async file => readIndexFile(Path.resolve(cwd, file)))
     );
-    const barrels = candidates.filter(barrel => barrel !== null);
+    const barrels = candidates.filter(file => isBarrel(file));
     // Before any is written
-    assertKnownMarkers(barrels);
+    assertNoStrayMarkers(candidates.filter(file => !isBarrel(file)));
     assertOnlyExports(barrels);
 
     const updated = await Promise.all(
@@ -272,5 +284,8 @@ export const barrelFiles = async ({
         )
     );
 
-    return updated.filter(filePath => filePath !== null).toSorted(compare);
+    return {
+        barrelCount: barrels.length,
+        updated: updated.filter(filePath => filePath !== null).toSorted(compare),
+    };
 };

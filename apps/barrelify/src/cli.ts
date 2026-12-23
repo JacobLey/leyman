@@ -2,7 +2,7 @@ import yargs from 'yargs';
 import { EntryScript, ExpectedError } from 'entry-script';
 import { parseCwd } from 'parse-cwd';
 import { barrelify } from './barrelify-api.js';
-import { BarrelifyCheckError } from './lib/errors.js';
+import { BarrelifyCheckError, BarrelifyNoBarrelsError } from './lib/errors.js';
 
 const yargsOutput = (e: Error | undefined, _argv: unknown, log: string): void => {
     if (e) {
@@ -81,6 +81,13 @@ export default class Cli extends EntryScript {
                                 type: 'boolean',
                                 default: false,
                             },
+                            unsafeAllowNone: {
+                                alias: 'unsafe-allow-none',
+                                describe:
+                                    'Pass when there is no barrel, for a script that runs in every package',
+                                type: 'boolean',
+                                default: false,
+                            },
                         })
                         // Neither has a default, so a flag that is given as false still conflicts
                         .conflicts('write', 'check')
@@ -101,6 +108,7 @@ export default class Cli extends EntryScript {
                             dryRun: options.dryRun,
                             ignore: options.ignore,
                             exclude: options.exclude,
+                            unsafeAllowNone: options.unsafeAllowNone,
                         });
                         for (const filePath of changed) {
                             console.log(filePath);
@@ -113,6 +121,11 @@ export default class Cli extends EntryScript {
                             // The error itself is left out, as it says what to pass to the function
                             throw new ExpectedError(
                                 'Barrel files are out of date. To update them, run the same command with --write'
+                            );
+                        }
+                        if (error instanceof BarrelifyNoBarrelsError) {
+                            throw new ExpectedError(
+                                `No barrel files in ${error.cwd}. If that is fine, run the same command with --unsafe-allow-none`
                             );
                         }
                         throw error;
