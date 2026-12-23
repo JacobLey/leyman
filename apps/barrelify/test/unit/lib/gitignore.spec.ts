@@ -65,6 +65,14 @@ suite('gitignore', () => {
             expect(isIgnored('dist/kept.ts')).to.equal(true);
         });
 
+        withTmpDir.test('Matches case exactly', async ctx => {
+            await ctx.writeFiles({ '.gitignore': 'Generated.ts\n' });
+            const isIgnored = await loadGitignore(ctx.tmpDir.path);
+
+            expect(isIgnored('Generated.ts')).to.equal(true);
+            expect(isIgnored('generated.ts')).to.equal(false);
+        });
+
         withTmpDir.test('Skips comments and blank lines', async ctx => {
             await ctx.writeFiles({ '.gitignore': '# a.ts\n\ngenerated.ts\n' });
 

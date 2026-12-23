@@ -28,14 +28,14 @@ Barrelify requires Node.js 24 or later. It installs two equivalent commands, `ba
 
 ## Opt in an index file
 
-Barrelify never creates files. Create the barrel yourself, starting with `// AUTO-BARREL` as its very first characters:
+Barrelify never creates files. Create the barrel yourself, with `// AUTO-BARREL` as its first line:
 
 ```ts
 // src/components/index.ts
 // AUTO-BARREL
 ```
 
-Any `index.ts`, `index.tsx`, `index.cts` or `index.mts` can be a barrel. Index files without the marker are left alone, so hand-written barrels can sit next to generated ones.
+Any `index.ts`, `index.tsx`, `index.cts` or `index.mts` can be a barrel. Index files without the marker are left alone, so hand-written barrels can sit next to generated ones. The first line must be exactly that, or `// AUTO-BARREL subdirectories`: barrelify fails on any other line that starts with the marker, so a misspelt `subdirectories` can't silently drop exports.
 
 ## Generate barrels
 
@@ -63,9 +63,10 @@ export * from './Button.js';
 export * from './button.styles.js';
 ```
 
-- Only `.ts`, `.tsx`, `.cts` and `.mts` files are exported. Declaration files (`.d.ts`) are skipped.
+- Only `.ts`, `.tsx`, `.cts` and `.mts` files are exported. Declaration files (`.d.ts`, `.d.css.ts`) are skipped.
+- `export *` leaves out default exports, and TypeScript reports two files that export the same name as an error (TS2308), so rename one of the exports or `exclude` a file.
 - Subdirectories are not exported, unless you [opt in](#subdirectories).
-- Files ignored by `.gitignore`, and everything in `node_modules`, are skipped. To leave out other files, such as tests beside components, pass globs to `exclude` (`--exclude '**/*.test.tsx'`).
+- Files ignored by `.gitignore` (matching case exactly), and everything in `node_modules`, are skipped, and links to directories aren't searched for index files. To leave out other files, such as tests beside components, pass globs to `exclude` (`--exclude '**/*.test.tsx'`).
 - Which extensions are exported depends on the package's module system. See [Module systems](/packages/barrelify/guides/module-systems).
 
 The marker is kept, so the next run rewrites the file again. Anything else you write in a barrel is replaced, except for [type-only exports](#type-only-exports).

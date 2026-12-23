@@ -91,6 +91,19 @@ suite('cli', () => {
                     expect(await ctx.read('index.ts')).to.equal(barrel("export * from './a.js';"));
                 });
 
+                withTmpDir.test('A misspelt marker fails without a stack', async ctx => {
+                    await ctx.writeFiles({ 'index.ts': `${HEADER}: all` });
+
+                    const thrown: unknown = await expect(
+                        execAsync(`./bin.mjs --ci --cwd ${ctx.tmpDir.path}`)
+                    ).to.be.rejectedWith(Error);
+                    expect(thrown)
+                        .to.have.property('stderr')
+                        .that.matches(
+                            /^The first line of a barrel must be .+\n.+index\.ts: .+\n$/v
+                        );
+                });
+
                 withTmpDir.test('--ci does not write, and fails without a stack', async ctx => {
                     await ctx.writeFiles({ 'a.ts': '', 'index.ts': HEADER });
 

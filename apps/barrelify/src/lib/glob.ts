@@ -32,6 +32,8 @@ export const findIndexFiles = async ({
     const files = await glob(`**/${INDEX}`, {
         cwd: dir,
         expandDirectories: false,
+        // A link may lead outside `dir`, or back up to a directory that was already searched
+        followSymbolicLinks: false,
         ignore: ['**/node_modules/**', ...ignore.map(i => i.replaceAll(Path.win32.sep, '/'))],
     });
     return files.filter(file => !isGitignored(Path.resolve(dir, file)));
@@ -107,7 +109,8 @@ export const findFilesForIndex = async (
         {
             cwd: dir,
             expandDirectories: false,
-            ignore: [INDEX, '*.d.@(ts|cts|mts)', 'node_modules/**'],
+            // Declaration files, also of other files: `app.d.css.ts` declares the types of `app.css`
+            ignore: [INDEX, '*.d.@(ts|cts|mts)', '*.d.*.ts', 'node_modules/**'],
         }
     );
     return files.filter(file => {

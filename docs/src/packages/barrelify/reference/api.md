@@ -33,6 +33,8 @@ barrelify --ignore '**/generated/**' # skip generated directories
 barrelify --exclude '**/*.test.tsx'  # don't export test files
 ```
 
+In both `--ignore` and `--exclude`, `\` is a path separator on every platform rather than an escape, so match a directory like `[id]` with `?id?/**`.
+
 ## `barrelify(options?)`
 
 Rewrites every `// AUTO-BARREL` index file, like the CLI.
@@ -47,6 +49,8 @@ Barrelify is ESM only. From CommonJS, load it with a dynamic import: `const { ba
 | `exclude` | `readonly string[]` | `[]`            | Globs of files to leave out of barrels (not exported), relative to `cwd`. A matched subdirectory index file leaves that subdirectory out. |
 
 **Returns** `Promise<string[]>`: the absolute paths of the barrels that changed, or would change with `dryRun`, sorted by UTF-16 code unit.
+
+**Throws** (rejects) if `cwd` doesn't exist, the nearest `package.json` of a barrel is malformed, or the first line of an index file starts with `// AUTO-BARREL` but isn't exactly that or `// AUTO-BARREL subdirectories`. No barrel is written then.
 
 ```ts
 import { barrelify } from 'barrelify';

@@ -4,7 +4,7 @@ description: Which sibling files a barrel re-exports, and with which extension, 
 
 # Module systems
 
-A barrel can only re-export files it is able to load. Barrelify works out which those are from the barrel's own extension, and the `"type"` of the nearest `package.json`, the same way Node and TypeScript's `nodenext` resolution do.
+A barrel only re-exports files it can load on every version of Node. Barrelify works out which those are from the barrel's own extension, and the `"type"` of the nearest `package.json`, the same way Node and TypeScript's `nodenext` resolution do.
 
 ## Extensions
 
@@ -21,7 +21,7 @@ Every export uses the extension TypeScript compiles the file to:
 
 ## Which files are exported
 
-A `.ts` or `.tsx` file is ESM when the nearest `package.json` sets `"type": "module"`, and CommonJS otherwise. `.mts` is always ESM, and `.cts` always CommonJS. ESM can import CommonJS, but CommonJS can't `require` ESM, so:
+A `.ts` or `.tsx` file is ESM when the nearest `package.json` sets `"type": "module"`, and CommonJS otherwise. `.mts` is always ESM, and `.cts` always CommonJS. ESM can import CommonJS. A CommonJS barrel leaves out ESM files. Node.js 22.12 and later can `require` them, but earlier versions can't, and no version can when they use top-level `await`, so:
 
 | Barrel                  | `"type": "module"`            | `"type": "commonjs"` or unset |
 | ----------------------- | ----------------------------- | ----------------------------- |
@@ -67,7 +67,7 @@ export * from './commonjs.cjs';
 
 :::
 
-`cjs/index.ts` compiles to CommonJS, which can't load `module.mts`, so it is left out. Rename the barrel to `index.mts` to export it too.
+`cjs/index.ts` compiles to CommonJS, so `module.mts` is left out. Rename the barrel to `index.mts` to export it too.
 
 ## The nearest package.json
 

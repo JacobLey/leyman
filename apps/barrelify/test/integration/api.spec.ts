@@ -1,3 +1,4 @@
+import { symlink } from 'node:fs/promises';
 import Path from 'node:path';
 import { expect } from '@leyman/expect';
 import { barrelify } from 'barrelify';
@@ -251,12 +252,69 @@ suite('barrelify', () => {
                 'a.ts': '',
                 'globals.d.ts': '',
                 'types.d.cts': '',
+                'app.d.css.ts': '',
                 'index.ts': HEADER,
             });
 
             await barrelify({ cwd: ctx.tmpDir.path });
 
             expect(await ctx.read('index.ts')).to.equal(barrel("export * from './a.js';"));
+        });
+
+        withTmpDir.test('A file name with a quote is escaped, and can be type-only', async ctx => {
+            const line = String.raw`* from './it\'s.js';`;
+            await ctx.writeFiles({ "it's.ts": '', 'index.ts': HEADER });
+
+            await barrelify({ cwd: ctx.tmpDir.path });
+            expect(await ctx.read('index.ts')).to.equal(barrel(`export ${line}`));
+
+            await ctx.writeFiles({ 'index.ts': barrel(`export type ${line}`) });
+            expect(await barrelify({ cwd: ctx.tmpDir.path })).to.deep.equal([]);
+        });
+
+        withTmpDir.test('A barrel checked out with CRLF line breaks is up to date', async ctx => {
+            const content = barrel("export type * from './a.js';", "export * from './b.js';");
+            await ctx.writeFiles({
+                'a.ts': '',
+                'b.ts': '',
+                'index.ts': content.replaceAll('\n', '\r\n'),
+            });
+
+            expect(await barrelify({ cwd: ctx.tmpDir.path })).to.deep.equal([]);
+        });
+
+        withTmpDir.test(
+            'Accepts spaces after a marker, and a byte order mark before it',
+            async ctx => {
+                await ctx.writeFiles({
+                    'a/index.ts': '',
+                    'index.ts': `\u{FEFF}${HEADER} subdirectories \r\n`,
+                });
+
+                await barrelify({ cwd: ctx.tmpDir.path });
+
+                expect(await ctx.read('index.ts')).to.equal(
+                    `${HEADER} subdirectories\n\nexport * from './a/index.js';\n`
+                );
+            }
+        );
+
+        withTmpDir.test('Refuses misspelt markers, before writing anything', async ctx => {
+            await ctx.writeFiles({
+                'a.ts': '',
+                'index.ts': HEADER,
+                'b/index.ts': `${HEADER}LED by hand\n`,
+                'c/index.ts': `${HEADER} Subdirectories\n`,
+            });
+
+            await expect(barrelify({ cwd: ctx.tmpDir.path })).to.be.rejectedWith(
+                [
+                    'The first line of a barrel must be exactly "// AUTO-BARREL" or "// AUTO-BARREL subdirectories":',
+                    `${ctx.resolve('b/index.ts')}: // AUTO-BARRELLED by hand`,
+                    `${ctx.resolve('c/index.ts')}: // AUTO-BARREL Subdirectories`,
+                ].join('\n')
+            );
+            expect(await ctx.read('index.ts')).to.equal(HEADER);
         });
 
         withTmpDir.test('Only exports sibling files', async ctx => {
@@ -492,6 +550,31 @@ suite('barrelify', () => {
 
             expect(await ctx.read('pkg/index.ts')).to.equal(
                 barrel("export * from './a.js';", "export * from './generated.js';")
+            );
+        });
+
+        withTmpDir.test('Does not search linked directories', async ctx => {
+            await ctx.writeFiles({
+                'outside/index.ts': HEADER,
+                'cwd/a.ts': '',
+                'cwd/index.ts': `${HEADER} subdirectories`,
+            });
+            await symlink('../outside', ctx.resolve('cwd/linked'));
+            await symlink('..', ctx.resolve('cwd/parent'));
+
+            expect(await barrelify({ cwd: ctx.resolve('cwd') })).to.deep.equal([
+                ctx.resolve('cwd/index.ts'),
+            ]);
+            expect(await ctx.read('outside/index.ts')).to.equal(HEADER);
+            // One is still exported, as the import works
+            expect(await ctx.read('cwd/index.ts')).to.equal(
+                [
+                    `${HEADER} subdirectories`,
+                    '',
+                    "export * from './a.js';",
+                    "export * from './linked/index.js';",
+                    '',
+                ].join('\n')
             );
         });
 

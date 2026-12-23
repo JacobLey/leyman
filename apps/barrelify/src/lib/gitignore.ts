@@ -69,7 +69,8 @@ const parentGitignorePaths = (root: string, dir: string): string[] => {
 };
 
 /**
- * Read a `.gitignore`.
+ * Read a `.gitignore`. Its rules are case-sensitive, as Git's are unless `core.ignoreCase` is set (which it sets on
+ * macOS and Windows), so the result is the same on every machine.
  *
  * @param filePath - path to `.gitignore`
  * @returns parsed rules, or null if the file does not exist
@@ -78,7 +79,7 @@ const parentGitignorePaths = (root: string, dir: string): string[] => {
 const readGitignore = async (filePath: string): Promise<Gitignore | null> => {
     try {
         const content = await readFile(filePath, 'utf8');
-        return { dir: Path.dirname(filePath), matcher: ignore().add(content) };
+        return { dir: Path.dirname(filePath), matcher: ignore({ ignorecase: false }).add(content) };
     } catch (error) {
         if (hasCode(error, 'ENOENT')) {
             return null;
@@ -140,6 +141,8 @@ export const loadGitignore = async (dir: string): Promise<IsGitignored> => {
         absolute: true,
         dot: true,
         expandDirectories: false,
+        // Git doesn't look for one through a link
+        followSymbolicLinks: false,
         // Not part of the project, and slow to crawl
         ignore: ['**/node_modules/**', '**/.git/**'],
     });
