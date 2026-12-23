@@ -38,6 +38,9 @@ const receive = createWebhookReceiver({
     }),
     sqs: new SQS(),
     queueUrl: process.env.BILLING_QUEUE_URL,
+    onError: (error, webhookId) => {
+        console.error('Receiving a webhook failed', webhookId, error);
+    },
 });
 
 // With Hono: app.post('/webhooks/billing', c => receive(c.req.raw))
@@ -55,7 +58,8 @@ POST ─▶ read the body once, as bytes
           ├─ replay   ──▶ 202                    (sent before: not sent again)
           ├─ conflict ──▶ 409                    (being sent right now: the retry replays)
           ├─ mismatch ──▶ 422                    (same id, another body: a sender bug)
-          └─ run      ─▶ SendMessage
+          └─ run      ─▶ empty or over 1 MiB ─────▶ store 422 ─▶ 422
+                      ─▶ SendMessage
                            ├─ ok      ─▶ store 202 ─▶ 202
                            ├─ refused ─▶ store 422 ─▶ 422   (a body SQS can't carry: the retry replays)
                            └─ fail    ─▶ release   ─▶ 503   (the retry sends it)
@@ -67,10 +71,10 @@ POST ─▶ read the body once, as bytes
 | `400`  | A `webhook-id`, `webhook-timestamp` or `webhook-signature` header missing or empty, or a timestamp that isn't whole seconds |
 | `401`  | No signature matches, or the timestamp is more than 5 minutes off (`toleranceMs`)                                           |
 | `409`  | The same event is being sent by another request                                                                             |
-| `422`  | An event id seen before with a different body, or a body SQS refuses to carry (`InvalidMessageContents`)                    |
+| `422`  | An event id seen before with a different body, or a body SQS can't carry: empty, over 1 MiB, or `InvalidMessageContents`    |
 | `503`  | SQS failed to take the message for any other reason                                                                         |
 
-A failure of DynamoDB rejects, and so does a release that fails after SQS failed (its lease then runs out, and the retry after it sends). Fetch servers answer a rejection with `500`, which the sender retries like any other failure.
+When DynamoDB fails to claim the event, the receiver rejects, with nothing sent. Fetch servers answer that with `500`, which the sender retries like any other failure. When it fails after that, the answer stays the same, and the failure goes to `onError`: an event that's on the queue is answered `202` even if that couldn't be stored, since any other answer has the sender send it again.
 
 ## Each step, and its pitfall
 
@@ -108,7 +112,7 @@ The event id (`webhook-id`) is the same on every retry. The receiver claims it w
 
 The work happens later, on a worker: the receiver only sends the body to the queue, with the event id and sender as message attributes, stores its `202` and answers. When SQS fails, the receiver releases the id before answering `503`. Otherwise the stored claim would drop the sender's retry, and the event with it.
 
-One refusal is different: SQS allows [only some Unicode characters](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_SendMessage.html) in a body, and refuses a body with others as `InvalidMessageContents`. Every retry carries the same body, so `503` would have the sender retry for days, each time failing at SQS. The receiver stores `422` for it instead, like a reused id: a sender bug. [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md) senders retry every answer but `2xx`, so the retries still come, but each replays `422` from the store without calling SQS, and the failure shows in the sender's delivery log. Answering `2xx` would stop them, and lose the event without a trace.
+A body SQS can't carry is different. It refuses an empty message, and one over [1 MiB](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html), attributes included. The errors for those are the ones it has for any wrong parameter, a misconfigured queue's among them, so the receiver checks both before sending. SQS also allows [only some Unicode characters](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_SendMessage.html) in a body, and refuses a body with others as `InvalidMessageContents`. Every retry carries the same body, so `503` would have the sender retry for days, each time failing at SQS. The receiver stores `422` for it instead, like a reused id: a sender bug. [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md) senders retry every answer but `2xx`, so the retries still come, but each replays `422` from the store without calling SQS, and the failure shows in the sender's delivery log. Answering `2xx` would stop them, and lose the event without a trace.
 
 ## At least once, not exactly once
 

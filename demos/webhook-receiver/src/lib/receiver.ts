@@ -2,11 +2,7 @@
 import type { IdempotencyKeys } from 'idempotency-keys';
 import type { WebhookRefusal } from '#internal/lib/signature.js';
 import { computeFingerprint } from 'idempotency-keys';
-import { parseWebhookSecret, verifyWebhook } from '#internal/lib/signature.js';
-
-/**
- * @import { WebhookSecretError } from '#internal/lib/signature.js'
- */
+import { parseWebhookSecret, verifyWebhook, WebhookSecretError } from '#internal/lib/signature.js';
 
 /**
  * What the receiver sends to `SendMessage`: the fields it sets.
@@ -31,7 +27,7 @@ export interface WebhookReceiverParams {
      */
     readonly source: string;
     /**
-     * Each secret (`whsec_...`) to accept: the old and the new one while rotating.
+     * Each secret (`whsec_...`) to accept: the old and the new one while rotating. At least one.
      */
     readonly secrets: readonly string[];
     /**
@@ -43,9 +39,15 @@ export interface WebhookReceiverParams {
      */
     readonly sqs: SqsConnection;
     /**
-     * The queue that workers read events from.
+     * The queue that workers read events from. One set to take less than SQS's most (`MaximumMessageSize`) refuses a
+     * larger event every time, which is answered `503`.
      */
     readonly queueUrl: string;
+    /**
+     * Called with a failure its delivery's answer doesn't tell the sender of, and the event's id: SQS failing, answered
+     * `503`, or the store failing to record an answer that was sent anyway. Required, so neither is ever silent.
+     */
+    readonly onError: (error: unknown, webhookId: string) => void;
 }
 
 export interface WebhookReceiverOptions {
@@ -78,7 +80,29 @@ const refusalStatus: Readonly<Record<WebhookRefusal, number>> = {
     future: unauthorized,
 };
 
+const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+
+// Over the body and its attributes' names, types and values
+// https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html
+const maxMessageBytes = 1_048_576;
+
+/**
+ * Whether a message is one SQS takes by its size: not empty, and at most 1 MiB. SQS refuses others with the error it
+ * has for any wrong parameter, a misconfigured queue's included, so they're told apart before sending.
+ *
+ * @param message - What would be sent
+ * @returns `false` for a body that no retry could send
+ */
+const isSendableSize = ({
+    MessageBody: body,
+    MessageAttributes: attributes,
+}: SqsSendMessageInput): boolean => {
+    const parts = Object.entries(attributes).flatMap(
+        ([name, { DataType: type, StringValue: value }]) => [name, type, value]
+    );
+    return body !== '' && encoder.encode([body, ...parts].join('')).length <= maxMessageBytes;
+};
 
 /**
  * Whether SQS refused the body itself, which it does the same way on every retry: it allows only some Unicode
@@ -102,22 +126,26 @@ const operation = 'webhook';
  * - `400`/`401`: missing headers, or a bad signature or timestamp. Nothing is claimed.
  * - `202`: sent now, or a duplicate of an event already sent (replayed, not sent again).
  * - `409`: the same event is being handled right now; the sender's retry replays.
- * - `422`: the same id with another body, or a body SQS refuses to carry (`InvalidMessageContents`): sender bugs. A
- *   refused body is stored as `422`, so the sender's retries replay it without calling SQS again.
+ * - `422`: the same id with another body, or a body SQS can't carry (empty, over 1 MiB, or `InvalidMessageContents`):
+ *   sender bugs. Stored for a body SQS can't carry, so the sender's retries replay it without calling SQS again.
  * - `503`: SQS failed otherwise. The id is released, so the sender's retry sends it.
  *
- * A failure of the store rejects, as does a release that fails after `503`'s send failure (its lease then runs out).
+ * It rejects when the store fails to claim the id, with nothing sent. A store that fails later changes no answer: the
+ * event is on the queue, or isn't, whatever could be recorded, and `onError` gets the failure.
  *
- * @param params - Sender, secrets, idempotency keys, SQS client and queue
+ * @param params - Sender, secrets, idempotency keys, SQS client, queue, and where failures go
  * @param options - Clock and tolerance
  * @returns The handler
- * @throws {WebhookSecretError} For a malformed secret
+ * @throws {WebhookSecretError} For a malformed secret, or none
  */
 export const createWebhookReceiver = (
-    { source, secrets, idempotencyKeys, sqs, queueUrl }: WebhookReceiverParams,
+    { source, secrets, idempotencyKeys, sqs, queueUrl, onError }: WebhookReceiverParams,
     { now = Date.now, ...verifyOptions }: WebhookReceiverOptions = {}
 ): ((request: Request) => Promise<Response>) => {
     // Fails at start-up, rather than on the first delivery
+    if (secrets.length === 0) {
+        throw new WebhookSecretError('Without a secret, every delivery would be refused');
+    }
     for (const secret of secrets) {
         parseWebhookSecret(secret);
     }
@@ -158,32 +186,48 @@ export const createWebhookReceiver = (
             });
         }
 
+        const { attempt } = begun;
+
+        // Whatever the store does, the answer says what became of the event
+        const settle = async (
+            status: number,
+            record: () => Promise<unknown>
+        ): Promise<Response> => {
+            try {
+                await record();
+            } catch (error) {
+                onError(error, verified.id);
+            }
+            return new Response(null, { status });
+        };
+        const answer = async (status: number): Promise<Response> =>
+            settle(status, async () =>
+                attempt.respond({ status, headers: [], body: new Uint8Array() })
+            );
+
+        const message: SqsSendMessageInput = {
+            QueueUrl: queueUrl,
+            MessageBody: decoder.decode(body),
+            // A crash after sending but before the response is stored sends again on the retry: workers dedupe on these
+            MessageAttributes: {
+                'webhook-id': { DataType: 'String', StringValue: verified.id },
+                'webhook-source': { DataType: 'String', StringValue: source },
+            },
+        };
+        // Every retry carries the same body, so the answer is stored: the retries replay it rather than fail again
+        if (!isSendableSize(message)) {
+            return answer(mismatch);
+        }
         try {
-            await sqs.sendMessage({
-                QueueUrl: queueUrl,
-                MessageBody: decoder.decode(body),
-                // A crash after sending but before the response is stored sends again on the retry: workers
-                // dedupe on these
-                MessageAttributes: {
-                    'webhook-id': { DataType: 'String', StringValue: verified.id },
-                    'webhook-source': { DataType: 'String', StringValue: source },
-                },
-            });
+            await sqs.sendMessage(message);
         } catch (error) {
             if (isRefusedBody(error)) {
-                // Every retry carries the same body, so stored: the retries replay it rather than fail at SQS again
-                await begun.attempt.respond({
-                    status: mismatch,
-                    headers: [],
-                    body: new Uint8Array(),
-                });
-                return new Response(null, { status: mismatch });
+                return answer(mismatch);
             }
-            // Otherwise the stored id would drop the sender's retry, and the event with it
-            await begun.attempt.release();
-            return new Response(null, { status: unavailable });
+            onError(error, verified.id);
+            // A stored answer would drop the sender's retry, and the event with it
+            return settle(unavailable, async () => attempt.release());
         }
-        await begun.attempt.respond({ status: accepted, headers: [], body: new Uint8Array() });
-        return new Response(null, { status: accepted });
+        return answer(accepted);
     };
 };

@@ -75,37 +75,102 @@ const received = async (queueUrl: string) => {
     }));
 };
 
+/**
+ * Fails the run on an error no test expects.
+ *
+ * @param error - What the receiver reported
+ */
+const unexpected = (error: unknown): void => {
+    queueMicrotask(() => {
+        throw error;
+    });
+};
+
 const receiver = (
     queueUrl: string,
     {
         sqsConnection = sqs(),
         idempotencyKeys = dynamoDbKeys(),
+        onError = unexpected,
     }: {
         sqsConnection?: SqsConnection;
         idempotencyKeys?: IdempotencyKeys;
+        onError?: (error: unknown, webhookId: string) => void;
     } = {}
 ) =>
     createWebhookReceiver(
-        { source: 'billing', secrets: [secret], sqs: sqsConnection, idempotencyKeys, queueUrl },
+        {
+            source: 'billing',
+            secrets: [secret],
+            sqs: sqsConnection,
+            idempotencyKeys,
+            queueUrl,
+            onError,
+        },
         { now: () => now }
     );
+
+/**
+ * Counts the messages sent.
+ *
+ * @returns The connection, and how many it was asked to send
+ */
+const countSends = (): { connection: SqsConnection; sends: () => number } => {
+    let sends = 0;
+    return {
+        connection: {
+            sendMessage: async input => {
+                sends++;
+                return sqs().sendMessage(input);
+            },
+        },
+        sends: () => sends,
+    };
+};
+
+/**
+ * Idempotency keys whose claims are real, and whose other writes fail as if the store went down after claiming.
+ *
+ * @param error - What it fails with
+ * @returns The idempotency keys
+ */
+const failingAfterClaim = (error: Error): IdempotencyKeys => {
+    const keys = dynamoDbKeys();
+    const fail = async (): Promise<never> => {
+        throw error;
+    };
+    return {
+        begin: async params => {
+            const begun = await keys.begin(params);
+            return begun.outcome === 'run'
+                ? { ...begun, attempt: { ...begun.attempt, respond: fail, release: fail } }
+                : begun;
+        },
+    } satisfies Pick<IdempotencyKeys, 'begin'> as unknown as IdempotencyKeys;
+};
 
 suite('createWebhookReceiver', () => {
     test('The SDK client fits the connection as is', () => {
         expectTypeOf<SQS>().toExtend<SqsConnection>();
     });
 
-    test('Throws for a malformed secret', () => {
-        expect(() =>
-            createWebhookReceiver({
-                source: 'billing',
-                secrets: ['secret'],
-                idempotencyKeys: dynamoDbKeys(),
-                sqs: sqs(),
-                queueUrl: 'unused',
-            })
-        ).to.throw(WebhookSecretError);
-    });
+    for (const [name, secrets] of [
+        ['a malformed secret', ['secret']],
+        ['no secret', []],
+    ] as const) {
+        test(`Throws for ${name}`, () => {
+            expect(() =>
+                createWebhookReceiver({
+                    source: 'billing',
+                    idempotencyKeys: dynamoDbKeys(),
+                    sqs: sqs(),
+                    queueUrl: 'unused',
+                    onError: unexpected,
+                    secrets,
+                })
+            ).to.throw(WebhookSecretError);
+        });
+    }
 
     suite('Each test on a queue of its own', () => {
         const withQueue = beforeEach(async () => ({
@@ -129,6 +194,7 @@ suite('createWebhookReceiver', () => {
                     secrets: [secret],
                     idempotencyKeys: dynamoDbKeys(),
                     sqs: sqs(),
+                    onError: unexpected,
                     queueUrl,
                 });
                 const response = await handle(
@@ -191,10 +257,15 @@ suite('createWebhookReceiver', () => {
             async ({ queueUrl, id }) => {
                 const idempotencyKeys = dynamoDbKeys();
                 // A queue that doesn't exist: SendMessage fails with QueueDoesNotExist
-                const failed = await receiver(`${queueUrl}-missing`, { idempotencyKeys })(
-                    await deliver({ id })
-                );
+                const reported: unknown[] = [];
+                const failed = await receiver(`${queueUrl}-missing`, {
+                    idempotencyKeys,
+                    onError: (error, webhookId) => {
+                        reported.push([(error as Error).name, webhookId]);
+                    },
+                })(await deliver({ id }));
                 expect(failed.status).to.equal(503);
+                expect(reported).to.deep.equal([['QueueDoesNotExist', id]]);
                 const retry = await receiver(queueUrl, { idempotencyKeys })(await deliver({ id }));
                 expect(retry.status).to.equal(202);
                 expect(await received(queueUrl)).to.have.length(1);
@@ -206,22 +277,85 @@ suite('createWebhookReceiver', () => {
             async ({ queueUrl, id }) => {
                 // SQS allows only some Unicode characters in a body, and refuses others (here U+FFFF) as the
                 // sender's fault: https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_SendMessage.html
-                let sends = 0;
-                const counted: SqsConnection = {
-                    sendMessage: async input => {
-                        sends++;
-                        return sqs().sendMessage(input);
-                    },
-                };
-                const handle = receiver(queueUrl, { sqsConnection: counted });
+                const { connection, sends } = countSends();
+                const handle = receiver(queueUrl, { sqsConnection: connection });
                 const body = '{"type":"\u{FFFF}"}';
 
                 const refused = await handle(await deliver({ id, body }));
                 const retry = await handle(await deliver({ id, body, timestamp: timestamp + 60 }));
 
                 expect([refused.status, retry.status]).to.deep.equal([422, 422]);
-                expect(sends).to.equal(1);
+                expect(sends()).to.equal(1);
                 expect(await received(queueUrl)).to.deep.equal([]);
+            }
+        );
+
+        for (const [name, body] of [
+            ['an empty body', ''],
+            ['a body over 1 MiB', 'x'.repeat(1024 * 1024)],
+        ] as const) {
+            withQueue.test(
+                `Answers 422 to ${name}, and to its retry, without sending`,
+                async ({ queueUrl, id }) => {
+                    const { connection, sends } = countSends();
+                    const handle = receiver(queueUrl, { sqsConnection: connection });
+
+                    const refused = await handle(await deliver({ id, body }));
+                    const retry = await handle(
+                        await deliver({ id, body, timestamp: timestamp + 60 })
+                    );
+
+                    expect([refused.status, retry.status]).to.deep.equal([422, 422]);
+                    expect(sends()).to.equal(0);
+                }
+            );
+        }
+
+        withQueue.test('Sends the largest body SQS takes', async ({ queueUrl, id }) => {
+            // The attributes count too: their names, types and values
+            const attributes = `webhook-idString${id}webhook-sourceStringbilling`;
+            const body = 'x'.repeat(1024 * 1024 - attributes.length);
+
+            const response = await receiver(queueUrl)(await deliver({ id, body }));
+
+            expect(response.status).to.equal(202);
+        });
+
+        withQueue.test(
+            'Answers 202 and reports it when the store fails after sending',
+            async ({ queueUrl, id }) => {
+                const down = new Error('Store down');
+                const reported: unknown[] = [];
+
+                const response = await receiver(queueUrl, {
+                    idempotencyKeys: failingAfterClaim(down),
+                    onError: (...failure) => {
+                        reported.push(failure);
+                    },
+                })(await deliver({ id }));
+
+                // Anything but a 2xx, and the sender would send it again
+                expect(response.status).to.equal(202);
+                expect(reported).to.deep.equal([[down, id]]);
+                expect(await received(queueUrl)).to.have.length(1);
+            }
+        );
+
+        withQueue.test(
+            'Answers 503 and reports both when SQS and then the store fail',
+            async ({ queueUrl, id }) => {
+                const down = new Error('Store down');
+                const reported: unknown[] = [];
+
+                const response = await receiver(`${queueUrl}-missing`, {
+                    idempotencyKeys: failingAfterClaim(down),
+                    onError: error => {
+                        reported.push((error as Error).name === 'Error' ? error : 'sqs');
+                    },
+                })(await deliver({ id }));
+
+                expect(response.status).to.equal(503);
+                expect(reported).to.deep.equal(['sqs', down]);
             }
         );
 
