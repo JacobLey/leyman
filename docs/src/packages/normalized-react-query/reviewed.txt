@@ -2,12 +2,13 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- normalized-react-query`, never by hand.
-91e463432a782ccb31f5447e652d378f7707d4bd49326f54768020efa60139b2  tools/normalized-react-query/README.md
+176b009409e1ea61707735e68c0dd0ffc39abd1c01948600c3130534361306a2  tools/normalized-react-query/README.md
 263cf367f2ad58f09fac2c9f543f14a7efcd0d07954c1543c59bed5ffb5eba8b  tools/normalized-react-query/WHY-NORMALIZED-REACT-QUERY.md
 bd21973386020ad37370673716103ab28c8cb55f91db9a8d7f676065a1b9919e  tools/normalized-react-query/dist/index.d.ts
-01d6e7ddd9f630e4b1e075c9376030afaf764ea2b8180e56abbeceb964201149  tools/normalized-react-query/dist/infinite.d.ts
-0c57a400cde6265d79f9e18d90147105e9b1c8459e8e1130c9061fa9b276086e  tools/normalized-react-query/dist/lib/linked.d.ts
-6427f7b3949793b89d723e9c004c6ab216365cb3eb5c625ad9bf7e2920b42e67  tools/normalized-react-query/dist/lib/queryable.d.ts
-6c1947ffa20ea5ce4187d6ae5e726e9f56178dbf221cf6b90d51f4021a25875b  tools/normalized-react-query/dist/lib/types.d.ts
-919f3b7be2bb8b11cf7a0aaf165e655d7f0a28b68a8ac567eb91f5a59141674f  tools/normalized-react-query/dist/resource.d.ts
+b489b219f3bd96c89d82f3ed8a47423927806a35b20beb82d8ad960b5de9241f  tools/normalized-react-query/dist/infinite.d.ts
+96b8b07ba309491318a78edabd32b32cff2acc5249aacc19d6f3d6cb565775fb  tools/normalized-react-query/dist/lib/linked.d.ts
+01e5a58d6b33ab5fca338be876686d019e4a0f206033c7574ebb2dc8e7b1be1a  tools/normalized-react-query/dist/lib/queryable.d.ts
+39a84d29be805663a259f7004b8050ba3686c138ed196a1fb3f508a2b9c8a7f9  tools/normalized-react-query/dist/lib/types.d.ts
+47b01f19fefe8d6fb3e19c5afeddacd447be124a9629709ae6be1d867ab4eabb  tools/normalized-react-query/dist/lib/walk.d.ts
+4f82b87bf7f7dc01b9b4a20c19d91cc3acfddcdb615308d39c650f3e37f31b0e  tools/normalized-react-query/dist/resource.d.ts
 942df20ed19fd89a6fcb66b3d451b2c873af3b7dfb05cb6396dc7e91c4c873af  tools/normalized-react-query/dist/types.d.ts

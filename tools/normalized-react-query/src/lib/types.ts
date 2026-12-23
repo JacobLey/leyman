@@ -5,6 +5,7 @@ import type {
     QueryExecuteOptions,
     QueryFunctionContext,
 } from '@tanstack/react-query';
+import type { Walk } from './walk.js';
 
 export declare const typeCache: unique symbol;
 
@@ -177,8 +178,11 @@ export interface InfiniteSet<TData, TPageParam> {
 }
 
 export interface LinksActive {
-    client: QueryClient;
-    // `null` for hooks, which never wait for links, so their promises aren't kept
-    prefetches: Promise<unknown>[] | null;
-    revalidateIfStale: boolean;
+    readonly client: QueryClient;
+    readonly walk: Walk;
+    // `null` when nobody waits for links (e.g. hooks), so their promises aren't kept
+    readonly prefetches: Promise<unknown>[] | null;
+    readonly revalidateIfStale: boolean;
+    // A link's failure is kept from whoever started the walk: nobody waits for it, or a link above sets `isolateErrors`
+    readonly isIsolated: boolean;
 }

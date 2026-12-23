@@ -98,6 +98,16 @@ export const withoutKeyHashing = <T extends object>(options: T): T => {
 };
 
 /**
+ * TanStack's hash of a query key, which identifies the query in the cache. Follows the client's `queryKeyHashFn`.
+ *
+ * @param queryClient - client whose options may hash keys its own way
+ * @param queryKey - as `getKey` returns it
+ * @returns what the client's cache finds the query by
+ */
+export const hashQueryKey = (queryClient: QueryClient, queryKey: readonly unknown[]): string =>
+    queryClient.defaultQueryOptions({ queryKey }).queryHash;
+
+/**
  * Client for a hook that is given a link, or nothing (disabled).
  *
  * Tanstack hooks stay on the client they first render with, so the hook keeps that client.

@@ -22,8 +22,9 @@ import type {
     typeCache,
 } from './lib/types.js';
 import { skipToken, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { getLinksActive, Linked, setLinksActive } from './lib/linked.js';
+import { getLinksActive, Linked, withLinksActive } from './lib/linked.js';
 import {
+    hashQueryKey,
     noopSelector,
     Queryable,
     skippedQueryOptions,
@@ -32,6 +33,7 @@ import {
     withoutKeyHashing,
     withParams,
 } from './lib/queryable.js';
+import { Walk } from './lib/walk.js';
 
 /**
  * Type-safe wrapper around "resources" (non-infinite) in TanstackQuery.
@@ -190,10 +192,7 @@ class Resource<
         return {
             queryKey: this.getKey(params),
             queryFn: this.getQueryFn(params),
-            select: this.#getSelector(
-                { client: queryClient, prefetches: null, revalidateIfStale: false },
-                options.select
-            ),
+            select: this.#getSelector(queryClient, options.select),
         } satisfies Required<
             Pick<
                 UseSuspenseQueryOptions<TData, unknown, TData2, TQueryKey>,
@@ -298,7 +297,21 @@ class Resource<
         options: ResourceEnsureOptions<TData, TQueryKey> = {}
     ): Promise<TPropagatedData> {
         const { revalidateIfStale = false, ...rest } = options;
-        return this.#ensure(queryClient, params, rest, revalidateIfStale);
+        if (revalidateIfStale) {
+            this.#revalidate(
+                queryClient,
+                params,
+                rest,
+                hashQueryKey(queryClient, this.getKey(params))
+            );
+        }
+        // Cached data is never stale, so it is returned as-is
+        return this.#query(
+            queryClient,
+            params,
+            { ...rest, staleTime: 'static' },
+            { revalidateIfStale, awaitLinks: true }
+        );
     }
 
     /**
@@ -354,6 +367,7 @@ class Resource<
      * See `usePrefetched...Query` hooks.
      *
      * Re-linking the same resource multiple times is safe (effectively the same as calling `prefetchQuery` multiple times, which will be deduped by the cache).
+     * So is a cycle: a query that links back to one it was reached from doesn't propagate it again.
      *
      * @param params - user provided params to identify query
      * @param options - Everything that can be passed to regular `prefetch` call minus query + key and `initialData` (see {@link LinkOptions}), plus `isolateErrors`
@@ -368,23 +382,39 @@ class Resource<
         if (!linksActive) {
             throw new Error('Cannot call `link()` outside of `propagate`');
         }
+        const { client, walk, prefetches } = linksActive;
         const {
             isolateErrors,
             revalidateIfStale = linksActive.revalidateIfStale,
             ...rest
         } = options;
-        let promise: Promise<unknown> = this.#ensure(
-            linksActive.client,
-            params,
-            rest,
-            revalidateIfStale
-        );
-        if (isolateErrors === true || !linksActive.prefetches) {
-            // eslint-disable-next-line unicorn/prefer-await -- Stored for the links to await later, so a failure must not reject them. Hooks never await it, and see the error in the linked query instead
+        const isIsolated = linksActive.isIsolated || isolateErrors === true;
+        const queryHash = hashQueryKey(client, this.getKey(params));
+
+        if (revalidateIfStale && walk.take('revalidate', this, queryHash)) {
+            this.#revalidate(client, params, rest, queryHash);
+        }
+        const isPropagated =
+            // Without links of its own
+            this.#selectors.length === 0 ||
+            !walk.take(isIsolated ? 'propagate-isolated' : 'propagate', this, queryHash);
+        // Cached data is never stale, so it is returned as-is
+        const load = this.#load(client, params, { ...rest, staleTime: 'static' }, queryHash);
+        let promise: Promise<unknown> = isPropagated
+            ? load
+            : this.#propagateLoaded(load, {
+                  client,
+                  walk,
+                  revalidateIfStale,
+                  isIsolated,
+                  prefetches: prefetches && [],
+              });
+        if (isIsolated) {
+            // eslint-disable-next-line unicorn/prefer-await -- Stored for the links to await later, so a failure must not reject them. Without anyone waiting, the error is seen in the linked query instead
             promise = promise.catch(() => {});
         }
-        linksActive.prefetches?.push(promise);
-        return new Linked(this, params, linksActive.client);
+        prefetches?.push(promise);
+        return new Linked(this, params, client);
     }
 
     /**
@@ -441,56 +471,83 @@ class Resource<
             select?: ((data: TPropagatedData) => T) | undefined;
         }
     ): Promise<T> {
-        const data = await queryClient.query<TData, unknown, TData, TData, TQueryKey>({
-            ...withoutKeyHashing(options),
-            queryKey: this.getKey(params),
-            queryFn: this.getQueryFn(params),
-        });
-        // Only collected when awaited, so links that aren't can't reject unhandled
-        const prefetches: Promise<unknown>[] | null = awaitLinks ? [] : null;
-        const response = this.#createSelector<T>(
-            { client: queryClient, prefetches, revalidateIfStale },
+        const queryHash = hashQueryKey(queryClient, this.getKey(params));
+        return this.#propagateLoaded<T>(
+            this.#load(queryClient, params, options, queryHash),
+            {
+                revalidateIfStale,
+                client: queryClient,
+                walk: Walk.from(this, queryHash),
+                // Only collected when awaited, so links that aren't can't reject unhandled
+                prefetches: awaitLinks ? [] : null,
+                isIsolated: !awaitLinks,
+            },
             select
-        )(data);
-        if (prefetches) {
-            await Promise.all(prefetches);
-        }
-        return response;
+        );
     }
 
     /**
-     * Load from cache if available (`staleTime: 'static'`), waiting for linked queries.
+     * Load through `queryClient.query`.
+     *
+     * @param queryClient - instance of TanstackQuery QueryClient
+     * @param params - user provided params to inject into callback
+     * @param options - options for `queryClient.query` besides query fn + key
+     * @param queryHash - hash of the query's key, which TanStack then doesn't compute again
+     * @returns result of queryFn
+     */
+    async #load(
+        queryClient: QueryClient,
+        params: TParams,
+        options: ResourceFetchOptions<TData, TQueryKey>,
+        queryHash: string
+    ): Promise<TData> {
+        return queryClient.query<TData, unknown, TData, TData, TQueryKey>({
+            ...withoutKeyHashing(options),
+            queryKey: this.getKey(params),
+            queryHash,
+            queryFn: this.getQueryFn(params),
+        });
+    }
+
+    /**
+     * Refetch cached data in the background if it is stale by the requested `staleTime`, without waiting for it.
      *
      * @param queryClient - instance of TanstackQuery QueryClient
      * @param params - user provided params to identify query
      * @param options - options for `queryClient.query` besides query fn + key
-     * @param shouldRevalidate - refetch stale cached data in the background, and default for linked queries
-     * @returns stale data from cache or recent query data
+     * @param queryHash - hash of the query's key
      */
-    async #ensure(
+    #revalidate(
         queryClient: QueryClient,
         params: TParams,
         options: ResourceFetchOptions<TData, TQueryKey>,
-        shouldRevalidate: boolean
-    ): Promise<TPropagatedData> {
-        if (shouldRevalidate && this.getQueryData(queryClient, params) !== undefined) {
-            // Refetches in the background if stale by the requested `staleTime`, without waiting for it
-            queryClient
-                .query({
-                    ...withoutKeyHashing(options),
-                    queryKey: this.getKey(params),
-                    queryFn: this.getQueryFn(params),
-                })
-                // eslint-disable-next-line unicorn/prefer-await -- Refetches in the background, without waiting for it
-                .catch(() => {});
+        queryHash: string
+    ): void {
+        if (queryClient.getQueryCache().get(queryHash)?.state.data !== undefined) {
+            // eslint-disable-next-line unicorn/prefer-await -- Refetches in the background, without waiting for it
+            this.#load(queryClient, params, options, queryHash).catch(() => {});
         }
-        // Cached data is never stale, so it is returned as-is
-        return this.#query(
-            queryClient,
-            params,
-            { ...withoutKeyHashing(options), staleTime: 'static' },
-            { revalidateIfStale: shouldRevalidate, awaitLinks: true }
-        );
+    }
+
+    /**
+     * Propagate once loaded, and wait for the links that makes if they are collected.
+     *
+     * @param load - query being loaded
+     * @param links - context for links
+     * @param select - user provided `select`
+     * @returns result of queryFn + propagation (+ `select`)
+     */
+    async #propagateLoaded<T>(
+        load: Promise<TData>,
+        links: LinksActive,
+        select?: (data: TPropagatedData) => T
+    ): Promise<T> {
+        const data = await load;
+        const response = this.#createSelector<T>(() => links, select)(data);
+        if (links.prefetches) {
+            await Promise.all(links.prefetches);
+        }
+        return response;
     }
 
     #getMemoizedSelector(
@@ -516,52 +573,60 @@ class Resource<
     /**
      * Combine user provided `select` with internal propagation selectors.
      *
-     * @param links - query client + collection of prefetch promises
+     * @param getLinks - gives the context for links, once per run of the selector
      * @param rawSelect - user provided `select`
      * @returns selector that transforms query data all the way to user-specified data
      */
     #createSelector<T>(
-        links: LinksActive,
+        getLinks: () => LinksActive,
         rawSelect?: (source: TPropagatedData) => T
     ): (source: TData) => T {
         const select = rawSelect ?? (noopSelector as (source: TPropagatedData) => T);
 
         const selector = (source: TData): T => {
-            let value: unknown = source;
-            try {
-                setLinksActive(links);
+            const propagated = withLinksActive(getLinks(), () => {
+                let value: unknown = source;
                 for (const subSelector of this.#selectors) {
                     value = subSelector(value);
                 }
-            } finally {
-                setLinksActive(null);
-            }
-            return select(value as TPropagatedData);
+                return value as TPropagatedData;
+            });
+            return select(propagated);
         };
         return selector;
     }
 
     /**
-     * `#createSelector`, memoized per query client and user `select`, so hooks get the same reference every render.
-     * Only for hooks: the selector keeps the `links` it was created with.
+     * `#createSelector` for hooks, which never wait for links. Memoized per query client and user `select`, so hooks
+     * get the same reference every render.
      *
-     * @param links - query client + collection of prefetch promises
+     * @param queryClient - instance of TanstackQuery QueryClient
      * @param rawSelect - user provided `select`
      * @returns selector that transforms query data all the way to user-specified data
      */
     #getSelector<T>(
-        links: LinksActive,
+        queryClient: QueryClient,
         rawSelect?: (source: TPropagatedData) => T
     ): (source: TData) => T {
         const select = rawSelect ?? (noopSelector as (source: TPropagatedData) => T);
 
-        const existing = this.#getMemoizedSelector(links.client, select);
+        const existing = this.#getMemoizedSelector(queryClient, select);
         if (existing) {
             return existing as (source: TData) => T;
         }
 
-        const selector = this.#createSelector(links, select);
-        this.#setMemoizedSelector(links.client, select, selector);
+        const selector = this.#createSelector(
+            () => ({
+                client: queryClient,
+                // The selector serves every query of this queryable, so it can't tell which one the walk starts from
+                walk: new Walk(),
+                prefetches: null,
+                revalidateIfStale: false,
+                isIsolated: true,
+            }),
+            select
+        );
+        this.#setMemoizedSelector(queryClient, select, selector);
         return selector;
     }
 }

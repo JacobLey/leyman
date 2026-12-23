@@ -3,8 +3,23 @@ import type { Queryable } from './queryable.js';
 import type { LinksActive } from './types.js';
 
 const links: { active: LinksActive | null } = { active: null };
-export const setLinksActive = (val: LinksActive | null): void => {
-    links.active = val;
+
+/**
+ * Runs `propagate` callbacks, with the context `link()` calls inside them read.
+ *
+ * @param active - context for links
+ * @param propagate - runs the callbacks
+ * @returns what `propagate` returns
+ */
+export const withLinksActive = <T>(active: LinksActive, propagate: () => T): T => {
+    // Propagating may propagate another query, e.g. by calling the `select` of its options
+    const previous = links.active;
+    links.active = active;
+    try {
+        return propagate();
+    } finally {
+        links.active = previous;
+    }
 };
 export const getLinksActive = (): LinksActive | null => links.active;
 
