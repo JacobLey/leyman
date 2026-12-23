@@ -583,6 +583,34 @@ export class ArraySchema<
     /**
      * @override
      */
+    protected override isWiderInOpenApi30(): boolean {
+        if (this.#contains) {
+            return true;
+        }
+        const [first, ...others] = this.#prefixItems;
+        if (!first) {
+            return false;
+        }
+        // The prefix items' positions are lost, which only makes no difference when every item is the same schema
+        const isClosed =
+            this.#items === ArraySchema.falseItems && this.#maxItems <= this.#prefixItems.length;
+        return !(isClosed ? others : [...others, this.#items]).every(schema => schema === first);
+    }
+
+    /**
+     * @override
+     */
+    protected override getSubschemas(): readonly AbstractSchema<SchemaGenerics<any>>[] {
+        return [
+            ...super.getSubschemas(),
+            ...this.#prefixItems,
+            ...[this.#contains, this.#items].filter(schema => schema !== null),
+        ];
+    }
+
+    /**
+     * @override
+     */
     protected override toSchema(
         this: this,
         params: SerializationParams

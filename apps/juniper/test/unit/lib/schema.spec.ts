@@ -1,11 +1,19 @@
 import type { StandardJSONSchemaV1 } from '@standard-schema/spec';
-import type { JsonSchema, NestableSchema, OpenApi30JsonSchema, Schema, SchemaType } from 'juniper';
+import type {
+    JsonSchema,
+    NestableSchema,
+    OpenApi30JsonSchema,
+    PatternProperties,
+    Schema,
+    SchemaType,
+} from 'juniper';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import {
     arraySchema,
     components,
     customSchema,
+    defineRecursive,
     enumSchema,
     isSchema,
     mergeSchema,
@@ -1232,6 +1240,130 @@ suite('schema', () => {
                     },
                 ],
             });
+        });
+    });
+
+    suite('OpenAPI 3.0 never accepts less when it drops a keyword', () => {
+        const openApi30 = { openApi30: true } as const;
+        // Each accepts more in OpenAPI 3.0
+        const vendor = objectSchema().patternProperties(
+            '^x-' as PatternProperties<`x-${string}`>,
+            numberSchema()
+        );
+        const point = tupleSchema().prefixItem(numberSchema()).prefixItem(stringSchema());
+
+        test('not', () => {
+            expect(objectSchema().not(vendor).toJSON(openApi30)).to.deep.equal({ type: 'object' });
+            expect(
+                stringSchema().not(stringSchema().contentEncoding('base64')).toJSON(openApi30)
+            ).to.deep.equal({ type: 'string' });
+            expect(
+                objectSchema()
+                    .not(objectSchema().unevaluatedProperties(false))
+                    .not(objectSchema().minProperties(3))
+                    .toJSON(openApi30)
+            ).to.deep.equal({ type: 'object', not: { minProperties: 3 } });
+            expect(mergeSchema().not(point).toJSON(openApi30)).to.deep.equal({});
+            // The inner `not` is left out, so accepts more
+            expect(objectSchema().not(objectSchema().not(vendor)).toJSON(openApi30)).to.deep.equal({
+                type: 'object',
+            });
+        });
+
+        test('not, of a schema with a wider one inside', () => {
+            const recursive = defineRecursive<object>('Node', self =>
+                objectSchema({ properties: { self, extra: vendor } })
+            );
+            const wider = [
+                objectSchema({ properties: { vendor } }),
+                objectSchema({ additionalProperties: vendor }),
+                objectSchema({ properties: { a: stringSchema() } }).dependentSchemas('a', vendor),
+                mergeSchema().anyOf([vendor.define('Vendor')]),
+                mergeSchema().allOf(arraySchema(vendor)),
+                mergeSchema().oneOf([vendor]),
+                objectSchema().if(objectSchema().minProperties(1), { then: vendor }),
+                recursive,
+            ];
+
+            for (const schema of wider) {
+                expect(mergeSchema().not(schema).toJSON(openApi30)).to.deep.equal({});
+            }
+        });
+
+        test('not, of a schema OpenAPI 3.0 can write exactly', () => {
+            const item = numberSchema();
+            const exact = [
+                objectSchema({ properties: { a: item }, additionalProperties: item }),
+                tupleSchema().prefixItem(item).prefixItem(item),
+                arraySchema(item).prefixItem(item),
+                item.if(item.minimum(1), { then: item.maximum(9) }),
+                defineRecursive<object>('Node', self => objectSchema({ properties: { self } })),
+            ];
+
+            for (const schema of exact) {
+                expect(mergeSchema().not(schema).toJSON(openApi30)).to.deep.equal({
+                    not: schema.toJSON(openApi30),
+                });
+            }
+        });
+
+        test('if', () => {
+            const admins = arraySchema().contains(stringSchema().startsWith('admin'));
+            const schema = arraySchema().if(admins, {
+                then: arraySchema().minItems(2),
+                else: arraySchema().maxItems(5),
+            });
+
+            expect(schema.toJSON(openApi30)).to.deep.equal({
+                type: 'array',
+                items: {},
+                anyOf: [{ minItems: 1 }, { maxItems: 5 }],
+            });
+            expect(
+                arraySchema()
+                    .if(admins, { then: arraySchema().minItems(2) })
+                    .toJSON(openApi30)
+            ).to.deep.equal({ type: 'array', items: {} });
+        });
+
+        test('oneOf', () => {
+            const pair = tupleSchema().prefixItem(stringSchema()).prefixItem(numberSchema());
+
+            expect(
+                mergeSchema()
+                    .anyOf([arraySchema(), nullSchema()])
+                    .oneOf([point, pair])
+                    .oneOf([arraySchema(), nullSchema()])
+                    .toJSON(openApi30)
+            ).to.deep.equal({
+                anyOf: [{ type: 'array', items: {} }, { enum: [null] }],
+                allOf: [{ anyOf: [point.toJSON(openApi30), pair.toJSON(openApi30)] }],
+                oneOf: [{ type: 'array', items: {} }, { enum: [null] }],
+            });
+        });
+
+        test('oneOf of branches that never overlap', () => {
+            const named = objectSchema({
+                properties: { kind: enumSchema({ enum: ['named'] as const }) },
+                required: ['kind'],
+            });
+            const open = vendor
+                .properties({ kind: enumSchema({ enum: ['open'] as const }) })
+                .required(['kind']);
+
+            expect(
+                mergeSchema()
+                    .oneOf([point, numberSchema({ type: 'integer' })])
+                    .toJSON(openApi30)
+            ).to.have.property('oneOf');
+            expect(
+                objectSchema().oneOf([named, open], { discriminator: 'kind' }).toJSON(openApi30)
+            ).to.have.property('oneOf');
+            expect(
+                mergeSchema()
+                    .oneOf([point, enumSchema({ enum: [1] })])
+                    .toJSON(openApi30)
+            ).to.have.property('anyOf');
         });
     });
 

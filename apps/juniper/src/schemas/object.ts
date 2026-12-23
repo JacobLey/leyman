@@ -937,6 +937,29 @@ export class ObjectSchema<
     /**
      * @override
      */
+    protected override isWiderInOpenApi30(): boolean {
+        return (
+            this.#unevaluatedProperties === false || Object.keys(this.#patternProperties).length > 0
+        );
+    }
+
+    /**
+     * @override
+     */
+    protected override getSubschemas(): readonly AbstractSchema<SchemaGenerics<any>>[] {
+        return [
+            ...super.getSubschemas(),
+            ...Object.values(this.#properties),
+            ...Object.values(this.#dependentSchemas),
+            ...(this.#additionalProperties instanceof AbstractSchema
+                ? [this.#additionalProperties]
+                : []),
+        ];
+    }
+
+    /**
+     * @override
+     */
     protected override toSchema(params: SerializationParams): JsonSchema<SchemaType<this>> {
         const base = super.toSchema(params);
 

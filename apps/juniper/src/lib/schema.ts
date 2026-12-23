@@ -832,6 +832,39 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
     }
 
     /**
+     * Whether the schema has a keyword that OpenAPI 3.0 lacks and Juniper can't rewrite exactly, so its 3.0 form accepts
+     * more. Only its own keywords: see {@link getSubschemas} for the schemas inside it.
+     *
+     * Child classes SHOULD override when they drop or widen a keyword for OpenAPI 3.0.
+     *
+     * @returns whether the OpenAPI 3.0 form accepts more
+     */
+    protected isWiderInOpenApi30(): boolean {
+        return false;
+    }
+
+    /**
+     * Every schema this one is made of, directly.
+     *
+     * Child classes MUST extend this response with the schemas they hold.
+     *
+     * @returns schemas inside this one
+     */
+    protected getSubschemas(): readonly AbstractSchema<SchemaGenerics<any>>[] {
+        const recursive = this.#ref?.recursive?.schema;
+        return [
+            ...this.#allOf,
+            ...this.#anyOf.flat(),
+            ...this.#conditionals.flatMap(condition =>
+                [condition.if, condition.then, condition.else].filter(schema => schema !== null)
+            ),
+            ...this.#nots,
+            ...this.#oneOf.flatMap(({ schemas }) => schemas),
+            ...(recursive ? [recursive] : []),
+        ];
+    }
+
+    /**
      * Instance method to call static method (using constructor for inheritance).
      *
      * @param this - this instance
@@ -1001,12 +1034,17 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
             base.allOf = this.#allOf.map(schema => schema.getChildSchema(compositionParams));
         }
 
+        // OpenAPI 3.0 output may accept more than the schema, never less. A subschema that accepts more makes its `not`
+        // accept less, so what negates one is left out
+        const isExact = (schema: AbstractSchema<SchemaGenerics<unknown>>): boolean =>
+            !params.openApi30 || schema.#isExactInOpenApi30();
+
         const [conditional, ...conditionals] = params.openApi30
             ? this.#conditionals.flatMap(condition => {
                   const conditions: JsonSchema<T['type']>[] = [];
                   const ifSchema = condition.if.getChildSchema(compositionParams);
                   // https://json-schema.org/understanding-json-schema/reference/conditionals.html#implication
-                  if (condition.then) {
+                  if (condition.then && isExact(condition.if)) {
                       conditions.push({
                           anyOf: [
                               { not: ifSchema },
@@ -1044,16 +1082,25 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
 
         // A `not` of `null` is redundant once `type` excludes null
         const [not, ...nots] = this.#nots
-            .filter(schema => !schemaType || isNullable || schema.schemaType !== 'null')
+            .filter(
+                schema =>
+                    (!schemaType || isNullable || schema.schemaType !== 'null') && isExact(schema)
+            )
             .map(schema => ({
                 not: schema.getChildSchema(compositionParams),
             }));
         Object.assign(base, not);
         mergeAllOf(base, nots, params);
 
-        const [anyOf, ...anyOfs] = this.#anyOf.map(schemas =>
-            schemas.map(schema => schema.getChildSchema(compositionParams))
+        // A branch that accepts more could match beside another, which `oneOf` rejects but `anyOf` doesn't
+        const oneOfGroups = this.#oneOf.filter(
+            group => !params.openApi30 || AbstractSchema.#isOneOfExact(group)
         );
+        const widenedGroups = this.#oneOf.filter(group => !oneOfGroups.includes(group));
+        const [anyOf, ...anyOfs] = [
+            ...this.#anyOf,
+            ...widenedGroups.map(({ schemas }) => schemas),
+        ].map(schemas => schemas.map(schema => schema.getChildSchema(compositionParams)));
         if (anyOf) {
             const extraAnyOfs = base.anyOf ? [anyOf, ...anyOfs] : anyOfs;
             base.anyOf ??= anyOf;
@@ -1064,7 +1111,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
             );
         }
 
-        const [oneOf, ...oneOfs] = this.#oneOf.map(({ schemas, discriminator }) => {
+        const [oneOf, ...oneOfs] = oneOfGroups.map(({ schemas, discriminator }) => {
             const json: JsonSchema<T['type']> = {
                 oneOf: schemas.map(schema => schema.getChildSchema(compositionParams)),
             };
@@ -1406,6 +1453,47 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
                 const maybe = schemas.filter(one => one.#getNullable(params, true)).length;
                 return isPossible ? surely <= 1 && maybe >= 1 : surely === 1 && maybe === 1;
             })
+        );
+    }
+
+    /**
+     * Whether the OpenAPI 3.0 form of the schema accepts exactly what the schema does, rather than more.
+     *
+     * @param [seen] - schemas already checked, as a recursive schema contains itself
+     * @returns whether neither the schema nor any inside it {@link isWiderInOpenApi30}
+     */
+    #isExactInOpenApi30(seen = new Set<AbstractSchema<SchemaGenerics<unknown>>>()): boolean {
+        if (seen.has(this)) {
+            return true;
+        }
+        seen.add(this);
+        return (
+            !this.isWiderInOpenApi30() &&
+            this.getSubschemas().every(schema => schema.#isExactInOpenApi30(seen))
+        );
+    }
+
+    /**
+     * Whether no two branches of a `oneOf` match a value in OpenAPI 3.0 that only one matches otherwise: none of them
+     * accepts more there, or those that do can't overlap another, by their discriminator or their `type`.
+     *
+     * @param group - `oneOf` branches and their discriminator
+     * @returns whether `oneOf` can be kept
+     */
+    static #isOneOfExact({
+        schemas,
+        discriminator,
+    }: OneOf<AbstractSchema<SchemaGenerics<any>>>): boolean {
+        if (discriminator !== null) {
+            return true;
+        }
+        const types = schemas.map(({ schemaType }) =>
+            schemaType === 'integer' ? 'number' : schemaType
+        );
+        return schemas.every(
+            (schema, i) =>
+                schema.#isExactInOpenApi30() ||
+                types.every((type, j) => i === j || (type !== undefined && type !== types[i]))
         );
     }
 

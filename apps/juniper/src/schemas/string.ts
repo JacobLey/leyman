@@ -381,6 +381,13 @@ export class StringSchema<
     /**
      * @override
      */
+    protected override isWiderInOpenApi30(): boolean {
+        return this.#contentEncoding !== null || this.#contentMediaType !== null;
+    }
+
+    /**
+     * @override
+     */
     protected override toSchema(params: SerializationParams): JsonSchema<SchemaType<this>> {
         const base = super.toSchema(params);
 

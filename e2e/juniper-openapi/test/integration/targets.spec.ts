@@ -102,6 +102,25 @@ suite('Targets accept every value the 2020-12 schema does', () => {
         const openApi30: Readonly<Record<string, Schema<unknown>>> = {
             ...shared,
             contains: arraySchema(numberSchema()).contains(numberSchema().minimum(9)),
+            // A keyword 3.0 lacks widens the schema it is in, so must not narrow what negates that schema
+            'not of a tuple': mergeSchema().not(
+                tupleSchema().prefixItem(numberSchema()).prefixItem(stringSchema())
+            ),
+            'not of pattern properties': objectSchema({
+                properties: { x: mergeSchema() },
+            }).not(objectSchema().patternProperties(pattern, numberSchema())),
+            'if of contains': arraySchema(numberSchema()).if(
+                arraySchema(numberSchema()).contains(numberSchema().minimum(9)),
+                {
+                    // eslint-disable-next-line unicorn/no-thenable -- Juniper's `if` keyword
+                    then: arraySchema(numberSchema()).minItems(3),
+                    else: arraySchema(numberSchema()).maxItems(3),
+                }
+            ),
+            'oneOf of tuples': mergeSchema().oneOf([
+                tupleSchema().prefixItem(numberSchema()).prefixItem(stringSchema()),
+                tupleSchema().prefixItem(stringSchema()).prefixItem(numberSchema()),
+            ]),
         };
         for (const [name, schema] of Object.entries(openApi30)) {
             test(name, () => {
