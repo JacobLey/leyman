@@ -416,17 +416,18 @@ func valueCases() []testCase {
 			reject: nil,
 		},
 		{
-			// Variants of null and of any value, as of a $ref to an unknown type beside other keywords, keep their methods
+			// A null and variants of any value, as of a $ref to an unknown type beside other keywords, keep their methods
 			name: "methodvariants",
 			types: []convert.NamedType{
 				named("Schema", model.Union(
 					model.Intersection(ref("B"), model.NullType),
 					model.Intersection(ref("B"), openObject(model.UnknownType)),
 					model.Intersection(ref("B"), model.StringType),
+					model.Intersection(ref("B"), ref("C")),
 				)),
-				named("B", model.UnknownType),
+				named("B", model.UnknownType), named("C", model.UnknownType),
 			},
-			accept: []string{`{"a": 1}`, `null`, `"x"`},
+			accept: []string{`{"a": 1}`, `null`, `"x"`, `1`},
 			reject: nil,
 		},
 	}
@@ -977,6 +978,20 @@ func TestOptionalNullByReference(t *testing.T) {
 	})
 
 	expectFields(t, fields(t, pkg, "Schema"), map[string]string{"A": "Optional[SchemaA]", "B": "Optional[Either]"})
+}
+
+// A nullable type narrowed beside a $ref to it is a pointer, as one without the $ref is.
+func TestNullByIntersection(t *testing.T) {
+	t.Parallel()
+
+	narrowed := model.Intersection(ref("Maybe"), model.Union(model.StringType, model.NullType))
+	pkg, _ := compile(t, []convert.NamedType{
+		named("Schema", object(prop("a", narrowed, false), prop("b", narrowed, true))),
+		named("Maybe", model.Union(model.StringType, model.NullType)),
+		named("Narrowed", narrowed),
+	})
+
+	expectFields(t, fields(t, pkg, "Schema"), map[string]string{"A": "*string", "B": "Optional[*string]"})
 }
 
 func TestIdentifier(t *testing.T) {

@@ -17,7 +17,7 @@ func (g *generator) findRecursiveAliases() {
 	}
 
 	for _, name := range sortedKeys(g.named) {
-		rest, nullable := splitNull(g.named[name])
+		rest, nullable := g.splitNull(g.named[name])
 		if (!nullable && rest.Kind != model.KindReference) || !leadsTo(edges, name, name, map[string]bool{}) {
 			continue
 		}
@@ -36,7 +36,7 @@ func (g *generator) referenceType(name string) string {
 		return name
 	}
 
-	rest, nullable := splitNull(g.named[name])
+	rest, nullable := g.splitNull(g.named[name])
 	if rest.Kind == model.KindReference {
 		value = g.referenceType(rest.Name)
 	}

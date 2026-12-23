@@ -155,7 +155,7 @@ func Generate(types []convert.NamedType, pkg string) (Output, error) {
 
 // isAliasForm reports whether a named type is written as an alias, as declareNamed and declareBasic write it.
 func (g *generator) isAliasForm(typ *model.Type) bool {
-	_, nullable := splitNull(typ)
+	_, nullable := g.splitNull(typ)
 	if nullable || typ.Kind == model.KindReference || typ.Is(model.Unknown) || typ.Is(model.Never) ||
 		typ.Is(model.Null) {
 		return true
@@ -170,16 +170,17 @@ func (g *generator) isAliasForm(typ *model.Type) bool {
 }
 
 // splitNull separates null from the other members of a union.
-func splitNull(typ *model.Type) (*model.Type, bool) {
-	if typ.Kind != model.KindUnion || !slices.ContainsFunc(typ.Members, isNull) {
+func (g *generator) splitNull(typ *model.Type) (*model.Type, bool) {
+	if typ.Kind != model.KindUnion || !slices.ContainsFunc(typ.Members, g.isNull) {
 		return typ, false
 	}
 
-	return model.Union(slices.DeleteFunc(slices.Clone(typ.Members), isNull)...), true
+	return model.Union(slices.DeleteFunc(slices.Clone(typ.Members), g.isNull)...), true
 }
 
-func isNull(typ *model.Type) bool {
-	return typ.Is(model.Null)
+// isNull reports whether null is a type's only value, such as of a nullable type's null beside a $ref to it.
+func (g *generator) isNull(typ *model.Type) bool {
+	return typ.Is(model.Null) || (typ.Kind == model.KindIntersection && g.classOf(typ) == model.ClassNull)
 }
 
 func (g *generator) file(pkg string) string {
@@ -314,7 +315,7 @@ func (g *generator) holdsNull(typ *model.Type, within map[string]bool) bool {
 // declareNamed writes a named type of the document.
 func (g *generator) declareNamed(name string, doc *model.Doc, typ *model.Type) {
 	if value := g.recursiveAliases[name]; value != "" {
-		rest, _ := splitNull(typ)
+		rest, _ := g.splitNull(typ)
 
 		g.decls = append(g.decls, docComment(doc)+fmt.Sprintf("type %s = %s", name, g.referenceType(name)))
 		g.declareAs(value, rest)
@@ -322,7 +323,7 @@ func (g *generator) declareNamed(name string, doc *model.Doc, typ *model.Type) {
 		return
 	}
 
-	if rest, nullable := splitNull(typ); nullable {
+	if rest, nullable := g.splitNull(typ); nullable {
 		write := g.reserveDecl()
 		inner := g.goType(rest, name+"Value")
 		write(docComment(doc) + fmt.Sprintf("type %s = *%s", name, inner))
@@ -392,7 +393,7 @@ func isEnum(typ *model.Type) bool {
 //nolint:cyclop // One case per kind of type
 func (g *generator) goType(typ *model.Type, hint string) string {
 	// nil is null
-	if rest, nullable := splitNull(typ); nullable {
+	if rest, nullable := g.splitNull(typ); nullable {
 		return "*" + g.goType(rest, hint)
 	}
 
