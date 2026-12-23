@@ -243,6 +243,23 @@ func TestStrictModeAllowsDependents(t *testing.T) {
 	}
 }
 
+// An `enum` or `const` lists every value, so `nullable` beside one without null does nothing.
+func TestStrictModeNullable(t *testing.T) {
+	t.Parallel()
+
+	for schema, want := range map[string]string{
+		`{ "type": "string", "nullable": true, "enum": ["a"] }`:             `"nullable" has no effect, as the enum or const does not include null (at #/nullable)`,
+		`{ "type": "string", "nullable": true, "const": "a" }`:              `"nullable" has no effect, as the enum or const does not include null (at #/nullable)`,
+		`{ "nullable": true, "enum": ["a", null], "const": "a" }`:           `"nullable" has no effect, as the enum or const does not include null (at #/nullable)`,
+		`{ "type": "string", "nullable": false, "enum": ["a", null] }`:      `null is never valid, as it is not of the schema's type (at #)`,
+		`{ "type": "string", "nullable": true, "enum": ["a", null, true] }`: `true is never valid, as it is not of the schema's type (at #)`,
+	} {
+		if err := convertError(t, schema, openAPI30()); !errors.Is(err, gerr.ErrStrictMode) || err.Error() != want {
+			t.Errorf("%s:\n got %v\nwant %s", schema, err, want)
+		}
+	}
+}
+
 func TestUnsupported(t *testing.T) {
 	t.Parallel()
 

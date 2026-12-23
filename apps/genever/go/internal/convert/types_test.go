@@ -237,10 +237,22 @@ func TestDialects(t *testing.T) {
 
 	runTypeCases(t, map[string]typeCase{
 		"nullable":         {model.Union(model.StringType, model.NullType), `{ "type": "string", "nullable": true }`},
+		"nullable enum":    {model.Union(model.Literal("a"), model.NullType), `{ "type": "string", "nullable": true, "enum": ["a", null] }`},
+		"nullable const":   {model.NullType, `{ "type": "string", "nullable": true, "const": null }`},
+		"nullable member":  {model.Union(model.Literal("a"), model.NullType), `{ "type": "string", "nullable": true, "allOf": [{ "enum": ["a", null] }] }`},
+		"nullable pattern": {model.Union(template(false, true), model.NullType), `{ "type": "string", "nullable": true, "allOf": [{ "pattern": "^abc" }] }`},
 		"not nullable":     {model.StringType, `{ "type": "string", "nullable": false }`},
 		"boolean bounds":   {model.NumberType, `{ "type": "number", "minimum": 1, "exclusiveMinimum": true, "maximum": 2 }`},
 		"openapi keywords": {model.StringType, `{ "type": "string", "example": "a", "xml": {}, "externalDocs": {} }`},
 	}, openAPI30())
+
+	// An `enum` lists every value, so without null there is none
+	options := openAPI30()
+	options.Strict = false
+	runTypeCases(t, map[string]typeCase{
+		"nullable enum without null":  {model.Literal("a"), `{ "type": "string", "nullable": true, "enum": ["a"] }`},
+		"nullable const without null": {model.Literal("a"), `{ "type": "string", "nullable": true, "const": "a" }`},
+	}, options)
 
 	openAPI31 := strict()
 	openAPI31.Dialect = convert.OpenAPI31

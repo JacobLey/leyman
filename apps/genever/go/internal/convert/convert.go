@@ -307,58 +307,65 @@ func (c *converter) convert(value jsonv.Value, pointer string, inherited scope) 
 
 	known := c.inDialect(schema, pointer)
 
-	types, err := c.check(schema, known, pointer, inherited)
+	types, err := c.types(schema, known, pointer, inherited)
 	if err != nil {
 		return nil, err
 	}
 
 	schema = known
 
-	own, err := c.propertyTypes(schema, pointer)
+	nullable, err := c.isNullable(schema, pointer)
 	if err != nil {
 		return nil, err
 	}
 
-	properties := make(map[string]*model.Type, len(inherited.properties)+len(own))
-	maps.Copy(properties, inherited.properties)
-	maps.Copy(properties, own)
-
-	sub := scope{properties: properties, types: types, unguarded: inherited.unguarded}
+	sub, err := c.subScope(schema, pointer, types, nullable, inherited)
+	if err != nil {
+		return nil, err
+	}
 
 	converted, err := c.combine(schema, pointer, types, sub, inherited)
 	if err != nil {
 		return nil, err
 	}
 
-	if notValue, ok := schema.Get("not"); ok {
-		converted, err = c.not(converted, notValue, childPointer(pointer, "not"), sub)
-		if err != nil {
-			return nil, err
-		}
+	converted, err = c.not(schema, pointer, converted, sub)
+	if err != nil || !nullable {
+		return converted, err
 	}
 
 	return c.nullable(schema, pointer, converted)
 }
 
-// check checks a schema's keywords, and the values and discriminator of known, the schema without the keywords its
-// dialect ignores (see inDialect), and returns its types, or nil for any.
-func (c *converter) check(schema, known *jsonv.Object, pointer string, inherited scope) ([]jsonType, error) {
-	types, err := c.types(schema, known, pointer, inherited)
-	if err != nil {
-		return nil, err
+// subScope is the scope of a schema's subschemas of the same value, which its `enum` and `const` are checked in too. Of
+// a nullable schema, its types include null.
+func (c *converter) subScope(
+	schema *jsonv.Object, pointer string, types []jsonType, nullable bool, inherited scope,
+) (scope, error) {
+	if types != nil && nullable {
+		types = append(slices.Clip(types), typeNull)
 	}
 
-	if err := c.checkValues(known, pointer, types); err != nil {
-		return nil, err
+	if err := c.checkValues(schema, pointer, types); err != nil {
+		return scope{}, err
 	}
 
-	if discriminator, ok := known.Get("discriminator"); ok {
-		if err := c.checkDiscriminator(known, discriminator, pointer); err != nil {
-			return nil, err
+	if discriminator, ok := schema.Get("discriminator"); ok {
+		if err := c.checkDiscriminator(schema, discriminator, pointer); err != nil {
+			return scope{}, err
 		}
 	}
 
-	return types, nil
+	own, err := c.propertyTypes(schema, pointer)
+	if err != nil {
+		return scope{}, err
+	}
+
+	properties := make(map[string]*model.Type, len(inherited.properties)+len(own))
+	maps.Copy(properties, inherited.properties)
+	maps.Copy(properties, own)
+
+	return scope{properties: properties, types: types, unguarded: inherited.unguarded}, nil
 }
 
 // combine intersects the parts of a schema's type: its own type keywords, values, compositions and reference.
@@ -555,8 +562,13 @@ func (c *converter) conditional(schema *jsonv.Object, pointer string, sub scope)
 // (`not: {}` makes the type never), or its null and literal values. As a type only approximates some schemas (`oneOf`,
 // `pattern`), a `not` narrows only by a schema its type is exact for, and leaves the type as it is otherwise: removing
 // more than that schema accepts would reject valid values.
-func (c *converter) not(converted *model.Type, value jsonv.Value, pointer string, sub scope) (*model.Type, error) {
-	notType, err := c.convert(value, pointer, sub)
+func (c *converter) not(schema *jsonv.Object, pointer string, converted *model.Type, sub scope) (*model.Type, error) {
+	value, ok := schema.Get("not")
+	if !ok {
+		return converted, nil
+	}
+
+	notType, err := c.convert(value, childPointer(pointer, "not"), sub)
 	if err != nil {
 		return nil, err
 	}
@@ -624,23 +636,36 @@ func isConstrained(family jsonType, member *model.Type) bool {
 	}
 }
 
-// nullable applies OpenAPI 3.0 `nullable`.
-func (c *converter) nullable(schema *jsonv.Object, pointer string, converted *model.Type) (*model.Type, error) {
+// isNullable reports whether a schema has OpenAPI 3.0's `nullable: true`, which adds null to its types.
+func (c *converter) isNullable(schema *jsonv.Object, pointer string) (bool, error) {
 	value, ok := schema.Get("nullable")
 	if c.dialectOf(pointer) != OpenAPI30 || !ok {
-		return converted, nil
+		return false, nil
 	}
 
 	nullable, isBoolean := value.(bool)
 	if !isBoolean {
-		return nil, gerr.Invalid("nullable must be a boolean", childPointer(pointer, "nullable"))
+		return false, gerr.Invalid("nullable must be a boolean", childPointer(pointer, "nullable"))
 	}
 
-	if nullable {
-		return model.Union(converted, model.NullType), nil
+	return nullable, nil
+}
+
+// nullable adds null to converted, the type of a schema with `nullable: true`. An `enum` (or `const`) lists every
+// value, so without null it leaves `nullable` no effect, which fails in strict mode, as OpenAPI clarifies
+// (https://github.com/OAI/OpenAPI-Specification/blob/3.0.3/proposals/003_Clarify-Nullable.md).
+func (c *converter) nullable(schema *jsonv.Object, pointer string, converted *model.Type) (*model.Type, error) {
+	enum, hasEnum := schema.Get("enum")
+	values, _ := enum.([]jsonv.Value)
+	constant, hasConst := schema.Get("const")
+
+	if (hasEnum && !slices.Contains(values, nil)) || (hasConst && constant != nil) {
+		return converted, c.strictError(
+			`"nullable" has no effect, as the enum or const does not include null`, childPointer(pointer, "nullable"),
+		)
 	}
 
-	return converted, nil
+	return model.Union(converted, model.NullType), nil
 }
 
 // typed is the type of a schema's values of one JSON type, constrained by that type's keywords.
