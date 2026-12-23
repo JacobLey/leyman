@@ -192,6 +192,23 @@ suite('StaticEmitter', () => {
 
             expect(count).to.equal(0);
         });
+
+        test('Never subscribes with an aborted signal', () => {
+            const emitter = new CustomEmitter();
+            let count = 0;
+
+            const unsubscribe = emitter.on(
+                'foo',
+                () => {
+                    ++count;
+                },
+                { signal: AbortSignal.abort() }
+            );
+            emitter.emit('foo', 123);
+
+            expect(count).to.equal(0);
+            expect(unsubscribe).to.not.throw();
+        });
     });
 
     suite('A long-lived signal keeps nothing of a listener that is gone', () => {
