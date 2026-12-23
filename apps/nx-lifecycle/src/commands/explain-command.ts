@@ -14,7 +14,7 @@ import { commandId } from './lib/types.js';
 interface ExplainCommandExtendedInput extends LifecycleCommandInput {
     project: string;
     stage: string | undefined;
-    configFile: string;
+    configFile: string | undefined;
 }
 
 interface PluginEntry {
@@ -27,12 +27,12 @@ interface NxJsonPlugins {
 }
 
 /**
- * The plugin's options are what Nx runs, so they win over a config file for the executor.
- * Nx has already rejected the plugin without options, when it built the project graph.
+ * The config file that was asked for. Otherwise what Nx runs: the plugin's options, or else the default config file of the
+ * executor. Nx has already rejected the plugin without options, when it built the project graph.
  *
  * @param options - command options
  * @param options.cwd - directory the config file is resolved from
- * @param options.configFile - config file, used when `nx.json` does not register the plugin
+ * @param options.configFile - config file, instead of what Nx runs
  * @returns lifecycle targets and bindings
  * @rejects {Error} when the config file is missing or invalid, or its stages and bindings are inconsistent
  */
@@ -40,6 +40,10 @@ const loadPlan = async ({
     cwd,
     configFile,
 }: Pick<ExplainCommandExtendedInput, 'configFile' | 'cwd'>): Promise<LifecyclePlan> => {
+    if (configFile !== undefined) {
+        return planLifecycle(await loadOptions({ cwd, configFile }));
+    }
+
     const { plugins = [] } = readJsonFile<NxJsonPlugins>(Path.join(workspaceRoot, 'nx.json'));
     const plugin = plugins.find(
         (entry): entry is PluginEntry =>
@@ -52,7 +56,7 @@ const loadPlan = async ({
         );
     }
 
-    return planLifecycle(await loadOptions({ cwd, configFile }));
+    return planLifecycle(await loadOptions({ cwd }));
 };
 
 /**
@@ -77,9 +81,8 @@ export const explainCommand: Command<ExplainCommandExtendedInput> = {
                     // The form the README uses, which `--help` then lists too
                     alias: 'config-file',
                     describe:
-                        'Lifecycle config file, used when nx.json does not register the plugin',
+                        'Config file to explain. Defaults to the options of the plugin in nx.json, or else to lifecycle.json',
                     type: 'string',
-                    default: 'lifecycle.json',
                 },
             })
             .strict(),

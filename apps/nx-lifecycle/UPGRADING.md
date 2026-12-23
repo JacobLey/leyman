@@ -4,6 +4,12 @@
 
 The changes are in order of how easy each is to miss.
 
+### `explain --config-file` reads that file
+
+`nx-lifecycle explain my-lib --config-file x.json` used to ignore the file when `nx.json` registers the plugin, even if it didn't exist, and explained the plugin's options. It now explains the file, and fails if there is none.
+
+This is for you if a script passes `--config-file` to `explain` in a workspace that uses the plugin. Leave it out to explain the plugin's options.
+
 ### A dependency on a hook is no longer deleted
 
 The executor and the command used to remove every `dependsOn` entry on an anchor or hook (`build:_`, `build:run`), and write the ones that bound targets need. That included the ones you wrote. A `serve` target that no hook is bound to, with `"dependsOn": ["build:run"]`, was written as `[]`, and then ran without the build. Such an entry now fails, naming the project and target, whether it is `build:run`, `^build:run` or an object.

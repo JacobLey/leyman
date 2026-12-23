@@ -65,13 +65,13 @@ my-lib
      coverage-report
 ```
 
-| Argument        | Description                                                                             |
-| --------------- | --------------------------------------------------------------------------------------- |
-| `project`       | Required. Name of the Nx project.                                                       |
-| `stage`         | Only this stage, and the stages it runs after.                                          |
-| `--config-file` | Config file, used when `nx.json` doesn't register the plugin. Default `lifecycle.json`. |
+| Argument        | Description                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| `project`       | Required. Name of the Nx project.                                                                 |
+| `stage`         | Only this stage, and the stages it runs after.                                                    |
+| `--config-file` | Config file to explain. Defaults to the plugin options in `nx.json`, or else to `lifecycle.json`. |
 
-Stages and bindings come from the plugin options in `nx.json`, or else from `--config-file`. Bound targets and their other dependencies come from the project as Nx resolves it, after `targetDefaults` and `project.json`.
+Stages and bindings come from the config file that `--config-file` names. Without it, they come from the plugin options in `nx.json`, or else from `lifecycle.json`. Bound targets and their other dependencies come from the project as Nx resolves it, after `targetDefaults` and `project.json`.
 
 ## Errors
 

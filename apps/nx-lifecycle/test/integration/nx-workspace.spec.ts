@@ -194,6 +194,28 @@ suite('Nx workspace', () => {
             }
         );
 
+        withPlugin.test(
+            'Explains the config file asked for, over the options of the plugin',
+            async function (this: Context, { root, lifecycle }) {
+                this.timeout(60_000);
+                await writeJson(Path.join(root, 'draft.json'), {
+                    stages: { package: {} },
+                    bindings: { compile: 'package' },
+                });
+
+                const { stdout } = await lifecycle(['explain', 'b', '--config-file', 'draft.json']);
+                // What else a target waits for is as Nx has it, which here is what the plugin gave it
+                expect(stdout).to.equal('b\n\n1. package\n   compile (also after: build:_)\n');
+
+                const thrown: unknown = await expect(
+                    lifecycle(['explain', 'b', '--config-file', 'missing.json'])
+                ).to.be.rejectedWith(Error);
+                expect(thrown)
+                    .to.have.property('stderr')
+                    .that.matches(/^missing\.json not found in /v);
+            }
+        );
+
         withPlugin.test('Runs stages in order', async function (this: Context, { nx }) {
             this.timeout(60_000);
 

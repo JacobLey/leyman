@@ -429,7 +429,7 @@ my-lib
      coverage-report
 ```
 
-Stages and bindings come from the [plugin](#plugin) options in `nx.json`, or else from `--config-file` (default `lifecycle.json`). Bound targets and their other dependencies come from the project as Nx resolves it, after `targetDefaults` and `project.json`.
+Stages and bindings come from the config file that `--config-file` names. Without it, they come from the [plugin](#plugin) options in `nx.json`, or else from `lifecycle.json`. Bound targets and their other dependencies come from the project as Nx resolves it, after `targetDefaults` and `project.json`.
 
 ### Errors
 
