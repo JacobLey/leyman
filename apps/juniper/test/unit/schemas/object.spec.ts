@@ -566,6 +566,67 @@ suite('ObjectSchema', () => {
         });
     });
 
+    suite('A key set twice applies both', () => {
+        const base = objectSchema({
+            properties: { a: numberSchema(), b: numberSchema(), c: numberSchema() },
+        });
+
+        test('dependentRequired', () => {
+            const schema = base
+                .dependentRequired('a', ['b'])
+                .dependentRequired('a', ['b', 'c'])
+                .dependentRequired('b', ['c']);
+
+            expect(schema.toJSON()).to.have.deep.property('dependentRequired', {
+                a: ['b', 'c'],
+                b: ['c'],
+            });
+        });
+
+        test('dependentSchemas', () => {
+            const two = objectSchema().minProperties(2);
+            const schema = base
+                .dependentSchemas('a', two)
+                .dependentSchemas('a', two)
+                .dependentSchemas('a', objectSchema().maxProperties(2));
+
+            expect(schema.toJSON()).to.deep.include({
+                dependentSchemas: { a: { minProperties: 2 } },
+                allOf: [{ dependentSchemas: { a: { maxProperties: 2 } } }],
+            });
+        });
+
+        test('patternProperties', () => {
+            const pattern = '^x-' as PatternProperties<`x-${string}`>;
+            const schema = objectSchema()
+                .patternProperties(pattern, stringSchema().minLength(2))
+                .patternProperties(pattern, stringSchema().maxLength(3));
+            const validate = compile(schema.toJSON());
+
+            expect(schema.toJSON()).to.deep.equal({
+                type: 'object',
+                patternProperties: { '^x-': { type: 'string', minLength: 2 } },
+                allOf: [{ patternProperties: { '^x-': { type: 'string', maxLength: 3 } } }],
+            });
+            expect(['a', 'ab', 'abcd'].map(value => validate({ 'x-a': value }))).to.deep.equal([
+                false,
+                true,
+                false,
+            ]);
+        });
+
+        test('extend, after a property with dependents was omitted', () => {
+            const dependent = base.dependentRequired('a', ['b']).omit(['a']);
+            const other = objectSchema({
+                properties: { a: numberSchema(), d: numberSchema() },
+            }).dependentRequired('a', ['d']);
+
+            expect(dependent.extend(other).toJSON()).to.have.deep.property('dependentRequired', {
+                a: ['b', 'd'],
+            });
+        });
+    });
+
     suite('patternProperties', () => {
         suite('OpenAPI 3.0, which lacks the keyword', () => {
             const pattern = '^x' as PatternProperties<`x${string}`>;
@@ -641,7 +702,7 @@ suite('ObjectSchema', () => {
                 .patternProperties('b' as PatternProperties<`${string}b${string}`>, true)
                 .patternProperties('c' as PatternProperties<`${string}c${string}`>, false)
                 .patternProperties(
-                    // Overwrites
+                    // Applies as well as the first
                     'a' as PatternProperties<`${string}abc${string}`>,
                     strSchema
                 );
@@ -669,19 +730,21 @@ suite('ObjectSchema', () => {
             expect(schema.toJSON()).to.deep.equal({
                 type: 'object',
                 patternProperties: {
-                    a: { type: 'string' },
+                    a: { type: 'number' },
                     b: true,
                     c: false,
                 },
+                allOf: [{ patternProperties: { a: { type: 'string' } } }],
             });
             expect(withSubSchema.toJSON()).to.deep.equal({
                 type: 'object',
                 patternProperties: {
-                    a: { type: 'string' },
+                    a: { type: 'number' },
                     b: true,
                     c: false,
                 },
                 allOf: [
+                    { patternProperties: { a: { type: 'string' } } },
                     {
                         additionalProperties: false,
                         patternProperties: {
@@ -697,10 +760,11 @@ suite('ObjectSchema', () => {
             const subSchemaValidator = compile(withSubSchema.toJSON());
             for (const [val, expected, subSchemaExpected] of [
                 [{}, true, true],
-                [{ a: 'foobar' }, true, true],
+                [{ a: 'foobar' }, false, false],
                 [{ b: [null] }, true, false],
                 [{ c: [null] }, false, false],
-                [{ ab: 'foobar' }, true, false],
+                [{ ab: 'foobar' }, false, false],
+                [{ b: 'foobar' }, true, false],
                 [{ ab: [null] }, false, false],
                 [{ abc: 'xyz' }, false, false],
                 [{ z: true }, true, false],

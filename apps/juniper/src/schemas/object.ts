@@ -228,6 +228,29 @@ type DiscriminatedBranchesError<
 type AnyObjectSchema = ObjectSchema<any, any, any, any, unknown, boolean>;
 
 /**
+ * Add schemas to those already set by key, setting apart the ones whose key has a different schema.
+ *
+ * @param existing - schemas by key
+ * @param added - schemas to add
+ * @returns the schemas by key, and one record for each that overlaps
+ */
+const splitByKey = <S>(
+    existing: Readonly<Record<string, S>>,
+    added: Readonly<Record<string, S>>
+): { merged: Record<string, S>; overlapping: Record<string, S>[] } => {
+    const merged = new Map(Object.entries(existing));
+    const overlapping: Record<string, S>[] = [];
+    for (const [key, schema] of Object.entries(added)) {
+        if (merged.has(key) && merged.get(key) !== schema) {
+            overlapping.push({ [key]: schema });
+        } else {
+            merged.set(key, schema);
+        }
+    }
+    return { merged: Object.fromEntries(merged), overlapping };
+};
+
+/**
  * Schema for defining `object` types.
  *
  * @template P
@@ -665,22 +688,8 @@ export class ObjectSchema<
     public extend(this: this, schema: AnyObjectSchema): this {
         const other = schema as this;
 
-        // The same pattern with a different schema: both apply, the other one via `allOf`
-        const overlapping: AnyObjectSchema[] = [];
-        const patternProperties = { ...this.#patternProperties };
-        for (const [pattern, patternSchema] of Object.entries(other.#patternProperties)) {
-            const existing = patternProperties[pattern];
-            if (existing && existing !== patternSchema) {
-                overlapping.push(
-                    new ObjectSchema({ [patternPropertiesSym]: { [pattern]: patternSchema } })
-                );
-            } else {
-                patternProperties[pattern] = patternSchema;
-            }
-        }
-
         return this.clone({
-            ...this.getMergedCompositionParams(other, overlapping),
+            ...this.#getKeyedParams(other),
             additionalProperties: (other.#additionalProperties ?? this.#additionalProperties)!,
             minProperties: other.#minProperties > 0 ? other.#minProperties : this.#minProperties,
             maxProperties:
@@ -693,10 +702,6 @@ export class ObjectSchema<
                 other.#unevaluatedProperties === ignoreUnevaluatedProperties
                     ? this.#unevaluatedProperties
                     : other.#unevaluatedProperties,
-            // Keyed by own properties, which do not overlap
-            [dependentRequiredSym]: { ...this.#dependentRequired, ...other.#dependentRequired },
-            [dependentSchemasSym]: { ...this.#dependentSchemas, ...other.#dependentSchemas },
-            [patternPropertiesSym]: patternProperties,
         });
     }
 
@@ -787,15 +792,16 @@ export class ObjectSchema<
                 M,
                 N
             >
-        ).clone({
-            [patternPropertiesSym]: {
-                ...this.#patternProperties,
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Every `Schema` is an `AbstractSchema`: the interface is only its public type
-                [pattern]: patternSchema as AbstractSchema<
-                    SchemaGenerics<SchemaType<StripBoolean<S>>>
-                >,
-            },
-        });
+        ).clone(
+            this.#getKeyedParams(
+                new ObjectSchema({
+                    [patternPropertiesSym]: {
+                        // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Every `Schema` is an `AbstractSchema`: the interface is only its public type
+                        [pattern]: patternSchema as AbstractSchema<SchemaGenerics<unknown>>,
+                    },
+                })
+            )
+        );
     }
 
     /**
@@ -844,12 +850,11 @@ export class ObjectSchema<
                     ),
                 N
             >
-        ).clone({
-            [dependentRequiredSym]: {
-                ...this.#dependentRequired,
-                [key]: [...dependents],
-            },
-        });
+        ).clone(
+            this.#getKeyedParams(
+                new ObjectSchema({ [dependentRequiredSym]: { [key]: [...dependents] } })
+            )
+        );
     }
 
     /**
@@ -879,12 +884,9 @@ export class ObjectSchema<
                 M & (NonNullable<SchemaType<S>> | Partial<Record<K, never>>),
                 N
             >
-        ).clone({
-            [dependentSchemasSym]: {
-                ...this.#dependentSchemas,
-                [key]: schema,
-            },
-        });
+        ).clone(
+            this.#getKeyedParams(new ObjectSchema({ [dependentSchemasSym]: { [key]: schema } }))
+        );
     }
 
     /**
@@ -1085,6 +1087,39 @@ export class ObjectSchema<
         }
 
         return base;
+    }
+
+    /**
+     * Params that add the compositions of `other` and what it sets by key: `dependentRequired`, `dependentSchemas` and
+     * `patternProperties`. Where both schemas set the same key, both apply: required properties are joined, and a
+     * different schema goes in an `allOf`. Pass to `clone()`.
+     *
+     * @param other - schema to add
+     * @returns partial schema params
+     */
+    #getKeyedParams(other: AnyObjectSchema): Partial<ObjectParams<any, any, any, any, any, any>> {
+        const patterns = splitByKey(this.#patternProperties, other.#patternProperties);
+        const dependents = splitByKey(this.#dependentSchemas, other.#dependentSchemas);
+        const dependentRequired = new Map(Object.entries(this.#dependentRequired));
+        for (const [key, required] of Object.entries(other.#dependentRequired)) {
+            dependentRequired.set(key, [
+                ...new Set([...(dependentRequired.get(key) ?? []), ...required]),
+            ]);
+        }
+
+        return {
+            ...this.getMergedCompositionParams(other, [
+                ...patterns.overlapping.map(
+                    overlap => new ObjectSchema({ [patternPropertiesSym]: overlap })
+                ),
+                ...dependents.overlapping.map(
+                    overlap => new ObjectSchema({ [dependentSchemasSym]: overlap })
+                ),
+            ]),
+            [dependentRequiredSym]: Object.fromEntries(dependentRequired),
+            [dependentSchemasSym]: dependents.merged,
+            [patternPropertiesSym]: patterns.merged,
+        };
     }
 
     /**
