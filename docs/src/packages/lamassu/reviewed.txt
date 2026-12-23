@@ -3,7 +3,7 @@
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- lamassu`, never by hand.
 08c81fdf446edcd2cc09db845e11ed693a2e24b173e5546fb7770a07dd031315  tools/lamassu/go/README.md
-456e1088a65342e76939b750aa6a011fb7f05af1c541563837aef79d3a06dfd7  tools/lamassu/ts/README.md
+c24cdaaf9ab9119b7cd22103edb55bcceb39ba69cc322799f60591f2650f7735  tools/lamassu/ts/README.md
 44545f19dcc808ed82e6fe1a01bf66215e47294083b692792992e5e91a031613  tools/lamassu/ts/SPEC.md
 0a70b3174aecee3331599859177eda876e67018e6a1c6b3ff200219c3c1317f0  tools/lamassu/ts/WHY-LAMASSU.md
 df826ac032a016e6a17375ed600f2f41aea57026f1186e0e1ebb537ee892c84b  tools/lamassu/ts/dist/lamassu.d.ts
