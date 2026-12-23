@@ -1,0 +1,3 @@
+# The Go tests, built by the test, and the vectors it generates for them
+/bin
+/vectors

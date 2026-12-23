@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"flag"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -15,11 +16,17 @@ import (
 	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
 )
 
-// readVectors reads a file of the shared test vectors, which the TypeScript implementation writes.
+// vectorsDir holds the test vectors the tests run. The interop e2e, e2e/lamassu-interop, runs the same tests on vectors
+// it generates.
+//
+//nolint:gochecknoglobals // Flags are parsed before any test runs
+var vectorsDir = flag.String("vectors", filepath.Join("..", "test-vectors", "data"), "the directory of the test vectors")
+
+// readVectors reads a file of the test vectors, which the TypeScript implementation writes.
 func readVectors(t *testing.T, name string, out any) {
 	t.Helper()
 
-	data, err := os.ReadFile(filepath.Join("..", "test-vectors", "data", name)) //nolint:gosec // A file of the vectors
+	data, err := os.ReadFile(filepath.Join(*vectorsDir, name)) //nolint:gosec // A file of the vectors
 	if err != nil {
 		t.Fatal(err)
 	}

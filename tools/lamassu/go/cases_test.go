@@ -646,7 +646,7 @@ func TestCases(t *testing.T) {
 	policies := readPolicies(t)
 	documents := readDocuments(t)
 
-	entries, err := os.ReadDir(filepath.Join("..", "test-vectors", "data", "cases"))
+	entries, err := os.ReadDir(filepath.Join(*vectorsDir, "cases"))
 	if err != nil {
 		t.Fatal(err)
 	}
