@@ -565,6 +565,7 @@
       "inputs": [
         "shared-globals",
         "{projectRoot}/README.md",
+        "{projectRoot}/UPGRADING.md",
         "{projectRoot}/package.json",
         "dependency-builds",
         "^dependency-files",

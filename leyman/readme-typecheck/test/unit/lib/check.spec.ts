@@ -54,13 +54,11 @@ suite('checkReadme', () => {
         });
     });
 
-    test('Fails a README with no TypeScript block', () => {
+    test('Finds nothing in a file with no TypeScript block', () => {
         expect(checkReadme({ packageRoot, readme: 'no-typescript.md' })).to.deep.equal({
             checked: 0,
             ignored: 0,
-            problems: [
-                'no-typescript.md: has no ts block to check, so its package needs no readme-typecheck',
-            ],
+            problems: [],
         });
     });
 

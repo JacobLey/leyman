@@ -13,8 +13,8 @@
 //   workspace, and with injected workspace packages that includes each one's files, so any edit to any of them reruns
 //   the task. `"externalDependencies": []` is the way to say it uses none. An
 //   `nx:noop` target is left alone: it runs nothing, so a rerun costs nothing.
-// - A project whose README.md has a TypeScript block (as `@leyman/readme-typecheck` reads it), without the
-//   `readme-typecheck` target that compiles it. The target itself fails on a README with none.
+// - A project whose README.md or UPGRADING.md has a TypeScript block (as `@leyman/readme-typecheck` reads it), without
+//   the `readme-typecheck` target that compiles it. The target itself fails when neither has one.
 // fork-manifest:repo-only
 // - An input file pattern that matches no file, in any project where it may apply to any. Something it named was moved,
 //   or never there, and a change to it reruns nothing. Not in a fork, which has yet to add what many patterns are for,
@@ -30,7 +30,7 @@ import path from 'node:path';
 // fork-manifest:repo-only
 import { matchGlobPaths } from 'nx/src/native/index.js';
 // fork-manifest:end
-import { parseMarkdown, typescriptLanguages } from '@leyman/readme-typecheck';
+import { packageDocuments, parseMarkdown, typescriptLanguages } from '@leyman/readme-typecheck';
 import { visibleFiles } from './visible-files.mjs';
 
 const workspaceRoot = path.resolve(import.meta.dirname, '../../..');
@@ -267,26 +267,27 @@ const deadPatterns = () => {
 // fork-manifest:end
 
 const visible = new Set(files);
-const uncheckedReadmes = projectFiles
-    .filter(file => {
-        const readme = path.posix.join(path.posix.dirname(file), 'README.md');
-        if (
-            !visible.has(readme) ||
-            Object.hasOwn(readJson(file).targets ?? {}, 'readme-typecheck')
-        ) {
-            return false;
-        }
-        try {
-            return parseMarkdown(
-                readFileSync(path.join(workspaceRoot, readme), 'utf8'),
-                readme
-            ).some(({ language }) => typescriptLanguages.has(language));
-        } catch {
-            // A malformed twoslash comment is for readme-typecheck to report
-            return true;
-        }
-    })
-    .map(file => `${file}: readme-typecheck`);
+const hasTypescript = document => {
+    try {
+        return parseMarkdown(
+            readFileSync(path.join(workspaceRoot, document), 'utf8'),
+            document
+        ).some(({ language }) => typescriptLanguages.has(language));
+    } catch {
+        // A malformed twoslash comment is for readme-typecheck to report
+        return true;
+    }
+};
+const uncheckedDocuments = projectFiles
+    .filter(file => !Object.hasOwn(readJson(file).targets ?? {}, 'readme-typecheck'))
+    .flatMap(file =>
+        packageDocuments
+            .filter(name => {
+                const document = path.posix.join(path.posix.dirname(file), name);
+                return visible.has(document) && hasTypescript(document);
+            })
+            .map(name => `${file}: readme-typecheck, for ${name}`)
+    );
 
 const sections = [
     {
@@ -328,9 +329,9 @@ const sections = [
     },
     {
         header:
-            'The README.md beside each of these has a ts block that nothing compiles. Add the target to its ' +
+            'The file named beside each of these has a ts block that nothing compiles. Add the target to the ' +
             'project.json, then run `nx run @leyman/main:lifecycle`:',
-        problems: uncheckedReadmes,
+        problems: uncheckedDocuments,
     },
 ].filter(({ problems }) => problems.length > 0);
 

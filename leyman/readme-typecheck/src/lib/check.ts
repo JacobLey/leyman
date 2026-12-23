@@ -4,6 +4,11 @@ import ts from 'typescript';
 import { parseMarkdown, typescriptLanguages } from './markdown.js';
 
 /**
+ * The files of a package whose examples are compiled, where they exist: its README, and its upgrade notes.
+ */
+export const packageDocuments: readonly string[] = ['README.md', 'UPGRADING.md'];
+
+/**
  * Strict settings a consumer is likely to have, so an example that compiles here compiles for them. The docs site's
  * (`docs/tsconfig.twoslash.json` in leyman), plus `noUncheckedIndexedAccess`.
  *
@@ -212,7 +217,7 @@ const exampleProblems = (
 };
 
 /**
- * Type-checks every TypeScript block (`ts` or `typescript`) of a package's README, each a program of its own, against
+ * Type-checks every TypeScript block (`ts` or `typescript`) of a package's README, or another Markdown file, each a program of its own, against
  * the package's own built types: an `import ... from '<package>'` resolves through the package's `exports`, as a
  * consumer's would, and any other import from the package's `node_modules`.
  *
@@ -294,12 +299,6 @@ export const checkReadme = ({
     const compile = (fileNames: readonly string[]): ts.Program =>
         ts.createProgram(fileNames, compilerOptions, compilerHost);
     problems.push(...examples.flatMap(example => exampleProblems(example, compile, location)));
-
-    if (results.length === 0) {
-        problems.push(
-            `${readme}: has no ts block to check, so its package needs no readme-typecheck`
-        );
-    }
     return {
         checked: examples.length,
         ignored: examples.filter(({ expectation }) => expectation.kind === 'ignored').length,

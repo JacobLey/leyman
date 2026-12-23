@@ -78,11 +78,11 @@ Runs in `check:lint`, after the package's own build, so a packaging mistake fail
 
 ### `readme-typecheck`
 
-Compiles every `ts` (or `typescript`) block of the project's `README.md` with [`@leyman/readme-typecheck`](../../../leyman/readme-typecheck/README.md), each block a program of its own, against the package's built types as a strict consumer would: `import ... from '<package>'` resolves through its `exports` to `dist/`, any other import from its `node_modules` (so a library an example uses is a `devDependency`). It fails with the README's line and column of each error. Setup a reader doesn't need to see (`declare const db: Database;`) goes in a `<!-- twoslash ... -->` comment above the block, which also takes `// @errors: <codes>` for an example of a mistake, `// @noErrors` for a block that can't compile by design, and `// @filename` to split the setup into files: see [writing-readmes](../writing-readmes/SKILL.md#type-checked-examples).
+Compiles every `ts` (or `typescript`) block of the project's `README.md`, and of its `UPGRADING.md` if it has one, with [`@leyman/readme-typecheck`](../../../leyman/readme-typecheck/README.md), each block a program of its own, against the package's built types as a strict consumer would: `import ... from '<package>'` resolves through its `exports` to `dist/`, any other import from its `node_modules` (so a library an example uses is a `devDependency`). It fails with the file, line and column of each error. Setup a reader doesn't need to see (`declare const db: Database;`) goes in a `<!-- twoslash ... -->` comment above the block, which also takes `// @errors: <codes>` for an example of a mistake, `// @noErrors` for a block that can't compile by design, and `// @filename` to split the setup into files: see [writing-readmes](../writing-readmes/SKILL.md#type-checked-examples).
 
-It hashes the README, `package.json`, the build outputs it depends on, its own and `@leyman/readme-typecheck`'s, and the project's npm dependencies, so it reruns when an example or the types change. Runs in `check:lint`, after the project's build. It fails on a README with no TypeScript block, and [`check-nx-targets`](./workspace-checks.md#check-nx-targets) fails on a project whose README has one without this target.
+It hashes both files, `package.json`, the build outputs it depends on, its own and `@leyman/readme-typecheck`'s, and the project's npm dependencies, so it reruns when an example or the types change. Runs in `check:lint`, after the project's build. It fails when neither file has a TypeScript block, and [`check-nx-targets`](./workspace-checks.md#check-nx-targets) fails on a project where one does, without this target.
 
-**Add when:** The project's `README.md` has a `ts` block. `js`, `tsx` and other blocks aren't compiled.
+**Add when:** The project's `README.md` or `UPGRADING.md` has a `ts` block. `js`, `tsx` and other blocks aren't compiled.
 
 <!-- fork-manifest:when tofu -->
 

@@ -1,8 +1,10 @@
 import { execFile } from 'node:child_process';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import Path from 'node:path';
 import { promisify } from 'node:util';
 import { expect } from '@leyman/expect';
-import { suite, test } from 'mocha-chain';
+import { beforeEach, suite, test } from 'mocha-chain';
 
 const execFileAsync = promisify(execFile);
 
@@ -59,6 +61,57 @@ suite('cli', () => {
         expect(thrown)
             .to.have.property('stderr')
             .that.contains('malformed.md:3: a twoslash comment opens with a line');
+    });
+
+    test('Fails when there is nothing to check', async () => {
+        const thrown = await failure('--readme', 'no-typescript.md');
+
+        expect(thrown)
+            .to.have.property('stderr')
+            .that.contains(
+                'no-typescript.md: no ts block to check, so the package needs no readme-typecheck'
+            );
+    });
+
+    suite('With an UPGRADING.md', () => {
+        const withPackage = beforeEach(async () => {
+            const root = await mkdtemp(Path.join(tmpdir(), 'readme-typecheck-'));
+            await cp(cwd, root, { recursive: true });
+            await cp(Path.join(cwd, 'no-typescript.md'), Path.join(root, 'README.md'));
+            return { root };
+        });
+        withPackage.afterEach(async ({ root }) => {
+            await rm(root, { recursive: true });
+        });
+
+        withPackage.test('Checks it too', async ({ root }) => {
+            await cp(Path.join(cwd, 'wrong.md'), Path.join(root, 'UPGRADING.md'));
+            const thrown: unknown = await expect(
+                execFileAsync(bin, [], { cwd: root })
+            ).to.be.rejectedWith(Error);
+            expect(thrown)
+                .to.have.property('stderr')
+                .that.contains(
+                    "UPGRADING.md:20:25 - error TS2304: Cannot find name 'notDeclared'."
+                );
+
+            // A README may have none when its upgrade notes do
+            await cp(Path.join(cwd, 'one.md'), Path.join(root, 'UPGRADING.md'));
+            const { stdout } = await execFileAsync(bin, [], { cwd: root });
+            expect(stdout).to.equal(
+                'README.md: 0 TypeScript block(s) compile\nUPGRADING.md: 1 TypeScript block(s) compile\n'
+            );
+        });
+
+        withPackage.test('Fails when neither has a TypeScript block', async ({ root }) => {
+            await cp(Path.join(cwd, 'no-typescript.md'), Path.join(root, 'UPGRADING.md'));
+            const thrown: unknown = await expect(
+                execFileAsync(bin, [], { cwd: root })
+            ).to.be.rejectedWith(Error);
+            expect(thrown)
+                .to.have.property('stderr')
+                .that.contains('README.md and UPGRADING.md: no ts block to check');
+        });
     });
 
     test('Rejects unknown options', async () => {
