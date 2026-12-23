@@ -41,6 +41,7 @@ catalog:
   '@leyman/configs': ^1.0.0
   '@leyman/eslint-config': ^1.0.0
   '@leyman/expect': ^1.0.0
+  '@nx/devkit': ^23.0.0
   '@nx/js': ^23.0.0
   '@swc/cli': ^0.7.0
   '@swc/core': ^1.0.0

@@ -1173,9 +1173,6 @@ importers:
 
   apps/nx-lifecycle:
     dependencies:
-      '@nx/devkit':
-        specifier: 'catalog:'
-        version: 24.1.1(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       ci-info:
         specifier: 'catalog:'
         version: 4.5.0
@@ -1203,9 +1200,6 @@ importers:
       lifecycle-planner:
         specifier: workspace:^
         version: file:tools/lifecycle-planner
-      nx:
-        specifier: 'catalog:'
-        version: 24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)
       parse-cwd:
         specifier: workspace:^
         version: file:tools/parse-cwd
@@ -1228,6 +1222,9 @@ importers:
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
+      '@nx/devkit':
+        specifier: 'catalog:'
+        version: 24.1.1(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       '@swc/cli':
         specifier: 'catalog:'
         version: 0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@8.1.1)
@@ -1276,6 +1273,9 @@ importers:
       mocha-chain:
         specifier: workspace:^
         version: file:tools/test-chain/mocha-chain(@types/mocha@10.0.10)(mocha@12.0.3)
+      nx:
+        specifier: 'catalog:'
+        version: 24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)
       sinon:
         specifier: 'catalog:'
         version: 22.1.0
@@ -2890,7 +2890,7 @@ importers:
         version: file:tools/normalized-react-query(@tanstack/react-query@5.108.7(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       nx-lifecycle:
         specifier: workspace:^
-        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(eslint@10.16.0(supports-color@8.1.1))(prettier@3.10.2)
+        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@nx/devkit@24.1.1(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)))(eslint@10.16.0(supports-color@8.1.1))(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))(prettier@3.10.2)
       openapi3-ts:
         specifier: 'catalog:'
         version: 4.6.3
@@ -3968,7 +3968,7 @@ importers:
         version: file:tools/normalized-react-query(@tanstack/react-query@5.108.7(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       nx-lifecycle:
         specifier: workspace:^
-        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(eslint@10.16.0(supports-color@8.1.1))(prettier@3.10.2)
+        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@nx/devkit@24.1.1(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)))(eslint@10.16.0(supports-color@8.1.1))(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))(prettier@3.10.2)
       parse-cwd:
         specifier: workspace:^
         version: file:tools/parse-cwd
@@ -4555,6 +4555,9 @@ importers:
       '@naxodev/gonx':
         specifier: 'catalog:'
         version: 5.0.2(@nx/devkit@24.1.1(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)))(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
+      '@nx/devkit':
+        specifier: 'catalog:'
+        version: 24.1.1(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       '@nx/js':
         specifier: 'catalog:'
         version: 24.1.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc/cli@0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@8.1.1))(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))(supports-color@8.1.1)
@@ -4590,7 +4593,7 @@ importers:
         version: 24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)
       nx-lifecycle:
         specifier: workspace:^
-        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(eslint@10.16.0(supports-color@8.1.1))(prettier@3.10.2)
+        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@nx/devkit@24.1.1(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)))(eslint@10.16.0(supports-color@8.1.1))(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))(prettier@3.10.2)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -4736,7 +4739,7 @@ importers:
         version: 24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)
       nx-lifecycle:
         specifier: workspace:^
-        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(eslint@10.16.0(supports-color@10.2.2))(prettier@3.10.2)
+        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@nx/devkit@24.1.1(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)))(eslint@10.16.0(supports-color@10.2.2))(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))(prettier@3.10.2)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -13068,6 +13071,9 @@ packages:
     resolution: {directory: apps/nx-lifecycle, type: directory}
     engines: {node: '>=24'}
     hasBin: true
+    peerDependencies:
+      '@nx/devkit': '>=22 <25'
+      nx: '>=22 <25'
 
   nx@24.1.1:
     resolution: {integrity: sha512-OITPcvD/ac/JY7TvCnp41sRRG5wRVHfPExgD3MoIRYBgpb4W16FRsacEhka1j0E/Pjft1RiWTWBdn0Vdajvbzg==}
@@ -23383,7 +23389,7 @@ snapshots:
       path-key: 4.0.0
       unicorn-magic: 0.3.0
 
-  nx-lifecycle@file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(eslint@10.16.0(supports-color@10.2.2))(prettier@3.10.2):
+  nx-lifecycle@file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@nx/devkit@24.1.1(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)))(eslint@10.16.0(supports-color@10.2.2))(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))(prettier@3.10.2):
     dependencies:
       '@nx/devkit': 24.1.1(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       ci-info: 4.5.0
@@ -23401,13 +23407,10 @@ snapshots:
       yargs: 18.2.1
     transitivePeerDependencies:
       - '@biomejs/biome'
-      - '@swc-node/register'
-      - '@swc/core'
       - eslint
       - prettier
-      - typescript
 
-  nx-lifecycle@file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(eslint@10.16.0(supports-color@8.1.1))(prettier@3.10.2):
+  nx-lifecycle@file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@nx/devkit@24.1.1(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)))(eslint@10.16.0(supports-color@8.1.1))(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))(prettier@3.10.2):
     dependencies:
       '@nx/devkit': 24.1.1(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       ci-info: 4.5.0
@@ -23425,11 +23428,8 @@ snapshots:
       yargs: 18.2.1
     transitivePeerDependencies:
       - '@biomejs/biome'
-      - '@swc-node/register'
-      - '@swc/core'
       - eslint
       - prettier
-      - typescript
 
   nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2):
     dependencies:

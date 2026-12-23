@@ -14,6 +14,7 @@ catalog:
   '@biomejs/biome': ^2.0.0
   '@leyman/check-package': ^1.0.0
   '@leyman/configs': ^1.0.0
+  '@nx/devkit': ^23.0.0
   '@nx/js': ^23.0.0
   '@typescript/native': ^7.0.0
   nx-lifecycle: ^1.0.0
@@ -62,6 +63,7 @@ suite('initGenerator', () => {
             '@biomejs/biome': 'catalog:',
             '@leyman/check-package': 'catalog:',
             '@leyman/configs': 'catalog:',
+            '@nx/devkit': 'catalog:',
             '@nx/js': 'catalog:',
             '@typescript/native': 'catalog:',
             'nx-lifecycle': 'catalog:',
@@ -165,7 +167,7 @@ suite('initGenerator', () => {
             const { devDependencies } = readJson<RootPackageJson>(tree, 'package.json');
             // Nx's own plugins take the version of nx
             expect(devDependencies).to.include({ '@nx/js': '^24.0.0' });
-            expect(devDependencies).to.not.have.property('nx-lifecycle');
+            expect(devDependencies).to.not.have.any.keys('@nx/devkit', 'nx-lifecycle');
             expect(tree.exists('pnpm-workspace.yaml')).to.equal(false);
             // Ignores everything already
             expect(read(tree, '.gitignore')).to.equal(ignored);
@@ -243,13 +245,17 @@ suite('initGenerator', () => {
     });
 
     withTree.test("Takes Nx's plugins at the catalog's version of nx", async ({ tree }) => {
-        tree.write('pnpm-workspace.yaml', catalogYaml.replace("'@nx/js': ^23.0.0", 'nx: ^24.0.0'));
+        tree.write(
+            'pnpm-workspace.yaml',
+            catalogYaml.replace(/ {2}'@nx\/devkit'.+\n {2}'@nx\/js'.+\n/v, '  nx: ^24.0.0\n')
+        );
 
         await initGenerator(tree, { skipInstall: true });
 
-        expect(readJson<RootPackageJson>(tree, 'package.json').devDependencies['@nx/js']).to.equal(
-            '^24.0.0'
-        );
+        expect(readJson<RootPackageJson>(tree, 'package.json').devDependencies).to.include({
+            '@nx/devkit': '^24.0.0',
+            '@nx/js': '^24.0.0',
+        });
     });
 
     withTree.test('Fails on invalid plugin options', async ({ tree }) => {
@@ -270,6 +276,7 @@ suite('initGenerator', () => {
                 '@biomejs/biome': '*',
                 '@leyman/check-package': '*',
                 '@leyman/configs': '*',
+                '@nx/devkit': '*',
                 '@nx/js': '*',
                 '@typescript/native': '*',
                 'nx-lifecycle': '*',

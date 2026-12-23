@@ -88,6 +88,11 @@ const rootDependencies = [
 ] as const;
 
 /**
+ * What `lifecycle` installs besides: nx-lifecycle, and the peer dependency of it that a workspace may not have.
+ */
+const lifecycleDependencies = ['@nx/devkit', 'nx-lifecycle'] as const;
+
+/**
  * The packages that publish TypeScript 6 under a version of 6: `typescript` itself, and the alias package
  * `@typescript/typescript6`.
  */
@@ -325,7 +330,7 @@ const initGenerator = async (
         'package.json'
     );
     const devDependencies = { ...packageJson.devDependencies };
-    for (const dependency of [...rootDependencies, ...(lifecycle ? ['nx-lifecycle'] : [])]) {
+    for (const dependency of [...rootDependencies, ...(lifecycle ? lifecycleDependencies : [])]) {
         devDependencies[dependency] ??= resolveVersion(dependency, versions);
     }
     // The workspace's own `typescript` may be TypeScript 7, which Nx can't load. Rather than give the root a version

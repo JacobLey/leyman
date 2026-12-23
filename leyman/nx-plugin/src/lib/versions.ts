@@ -38,8 +38,8 @@ export interface WorkspaceVersions {
 const isProtocol = (range: string): boolean => /^(?:catalog|workspace):/v.test(range);
 
 /**
- * The plugin itself, and its own `devDependencies` with a version, which the published package has for every tool its
- * targets run.
+ * The plugin itself, and its own dependencies with a version, which the published package has for every tool its targets
+ * run.
  *
  * @returns each version, by package
  */
@@ -48,6 +48,7 @@ const ownVersions = async (): Promise<Dependencies> => {
     const {
         name,
         version,
+        dependencies = {},
         devDependencies = {},
     } = JSON.parse(await readFile(path, 'utf8')) as DependentPackageJson & {
         name: string;
@@ -55,7 +56,9 @@ const ownVersions = async (): Promise<Dependencies> => {
     };
     return {
         ...Object.fromEntries(
-            Object.entries(devDependencies).filter(([, range]) => !isProtocol(range))
+            Object.entries({ ...dependencies, ...devDependencies }).filter(
+                ([, range]) => !isProtocol(range)
+            )
         ),
         [name]: `^${version}`,
     };

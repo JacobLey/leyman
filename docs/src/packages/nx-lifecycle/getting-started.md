@@ -11,15 +11,15 @@ Install nx-lifecycle in the workspace root `package.json`, where Nx resolves plu
 ::: code-group
 
 ```sh [npm]
-npm i -D nx-lifecycle
+npm i -D nx-lifecycle nx @nx/devkit
 ```
 
 ```sh [pnpm]
-pnpm add -D nx-lifecycle
+pnpm add -D nx-lifecycle nx @nx/devkit
 ```
 
 ```sh [yarn]
-yarn add -D nx-lifecycle
+yarn add -D nx-lifecycle nx @nx/devkit
 ```
 
 :::
@@ -27,7 +27,7 @@ yarn add -D nx-lifecycle
 The package ships a skill for coding agents, `skills/nx-lifecycle/SKILL.md`: how the workspace orders its targets, and how to add one without breaking the wiring. pnpm (12.11 or later) links it into your agent's skills once you approve it: `pnpm approve`, or `nx-lifecycle: { skills: true }` under `permissions` in `pnpm-workspace.yaml`.
 
 ::: tip
-nx-lifecycle requires Node.js 24 or later.
+nx-lifecycle requires Node.js 24 or later, and Nx 22, 23 or 24. `nx` and `@nx/devkit` are peer dependencies, so it runs with the Nx of your workspace. Keep the two at the same version, as Nx asks of all its packages.
 :::
 
 ## Register the plugin

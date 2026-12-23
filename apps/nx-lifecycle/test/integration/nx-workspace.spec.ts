@@ -217,15 +217,14 @@ suite('Nx workspace', () => {
                     },
                 });
 
-                const thrown: unknown = await expect(
+                const thrown = (await expect(
                     nx(['show', 'project', 'b', '--json'])
-                ).to.be.rejectedWith(Error);
+                ).to.be.rejectedWith(Error)) as { stdout: string; stderr: string };
 
-                expect(thrown)
-                    .to.have.property('stderr')
-                    .that.includes(
-                        'compile is bound to build:run, so it must depend on build:_. A dependsOn in project.json or nx.json targetDefaults replaces the inferred one, so add "build:_" to it'
-                    );
+                // Which of the two depends on the version of Nx
+                expect(thrown.stdout + thrown.stderr).to.include(
+                    'compile is bound to build:run, so it must depend on build:_. A dependsOn in project.json or nx.json targetDefaults replaces the inferred one, so add "build:_" to it'
+                );
             }
         );
     });

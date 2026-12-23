@@ -1,0 +1,6 @@
+[
+  {
+    "problem": "peerDependencies: nx is \">=22 <25\", which allows versions outside @nx/devkit's \">= 23 <= 25 || ^24.0.0-0\". Narrow it to fit.",
+    "reason": "@nx/devkit is a peer too, and each major version of it declares its own range. A workspace has the @nx/devkit of its nx."
+  }
+]

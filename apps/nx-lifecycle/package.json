@@ -61,7 +61,6 @@
     "nx-lifecycle": "./bin.mjs"
   },
   "dependencies": {
-    "@nx/devkit": "catalog:",
     "ci-info": "catalog:",
     "entry-script": "workspace:^",
     "fast-equals": "catalog:",
@@ -71,16 +70,20 @@
     "juniper": "workspace:^",
     "juniper-validator": "workspace:^",
     "lifecycle-planner": "workspace:^",
-    "nx": "catalog:",
     "parse-cwd": "workspace:^",
     "unknown-error": "workspace:^",
     "yargs": "catalog:"
+  },
+  "peerDependencies": {
+    "@nx/devkit": ">=22 <25",
+    "nx": ">=22 <25"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
     "@leyman/configs": "workspace:^",
     "@leyman/eslint-config": "workspace:^",
     "@leyman/expect": "workspace:^",
+    "@nx/devkit": "catalog:",
     "@swc/cli": "catalog:",
     "@swc/core": "catalog:",
     "@types/mocha": "catalog:",
@@ -97,6 +100,7 @@
     "load-populate-files": "workspace:^",
     "mocha": "catalog:",
     "mocha-chain": "workspace:^",
+    "nx": "catalog:",
     "sinon": "catalog:",
     "typescript": "catalog:"
   }

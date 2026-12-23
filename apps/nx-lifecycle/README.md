@@ -42,7 +42,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 ## Install
 
 ```sh
-npm i -D nx-lifecycle
+npm i -D nx-lifecycle nx @nx/devkit
 ```
 
 `nx-lifecycle` wires targets in one of two ways:
@@ -50,7 +50,7 @@ npm i -D nx-lifecycle
 - The [plugin](#plugin) (recommended) infers the lifecycle targets whenever Nx builds the project graph. Nothing is written to files.
 - The [executor](#executor) writes the lifecycle targets into `nx.json` and every `project.json`, to be committed. CI checks they are up to date.
 
-Both take the same [stages](#stages) and [bindings](#bindings). Requires Node.js 24 or later. `nx` and `@nx/devkit` are regular dependencies of `nx-lifecycle` (not peers), so use the Nx major version its `package.json` names in the workspace.
+Both take the same [stages](#stages) and [bindings](#bindings). Requires Node.js 24 or later, and Nx 22, 23 or 24. `nx` and `@nx/devkit` are peer dependencies, so `nx-lifecycle` runs with the Nx of your workspace. Keep the two at the same version, as Nx asks of all its packages.
 
 The package ships a skill for coding agents, `skills/nx-lifecycle/SKILL.md`, which explains how the workspace orders its targets and how to add one without breaking the wiring. pnpm (12.11 or later) links it into your agent's skills once you approve it, with `pnpm approve` or `nx-lifecycle: { skills: true }` under `permissions` in `pnpm-workspace.yaml`.
 
@@ -374,9 +374,9 @@ When `true`, performs all computation but skips writing any files, and doesn't f
 `nx-lifecycle` installs an `nx-lifecycle` command (also available as `lifecycle`). It does what the executor does. The CLI has no inline options, so it reads its configuration from a config file.
 
 ```sh
-pnpx nx-lifecycle --help
-pnpx nx-lifecycle --config-file ./my-lifecycle.json --write   # write the files
-pnpx nx-lifecycle --config-file ./my-lifecycle.json           # fail if any is out of date, e.g. in CI
+npx nx-lifecycle --help
+npx nx-lifecycle --config-file ./my-lifecycle.json --write   # write the files
+npx nx-lifecycle --config-file ./my-lifecycle.json           # fail if any is out of date, e.g. in CI
 ```
 
 | Flag                   | Type      | Default                                 | Description                                                                                                                            |
@@ -395,8 +395,8 @@ pnpx nx-lifecycle --config-file ./my-lifecycle.json           # fail if any is o
 Prints what runs, in which order, for the stages of a project: each stage after the stages it depends on, its hooks, and the bound targets the project declares. A `^` dependency lists the upstream projects it runs.
 
 ```sh
-pnpx nx-lifecycle explain my-lib       # every stage
-pnpx nx-lifecycle explain my-lib test  # test, and the stages it runs after
+npx nx-lifecycle explain my-lib       # every stage
+npx nx-lifecycle explain my-lib test  # test, and the stages it runs after
 ```
 
 ```
@@ -447,6 +447,8 @@ The executor and the command only write files when asked to. Checking used to be
 - With the command, add `--write`. For one command that writes on your machine and checks in CI, end it with `$(test -n "$CI" || echo --write)` in a POSIX shell. `--unsafe-check-in-ci` keeps the old default.
 
 In CI, a run that doesn't say keeps checking, and one with `check: false`, `--no-check` or `--no-ci` keeps writing. The exception is `dryRun: true` (`--dry-run`) without `check`, which used to check in CI. It now lists the files it would write, and passes, so add `check: true` (`--check`) if CI relied on it.
+
+The other changes in 2.0 are in [UPGRADING.md](https://github.com/JacobLey/leyman/blob/main/apps/nx-lifecycle/UPGRADING.md).
 
 ## Compared to alternatives
 

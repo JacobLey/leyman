@@ -25,6 +25,7 @@
     "@leyman/nx-plugin": "workspace:^",
     "@leyman/readme-typecheck": "workspace:^",
     "@naxodev/gonx": "catalog:",
+    "@nx/devkit": "catalog:",
     "@nx/js": "catalog:",
     "@typescript/native": "catalog:",
     "drop-when": "workspace:^",
