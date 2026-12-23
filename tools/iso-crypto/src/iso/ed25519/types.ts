@@ -51,7 +51,8 @@ export declare const signEd25519: (params: {
 /**
  * Check an Ed25519 signature of data.
  *
- * Any signature that doesn't verify resolves `false`, whatever its length, and so does every signature for a public key
+ * Any signature that doesn't verify resolves `false`, such as one of the wrong length, or text that isn't valid in its
+ * encoding, and so does every signature for a public key
  * that is no point on the curve. So does one whose key or first half (`R`) is a point of small order or isn't written
  * the one way RFC 8032 encodes a point. No signer makes one, but some platforms accept it, and it can verify for data
  * nobody signed.
@@ -63,8 +64,7 @@ export declare const signEd25519: (params: {
  * @param params.publicKey - signer's public key, 32 bytes
  * @param params.signature - signature to check
  * @returns whether the signature is the key's, of the data
- * @rejects {IsoCryptoInputError} for a key of another length, a signature given as text that isn't valid in its
- * encoding, or in a browser without Ed25519
+ * @rejects {IsoCryptoInputError} for a key of another length, or in a browser without Ed25519
  */
 // eslint-disable-next-line unicorn/consistent-boolean-name -- Resolves a boolean, but named for the action, like WebCrypto's `verify`
 export declare const verifyEd25519: (params: {

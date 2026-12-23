@@ -4,6 +4,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { decode } from '#encode';
 import { ownBytes } from '#internal/iso/lib/bytes-length.js';
 import { checkOptions, checkParams, readHashAlgorithm } from '#internal/iso/lib/options.js';
+import { decodeSignature } from '#internal/iso/lib/received-text.js';
 import { decodeHmacSecret } from '#internal/iso/lib/secret.js';
 import { defaultHash } from '#internal/iso/lib/types.js';
 
@@ -27,7 +28,7 @@ export const verifyHmac: (typeof Hmac)['verifyHmac'] = async (params, options = 
     checkOptions(options, "verifyHmac's options");
     const { hash = defaultHash } = options;
     const expected = sign(data, secret, hash);
-    const actual = decode(signature);
+    const actual = decodeSignature(signature);
     // `timingSafeEqual` throws for unequal lengths. The expected length is the hash's output size, so
     // checking it first reveals nothing.
     return actual.byteLength === expected.byteLength && timingSafeEqual(actual, expected);

@@ -242,6 +242,41 @@ const looseBase64 = (bytes: Uint8ArrayBuffer): string => {
     return `${text.slice(0, -1)}${String.fromCodePoint(end)}${'='.repeat((-text.length & 3) + 1)}`;
 };
 
+/**
+ * The inputs another party sent, and the class of the error for text that isn't valid in its encoding. A signature is
+ * one too, but it doesn't match, without an error.
+ */
+const receivedInputs: Readonly<Record<string, string>> = {
+    encrypted: 'IsoCryptoDecryptionError',
+    iv: 'IsoCryptoDecryptionError',
+    sealed: 'IsoCryptoDecryptionError',
+};
+
+/**
+ * Calls a function with text that isn't valid in its encoding as one of its inputs, and expects it to be refused.
+ *
+ * @param build - which platform's functions to call
+ * @param item - one of `calls`
+ * @param input - which input to replace
+ * @param text - what to pass for it
+ * @param encoding - unsafe encoding that reads it, which the message has to name
+ */
+const expectRefused = async (
+    build: Build,
+    item: Call,
+    input: string,
+    text: InputText,
+    encoding: string
+): Promise<void> => {
+    const { result, name, message } = await outcome(build, item, { [input]: text });
+    if (input === 'signature') {
+        expect(result, input).to.equal(false);
+        return;
+    }
+    expect(name, input).to.equal(receivedInputs[input] ?? 'IsoCryptoInputError');
+    expect(message, input).to.include(`'${encoding}'`);
+};
+
 suite('Every input as text that is not strictly valid', () => {
     for (const [buildName, build] of Object.entries(builds)) {
         for (const item of calls) {
@@ -251,9 +286,7 @@ suite('Every input as text that is not strictly valid', () => {
                         'a\u{D83C}',
                         { text: 'a\u{DF89}', encoding: 'utf8' },
                     ] as const) {
-                        const { name, message } = await outcome(build, item, { [input]: text });
-                        expect(name, input).to.equal('IsoCryptoInputError');
-                        expect(message, input).to.include("'unsafe-lossy-utf8'");
+                        await expectRefused(build, item, input, text, 'unsafe-lossy-utf8');
                     }
                 }
             });
@@ -277,22 +310,26 @@ suite('Every input as text that is not strictly valid', () => {
                 for (const [input, bytes] of Object.entries(item.inputs)) {
                     const text = looseBase64(bytes);
                     for (const encoding of ['base64', 'base64url'] as const) {
-                        const { name, message } = await outcome(build, item, {
-                            [input]: { text, encoding },
-                        });
-                        expect(name, input).to.equal('IsoCryptoInputError');
-                        expect(message, input).to.include("'unsafe-loose-base64'");
+                        await expectRefused(
+                            build,
+                            item,
+                            input,
+                            { text, encoding },
+                            'unsafe-loose-base64'
+                        );
                     }
                 }
             });
 
             test(`${buildName} ${item.name} refuses hex of odd length, and names the encoding to pass`, async () => {
                 for (const input of Object.keys(item.inputs)) {
-                    const { name, message } = await outcome(build, item, {
-                        [input]: { text: 'abc', encoding: 'hex' },
-                    });
-                    expect(name, input).to.equal('IsoCryptoInputError');
-                    expect(message, input).to.include("'unsafe-loose-hex'");
+                    await expectRefused(
+                        build,
+                        item,
+                        input,
+                        { text: 'abc', encoding: 'hex' },
+                        'unsafe-loose-hex'
+                    );
                 }
             });
 
@@ -307,6 +344,16 @@ suite('Every input as text that is not strictly valid', () => {
                         }),
                         input
                     ).to.deep.equal(expected);
+                }
+            });
+
+            test(`${buildName} ${item.name} rejects with an IsoCryptoInputError for input that is no text`, async () => {
+                // The caller's own mistake, whoever the input is from
+                for (const input of Object.keys(item.inputs)) {
+                    for (const value of [null, 1, {}, { text: 'ab', encoding: 'binary' }]) {
+                        const { name } = await outcome(build, item, { [input]: value as never });
+                        expect(name, input).to.equal('IsoCryptoInputError');
+                    }
                 }
             });
 

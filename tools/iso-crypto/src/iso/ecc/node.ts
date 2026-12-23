@@ -12,6 +12,7 @@ import {
     checkParams,
     readEncryption,
 } from '#internal/iso/lib/options.js';
+import { decodeMessage } from '#internal/iso/lib/received-text.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 import { Algorithms, defaultCurve, defaultEncryption } from '#internal/iso/lib/types.js';
 import { eccKey, isSecretKey } from './key.js';
@@ -76,9 +77,10 @@ export const eccDecrypt: (typeof Ecc)['eccDecrypt'] = async (params, options = {
     checkCurve(curve);
     const encryption = readEncryption(encryptionOption);
     const aad = decodeAdditionalData(encryption, additionalData);
-    const content = decodeCopy(encrypted);
-    const decodedIv = decodeCopy(iv);
+    // Before the message, so a mistake of the caller's is never taken for a bad message
     const party = ecdhParty(privateKey, curve);
+    const content = decodeMessage(encrypted);
+    const decodedIv = decodeMessage(iv);
     const secret = await party.computeSecret(publicKey);
     return decrypt(
         {

@@ -195,18 +195,13 @@ const secret = decode({ text: 'MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw', encoding: 'bas
 
 const data = `${headers['webhook-id']}.${headers['webhook-timestamp']}.${body}`;
 
-const isSignature = async (text: string): Promise<boolean> => {
-    try {
-        return await verifyHmac({ data, secret, signature: { text, encoding: 'base64' } });
-    } catch {
-        // Not base64
-        return false;
-    }
-};
-
 // The header can carry several signatures, separated by spaces, as when the sender changes its secret. Any may match.
 const signatures = headers['webhook-signature'].split(' ').filter(text => text.startsWith('v1,'));
-const matches = await Promise.all(signatures.map(async text => isSignature(text.slice(3))));
+const matches = await Promise.all(
+    signatures.map(async text =>
+        verifyHmac({ data, secret, signature: { text: text.slice(3), encoding: 'base64' } })
+    )
+);
 const isValid = matches.includes(true);
 ```
 
@@ -401,7 +396,7 @@ Any method that takes input "text" (`InputText`, see [Types](#types)) allows 3 f
 - { text: string; encoding: string } - text with a custom encoding
   - Supported encodings: `hex`, `base64`, `base64url`, `utf8`
 
-Text has to be valid in its encoding, and every function refuses it with an `IsoCryptoInputError` when it isn't. For `utf8`, that is text with a lone surrogate: half of the pair that JavaScript stores an emoji as, left behind when a string is cut in the middle of one. It has no UTF-8. If you cut text before you pass it in, cut between code points (`[...title].slice(0, 100).join('')`), or call `toWellFormed()` on it, which puts U+FFFD (`�`) in place of the half.
+Text has to be valid in its encoding. When it isn't, a signature doesn't match, an encrypted message fails to decrypt, and anything else is an `IsoCryptoInputError` (see [Errors](#errors)). For `utf8`, that is text with a lone surrogate: half of the pair that JavaScript stores an emoji as, left behind when a string is cut in the middle of one. It has no UTF-8. If you cut text before you pass it in, cut between code points (`[...title].slice(0, 100).join('')`), or call `toWellFormed()` on it, which puts U+FFFD (`�`) in place of the half.
 
 For `base64` and `base64url`, it is text with the wrong amount of padding (no padding at all is fine), or whose last character has bits set beyond the last whole byte. Those bits aren't part of the data, so ignoring them would make several texts the same bytes. ASCII whitespace is ignored, and either name accepts the characters of both alphabets.
 
@@ -454,8 +449,14 @@ Many methods in this module deal with "private" or "secret" values. Proper handl
 
 Every failure throws, or rejects with, one of two classes. Node.js and every browser throw the same class with the same message:
 
-- `IsoCryptoInputError`: input iso-crypto can't use: an option outside its type (a hash, encryption, curve, encoding or key derivation algorithm it doesn't support, or a `randomBytes` size that isn't a number), params or options that aren't an object (such as `null` or an array), input that isn't `InputText` (bytes backed by a `SharedArrayBuffer`, or a resizable or detached `ArrayBuffer`, among it), invalid hex or base64, text or bytes that aren't valid UTF-8, an IV of the wrong size, additional data outside GCM, `info` or `iterations` with the other key derivation algorithm, a key size, iteration count or byte count out of range, a hash shorter than the key, AES-192 or Ed25519 where the platform lacks it, a raw or Ed25519 key of the wrong size, an empty secret, a private key outside the curve's range, a public key that isn't a point on the curve, a public key that isn't a compressed or uncompressed key for the curve (one in hybrid form among them), or any input in a browser page that isn't a secure context.
-- `IsoCryptoDecryptionError`: content that doesn't decrypt: GCM content, IV, secret or additional data that differ from what was encrypted, GCM content shorter than its tag, CBC content that isn't whole blocks or has invalid padding, or bytes that aren't a message sealed for the private key and `info` that `open` is given, whichever part of them is wrong.
+- `IsoCryptoInputError`: a mistake in your own code, or a platform that can't do what you ask.
+  - Options and params: a value outside its type (such as a hash, curve or encoding it doesn't support, a size out of range, or `null` for an object), or one the algorithm doesn't use (`additionalData` outside GCM, `info` with PBKDF2, `iterations` with HKDF).
+  - Input: anything that isn't `InputText` (bytes of a `SharedArrayBuffer`, or of a resizable or detached `ArrayBuffer`, among it), invalid hex or base64, and text or bytes that aren't valid UTF-8.
+  - Keys: an empty secret, a raw or Ed25519 key of the wrong size, a hash shorter than the key, a private key outside the curve's range, and a public key that isn't a point on the curve, or isn't compressed or uncompressed (such as one in hybrid form).
+  - The platform: AES-192 or Ed25519 where it is missing, and a browser page that isn't a secure context.
+- `IsoCryptoDecryptionError`: a message that doesn't decrypt, whatever is wrong with it: content, an IV, a secret or additional data that differ from what was encrypted with GCM, content cut short, invalid CBC padding, an IV of the wrong size, text that isn't valid in its encoding, or a sealed message for another key or `info`.
+
+So what someone else sends you is never an `IsoCryptoInputError`: a wrong message fails to decrypt, and for a wrong signature `verifyHmac` and `verifyEd25519` resolve `false`.
 
 Both extend `IsoCryptoError`, which extends `Error`, so `instanceof IsoCryptoError` catches either. Messages say what was wrong without repeating the input, so they never contain a key or secret.
 
@@ -478,22 +479,23 @@ const decrypted = await decrypt({ encrypted, iv, secret }).catch((error: unknown
 });
 ```
 
-`verifyHmac` and `verifyEd25519` resolve `false` for a signature that doesn't match, and only reject for input they can't use. An option outside its type, such as an unknown hash name from untyped code or a cast, is checked like any other input: it throws an `IsoCryptoInputError`, or rejects with one from a function that returns a promise, not whatever the platform throws. So do params or options that aren't an object, such as `null` or an array, where JavaScript's own `TypeError` would differ between engines. Options of `undefined` are no options, as when they're left out.
+Options are checked even where TypeScript didn't, as in untyped code or after a cast. Options of `undefined` are no options, as when they're left out.
 
 ## Upgrading to 5.0
 
 Everything iso-crypto 4 encrypted, hashed, signed or encoded can still be read. The changes that are easiest to miss come first:
 
-| What changed                                                                                                     | Who notices                                                                                                 | The way back                                   |
-| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| [Outputs are plain `Uint8Array`s](#outputs-are-plain-uint8arrays)                                                | On Node.js, `result.toString('hex')`, which gives `1,2,3`                                                   | Import from `iso-crypto/unsafe-buffer-outputs` |
-| [Text and bytes have to be valid UTF-8](#text-and-bytes-have-to-be-valid-utf-8)                                  | Text cut inside an emoji, and `encode` of a hash without an encoding                                        | The encoding `unsafe-lossy-utf8`               |
-| [Base64 has to be padded right, or not at all](#base64-has-to-be-padded-right-or-not-at-all)                     | Base64 from another system that pads it wrongly, or that was cut short                                      | The encoding `unsafe-loose-base64`             |
-| [Hex needs an even number of characters](#hex-needs-an-even-number-of-characters)                                | Hex that was cut short, and `number.toString(16)`                                                           | The encoding `unsafe-loose-hex`                |
-| [An empty secret is refused](#an-empty-secret-is-refused)                                                        | `secret: process.env.KEY ?? ''` where `KEY` isn't set                                                       | The option `unsafeEmptySecret: true`           |
-| [AES-CBC and AES-CTR need a key that fits](#aes-cbc-and-aes-ctr-need-a-key-that-fits)                            | Keys passed with `hash: 'raw'` that aren't the key's size, and SHA1 with a larger key, both with CBC or CTR | The option `unsafeFitKey: true`                |
-| [`randomBytes` needs a whole number](#randombytes-needs-a-whole-number)                                          | `randomBytes(length / 2)` where `length` is odd                                                             | `Math.floor`                                   |
-| [`deriveKey` refuses an option its algorithm doesn't use](#derivekey-refuses-an-option-its-algorithm-doesnt-use) | `info` with PBKDF2, or `iterations` with HKDF                                                               | Leave the option out: the key is the same      |
+| What changed                                                                                                                    | Who notices                                                                                                 | The way back                                   |
+| ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| [Outputs are plain `Uint8Array`s](#outputs-are-plain-uint8arrays)                                                               | On Node.js, `result.toString('hex')`, which gives `1,2,3`                                                   | Import from `iso-crypto/unsafe-buffer-outputs` |
+| [A wrong message or signature is never an `IsoCryptoInputError`](#a-wrong-message-or-signature-is-never-an-isocryptoinputerror) | A `catch` around `verifyHmac` or `decrypt` that answers bad input                                           | Call `decode` first, which throws              |
+| [Text and bytes have to be valid UTF-8](#text-and-bytes-have-to-be-valid-utf-8)                                                 | Text cut inside an emoji, and `encode` of a hash without an encoding                                        | The encoding `unsafe-lossy-utf8`               |
+| [Base64 has to be padded right, or not at all](#base64-has-to-be-padded-right-or-not-at-all)                                    | Base64 from another system that pads it wrongly, or that was cut short                                      | The encoding `unsafe-loose-base64`             |
+| [Hex needs an even number of characters](#hex-needs-an-even-number-of-characters)                                               | Hex that was cut short, and `number.toString(16)`                                                           | The encoding `unsafe-loose-hex`                |
+| [An empty secret is refused](#an-empty-secret-is-refused)                                                                       | `secret: process.env.KEY ?? ''` where `KEY` isn't set                                                       | The option `unsafeEmptySecret: true`           |
+| [AES-CBC and AES-CTR need a key that fits](#aes-cbc-and-aes-ctr-need-a-key-that-fits)                                           | Keys passed with `hash: 'raw'` that aren't the key's size, and SHA1 with a larger key, both with CBC or CTR | The option `unsafeFitKey: true`                |
+| [`randomBytes` needs a whole number](#randombytes-needs-a-whole-number)                                                         | `randomBytes(length / 2)` where `length` is odd                                                             | `Math.floor`                                   |
+| [`deriveKey` refuses an option its algorithm doesn't use](#derivekey-refuses-an-option-its-algorithm-doesnt-use)                | `info` with PBKDF2, or `iterations` with HKDF                                                               | Leave the option out: the key is the same      |
 
 ### Outputs are plain `Uint8Array`s
 
@@ -523,6 +525,24 @@ import { hash } from 'iso-crypto/unsafe-buffer-outputs';
 ```
 
 It returns a `Buffer` on Node.js for each output that was one in iso-crypto 4, and is the same as `iso-crypto` in the browser. That is why it is `unsafe`: code that relies on it only works on Node.js. For one result, `Buffer.from(result.buffer)` makes a `Buffer` on the same memory.
+
+### A wrong message or signature is never an `IsoCryptoInputError`
+
+A signature that wasn't valid hex or base64 made `verifyHmac` and `verifyEd25519` throw, so a webhook sent by anyone could end as a server error unless you had a `catch` for it. `decrypt` threw the class meant for your own mistakes when someone else's message had a bad IV. Now there is one rule: **a mistake in your own code is an `IsoCryptoInputError`, and a message or signature that is wrong in any way is a failed decryption or `false`.**
+
+- `verifyHmac` and `verifyEd25519` resolve `false` for a signature whose text isn't valid in its encoding. A `catch` that handled it no longer runs, and you can remove it.
+- `decrypt`, `eccDecrypt` and `open` reject with an `IsoCryptoDecryptionError` for a message or IV whose text isn't valid in its encoding, and for an IV of the wrong size.
+
+Input of the wrong type, an unknown encoding name, and anything wrong with your own secret, key or options are still an `IsoCryptoInputError`. To answer malformed text differently from a signature that doesn't match, decode it yourself:
+
+```ts
+import { decode, verifyHmac } from 'iso-crypto';
+
+const check = async (data: string, secret: string, text: string) => {
+    const signature = decode({ text, encoding: 'base64' }); // Throws an `IsoCryptoInputError` if it isn't base64
+    return verifyHmac({ data, secret, signature });
+};
+```
 
 ### Text and bytes have to be valid UTF-8
 
@@ -566,7 +586,7 @@ It is `unsafe` because different text can be the same bytes, and different bytes
 
 `decode` accepted any number of `=`, and ignored bits set beyond the last whole byte, so `q8E=`, `q8E` and `q8F===` were all the same two bytes. That is a problem where the text itself is compared or stored: a revoked token could be changed to another text of the same bytes, and no longer be found in the list. Now `q8E=` and `q8E` are accepted, and `q8F===` throws an `IsoCryptoInputError`.
 
-Everything `encode` wrote, in any version, is still accepted. You are affected if you read base64 from another system that pads it wrongly, or text that was cut short or edited by hand, whether it is data, a key, or a signature for `verifyHmac` or `verifyEd25519`.
+Everything `encode` wrote, in any version, is still accepted. You are affected if you read base64 from another system that pads it wrongly, or text that was cut short or edited by hand, whether it is data or a key. As a signature, or as a message to decrypt, it is just [a wrong one](#a-wrong-message-or-signature-is-never-an-isocryptoinputerror).
 
 The encoding `'unsafe-loose-base64'` reads it as the same bytes as before, in either alphabet, for any input of any function. `encode` never writes such text, so it doesn't take that encoding. If you have some stored, read it once and write it back:
 
@@ -790,7 +810,7 @@ Asynchronously decrypts the data using the provided algorithms. Make sure that t
 
 Both the `encrypted` + `iv` comes from the output of `encrypt`, alongside the original `secret`.
 
-With `GCM`, the last 16 bytes of `encrypted` are the authentication tag (the same layout as Web Crypto), and `decrypt` rejects with an `IsoCryptoDecryptionError` if the content, IV or secret don't match what was encrypted. Content shorter than the tag rejects the same way, so a truncated tag never authenticates. CBC content that isn't whole blocks or has invalid padding rejects with an `IsoCryptoDecryptionError` too, and an IV of the wrong size with an `IsoCryptoInputError`.
+With `GCM`, the last 16 bytes of `encrypted` are the authentication tag (the same layout as Web Crypto), and `decrypt` rejects with an `IsoCryptoDecryptionError` if the content, IV or secret don't match what was encrypted. Content shorter than the tag rejects the same way, so a truncated tag never authenticates. CBC content that isn't whole blocks or has invalid padding rejects with an `IsoCryptoDecryptionError` too, and so does an IV of the wrong size, or a message or IV given as text that isn't valid in its encoding.
 
 #### Additional authenticated data
 
@@ -826,7 +846,7 @@ Asynchronously checks that `signature` is the HMAC of `data`, and resolves `true
 
 The comparison takes the same time however much of the signature matches (`timingSafeEqual` on Node.js, `crypto.subtle.verify` in the browser), so it can't be guessed a byte at a time. A signature of the wrong length resolves `false` rather than throwing. That check can show in the timing, but the expected length is no secret: it's the hash's output size.
 
-The signature is decoded like any other `InputText`, so one that isn't valid in its encoding, such as invalid hex or badly padded base64, throws an `IsoCryptoInputError` rather than resolve `false`. So does an empty secret, as with `hmac`.
+A signature whose text isn't valid in its encoding, such as invalid hex or badly padded base64, resolves `false` too. An empty secret is an `IsoCryptoInputError`, as with `hmac`.
 
 ### deriveKey(params: { secret: InputText; salt: InputText }, options?: Pbkdf2Options | HkdfOptions)
 
@@ -905,7 +925,7 @@ After the version, that is the output of [HPKE](https://www.rfc-editor.org/rfc/r
 
 Asynchronously decrypts a message from `seal`, given the receiver's private key and the same `info`.
 
-Rejects with an `IsoCryptoDecryptionError` for any message that wasn't sealed for that key and `info`, however it is wrong: altered, cut short, or of an unknown version. A private key outside the curve's range is an `IsoCryptoInputError`, and so is a message given as text that isn't valid in its encoding.
+Rejects with an `IsoCryptoDecryptionError` for any message that wasn't sealed for that key and `info`, however it is wrong: altered, cut short, of an unknown version, or text that isn't valid in its encoding. A private key outside the curve's range is an `IsoCryptoInputError`.
 
 ### generateEd25519PrivateKey()
 
@@ -923,9 +943,7 @@ Asynchronously signs `data`, and returns a signature of 64 bytes, which any Ed25
 
 Asynchronously checks that `signature` is of `data`, by the private key of `publicKey`, and resolves `true` or `false`.
 
-It resolves `false` for a signature of the wrong length, and for any signature when the public key isn't a point on the curve, or when the key or the signature's first half is a point of small order or isn't encoded as RFC 8032 requires. Platforms disagree on those last two, which no real signer makes but which can match data nobody signed.
-
-A signature given as text that isn't valid in its encoding throws an `IsoCryptoInputError`, as with `verifyHmac`.
+It resolves `false` for a signature of the wrong length or whose text isn't valid in its encoding, and for any signature when the public key isn't a point on the curve, or when the key or the signature's first half is a point of small order or isn't encoded as RFC 8032 requires. Platforms disagree on those last two, which no real signer makes but which can match data nobody signed.
 
 ## Types
 

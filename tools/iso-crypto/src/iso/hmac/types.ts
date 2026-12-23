@@ -37,8 +37,9 @@ export declare const hmac: (
 /**
  * Check an HMAC signature of data, in constant time.
  *
- * A signature of the wrong length resolves `false`. Only the length can show in the timing, and the
- * expected length is public anyway, being the hash's output size.
+ * A signature that is wrong in any way resolves `false`, such as one of the wrong length, or text that isn't valid in
+ * its encoding. Only the length can show in the timing, and the expected length is public anyway, being the hash's
+ * output size.
  *
  * @param params - required parameters
  * @param params.data - signed content
@@ -47,7 +48,7 @@ export declare const hmac: (
  * @param [options] - optional
  * @param [options.hash] - hash algorithm the HMAC is built on, defaults to SHA256
  * @returns whether the signature matches
- * @rejects {IsoCryptoInputError} when the secret is empty, or the signature is text that isn't valid in its encoding
+ * @rejects {IsoCryptoInputError} when the secret is empty
  */
 // eslint-disable-next-line unicorn/consistent-boolean-name -- Resolves a boolean, but named for the action, like WebCrypto's `verify`
 export declare const verifyHmac: (

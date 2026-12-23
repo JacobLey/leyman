@@ -85,8 +85,8 @@ export declare const encrypt: (
  * @returns decrypted content
  * @rejects {IsoCryptoDecryptionError} when the content fails to decrypt: for `GCM`, the encrypted content, IV, secret
  * or additional data differ from what was encrypted, and for `CBC`, the content isn't whole blocks or its padding is
- * invalid
- * @rejects {IsoCryptoInputError} for an IV of the wrong size
+ * invalid. With any, the IV has the wrong size, or the content or IV is text that isn't valid in its encoding
+ * @rejects {IsoCryptoInputError} for a secret or an option that can't be used
  */
 export declare const decrypt: (
     params: {

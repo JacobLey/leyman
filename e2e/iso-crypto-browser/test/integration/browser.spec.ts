@@ -233,27 +233,26 @@ const failures: readonly Failure[] = [
         run: async iso => iso.encode('data', 'unsafe-loose-base64' as never),
     },
     {
-        name: 'An HMAC signature with too much padding',
-        error: 'IsoCryptoInputError',
+        name: 'Encrypted text that is not hex',
+        error: 'IsoCryptoDecryptionError',
         cause: null,
         legacy: 'TypeError',
         run: async iso =>
-            iso.verifyHmac({
-                data: 'data',
+            iso.decrypt({
+                encrypted: { text: 'zz', encoding: 'hex' },
+                iv: new Uint8Array(12),
                 secret: 'secret',
-                signature: { text: 'q8E==', encoding: 'base64' },
             }),
     },
     {
-        name: 'An Ed25519 signature with too much padding',
-        error: 'IsoCryptoInputError',
+        name: 'A sealed message with too much padding',
+        error: 'IsoCryptoDecryptionError',
         cause: null,
-        legacy: 'IsoCryptoInputError',
+        legacy: 'IsoCryptoDecryptionError',
         run: async iso =>
-            iso.verifyEd25519({
-                data: 'data',
-                publicKey: new Uint8Array(32),
-                signature: { text: 'q8E==', encoding: 'base64' },
+            iso.open({
+                sealed: { text: 'q8E==', encoding: 'base64' },
+                privateKey: Uint8Array.from({ length: 32 }, () => 1),
             }),
     },
     {
@@ -306,7 +305,7 @@ const failures: readonly Failure[] = [
     },
     {
         name: 'A CBC IV of the wrong size',
-        error: 'IsoCryptoInputError',
+        error: 'IsoCryptoDecryptionError',
         cause: 'OperationError',
         run: async iso =>
             iso.decrypt(
@@ -316,7 +315,7 @@ const failures: readonly Failure[] = [
     },
     {
         name: 'A CTR IV of the wrong size',
-        error: 'IsoCryptoInputError',
+        error: 'IsoCryptoDecryptionError',
         cause: 'OperationError',
         run: async iso =>
             iso.decrypt(
@@ -326,7 +325,7 @@ const failures: readonly Failure[] = [
     },
     {
         name: 'An empty GCM IV',
-        error: 'IsoCryptoInputError',
+        error: 'IsoCryptoDecryptionError',
         cause: 'OperationError',
         run: async iso =>
             iso.decrypt({ encrypted: new Uint8Array(32), iv: new Uint8Array(0), secret: 'secret' }),
@@ -1983,6 +1982,46 @@ suite('iso-crypto in the browser', () => {
                     expect(isValid).to.equal(false);
                     // The platform answered, as iso-crypto doesn't look for the point
                     expect(await webCryptoCalls(page)).to.include('crypto.subtle.verify');
+                }
+            );
+
+            withPage.test(
+                'A signature that is not valid text does not match, and throws as in iso-crypto 3 with unsafe-legacy-errors',
+                async ({ page }) => {
+                    const results = await page.evaluate(async () => {
+                        const { isoCrypto: iso } = globalThis;
+                        const publicKey = await iso.generateEd25519PublicKey(new Uint8Array(32));
+                        const attempt = async (call: () => Promise<unknown>) => {
+                            try {
+                                return await call();
+                            } catch (error) {
+                                return (error as Error).name;
+                            }
+                        };
+                        const all: unknown[] = [];
+                        for (const signature of [
+                            { text: 'zz', encoding: 'hex' },
+                            { text: 'abc', encoding: 'hex' },
+                            { text: '!', encoding: 'base64' },
+                            { text: 'q8E==', encoding: 'base64' },
+                        ] as const) {
+                            const params = { signature, data: 'data', secret: 'secret' };
+                            all.push([
+                                await iso.verifyHmac(params),
+                                await iso.verifyEd25519({ data: 'data', publicKey, signature }),
+                                await attempt(async () =>
+                                    iso.unsafeLegacyErrors.verifyHmac(params)
+                                ),
+                            ]);
+                        }
+                        return all;
+                    });
+                    expect(results).to.deep.equal([
+                        [false, false, 'TypeError'],
+                        [false, false, false],
+                        [false, false, 'InvalidCharacterError'],
+                        [false, false, false],
+                    ]);
                 }
             );
 

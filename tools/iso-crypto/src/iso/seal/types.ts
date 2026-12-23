@@ -58,8 +58,8 @@ export declare const seal: (
  * @param [options] - optional
  * @param [options.info] - the `info` the message was sealed with
  * @returns decrypted data
- * @rejects {IsoCryptoDecryptionError} for bytes that aren't a message sealed for this key and `info`, whichever part of
- * them is wrong
+ * @rejects {IsoCryptoDecryptionError} for anything but a message sealed for this key and `info`, whichever part of it is
+ * wrong, and for text that isn't valid in its encoding
  * @rejects {IsoCryptoInputError} for a private key outside the curve's range
  */
 export declare const open: (

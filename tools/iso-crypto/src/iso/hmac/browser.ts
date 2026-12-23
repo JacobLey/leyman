@@ -2,6 +2,7 @@ import type { HashAlgorithm, Uint8ArrayBuffer } from '#internal/iso/lib/types.js
 import type * as Hmac from './types.js';
 import { decodeCopy } from '#encode';
 import { checkOptions, checkParams, readHashAlgorithm } from '#internal/iso/lib/options.js';
+import { decodeSignature } from '#internal/iso/lib/received-text.js';
 import { decodeHmacSecret } from '#internal/iso/lib/secret.js';
 import { subtleCrypto } from '#internal/iso/lib/subtle.js';
 import { defaultHash } from '#internal/iso/lib/types.js';
@@ -39,7 +40,7 @@ export const verifyHmac: (typeof Hmac)['verifyHmac'] = async (params, options = 
     const algorithm = readHashAlgorithm(hash);
     const decodedSecret = decodeHmacSecret(secret);
     const decodedData = decodeCopy(data);
-    const decodedSignature = decodeCopy(signature);
+    const decodedSignature = decodeSignature(signature);
     const key = await importKey(decodedSecret, algorithm, 'verify');
     return subtleCrypto().verify('HMAC', key, decodedSignature, decodedData);
 };

@@ -10,6 +10,7 @@ import { isPublicKeyOnCurve } from '#internal/iso/ecc/validation.js';
 import { concatBytes } from '#internal/iso/lib/bytes-length.js';
 import { IsoCryptoDecryptionError, ownError, platformError } from '#internal/iso/lib/errors.js';
 import { checkOptions, checkParams } from '#internal/iso/lib/options.js';
+import { decodeMessage } from '#internal/iso/lib/received-text.js';
 import { eccMeta, GCM_TAG_BYTES } from '#internal/iso/lib/size-meta.js';
 import { decapsulate, encapsulate, HPKE_CURVE, HPKE_ENCRYPTION, keySchedule } from './hpke.js';
 
@@ -148,7 +149,7 @@ export const openWith = async (
     const info = readInfo(options, "open's options");
     // Before the message, so a mistake of the caller's is never taken for a bad message
     const recipient = ecdhParty(privateKey, HPKE_CURVE);
-    const { enc, ciphertext } = splitSealed(decodeCopy(sealed));
+    const { enc, ciphertext } = splitSealed(decodeMessage(sealed));
 
     const sharedSecret = await decapsulate(hmac, recipient, enc);
     const { key, nonce } = await keySchedule(hmac, sharedSecret, info);

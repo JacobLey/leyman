@@ -1,3 +1,4 @@
+import type { InputText } from 'iso-crypto';
 import type * as Derive from '#derive';
 import type * as Ecc from '#ecc';
 import type * as Encrypt from '#encrypt';
@@ -25,7 +26,7 @@ import * as NodeHash from '#internal/iso/hash/node.js';
 import * as BrowserHmac from '#internal/iso/hmac/browser.js';
 import * as NodeHmac from '#internal/iso/hmac/node.js';
 import { legacyError, ownError } from '#internal/iso/lib/errors.js';
-import { unsafeLegacyErrors } from '#internal/iso/lib/legacy-errors.js';
+import { unsafeLegacyErrors, unsafeLegacyVerifyHmac } from '#internal/iso/lib/legacy-errors.js';
 import * as BrowserRandom from '#internal/iso/random/browser.js';
 import * as NodeRandom from '#internal/iso/random/node.js';
 import * as BrowserSeal from '#internal/iso/seal/browser.js';
@@ -510,7 +511,7 @@ const failures: readonly Failure[] = [
     },
     {
         name: 'A CBC IV of the wrong size',
-        error: IsoCryptoInputError,
+        error: IsoCryptoDecryptionError,
         message: 'AES-256-CBC needs a 16 byte IV, got 8',
         run: async build =>
             build.encrypt.decrypt(
@@ -524,7 +525,7 @@ const failures: readonly Failure[] = [
     },
     {
         name: 'A CTR IV of the wrong size',
-        error: IsoCryptoInputError,
+        error: IsoCryptoDecryptionError,
         message: 'AES-256-CTR needs a 16 byte IV, got 12',
         run: async build =>
             build.encrypt.decrypt(
@@ -537,8 +538,66 @@ const failures: readonly Failure[] = [
         },
     },
     {
-        name: 'An empty GCM IV',
+        name: 'Encrypted hex with other characters',
+        error: IsoCryptoDecryptionError,
+        message: 'Hex text contains characters other than 0-9 and a-f',
+        run: async build =>
+            build.encrypt.decrypt({ secret, encrypted: { text: 'zz', encoding: 'hex' }, iv: '' }),
+        outcomes: both(own(TypeError, {})),
+    },
+    {
+        name: 'Encrypted hex of odd length, for ECC',
+        error: IsoCryptoDecryptionError,
+        message: looseHex,
+        run: async build =>
+            build.ecc.eccDecrypt({
+                privateKey,
+                publicKey,
+                encrypted: { text: 'abc', encoding: 'hex' },
+                iv: new Uint8Array(12),
+            }),
+        outcomes: both(own(TypeError, { message: looseHex })),
+    },
+    {
+        name: 'An IV that is not base64',
+        error: IsoCryptoDecryptionError,
+        message: 'Text is not valid base64 or base64url',
+        run: async build =>
+            build.encrypt.decrypt({
+                secret,
+                encrypted: new Uint8Array(32),
+                iv: { text: '?', encoding: 'base64' },
+            }),
+        outcomes: both(platform(DOMException, { name: 'InvalidCharacterError' })),
+    },
+    {
+        name: 'An encrypted message that is not text, with an unknown encoding',
         error: IsoCryptoInputError,
+        message: invalidInput,
+        run: async build =>
+            build.encrypt.decrypt({
+                secret,
+                encrypted: { text: '00', encoding: 'binary' } as never,
+                iv: new Uint8Array(12),
+            }),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'A private key out of range, with an encrypted message that is not hex',
+        error: IsoCryptoInputError,
+        message: invalidPrivateKey,
+        run: async build =>
+            build.ecc.eccDecrypt({
+                publicKey,
+                privateKey: new Uint8Array(32),
+                encrypted: { text: 'zz', encoding: 'hex' },
+                iv: new Uint8Array(12),
+            }),
+        outcomes: privateKeyRejected,
+    },
+    {
+        name: 'An empty GCM IV',
+        error: IsoCryptoDecryptionError,
         message: 'AES-256-GCM needs an IV of at least 1 byte, got 0',
         run: async build =>
             build.encrypt.decrypt(
@@ -2109,6 +2168,97 @@ suite('Errors', () => {
         test('Everything else works', async () => {
             expect(await BrowserRandom.randomBytes(4)).to.have.length(4);
             expect(BrowserEcc.generateEccPublicKey(privateKey)).to.have.length(33);
+        });
+    });
+
+    suite('Signatures that are not valid text', () => {
+        const invalidCharacter = {
+            type: DOMException,
+            properties: { name: 'InvalidCharacterError' },
+        };
+        const thrownByIso3: readonly (readonly [signature: InputText, error: ErrorMatcher])[] = [
+            [
+                { text: 'zz', encoding: 'hex' },
+                { type: TypeError, properties: {} },
+            ],
+            [
+                { text: 'zz', encoding: 'unsafe-loose-hex' },
+                { type: TypeError, properties: {} },
+            ],
+            [{ text: '!', encoding: 'base64' }, invalidCharacter],
+            [{ text: 'a', encoding: 'base64url' }, invalidCharacter],
+        ];
+        // As bytes that aren't the signature
+        const readByIso3: readonly InputText[] = [
+            { text: 'abc', encoding: 'hex' },
+            { text: 'q8E==', encoding: 'base64' },
+            { text: 'q8F', encoding: 'base64url' },
+            'a\u{D800}',
+            '',
+            new Uint8Array(3),
+        ];
+
+        for (const buildName of ['Browser', 'Node'] as const) {
+            const { verifyHmac } = builds[buildName].hmac;
+            const { verifyEd25519 } = buildName === 'Node' ? NodeEd25519 : BrowserEd25519;
+
+            test(`${buildName} resolves false`, async () => {
+                const ed25519Key = await NodeEd25519.generateEd25519PublicKey(privateKey);
+                for (const signature of [...thrownByIso3.map(([text]) => text), ...readByIso3]) {
+                    const name = JSON.stringify(signature);
+                    expect(await verifyHmac({ data: 'data', secret, signature }), name).to.equal(
+                        false
+                    );
+                    expect(
+                        await verifyEd25519({ data: 'data', publicKey: ed25519Key, signature }),
+                        name
+                    ).to.equal(false);
+                }
+            });
+
+            test(`${buildName} throws iso-crypto 3's error with unsafe-legacy-errors, where it threw`, async () => {
+                const isLegacyVerified = unsafeLegacyVerifyHmac(verifyHmac);
+                for (const [signature, legacy] of thrownByIso3) {
+                    expectError(
+                        await expect(isLegacyVerified({ data: 'data', secret, signature })).to.be
+                            .rejected,
+                        legacy
+                    );
+                }
+                for (const signature of readByIso3) {
+                    expect(
+                        await isLegacyVerified({ data: 'data', secret, signature }),
+                        JSON.stringify(signature)
+                    ).to.equal(false);
+                }
+
+                const signature = await builds[buildName].hmac.hmac({ data: 'data', secret });
+                expect(await isLegacyVerified({ data: 'data', secret, signature })).to.equal(true);
+            });
+
+            test(`${buildName} resolves false for a text of a valid signature that is not strictly valid`, async () => {
+                const signature = await builds[buildName].hmac.hmac({ data: 'data', secret });
+                const text = IsoCrypto.encode(signature, 'base64');
+                const isSignature = async (input: InputText): Promise<boolean> =>
+                    verifyHmac({ secret, data: 'data', signature: input });
+                expect(await isSignature({ text, encoding: 'base64' })).to.equal(true);
+                expect(await isSignature({ text: `${text}=`, encoding: 'base64' })).to.equal(false);
+                expect(
+                    await isSignature({ text: `${text}=`, encoding: 'unsafe-loose-base64' })
+                ).to.equal(true);
+            });
+        }
+
+        test('An error that is not about the text is thrown as it is', async () => {
+            const outOfMemory = new RangeError('Out of memory');
+            const encode = stub(TextEncoder.prototype, 'encode').throws(outOfMemory);
+            const result = NodeEd25519.verifyEd25519({
+                data: new Uint8Array(1),
+                publicKey: new Uint8Array(32),
+                signature: 'a',
+            });
+            encode.restore();
+            await expect(result).to.be.rejectedWith(outOfMemory);
         });
     });
 

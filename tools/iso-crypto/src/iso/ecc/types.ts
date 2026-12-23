@@ -1,6 +1,10 @@
 import type { Curve, Encryption, InputText, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
 
 /**
+ * @import { IsoCryptoDecryptionError, IsoCryptoInputError } from '#internal/iso/lib/errors.js'
+ */
+
+/**
  * Generate a random ECC private key on the given curve.
  *
  * @param [curve] - curve algorithm, defaults to p256
@@ -101,6 +105,8 @@ export declare const eccEncrypt: (
  * Pass `unsafeLegacyEncryption` for data encrypted with the default before iso-crypto 3 (`aes-256-ctr`).
  * @param [options.additionalData] - GCM only, data to authenticate but not encrypt
  * @returns decrypted data
+ * @rejects {IsoCryptoDecryptionError} when the content fails to decrypt, for the reasons `decrypt` gives
+ * @rejects {IsoCryptoInputError} for a key or an option that can't be used
  */
 export declare const eccDecrypt: (
     params: {

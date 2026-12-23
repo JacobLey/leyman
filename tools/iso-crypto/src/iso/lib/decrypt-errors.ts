@@ -1,10 +1,5 @@
 import type { Encryption, Uint8ArrayBuffer } from './types.js';
-import {
-    IsoCryptoDecryptionError,
-    IsoCryptoInputError,
-    ownError,
-    platformError,
-} from './errors.js';
+import { IsoCryptoDecryptionError, ownError, platformError } from './errors.js';
 import { GCM_TAG_BYTES } from './size-meta.js';
 
 /**
@@ -54,7 +49,7 @@ const ivSizeMessage = (encryption: Encryption, iv: Uint8ArrayBuffer): string | n
  * Error for a decryption the platform refused.
  *
  * Web Crypto refuses an IV of the wrong size with the same `OperationError` as content that fails to decrypt, so the
- * IV is checked here to tell them apart. Only GCM and CBC fail to decrypt: CTR decrypts any content.
+ * IV is checked here, for a message that says so. Only GCM and CBC fail to decrypt: CTR decrypts any content.
  *
  * @param encryption - encryption algorithm
  * @param iv - initialization vector
@@ -67,10 +62,10 @@ export const decryptionError = (
     iv: Uint8ArrayBuffer,
     content: Uint8ArrayBuffer,
     cause: unknown
-): IsoCryptoDecryptionError | IsoCryptoInputError => {
+): IsoCryptoDecryptionError => {
     const ivMessage = ivSizeMessage(encryption, iv);
     if (ivMessage !== null) {
-        return platformError(IsoCryptoInputError, ivMessage, cause);
+        return platformError(IsoCryptoDecryptionError, ivMessage, cause);
     }
     const name = `AES-${encryption.size}-${encryption.mode}`;
     if (encryption.mode === 'GCM') {

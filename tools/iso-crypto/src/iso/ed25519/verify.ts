@@ -2,6 +2,7 @@ import type { Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
 import type * as Ed25519 from './types.js';
 import { decodeCopy, encode } from '#encode';
 import { checkParams } from '#internal/iso/lib/options.js';
+import { decodeSignature } from '#internal/iso/lib/received-text.js';
 import { KEY_BYTES, readKey } from './key.js';
 
 /**
@@ -76,7 +77,7 @@ export const isVerified = async (
     const verification = {
         data: decodeCopy(data),
         publicKey: readKey(publicKey, 'public'),
-        signature: decodeCopy(signature),
+        signature: decodeSignature(signature),
     };
     return (
         verification.signature.byteLength === SIGNATURE_BYTES &&

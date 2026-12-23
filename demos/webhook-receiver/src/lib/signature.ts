@@ -155,7 +155,7 @@ const signatureVersion = 'v1,';
  * Checks a delivery's headers and signature, as
  * [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md#verifying-webhook-authenticity)
  * says: the timestamp within the tolerance of `now`, and any `v1` signature matching any secret, each compared in
- * constant time. Signatures of other versions are ignored, as are ones that aren't base64.
+ * constant time. Signatures of other versions are ignored, and one that isn't base64 doesn't match.
  *
  * @param params - Headers, raw body and secrets
  * @param options - Current time and tolerance
@@ -190,16 +190,13 @@ export const verifyWebhook = async (
     const candidates = signatures
         .split(' ')
         .filter(entry => entry.startsWith(signatureVersion))
-        .flatMap(entry => {
-            try {
-                return [Uint8Array.fromBase64(entry.slice(signatureVersion.length))];
-            } catch {
-                return [];
-            }
-        });
+        .map(entry => entry.slice(signatureVersion.length));
     const checks = await Promise.all(
-        candidates.flatMap(signature =>
-            keys.map(async secret => verifyHmac({ data, secret, signature }))
+        candidates.flatMap(text =>
+            // One that isn't base64 doesn't match, like any other wrong one
+            keys.map(async secret =>
+                verifyHmac({ data, secret, signature: { text, encoding: 'base64' } })
+            )
         )
     );
     return checks.includes(true)

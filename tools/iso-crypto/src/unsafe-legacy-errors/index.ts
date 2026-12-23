@@ -14,7 +14,7 @@
 /* eslint-disable import-x/export -- Each function exported here replaces the one of the same name in `export *`, as
    a module's own exports take precedence: https://tc39.es/ecma262/#sec-getexportednames */
 import * as IsoCrypto from '#internal/index.js';
-import { unsafeLegacyErrors } from '#internal/iso/lib/legacy-errors.js';
+import { unsafeLegacyErrors, unsafeLegacyVerifyHmac } from '#internal/iso/lib/legacy-errors.js';
 
 export * from '#internal/index.js';
 
@@ -46,4 +46,4 @@ export const generateEccPublicKey: typeof IsoCrypto.generateEccPublicKey = unsaf
 export const hash: typeof IsoCrypto.hash = unsafeLegacyErrors(IsoCrypto.hash);
 export const hmac: typeof IsoCrypto.hmac = unsafeLegacyErrors(IsoCrypto.hmac);
 export const randomBytes: typeof IsoCrypto.randomBytes = unsafeLegacyErrors(IsoCrypto.randomBytes);
-export const verifyHmac: typeof IsoCrypto.verifyHmac = unsafeLegacyErrors(IsoCrypto.verifyHmac);
+export const verifyHmac: typeof IsoCrypto.verifyHmac = unsafeLegacyVerifyHmac(IsoCrypto.verifyHmac);
