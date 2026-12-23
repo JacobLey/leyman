@@ -38,7 +38,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 npm i --save-dev vitest-chain vitest
 ```
 
-ESM only, for Node.js 22.12 or later. `vitest` (5 or later) is a required peer dependency.
+ESM only, for Node.js 22.12 or later. `vitest` (4.1 or later) is a required peer dependency.
 
 ## Example
 
