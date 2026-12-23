@@ -182,13 +182,14 @@ export const mergeRef = <T>({
 };
 
 /**
- * Deep copy of the plain objects and arrays in serialized JSON. Other values (e.g. a `Date` in metadata) are kept as is.
+ * Deep copy of the plain objects and arrays in JSON. Other values (e.g. a `Date` in metadata) are kept as is.
  *
+ * Copying the values a schema is given (e.g. `default`) keeps it immutable however the caller changes them later.
  * Serializing may place a schema's own arrays and objects (e.g. `examples`) in the output, or the same object in several
  * places. Copying once, as the JSON leaves Juniper, keeps the schema immutable however the output is modified.
  *
- * @param value - serialized JSON
- * @returns copy that shares no objects with the schema, or within itself
+ * @param value - plain objects and arrays, or a scalar
+ * @returns copy that shares no objects with the value, or within itself
  */
 export const copyJson = <T>(value: T): T => {
     if (Array.isArray(value)) {

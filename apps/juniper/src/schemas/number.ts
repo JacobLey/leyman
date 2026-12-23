@@ -67,8 +67,8 @@ const gcd = (x: number, y: number): number => {
 // Divide first, so the intermediate value is no larger than the result
 const lcm = (x: number, y: number): number => (x / gcd(x, y)) * y;
 
-const numToExclusive = (value: number | LimitWithExclusive): LimitWithExclusive =>
-    typeof value === 'number' ? { value, exclusive: false } : value;
+const numToExclusive = (limit: number | LimitWithExclusive): LimitWithExclusive =>
+    typeof limit === 'number' ? { value: limit, exclusive: false } : { ...limit };
 
 type AnyNumberSchema = NumberSchema<number, boolean>;
 

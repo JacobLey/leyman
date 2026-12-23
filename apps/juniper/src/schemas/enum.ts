@@ -1,6 +1,7 @@
 import type { SchemaGenerics, SchemaParams, SerializationParams } from '#internal/lib/schema.js';
 import type { JsonSchema, SchemaType } from '#internal/lib/types.js';
 import { AbstractSchema } from '#internal/lib/schema.js';
+import { copyJson } from '#internal/lib/utils.js';
 
 interface EnumParams<T> extends SchemaParams<T> {
     enum?: readonly T[];
@@ -58,7 +59,7 @@ export class EnumSchema<T = never> extends AbstractSchema<EnumGenerics<T>> {
      */
     public constructor(options: EnumParams<T> = {}) {
         super(options);
-        this.#enum = options.enum ?? [];
+        this.#enum = copyJson(options.enum ?? []);
     }
 
     /**

@@ -353,8 +353,9 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
      * @returns new schema instance
      */
     public constructor(options: T['params'] = {}) {
+        // The caller's own objects are copied, so changing one later doesn't change the schema
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- Typed by the subclass's generics, which are `any` here
-        this.#default = options.default;
+        this.#default = copyJson(options.default);
         this.#deprecated = options.deprecated ?? false;
         this.#description = options.description ?? null;
         this.#readOnly = options.readOnly ?? false;
@@ -364,8 +365,8 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
         this.#anyOf = (options[anyOfSym] ?? []) as AbstractSchema<T>[][];
         this.#conditionals = options[conditionalsSym] ?? [];
         // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment -- Typed by the subclass's generics, which are `any` here
-        this.#examples = options[examplesSym] ?? [];
-        this.#metadata = options[metadataSym] ?? {};
+        this.#examples = copyJson(options[examplesSym] ?? []);
+        this.#metadata = copyJson(options[metadataSym] ?? {});
         this.#nots = (options[notSym] ?? []) as AbstractSchema<T>[];
         this.#nullable = options[nullableSym] ?? false;
         this.#oneOf = (options[oneOfSym] ?? []) as OneOf<AbstractSchema<T>>[];

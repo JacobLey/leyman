@@ -1249,6 +1249,33 @@ suite('schema', () => {
         expect(schema.toJSON().type).to.deep.equal(['number', 'null']);
     });
 
+    test('Later changes to the values a schema was given do not change it', () => {
+        const value = { a: [1] };
+        const values = ['x', value];
+        const limit = { value: 1, exclusive: true };
+        const schemas = [
+            mergeSchema({ default: value }),
+            mergeSchema().default(value),
+            mergeSchema().example(value),
+            mergeSchema().examples([value]),
+            mergeSchema().metadata('x-a', value),
+            mergeSchema().metadata({ 'x-a': value }),
+            enumSchema({ enum: values }),
+            enumSchema().enum(value),
+            enumSchema().enums(values),
+            numberSchema({ minimum: limit, maximum: limit }),
+            numberSchema().minimum(limit).maximum(limit),
+        ];
+        const before = JSON.stringify(schemas);
+
+        value.a.push(2);
+        values.push('y');
+        limit.value = Number.NaN;
+        limit.exclusive = false;
+
+        expect(JSON.stringify(schemas)).to.equal(before);
+    });
+
     suite('OpenAPI 3.0 never accepts less when it drops a keyword', () => {
         const openApi30 = { openApi30: true } as const;
         // Each accepts more in OpenAPI 3.0
