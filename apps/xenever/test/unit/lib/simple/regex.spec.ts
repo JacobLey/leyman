@@ -15,12 +15,12 @@ const expectMatches = (
     matches: readonly string[],
     misses: readonly string[] = []
 ): void => {
-    const regExp = compilePattern(pattern, '/p');
+    const compiled = compilePattern(pattern, '/p');
     for (const text of matches) {
-        expect(regExp.test(text), `${pattern} matches ${JSON.stringify(text)}`).to.equal(true);
+        expect(compiled.matches(text), `${pattern} matches ${JSON.stringify(text)}`).to.equal(true);
     }
     for (const text of misses) {
-        expect(regExp.test(text), `${pattern} misses ${JSON.stringify(text)}`).to.equal(false);
+        expect(compiled.matches(text), `${pattern} misses ${JSON.stringify(text)}`).to.equal(false);
     }
 };
 
@@ -52,6 +52,35 @@ suite('compilePattern', () => {
     test('Supports groups and quantifiers', () => {
         expectMatches('(ab)+c?d*e{2}f{1,2}g{2,}', ['abeefgg', 'ababcddeeffggg'], ['abef', 'eef']);
         expectMatches('a{0}', [''], ['a']);
+    });
+
+    test('Counts repetitions of what may be empty, and of groups', () => {
+        expectMatches('(a?){3}', ['', 'a', 'aaa'], ['aaaa']);
+        expectMatches('(a{2,3}){2}', ['aaaa', 'aaaaaa'], ['aaa', 'aaaaaaa']);
+        expectMatches('((a|b)*c){2,}', ['cc', 'abcbc', 'acaca'.concat('c')], ['', 'c', 'abcb']);
+        expectMatches('(a|ab)(c|bcd)(d*)', ['abcd', 'acd', 'abcdd', 'ac'], ['ab', 'abd']);
+    });
+
+    test('Matches in a number of steps that grows with the text only', () => {
+        const letters = 'a'.repeat(2000);
+        for (const pattern of [
+            '([a-zA-Z0-9]+)*',
+            String.raw`(\w+\s?)*`,
+            '(a|a)*',
+            '(a|aa)+',
+            '((a*)*)*',
+            '([^!]*)([^!]*)([^!]*)([^!]*)([^!]*)',
+            '(a{1,9}){1,99999}',
+        ]) {
+            expectMatches(pattern, [letters], [`${letters}!`]);
+        }
+    });
+
+    test('Reads any number of different characters', () => {
+        const letters = Array.from({ length: 3000 }, (_, index) =>
+            String.fromCodePoint(0x4e00 + index)
+        );
+        expectMatches(String.raw`\p{L}*`, [letters.join('')], [`${letters.join('')}1`]);
     });
 
     test('Matches . against anything but a line break', () => {

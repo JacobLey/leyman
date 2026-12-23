@@ -336,14 +336,14 @@ const compilePatterns = (value: unknown, path: string): ((lexical: string) => vo
     const patterns = sources.map((source, index) => {
         const itemPath = typeof value === 'string' ? patternPath : childPath(patternPath, index);
         return typeof source === 'string'
-            ? { pattern: source, regExp: compilePattern(source, itemPath) }
+            ? { source, pattern: compilePattern(source, itemPath) }
             : invalidSchema('Expected a string', itemPath);
     });
     return lexical => {
-        for (const { pattern, regExp } of patterns) {
-            if (!regExp.test(lexical)) {
+        for (const { source, pattern } of patterns) {
+            if (!pattern.matches(lexical)) {
                 throw new InvalidValueError(
-                    `${quoted(lexical)} does not match the pattern ${JSON.stringify(pattern)}`
+                    `${quoted(lexical)} does not match the pattern ${JSON.stringify(source)}`
                 );
             }
         }

@@ -1,3 +1,5 @@
+import type { Expression, Item } from '#internal/lib/derivatives.js';
+import { Derivatives, symbolsOf } from '#internal/lib/derivatives.js';
 import { XeneverInvalidSchemaError, XeneverUnsupportedError } from '#internal/lib/errors.js';
 import { escapeCodePoint, nameChars, nameStartChars } from './names.js';
 
@@ -88,10 +90,35 @@ const literal = (char: string): string =>
     /^[\dA-Za-z]$/v.test(char) ? char : escapeCodePoint(char);
 
 /**
- * Translates one XSD regular expression ([XSD 1.1 Part 2 §G](https://www.w3.org/TR/xmlschema11-2/#regexs))
- * into a `v`-flag JavaScript pattern, reading it one code point at a time.
+ * How many times an atom occurs.
  */
-class Translator {
+interface Occurs {
+    readonly min: number;
+    readonly max: number;
+}
+
+/**
+ * Quantifiers of one character.
+ */
+const quantifiers: ReadonlyMap<string, Occurs> = new Map([
+    ['?', { min: 0, max: 1 }],
+    ['*', { min: 0, max: Number.POSITIVE_INFINITY }],
+    ['+', { min: 1, max: Number.POSITIVE_INFINITY }],
+]);
+
+/**
+ * One character of a class.
+ *
+ * @param source - the class, as a `v`-flag pattern
+ * @returns the expression, whose symbol is the class
+ */
+const oneOf = (source: string): Expression => ({ kind: 'symbol', symbol: { id: source } });
+
+/**
+ * Reads one XSD regular expression ([XSD 1.1 Part 2 §G](https://www.w3.org/TR/xmlschema11-2/#regexs)), one code
+ * point at a time, into an expression whose symbols are character classes, each a `v`-flag JavaScript pattern.
+ */
+class PatternReader {
     readonly #chars: readonly string[];
     readonly #pattern: string;
     readonly #path: string;
@@ -109,17 +136,17 @@ class Translator {
     }
 
     /**
-     * Translates the whole expression.
+     * Reads the whole expression.
      *
-     * @returns the JavaScript pattern, anchored at both ends: an XSD pattern always matches the whole value
+     * @returns the expression, which a whole value must match
      */
-    public translate(): string {
-        const source = this.#regExp();
+    public read(): Expression {
+        const expression = this.#regExp();
         if (this.#index < this.#chars.length) {
             // `#regExp` stops only at the end or at an unmatched `)`.
             this.#fail('has an unmatched `)`');
         }
-        return `^(?:${source})$`;
+        return expression;
     }
 
     /**
@@ -160,59 +187,60 @@ class Translator {
     /**
      * `regExp ::= branch ( '|' branch )*`
      *
-     * @returns the translated alternatives
+     * @returns a choice of the branches
      */
-    #regExp(): string {
-        const branches = [this.#branch()];
+    #regExp(): Expression {
+        const items = [this.#branch()];
         while (this.#peek() === '|') {
             this.#index++;
-            branches.push(this.#branch());
+            items.push(this.#branch());
         }
-        return branches.join('|');
+        return { kind: 'choice', items };
     }
 
     /**
      * `branch ::= piece*`
      *
-     * @returns the translated pieces
+     * @returns the pieces in sequence
      */
-    #branch(): string {
-        let source = '';
+    #branch(): Expression {
+        const items: Expression[] = [];
         for (
             let char = this.#peek();
             char !== undefined && char !== '|' && char !== ')';
             char = this.#peek()
         ) {
-            source += this.#piece();
+            items.push(this.#piece());
         }
-        return source;
+        return { kind: 'sequence', items };
     }
 
     /**
      * `piece ::= atom quantifier?`
      *
-     * @returns the translated piece
+     * @returns the atom, repeated as its quantifier says
      */
-    #piece(): string {
-        const atom = this.#atom();
-        const char = this.#peek();
-        if (char === '?' || char === '*' || char === '+') {
+    #piece(): Expression {
+        const item = this.#atom();
+        const char = this.#peek() ?? '';
+        const occurs = quantifiers.get(char);
+        if (occurs) {
             this.#index++;
-            return atom + char;
+            return { kind: 'repeat', item, ...occurs };
         }
         if (char === '{') {
             this.#index++;
-            return atom + this.#quantity();
+            return { kind: 'repeat', item, ...this.#quantity() };
         }
-        return atom;
+        return item;
     }
 
     /**
      * `quantity ::= QuantExact | QuantExact ',' QuantExact?`, after the `{`.
      *
-     * @returns the translated quantifier
+     * @returns how many times the atom occurs
      */
-    #quantity(): string {
+    #quantity(): Occurs {
         const digits = (): string => {
             let value = '';
             while (/^\d$/v.test(this.#peek() ?? '')) {
@@ -233,31 +261,31 @@ class Translator {
         if (max !== null && BigInt(max) < BigInt(min)) {
             this.#fail('has a quantifier whose maximum is below its minimum');
         }
-        return max === min ? `{${min}}` : `{${min},${max ?? ''}}`;
+        return { min: Number(min), max: max === null ? Number.POSITIVE_INFINITY : Number(max) };
     }
 
     /**
      * `atom ::= NormalChar | charClass | ( '(' regExp ')' )`
      *
-     * @returns the translated atom
+     * @returns the group, or one character of the class
      */
-    #atom(): string {
+    #atom(): Expression {
         const char = this.#next();
         switch (char) {
             case '(': {
                 const inner = this.#regExp();
                 this.#expect(')');
-                return `(?:${inner})`;
+                return inner;
             }
             case '[': {
-                return this.#charClassExpression();
+                return oneOf(this.#charClassExpression());
             }
             case '\\': {
-                return this.#escapeSequence(false).source;
+                return oneOf(this.#escapeSequence(false).source);
             }
             case '.': {
                 // Any character but a line break: unlike JavaScript's `.`, U+2028 and U+2029 match.
-                return String.raw`[^\u{A}\u{D}]`;
+                return oneOf(String.raw`[^\u{A}\u{D}]`);
             }
             default: {
                 if (metaCharacters.has(char)) {
@@ -265,7 +293,7 @@ class Translator {
                     this.#fail(`has an unescaped \`${char}\``);
                 }
                 // `^` and `$` are literals: XSD patterns have no anchors.
-                return literal(char);
+                return oneOf(literal(char));
             }
         }
     }
@@ -408,13 +436,76 @@ class Translator {
 }
 
 /**
- * Compiled patterns, by XSD regular expression: patterns are compiled at first use, once.
+ * How many characters a pattern remembers the classes of.
  */
-const compiled = new Map<string, RegExp>();
+const maxItems = 1024;
 
 /**
- * Compiles an XSD regular expression ([XSD 1.1 Part 2 §G](https://www.w3.org/TR/xmlschema11-2/#regexs)) to a
- * JavaScript `RegExp` with the `v` flag that matches exactly the strings it does, as a whole.
+ * A pattern, ready to match values. Unlike a `RegExp`, which backtracks, it takes time in proportion to the length of
+ * the value, whatever the pattern: the pattern is the schema's, but the value is whatever a document holds.
+ */
+export class PatternMatcher {
+    readonly #derivatives: Derivatives;
+    readonly #classes: readonly { readonly id: string; readonly regExp: RegExp }[];
+    /**
+     * Characters met, as the classes they are in.
+     */
+    readonly #items = new Map<string, Item>();
+
+    /**
+     * @param expression - matches whole values, with character classes as symbols
+     */
+    public constructor(expression: Expression) {
+        this.#derivatives = new Derivatives(expression);
+        const ids = symbolsOf(expression).map(({ id }) => id);
+        this.#classes = [...new Set(ids)].map(id => ({ id, regExp: new RegExp(`^${id}$`, 'v') }));
+    }
+
+    /**
+     * Whether a value matches.
+     *
+     * @param value - as a document has it, whitespace processed
+     * @returns whether the pattern matches all of it
+     */
+    public matches(value: string): boolean {
+        let term = this.#derivatives.start;
+        // Iterates code points, which are what XSD calls characters.
+        for (const char of value) {
+            term = this.#derivatives.after(term, this.#item(char));
+            if (this.#derivatives.isFailed(term)) {
+                return false;
+            }
+        }
+        return term.nullable;
+    }
+
+    #item(char: string): Item {
+        let item = this.#items.get(char);
+        if (!item) {
+            const indexes = this.#classes
+                .keys()
+                .filter(index => this.#classes[index]!.regExp.test(char))
+                .toArray();
+            item = {
+                key: indexes.join(' '),
+                ids: new Set(indexes.map(index => this.#classes[index]!.id)),
+            };
+            if (this.#items.size === maxItems) {
+                this.#items.clear();
+            }
+            this.#items.set(char, item);
+        }
+        return item;
+    }
+}
+
+/**
+ * Compiled patterns, by XSD regular expression: patterns are compiled at first use, once.
+ */
+const compiled = new Map<string, PatternMatcher>();
+
+/**
+ * Compiles an XSD regular expression ([XSD 1.1 Part 2 §G](https://www.w3.org/TR/xmlschema11-2/#regexs)).
  *
  * @param pattern - XSD regular expression
  * @param path - path to the facet, for errors
@@ -422,13 +513,12 @@ const compiled = new Map<string, RegExp>();
  * @throws {XeneverInvalidSchemaError} when the pattern isn't a valid XSD regular expression
  * @throws {XeneverUnsupportedError} when it uses a block escape (`\p{IsBasicLatin}`)
  */
-export const compilePattern = (pattern: string, path: string): RegExp => {
-    let regExp = compiled.get(pattern);
-    if (!regExp) {
-        // Every construct is translated to valid `v`-flag syntax, so this doesn't throw.
-        const translator = new Translator(pattern, path);
-        regExp = new RegExp(translator.translate(), 'v');
-        compiled.set(pattern, regExp);
+export const compilePattern = (pattern: string, path: string): PatternMatcher => {
+    let matcher = compiled.get(pattern);
+    if (!matcher) {
+        const reader = new PatternReader(pattern, path);
+        matcher = new PatternMatcher(reader.read());
+        compiled.set(pattern, matcher);
     }
-    return regExp;
+    return matcher;
 };
