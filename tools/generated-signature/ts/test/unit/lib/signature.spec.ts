@@ -82,7 +82,7 @@ suite('sign', () => {
 
         const onlyFrontMatter = sign('---\ntitle: A\n---', { filePath: 'a.mdx' });
         expect(onlyFrontMatter).to.match(
-            new RegExp(String.raw`^---\ntitle: A\n---\n<!-- ${TOKEN_NAME}`, 'v')
+            new RegExp(String.raw`^---\ntitle: A\n---\n\{/\* ${TOKEN_NAME}`, 'v')
         );
     });
 

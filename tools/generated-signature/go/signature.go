@@ -31,6 +31,11 @@ const DefaultMessage = "Generated file. Do not edit outside of manual sections."
 var (
 	placeholder  = strings.Repeat("0", hashLength)
 	tokenPattern = regexp.MustCompile(tokenName + ` v(\d+):([\da-f]{` + strconv.Itoa(hashLength) + `})`)
+	// firstLine is a shebang, XML declaration or CSS charset, which are only valid on the first line.
+	firstLine = regexp.MustCompile(`^(?:#!|<\?xml|@charset )[^\n]*(?:\n|$)`)
+	// directives are Dockerfile parser directives, which any other comment ends:
+	// https://docs.docker.com/reference/dockerfile/#parser-directives
+	directives = regexp.MustCompile(`(?i)^(?:#[\t ]*(?:check|escape|syntax)[\t ]*=[^\n]*(?:\n|$))+`)
 	// frontMatter is Markdown front matter, which must start the file.
 	frontMatter = regexp.MustCompile(`^---\r?\n(?:[^\n]*\n)*?---\r?(?:\n|$)`)
 )
@@ -100,7 +105,27 @@ type SignOptions struct {
 	Message *string
 }
 
-// insertHeader adds a header comment with a placeholder token, on the first line the file type allows.
+// byteOrderMark may start a text. Most programs that read a file (ESLint, JavaScript's TextDecoder) drop it.
+const byteOrderMark = "\xef\xbb\xbf"
+
+func withoutMark(text string) string {
+	return strings.TrimPrefix(text, byteOrderMark)
+}
+
+// preamblePatterns match what only has its meaning at the start of a file with a comment style, in the order it may
+// come, up to the end of a line.
+func preamblePatterns(style CommentStyle) []*regexp.Regexp {
+	switch style.Start {
+	case hash.Start:
+		return []*regexp.Regexp{firstLine, directives}
+	case markup.Start, expression.Start:
+		return []*regexp.Regexp{firstLine, frontMatter}
+	default:
+		return []*regexp.Regexp{firstLine}
+	}
+}
+
+// insertHeader adds a header comment with a placeholder token at the top, after anything that must stay first.
 func insertHeader(text string, options *SignOptions) (string, error) {
 	style, err := options.resolve()
 	if err != nil {
@@ -119,28 +144,17 @@ func insertHeader(text string, options *SignOptions) (string, error) {
 
 	header := style.render(SignatureToken()+" "+message) + lineBreak
 
-	// A shebang or XML declaration is only valid on the first line.
-	if strings.HasPrefix(text, "#!") || strings.HasPrefix(text, "<?xml") {
-		firstLine, rest, found := strings.Cut(text, "\n")
-		if !found {
-			return text + lineBreak + header, nil
-		}
-
-		return firstLine + "\n" + header + rest, nil
+	rest := withoutMark(text)
+	for _, pattern := range preamblePatterns(style) {
+		rest = rest[len(pattern.FindString(rest)):]
 	}
 
-	// Markdown front matter must start the file too, so the line goes after its closing fence.
-	if style.Start == markup.Start {
-		if fenced := frontMatter.FindString(text); fenced != "" {
-			if strings.HasSuffix(fenced, "\n") {
-				return fenced + header + text[len(fenced):], nil
-			}
-
-			return fenced + lineBreak + header, nil
-		}
+	preamble := text[:len(text)-len(rest)]
+	if preamble != "" && preamble != byteOrderMark && !strings.HasSuffix(preamble, "\n") {
+		preamble += lineBreak
 	}
 
-	return header + text, nil
+	return preamble + header + rest, nil
 }
 
 // Sign fills in the hash of the text's signature token, or adds a header with one first when it has none, by the
@@ -167,7 +181,7 @@ func Sign(text string, options *SignOptions) (string, error) {
 		}
 	}
 
-	hash, err := computeHash(withToken)
+	hash, err := computeHash(withoutMark(withToken))
 	if err != nil {
 		return "", err
 	}
@@ -197,28 +211,35 @@ type VerifyResult struct {
 	Status Status
 }
 
-// Verify checks a file's signature, ignoring its manual sections and line breaks (CRLF or LF).
-func Verify(text string) VerifyResult {
-	hash, found, err := findHash(strings.ReplaceAll(text, "\r\n", "\n"))
-	if err == nil && !found {
-		return VerifyResult{Err: nil, Status: StatusUnsigned}
-	}
-
-	if err == nil {
-		var computed string
-
-		computed, err = computeHash(text)
-		if err == nil {
-			if computed == hash {
-				return VerifyResult{Err: nil, Status: StatusValid}
-			}
-
-			return VerifyResult{Err: nil, Status: StatusInvalid}
-		}
-	}
-
-	// Reading the token and sections only fails with malformed errors.
+// malformed is the result of failing to read a token or sections, which only gives malformed errors.
+func malformed(err error) VerifyResult {
 	malformed, _ := err.(*MalformedError) //nolint:errorlint // Never wrapped
 
 	return VerifyResult{Err: malformed, Status: StatusMalformed}
+}
+
+// Verify checks a file's signature, ignoring its manual sections, line breaks (CRLF or LF) and byte order mark.
+func Verify(text string) VerifyResult {
+	hash, found, err := findHash(strings.ReplaceAll(text, "\r\n", "\n"))
+	if err != nil {
+		return malformed(err)
+	}
+
+	if !found {
+		return VerifyResult{Err: nil, Status: StatusUnsigned}
+	}
+
+	// A generator may also have counted the mark in its hash
+	for _, candidate := range []string{withoutMark(text), text} {
+		computed, err := computeHash(candidate)
+		if err != nil {
+			return malformed(err)
+		}
+
+		if computed == hash {
+			return VerifyResult{Err: nil, Status: StatusValid}
+		}
+	}
+
+	return VerifyResult{Err: nil, Status: StatusInvalid}
 }

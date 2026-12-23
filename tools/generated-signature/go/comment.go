@@ -20,23 +20,25 @@ var (
 	hash    = CommentStyle{Start: "#", End: ""}
 	block   = CommentStyle{Start: "/*", End: "*/"}
 	markup  = CommentStyle{Start: "<!--", End: "-->"}
-	dashes  = CommentStyle{Start: "--", End: ""}
+	// MDX has no HTML comments: https://mdxjs.com/docs/what-is-mdx/#markdown
+	expression = CommentStyle{Start: "{/*", End: "*/}"}
+	dashes     = CommentStyle{Start: "--", End: ""}
 )
 
 //nolint:gochecknoglobals // Never changed
 var byExtension = func() map[string]CommentStyle {
-	styles := map[string]CommentStyle{".css": block}
+	styles := map[string]CommentStyle{".css": block, ".mdx": expression}
 
 	for style, extensions := range map[CommentStyle][]string{
 		slashes: {
-			".c", ".cc", ".cjs", ".cpp", ".cs", ".cts", ".go", ".h", ".hpp", ".java", ".js", ".json5", ".jsonc",
-			".jsx", ".kt", ".less", ".mjs", ".mts", ".rs", ".scss", ".swift", ".ts", ".tsx",
+			".c", ".cc", ".cjs", ".cpp", ".cs", ".cts", ".dart", ".go", ".h", ".hpp", ".java", ".js", ".json5", ".jsonc",
+			".jsx", ".kt", ".less", ".mjs", ".mts", ".proto", ".rs", ".scss", ".swift", ".ts", ".tsx",
 		},
 		hash: {
-			".bash", ".cfg", ".conf", ".env", ".ini", ".pl", ".properties", ".py", ".r", ".rb", ".sh", ".toml",
-			".yaml", ".yml", ".zsh",
+			".bash", ".cfg", ".conf", ".dockerfile", ".env", ".gql", ".graphql", ".hcl", ".ini", ".mk", ".pl",
+			".properties", ".py", ".pyi", ".r", ".rb", ".sh", ".tf", ".tfvars", ".toml", ".yaml", ".yml", ".zsh",
 		},
-		markup: {".htm", ".html", ".md", ".mdx", ".svg", ".vue", ".xml"},
+		markup: {".astro", ".htm", ".html", ".md", ".svelte", ".svg", ".vue", ".xml"},
 		dashes: {".hs", ".lua", ".sql"},
 	} {
 		for _, extension := range extensions {
@@ -51,11 +53,17 @@ var byExtension = func() map[string]CommentStyle {
 //
 //nolint:gochecknoglobals // Never changed
 var byFileName = map[string]CommentStyle{
-	".gitattributes": hash,
-	".gitignore":     hash,
-	".npmignore":     hash,
-	"Dockerfile":     hash,
-	"Makefile":       hash,
+	".dockerignore":   hash,
+	".editorconfig":   hash,
+	".env":            hash,
+	".gitattributes":  hash,
+	".gitignore":      hash,
+	".npmignore":      hash,
+	".prettierignore": hash,
+	"CODEOWNERS":      hash,
+	"Containerfile":   hash,
+	"Dockerfile":      hash,
+	"Makefile":        hash,
 }
 
 // lowerExtension lowercases as JavaScript does, where İ becomes two characters rather than an "i".
@@ -76,8 +84,12 @@ func StyleFor(filePath string) (CommentStyle, bool) {
 		return style, true
 	}
 
-	// E.g. `Dockerfile.dev`
-	prefix, _, _ := strings.Cut(base, ".")
+	// E.g. `Dockerfile.dev` or `.env.local`
+	prefix := base
+	if dot := strings.Index(base[min(1, len(base)):], "."); dot >= 0 {
+		prefix = base[:dot+1]
+	}
+
 	style, ok := byFileName[prefix]
 
 	return style, ok

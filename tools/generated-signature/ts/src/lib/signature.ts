@@ -1,4 +1,4 @@
-import type { CommentOptions } from './comment-style.js';
+import type { CommentOptions, CommentStyle } from './comment-style.js';
 import { createHash } from 'node:crypto';
 import { renderComment, resolveCommentStyle } from './comment-style.js';
 import { GeneratedSignatureMalformedError } from './errors.js';
@@ -83,8 +83,38 @@ export type SignOptions = CommentOptions & {
  */
 export const signatureToken = (): string => renderToken(PLACEHOLDER);
 
+const byteOrderMark = '\u{FEFF}';
+
 /**
- * Insert the signature line at the top of the file, after any line (or Markdown front matter) that must stay first.
+ * Text without the byte order mark it may start with, which most programs that read a file (ESLint, `TextDecoder`) drop.
+ *
+ * @param text - file content
+ * @returns text
+ */
+const withoutMark = (text: string): string =>
+    text.startsWith(byteOrderMark) ? text.slice(byteOrderMark.length) : text;
+
+/**
+ * What only has its meaning at the start of a file, in the order it may come. Each either matches at the start of what
+ * is left, or is not there.
+ *
+ * @param style - comment syntax of the file
+ * @returns patterns, which match up to the end of a line
+ */
+const preamblePatterns = (style: CommentStyle): readonly RegExp[] => [
+    // Shebang, XML declaration, CSS charset
+    /^(?:#!|<\?xml|@charset )[^\n]*(?:\n|$)/v,
+    // Dockerfile parser directives, which any other comment ends:
+    // https://docs.docker.com/reference/dockerfile/#parser-directives
+    ...(style.start === '#' ? [/^(?:#[\t ]*(?:check|escape|syntax)[\t ]*=[^\n]*(?:\n|$))+/iv] : []),
+    // Markdown front matter
+    ...(style.start === '<!--' || style.start === '{/*'
+        ? [/^---\r?\n(?:[^\n]*\n)*?---\r?(?:\n|$)/v]
+        : []),
+];
+
+/**
+ * Insert the signature line at the top of the file, after anything that must stay first.
  *
  * @param text - file content without a token
  * @param options - comment syntax and message to render the line with
@@ -97,24 +127,13 @@ const insertHeader = (text: string, options: SignOptions): string => {
         renderComment(style, `${signatureToken()} ${options.message ?? DEFAULT_MESSAGE}`) +
         lineBreak;
 
-    // A shebang or XML declaration is only valid on the first line.
-    if (text.startsWith('#!') || text.startsWith('<?xml')) {
-        const firstLineEnd = text.indexOf('\n');
-        return firstLineEnd === -1
-            ? text + lineBreak + header
-            : text.slice(0, firstLineEnd + 1) + header + text.slice(firstLineEnd + 1);
+    let rest = withoutMark(text);
+    for (const pattern of preamblePatterns(style)) {
+        rest = rest.slice(pattern.exec(rest)?.[0].length ?? 0);
     }
-
-    // Markdown front matter must start the file too, so the line goes after its closing fence.
-    const frontMatter =
-        style.start === '<!--' ? /^---\r?\n(?:[^\n]*\n)*?---\r?(?:\n|$)/v.exec(text) : null;
-    if (frontMatter) {
-        const [fenced] = frontMatter;
-        return fenced.endsWith('\n')
-            ? fenced + header + text.slice(fenced.length)
-            : fenced + lineBreak + header;
-    }
-    return header + text;
+    const preamble = text.slice(0, text.length - rest.length);
+    const isLineOpen = !['', byteOrderMark].includes(preamble) && !preamble.endsWith('\n');
+    return preamble + (isLineOpen ? lineBreak : '') + header + rest;
 };
 
 /**
@@ -122,7 +141,8 @@ const insertHeader = (text: string, options: SignOptions): string => {
  *
  * If the text already contains a signature token (e.g. a previous signature, or one the
  * generator placed itself), its hash is replaced. Otherwise a signature line is inserted at the
- * top of the file, using the comment syntax from `options`.
+ * top of the file, using the comment syntax from `options`, after anything that must stay first,
+ * like a shebang or front matter.
  *
  * @param text - generated file content
  * @param options - comment syntax and message, required only if the text has no token yet
@@ -138,7 +158,7 @@ export const sign = (text: string, options?: SignOptions): string => {
         }
         withToken = insertHeader(text, options);
     }
-    const hash = computeHash(withToken);
+    const hash = computeHash(withoutMark(withToken));
     return withToken.replaceAll(tokenPattern, () => renderToken(hash));
 };
 
@@ -177,7 +197,9 @@ export const verify = (text: string): VerifyResult => {
         if (hash === null) {
             return { status: 'unsigned' };
         }
-        return { status: computeHash(text) === hash ? 'valid' : 'invalid' };
+        // A generator may also have counted the mark in its hash
+        const isValid = computeHash(withoutMark(text)) === hash || computeHash(text) === hash;
+        return { status: isValid ? 'valid' : 'invalid' };
     } catch (err) {
         // Reading the token and sections only throws malformed errors.
         return { status: 'malformed', error: err as GeneratedSignatureMalformedError };

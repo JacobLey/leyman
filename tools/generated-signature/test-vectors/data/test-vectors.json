@@ -138,11 +138,15 @@
     },
     {
       "filePath": ".env",
-      "style": null
+      "style": {
+        "start": "#"
+      }
     },
     {
       "filePath": ".env.local",
-      "style": null
+      "style": {
+        "start": "#"
+      }
     },
     {
       "filePath": "..md",
@@ -198,6 +202,103 @@
     {
       "filePath": ".GITIGNORE",
       "style": null
+    },
+    {
+      "filePath": "a.mdx",
+      "style": {
+        "start": "{/*",
+        "end": "*/}"
+      }
+    },
+    {
+      "filePath": "a.astro",
+      "style": {
+        "start": "<!--",
+        "end": "-->"
+      }
+    },
+    {
+      "filePath": "a.svelte",
+      "style": {
+        "start": "<!--",
+        "end": "-->"
+      }
+    },
+    {
+      "filePath": "a.graphql",
+      "style": {
+        "start": "#"
+      }
+    },
+    {
+      "filePath": "main.tf",
+      "style": {
+        "start": "#"
+      }
+    },
+    {
+      "filePath": "a.proto",
+      "style": {
+        "start": "//"
+      }
+    },
+    {
+      "filePath": "api.dockerfile",
+      "style": {
+        "start": "#"
+      }
+    },
+    {
+      "filePath": ".dockerignore",
+      "style": {
+        "start": "#"
+      }
+    },
+    {
+      "filePath": ".editorconfig",
+      "style": {
+        "start": "#"
+      }
+    },
+    {
+      "filePath": ".prettierignore",
+      "style": {
+        "start": "#"
+      }
+    },
+    {
+      "filePath": ".github/CODEOWNERS",
+      "style": {
+        "start": "#"
+      }
+    },
+    {
+      "filePath": "Containerfile",
+      "style": {
+        "start": "#"
+      }
+    },
+    {
+      "filePath": ".env.production.local",
+      "style": {
+        "start": "#"
+      }
+    },
+    {
+      "filePath": ".envrc",
+      "style": null
+    },
+    {
+      "filePath": ".env.ts",
+      "style": {
+        "start": "//"
+      }
+    },
+    {
+      "filePath": "..env",
+      "style": {
+        "start": "#"
+      }
     }
   ],
   "sign": [
@@ -342,7 +443,7 @@
       "options": {
         "filePath": "a.mdx"
       },
-      "signed": "---\ntitle: A\n---\n<!-- @generated-signature v1:c168213516f8d10ab58adc8fed2db000 Generated file. Do not edit outside of manual sections. -->\n"
+      "signed": "---\ntitle: A\n---\n{/* @generated-signature v1:72dd77fb8e3cb8667c3143a71474310b Generated file. Do not edit outside of manual sections. */}\n"
     },
     {
       "description": "Only front matter, CR",
@@ -350,7 +451,7 @@
       "options": {
         "filePath": "a.mdx"
       },
-      "signed": "---\ntitle: A\n---\r\n<!-- @generated-signature v1:c168213516f8d10ab58adc8fed2db000 Generated file. Do not edit outside of manual sections. -->\n"
+      "signed": "---\ntitle: A\n---\r\n{/* @generated-signature v1:72dd77fb8e3cb8667c3143a71474310b Generated file. Do not edit outside of manual sections. */}\n"
     },
     {
       "description": "Empty front matter",
@@ -481,6 +582,115 @@
         "reason": "unsupported-version",
         "line": 1
       }
+    },
+    {
+      "description": "Front matter of MDX",
+      "text": "---\ntitle: A\n---\n# A\n",
+      "options": {
+        "filePath": "a.mdx"
+      },
+      "signed": "---\ntitle: A\n---\n{/* @generated-signature v1:e3369fba707c3f37bcb47b37be605621 Generated file. Do not edit outside of manual sections. */}\n# A\n"
+    },
+    {
+      "description": "MDX without front matter",
+      "text": "# A\n",
+      "options": {
+        "filePath": "a.mdx"
+      },
+      "signed": "{/* @generated-signature v1:f1bac51f4e02f9affe2ca37e8cd8ebc2 Generated file. Do not edit outside of manual sections. */}\n# A\n"
+    },
+    {
+      "description": "Dockerfile directives",
+      "text": "# syntax=docker/dockerfile:1\n# escape=`\nFROM a\n",
+      "options": {
+        "filePath": "Dockerfile"
+      },
+      "signed": "# syntax=docker/dockerfile:1\n# escape=`\n# @generated-signature v1:4c7fcbe9355e6532dcd2884f7cf04ddf Generated file. Do not edit outside of manual sections.\nFROM a\n"
+    },
+    {
+      "description": "Dockerfile directives with spaces, in any case",
+      "text": "#SYNTAX = docker/dockerfile:1\n#\tcheck=skip=all\n# A comment\n# escape=`\nFROM a\n",
+      "options": {
+        "filePath": "Dockerfile.dev"
+      },
+      "signed": "#SYNTAX = docker/dockerfile:1\n#\tcheck=skip=all\n# @generated-signature v1:70dda0cf58cbc5d01e3666718d23de09 Generated file. Do not edit outside of manual sections.\n# A comment\n# escape=`\nFROM a\n"
+    },
+    {
+      "description": "Dockerfile directives after a shebang",
+      "text": "#!/usr/bin/env -S docker build . -f\n# syntax=docker/dockerfile:1\nFROM a\n",
+      "options": {
+        "filePath": "Dockerfile"
+      },
+      "signed": "#!/usr/bin/env -S docker build . -f\n# syntax=docker/dockerfile:1\n# @generated-signature v1:e6385ff3ac5fddef453820c779aa595c Generated file. Do not edit outside of manual sections.\nFROM a\n"
+    },
+    {
+      "description": "Only a Dockerfile directive",
+      "text": "# escape=`",
+      "options": {
+        "filePath": "Dockerfile"
+      },
+      "signed": "# escape=`\n# @generated-signature v1:51eae10e3e1985b916f994c7a7a1c41f Generated file. Do not edit outside of manual sections.\n"
+    },
+    {
+      "description": "A comment before a Dockerfile directive",
+      "text": "# A comment\n# syntax=docker/dockerfile:1\nFROM a\n",
+      "options": {
+        "filePath": "Dockerfile"
+      },
+      "signed": "# @generated-signature v1:900faa2607b4d082fa2fd42724ee0e60 Generated file. Do not edit outside of manual sections.\n# A comment\n# syntax=docker/dockerfile:1\nFROM a\n"
+    },
+    {
+      "description": "Dockerfile directives outside of # comments",
+      "text": "# syntax=a\n",
+      "options": {
+        "filePath": "a.md"
+      },
+      "signed": "<!-- @generated-signature v1:490a5d7e08009823bd6de431d8990650 Generated file. Do not edit outside of manual sections. -->\n# syntax=a\n"
+    },
+    {
+      "description": "CSS charset",
+      "text": "@charset \"utf-8\";\na {}\n",
+      "options": {
+        "filePath": "a.css"
+      },
+      "signed": "@charset \"utf-8\";\n/* @generated-signature v1:44b6d794ec9495d1ac1fa9cbbcae2ba9 Generated file. Do not edit outside of manual sections. */\na {}\n"
+    },
+    {
+      "description": "CSS charset with CRLF",
+      "text": "@charset \"utf-8\";\r\na {}\r\n",
+      "options": {
+        "filePath": "a.css"
+      },
+      "signed": "@charset \"utf-8\";\r\n/* @generated-signature v1:44b6d794ec9495d1ac1fa9cbbcae2ba9 Generated file. Do not edit outside of manual sections. */\r\na {}\r\n"
+    },
+    {
+      "description": "Byte order mark",
+      "text": "﻿a\n",
+      "options": {
+        "filePath": "a.ts"
+      },
+      "signed": "﻿// @generated-signature v1:cc19e4a232d6399fa3ae20f3d2f40cc5 Generated file. Do not edit outside of manual sections.\na\n"
+    },
+    {
+      "description": "Byte order mark before an XML declaration",
+      "text": "﻿<?xml version=\"1.0\"?>\n<a/>\n",
+      "options": {
+        "filePath": "a.xml"
+      },
+      "signed": "﻿<?xml version=\"1.0\"?>\n<!-- @generated-signature v1:a2f75c88f06e084247be9daae40e9980 Generated file. Do not edit outside of manual sections. -->\n<a/>\n"
+    },
+    {
+      "description": "Only a byte order mark",
+      "text": "﻿",
+      "options": {
+        "filePath": "a.ts"
+      },
+      "signed": "﻿// @generated-signature v1:0577f53d1396b95e2ea4edc476dbbee3 Generated file. Do not edit outside of manual sections.\n"
+    },
+    {
+      "description": "Placeholder token after a byte order mark",
+      "text": "﻿// @generated-signature v1:00000000000000000000000000000000\na\n",
+      "signed": "﻿// @generated-signature v1:4b26a929edb585aae10c0e58c39588a8\na\n"
     }
   ],
   "verify": [
@@ -587,6 +797,31 @@
     {
       "description": "Token inside a manual section",
       "text": "// @manual-start a\n// @generated-signature v1:243b1993939469289f0fef0560c66bd1\n// @manual-end a\n",
+      "status": "valid"
+    },
+    {
+      "description": "Byte order mark",
+      "text": "﻿// @generated-signature v1:cc19e4a232d6399fa3ae20f3d2f40cc5 Generated file. Do not edit outside of manual sections.\na\n",
+      "status": "valid"
+    },
+    {
+      "description": "Byte order mark that was dropped",
+      "text": "// @generated-signature v1:cc19e4a232d6399fa3ae20f3d2f40cc5 Generated file. Do not edit outside of manual sections.\na\n",
+      "status": "valid"
+    },
+    {
+      "description": "Byte order mark counted in the hash",
+      "text": "﻿// @generated-signature v1:b80ebb43249439d839afbb1a544b60fe\na\n",
+      "status": "valid"
+    },
+    {
+      "description": "Edited after a byte order mark",
+      "text": "﻿// @generated-signature v1:cc19e4a232d6399fa3ae20f3d2f40cc5 Generated file. Do not edit outside of manual sections.\nb\n",
+      "status": "invalid"
+    },
+    {
+      "description": "HTML comment in MDX",
+      "text": "---\ntitle: A\n---\n<!-- @generated-signature v1:bc5406746b3edb782ef67e75ac874fc0 Generated file. Do not edit outside of manual sections. -->\n# A\n",
       "status": "valid"
     }
   ],

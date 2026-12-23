@@ -12,6 +12,8 @@ const slashes = { start: '//' } as const satisfies CommentStyle;
 const hash = { start: '#' } as const satisfies CommentStyle;
 const block = { start: '/*', end: '*/' } as const satisfies CommentStyle;
 const markup = { start: '<!--', end: '-->' } as const satisfies CommentStyle;
+// MDX has no HTML comments: https://mdxjs.com/docs/what-is-mdx/#markdown
+const expression = { start: '{/*', end: '*/}' } as const satisfies CommentStyle;
 const dashes = { start: '--' } as const satisfies CommentStyle;
 
 const byExtension: ReadonlyMap<string, CommentStyle> = new Map<string, CommentStyle>([
@@ -22,6 +24,7 @@ const byExtension: ReadonlyMap<string, CommentStyle> = new Map<string, CommentSt
         '.cpp',
         '.cs',
         '.cts',
+        '.dart',
         '.go',
         '.h',
         '.hpp',
@@ -34,6 +37,7 @@ const byExtension: ReadonlyMap<string, CommentStyle> = new Map<string, CommentSt
         '.less',
         '.mjs',
         '.mts',
+        '.proto',
         '.rs',
         '.scss',
         '.swift',
@@ -44,29 +48,46 @@ const byExtension: ReadonlyMap<string, CommentStyle> = new Map<string, CommentSt
         '.bash',
         '.cfg',
         '.conf',
+        '.dockerfile',
         '.env',
+        '.gql',
+        '.graphql',
+        '.hcl',
         '.ini',
+        '.mk',
         '.pl',
         '.properties',
         '.py',
+        '.pyi',
         '.r',
         '.rb',
         '.sh',
+        '.tf',
+        '.tfvars',
         '.toml',
         '.yaml',
         '.yml',
         '.zsh',
     ].map(ext => [ext, hash] as const),
     ['.css', block],
-    ...['.htm', '.html', '.md', '.mdx', '.svg', '.vue', '.xml'].map(ext => [ext, markup] as const),
+    ['.mdx', expression],
+    ...['.astro', '.htm', '.html', '.md', '.svelte', '.svg', '.vue', '.xml'].map(
+        ext => [ext, markup] as const
+    ),
     ...['.hs', '.lua', '.sql'].map(ext => [ext, dashes] as const),
 ]);
 
 // Matched on the whole file name, since these conventionally have no extension.
 const byFileName: ReadonlyMap<string, CommentStyle> = new Map<string, CommentStyle>([
+    ['.dockerignore', hash],
+    ['.editorconfig', hash],
+    ['.env', hash],
     ['.gitattributes', hash],
     ['.gitignore', hash],
     ['.npmignore', hash],
+    ['.prettierignore', hash],
+    ['CODEOWNERS', hash],
+    ['Containerfile', hash],
     ['Dockerfile', hash],
     ['Makefile', hash],
 ]);
@@ -82,8 +103,8 @@ export const commentStyle = (filePath: string): CommentStyle | null => {
     return (
         byFileName.get(base) ??
         byExtension.get(Path.extname(base).toLowerCase()) ??
-        // E.g. `Dockerfile.dev`
-        byFileName.get(base.split('.', 1)[0]!) ??
+        // E.g. `Dockerfile.dev` or `.env.local`
+        byFileName.get(/^\.?[^.]*/v.exec(base)![0]) ??
         null
     );
 };

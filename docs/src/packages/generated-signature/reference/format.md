@@ -21,7 +21,8 @@ Anything that follows these rules can be verified, whichever tool wrote it.
 `@generated-signature v1:` followed by 32 lowercase hex characters.
 
 - It must appear exactly once, anywhere in the file. A second one is `malformed` (`duplicate-signature`), and a version other than `v1` is `malformed` (`unsupported-version`).
-- `sign()` inserts it as the first line, in the file's comment syntax, unless the text already has one. After a `#!` shebang or `<?xml` declaration, it goes on the second line, since those must stay first. In Markdown (or any file with `<!-- -->` comments) that starts with `---` front matter, it goes after the closing `---`.
+- `sign()` inserts it as the first line, in the file's comment syntax, unless the text already has one. After a `#!` shebang, an `<?xml` declaration or a CSS `@charset`, it goes on the second line, since those must stay first. In Markdown and MDX (or any file with `<!-- -->` or `{/* */}` comments) that starts with `---` front matter, it goes after the closing `---`. In a Dockerfile (or any file with `#` comments) that starts with `# syntax=`, `# escape=` or `# check=` directives, it goes after them.
+- Text that doesn't match this pattern exactly isn't a token. So a file whose token was damaged by hand is `unsigned`, not `invalid`, and the ESLint rule doesn't report it.
 - A generator with its own header can put the token there with [`signatureToken()`](/packages/generated-signature/reference/api#signaturetoken), which has a placeholder hash for `sign()` to fill in.
 
 ## Manual sections
@@ -38,9 +39,10 @@ Markers that break these rules make the file `malformed`, with one of the reason
 
 SHA-256 of the file, truncated to its first 128 bits, after:
 
-1. normalizing `\r\n` to `\n`;
-2. replacing the token's hash with zeros;
-3. removing every section's body. The marker lines stay, so adding, removing or renaming a section changes the hash.
+1. dropping a byte order mark at the start;
+2. normalizing `\r\n` to `\n`;
+3. replacing the token's hash with zeros;
+4. removing every section's body. The marker lines stay, so adding, removing or renaming a section changes the hash.
 
 `v1` versions this algorithm, so it can change without making existing files ambiguous.
 
