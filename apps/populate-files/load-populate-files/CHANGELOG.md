@@ -1,5 +1,36 @@
 # load-populate-files
 
+## 3.0.0
+
+### Major Changes
+
+- f4a1eec: Files are only written with the new `--write` flag. A command without it used to write on your machine. It now writes nothing there, and fails if a file is out of date, with a message that ends with how to write it. Add `--write`:
+  
+  ```sh
+  load-populate-files --file-path ./dist/file-content.js --write
+  ```
+  
+  Checking used to be the default in CI and writing anywhere else, so the same command did different things on different machines. It now checks everywhere. In CI, a command without a flag still checks, and `--no-check` and `--no-ci` still write. The exception is `--dry-run` without `--check`, which used to check in CI and now writes nothing and passes. Add `--check` if CI relied on it.
+  
+  For one command that writes on your machine and checks in CI, end it with `$(test -n "$CI" || echo --write)` in a POSIX shell. Or pass the new `--unsafe-check-in-ci`, which brings back the old default. It fails together with `--write`, `--check` or `--ci`, and so do `--write` and `--check` together.
+  
+  `loadAndPopulateFiles()` changed the same way: only `check: false` writes, and `unsafeCheckInCi: true` brings back the old default.
+- 6c63527: A field of an entry other than `filePath`, `content`, `signed` and `manifestInputs` fails with a `LoadPopulateFilesError` that names the entry and the field. It used to be ignored, so `sign: true` in place of `signed: true` wrote an unsigned file, which later runs overwrote with any edits in it. Correct the field's name, or remove it.
+
+### Patch Changes
+
+- 672457c: A command given `--cwd` twice fails, instead of ignoring both and running in the current directory, where barrelify could rewrite every barrel. `parseCwd` took the array it got for an options object without a `cwd`, and now rejects with a `TypeError`.
+  
+  `barrelify` and `load-populate-files` also print a `--cwd` that doesn't exist without a stack trace.
+- 51633c8: `--dry-run` prints each file that would be created, changed or removed, and why (`file-not-exist`, `content-changed` or `stale-file`). It printed nothing, so a preview looked the same whatever a run would do.
+- Updated dependencies [a1e91bd]
+- Updated dependencies [80994fe]
+- Updated dependencies [672457c]
+- Updated dependencies [0af602e]
+- Updated dependencies [cd567d3]
+  - populate-files@3.0.0
+  - parse-cwd@2.1.7
+
 ## 2.1.4
 
 ### Patch Changes

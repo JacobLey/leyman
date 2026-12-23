@@ -1,5 +1,11 @@
 # lifecycle-planner
 
+## 0.3.0
+
+### Minor Changes
+
+- 3a82294: New `validateDroppedDependencies`, which rejects the dependencies on an anchor, hook or stale target that `rewriteDependsOn` would drop and the lifecycle didn't generate. Call it before rewriting, so that no target silently loses what its user told it to wait for.
+
 ## 0.2.0
 
 ### Minor Changes

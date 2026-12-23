@@ -1,5 +1,31 @@
 # genever
 
+## 0.14.0
+
+### Minor Changes
+
+- b87da23: genever only writes its output file with the new `--write` flag. A command without it used to write on your machine. It now writes nothing there, and fails if the file is out of date, with a message that ends with how to write it. Add `--write`:
+  
+  ```sh
+  genever user.json --name User --write
+  ```
+  
+  `geneverFile` only writes with `check: false`. It used to write unless `check` was `true`, in CI too, and now rejects with a `PopulateFilesCheckError` when the file is out of date.
+  
+  The command used to check in CI and write anywhere else, so it did different things on different machines. It now checks everywhere. In CI, a command without a flag still checks, and `--no-ci` still writes. The exception is `--dry-run` without `--ci`, which used to check in CI and now prints the path of a file it would change and passes. `--check` is another name for `--ci`, and `--write` fails together with either. `--output -` still prints the types.
+  
+  For one command that writes on your machine and checks in CI, end it with `$(test -n "$CI" || echo --write)` in a POSIX shell.
+
+### Patch Changes
+
+- Updated dependencies [a1e91bd]
+- Updated dependencies [80994fe]
+- Updated dependencies [672457c]
+- Updated dependencies [0af602e]
+- Updated dependencies [cd567d3]
+  - populate-files@3.0.0
+  - parse-cwd@2.1.7
+
 ## 0.13.0
 
 ### Minor Changes

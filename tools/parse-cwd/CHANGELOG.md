@@ -1,5 +1,13 @@
 # parse-cwd
 
+## 2.1.7
+
+### Patch Changes
+
+- 672457c: A command given `--cwd` twice fails, instead of ignoring both and running in the current directory, where barrelify could rewrite every barrel. `parseCwd` took the array it got for an options object without a `cwd`, and now rejects with a `TypeError`.
+  
+  `barrelify` and `load-populate-files` also print a `--cwd` that doesn't exist without a stack trace.
+
 ## 2.1.6
 
 ### Patch Changes

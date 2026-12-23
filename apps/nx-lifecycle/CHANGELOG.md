@@ -1,5 +1,41 @@
 # nx-lifecycle
 
+## 2.0.0
+
+### Major Changes
+
+- f1ca6f8: `nx-lifecycle explain --config-file x` explains that file when `nx.json` registers the plugin too. It used to be ignored, even if it didn't exist. Without the flag, `explain` still uses the options of the plugin, or else `lifecycle.json`.
+- e7e6ae7: The executor and the command fail on a project that has a bound target but no `project.json`, such as one with only a `package.json`, and name both. The plugin already did. The project gets no stages, so `nx run-many -t build` used to pass without running the target. Add a `project.json` (`{}` is enough), and write the files again.
+- bbf4ab3: `nx` and `@nx/devkit` are peer dependencies, for Nx 22, 23 and 24, rather than regular ones. nx-lifecycle now runs with the Nx of your workspace, where one on another version used to get a second Nx installed, which built the project graph for the plugin. Add `@nx/devkit` to the workspace root if it isn't there, at the same version as `nx`.
+- 0002803: The command is only named `nx-lifecycle`. `lifecycle` is gone, both as a command of its own and in `nx-lifecycle lifecycle`. On npm, `lifecycle` is somebody else's package, and `npx lifecycle` downloads that one where nx-lifecycle isn't installed. Use `nx-lifecycle` in scripts and with `npx`.
+- 0287ba1: The executor and the command fail on a `dependsOn` entry on an anchor or hook that they didn't write, such as `"dependsOn": ["build:run"]` in a `serve` target that isn't bound, and name its project and target. They used to delete it from the file, so the target ran without what it was told to wait for. Depend on the stage instead (`build`), or remove the entry.
+- 9689f99: A binding whose target no project has fails, in the plugin, the executor and the command, where it was a warning. It is usually a typo, which leaves the target out of its stage. `allowUnusedBindings: true` (`--allow-unused-bindings`) accepts it, for bindings that cover targets projects add later. It replaces the plugin's `warnUnusedBindings: false`, which now fails and says so.
+- bf85711: The executor and the command fail on a `dependsOn` entry of yours on a stage or hook that is no longer configured, and name its project and target. After renaming the stage `build` to `make`, they used to delete `"dependsOn": ["build"]` from a `serve` target, which then ran without waiting for anything. Depend on the new stage, or remove the entry.
+- fa8ec23: The executor and the command fail on a `package.json` script with the name of a stage or hook, as the plugin does, where they used to warn. Nx runs the script instead of the stage. Rename the script and bind it to a hook, or list only the others in `nx.includedScripts` of that `package.json`, so Nx doesn't make it a target. The plugin's error now says that a script is the cause.
+- 63f8628: The executor and the `nx-lifecycle` command only write files when asked to. A run without an option used to write on your machine. It now writes nothing there, and fails if `nx.json` or a `project.json` is out of date, with a message that ends with how to update them:
+  
+  ```sh
+  nx-lifecycle --write                    # the command
+  nx run workspace:lifecycle --no-check   # the executor, or "check": false in its options
+  ```
+  
+  Checking used to be the default in CI and writing anywhere else, so the same target did different things on different machines. It now checks everywhere. In CI, a run without an option still checks, and `check: false`, `--no-check` and `--no-ci` still write. The exception is `dryRun: true` (`--dry-run`) without `check`, which used to check in CI and now lists the files it would write and passes. Add `check: true` (`--check`) if CI relied on it.
+  
+  For one command that writes on your machine and checks in CI, end it with `$(test -n "$CI" || echo --write)` in a POSIX shell. An executor's options can't do that, so it takes the new `"unsafeCheckInCi": true`, which brings back the old default, in the config file too. The command has it as `--unsafe-check-in-ci`. It fails together with `check`, `--write`, `--check` or `--ci`, and so do `--write` and `--check` together.
+  
+  The plugin is unaffected, since it writes no files.
+- 04a424e: A stage that depends on a name that is neither a stage nor a target of any project, such as `biuld`, fails, in the plugin, the executor and the command. It was a warning, which with the Nx daemon only reached the daemon's log, while Nx ran nothing for the name. Correct the name, or remove it from the `dependsOn` of the stage.
+
+### Patch Changes
+
+- 672457c: A command given `--cwd` twice fails, instead of ignoring both and running in the current directory, where barrelify could rewrite every barrel. `parseCwd` took the array it got for an options object without a `cwd`, and now rejects with a `TypeError`.
+  
+  `barrelify` and `load-populate-files` also print a `--cwd` that doesn't exist without a stack trace.
+- Updated dependencies [672457c]
+- Updated dependencies [3a82294]
+  - parse-cwd@2.1.7
+  - lifecycle-planner@0.3.0
+
 ## 1.6.0
 
 ### Minor Changes
