@@ -66,11 +66,21 @@ suite('createReport', () => {
         expect(bundle).to.have.property('minified').that.is.a('number');
     });
 
-    test('runs every library, with a cell for each row', async function (this: Context) {
+    test('the command runs every library, with a cell for each row', async function (this: Context) {
         this.timeout(60_000);
-        const report = await createReport(options);
+        const directory = await mkdtemp(Path.join(tmpdir(), 'juniper-comparison-'));
+        await promisify(execFile)(process.execPath, [Path.resolve('bin.mjs')], {
+            cwd: directory,
+            // eslint-disable-next-line n/no-process-env -- What it reads
+            env: { ...process.env, COMPARISON_COMMIT: 'from-ci' },
+        });
 
-        expect(report.commit).to.equal('abc');
+        const report = JSON.parse(
+            await readFile(Path.join(directory, 'report/juniper.json'), 'utf8')
+        ) as Awaited<ReturnType<typeof createReport>>;
+        await rm(directory, { recursive: true });
+
+        expect(report.commit).to.equal('from-ci');
         expect(report.samples).to.deep.equal(samples);
         // The page shows each mistake's code beside its row
         expect(
@@ -86,22 +96,6 @@ suite('createReport', () => {
             }
             expect(library.cells).to.have.lengthOf(report.rows.length);
         }
-    });
-
-    test('the command writes a report', async function (this: Context) {
-        this.timeout(60_000);
-        const directory = await mkdtemp(Path.join(tmpdir(), 'juniper-comparison-'));
-        await promisify(execFile)(process.execPath, [Path.resolve('bin.mjs')], {
-            cwd: directory,
-            // eslint-disable-next-line n/no-process-env -- What it reads
-            env: { ...process.env, COMPARISON_COMMIT: 'from-ci' },
-        });
-
-        const report = JSON.parse(
-            await readFile(Path.join(directory, 'report/juniper.json'), 'utf8')
-        ) as { commit: string };
-        expect(report.commit).to.equal('from-ci');
-        await rm(directory, { recursive: true });
     });
 
     /* eslint-disable n/no-process-env -- What it reads */

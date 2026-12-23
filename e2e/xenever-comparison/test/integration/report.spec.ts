@@ -34,7 +34,12 @@ suite('createReport', () => {
     // Only xenever is asserted: its results are what we can guarantee, and another tool's are the report's to show
     test('xenever passes every probe', async function (this: Context) {
         this.timeout(120_000);
-        const { probes, tools } = await createReport({ ...options, tools: [xeneverTool] });
+        const { probes, tools, benchmark } = await createReport({
+            ...options,
+            tools: [xeneverTool],
+        });
+
+        expect(benchmark).to.deep.include({ items: 5, runs: 1 });
         const [{ probes: results, bundle, parse }] = tools as [(typeof tools)[number]];
 
         expect(
@@ -46,12 +51,22 @@ suite('createReport', () => {
         expect(parse).to.have.property('ms').that.is.a('number');
     });
 
-    test('runs every tool, with a result for each probe', async function (this: Context) {
-        this.timeout(120_000);
-        const { tools, commit, benchmark, probes } = await createReport(options);
+    test('the command runs every tool, with a result for each probe', async function (this: Context) {
+        this.timeout(300_000);
+        const directory = await mkdtemp(Path.join(tmpdir(), 'xenever-comparison-'));
+        await promisify(execFile)(process.execPath, [Path.resolve('bin.mjs')], {
+            cwd: directory,
+            // eslint-disable-next-line n/no-process-env -- What it reads
+            env: { ...process.env, COMPARISON_COMMIT: 'from-ci' },
+        });
 
-        expect(commit).to.equal('abc');
-        expect(benchmark).to.deep.include({ items: 5, runs: 1 });
+        const report = JSON.parse(
+            await readFile(Path.join(directory, 'report/xenever.json'), 'utf8')
+        ) as Awaited<ReturnType<typeof createReport>>;
+        await rm(directory, { recursive: true });
+        const { tools, commit, probes } = report;
+
+        expect(commit).to.equal('from-ci');
         expect(tools.map(({ name }) => name)).to.deep.equal(
             [xeneverTool, ...alternativeTools].map(({ name }) => name)
         );
@@ -63,22 +78,6 @@ suite('createReport', () => {
         expect(fastXmlParser.probes.filter((_, index) => probes[index]!.xsdOnly)).to.deep.equal(
             probes.filter(({ xsdOnly }) => xsdOnly).map(() => ({ outcome: 'n/a' }))
         );
-    });
-
-    test('the command writes a report', async function (this: Context) {
-        this.timeout(300_000);
-        const directory = await mkdtemp(Path.join(tmpdir(), 'xenever-comparison-'));
-        await promisify(execFile)(process.execPath, [Path.resolve('bin.mjs')], {
-            cwd: directory,
-            // eslint-disable-next-line n/no-process-env -- What it reads
-            env: { ...process.env, COMPARISON_COMMIT: 'from-ci' },
-        });
-
-        const report = JSON.parse(
-            await readFile(Path.join(directory, 'report/xenever.json'), 'utf8')
-        ) as { commit: string };
-        expect(report.commit).to.equal('from-ci');
-        await rm(directory, { recursive: true });
     });
 
     /* eslint-disable n/no-process-env -- What it reads */
