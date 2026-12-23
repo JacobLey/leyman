@@ -20,7 +20,11 @@
   "keywords": [
     "executable",
     "entry point",
-    "require main"
+    "require main",
+    "cli",
+    "main",
+    "esm",
+    "testing"
   ],
   "sideEffects": false,
   "types": "./dist/index.d.ts",

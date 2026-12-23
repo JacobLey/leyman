@@ -2,14 +2,14 @@
 
 # mocha-chain
 
-Chain mocha BDD methods together for deterministic and type safe tests.
+Mocha hooks that return typed context to the tests that use it, instead of `let` variables.
 
 [![npm package](https://badge.fury.io/js/mocha-chain.svg)](https://www.npmjs.com/package/mocha-chain)
 [![License](https://img.shields.io/npm/l/mocha-chain.svg)](https://github.com/JacobLey/leyman/blob/main/tools/test-chain/mocha-chain/LICENSE)
 
 </div>
 
-Mocha's `beforeEach` is the usual place to create fresh state for each test (a database connection, a Sinon stub). The hook has no way to hand that state to the test, though, so it gets assigned to a `let` variable in the suite. With TypeScript, that variable has to be typed `T | null` and asserted non-null in every test that uses it.
+Mocha's `beforeEach` is the usual place to create fresh state for each test (a database connection, a Sinon stub). The hook has no way to hand that state to the test, though, so it gets assigned to a `let` variable in the suite. With TypeScript, that variable is typed `T | null` and asserted non-null in every test that uses it, or typed `T` though nothing checks that it's set.
 
 `mocha-chain` wraps Mocha's hooks so they can return values instead. The object a hook returns is merged into a context, and the hooks and tests chained from that hook receive it as their first parameter, fully typed. Each test gets its own shallow copy of the context. `afterEach` and `after` receive it too, so teardown is typed as well.
 

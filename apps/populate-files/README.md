@@ -1,8 +1,8 @@
 # populate-files
 
-Populate static files with dynamic content, and make sure they stay in sync.
+Write generated files from code, and fail CI when a committed one is out of date.
 
-populate-files writes generated files from code, and checks in CI that they are up to date. It has a TypeScript and a Go implementation, which follow the same rules, so files and manifests written by one are read the same way by the other.
+populate-files has a TypeScript and a Go implementation, which follow the same rules, so files and manifests written by one are read the same way by the other.
 
 - A file whose content is already up to date is left alone, and each result says whether it was updated.
 - A check writes nothing, and fails if any file is out of date.

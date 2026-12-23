@@ -2,7 +2,7 @@
 
 # default-import
 
-Properly handle CJS default imports in ESM.
+Get the real default export of a CommonJS module from ESM, when the import gives you `{ default: ... }` instead.
 
 [![npm package](https://badge.fury.io/js/default-import.svg)](https://www.npmjs.com/package/default-import)
 [![License](https://img.shields.io/npm/l/default-import.svg)](https://github.com/JacobLey/leyman/blob/main/tools/default-import/LICENSE)

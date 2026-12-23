@@ -23,7 +23,9 @@
     "parent directory",
     "dynamic import",
     "json",
-    "esm"
+    "esm",
+    "config",
+    "find-up"
   ],
   "sideEffects": false,
   "types": "./dist/find-import.d.ts",

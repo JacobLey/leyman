@@ -1,7 +1,7 @@
 {
   "name": "mocha-chain",
   "version": "1.3.1",
-  "description": "Chain mocha BDD methods together for deterministic and type safe tests.",
+  "description": "Mocha hooks that return typed context to the tests that use it, instead of let variables.",
   "engines": {
     "node": ">=22.12.0"
   },

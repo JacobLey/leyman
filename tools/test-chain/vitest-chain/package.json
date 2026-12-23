@@ -1,7 +1,7 @@
 {
   "name": "vitest-chain",
   "version": "0.2.1",
-  "description": "Chain vitest hooks together for deterministic and type safe tests.",
+  "description": "Vitest hooks that return typed context to the tests that use it, instead of let variables.",
   "engines": {
     "node": ">=22.12.0"
   },

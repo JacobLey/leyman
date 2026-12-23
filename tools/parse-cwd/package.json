@@ -23,7 +23,10 @@
     "absolute path",
     "resolve",
     "file path",
-    "file url"
+    "file url",
+    "path",
+    "file-url",
+    "import-meta"
   ],
   "sideEffects": false,
   "types": "./dist/parse-cwd.d.ts",

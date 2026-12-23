@@ -2,7 +2,7 @@
 
 # static-emitter
 
-Statically typed event emitter.
+A typed `EventTarget` with `on`, `once` and `emit`, for Node.js, browsers, Deno and Bun.
 
 [![npm package](https://badge.fury.io/js/static-emitter.svg)](https://www.npmjs.com/package/static-emitter)
 [![License](https://img.shields.io/npm/l/static-emitter.svg)](https://github.com/JacobLey/leyman/blob/main/tools/static-emitter/LICENSE)

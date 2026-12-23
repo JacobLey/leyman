@@ -2,7 +2,7 @@
 
 # Juniper Validator
 
-StandardSchema-compliant validator for [Juniper](https://www.npmjs.com/package/juniper) schemas.
+Validate data against a [Juniper](https://www.npmjs.com/package/juniper) schema and narrow it to the schema's type. Works with any library that accepts Standard Schema.
 
 [![npm package](https://badge.fury.io/js/juniper-validator.svg)](https://www.npmjs.com/package/juniper-validator)
 [![License](https://img.shields.io/npm/l/juniper-validator.svg)](https://github.com/JacobLey/leyman/blob/main/apps/juniper-validator/LICENSE)

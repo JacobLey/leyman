@@ -1,7 +1,7 @@
 {
   "name": "populate-files",
   "version": "2.1.3",
-  "description": "Populate static files with dynamic content, and make sure they stay in sync.",
+  "description": "Write generated files from code, and fail CI when a committed one is out of date.",
   "engines": {
     "node": ">=24"
   },
@@ -20,7 +20,10 @@
   "keywords": [
     "content",
     "write",
-    "build"
+    "build",
+    "codegen",
+    "generated-files",
+    "ci"
   ],
   "sideEffects": false,
   "exports": {

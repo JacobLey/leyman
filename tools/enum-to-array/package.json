@@ -22,7 +22,9 @@
     "enum",
     "array",
     "enum values",
-    "type-safe"
+    "type-safe",
+    "enum-values",
+    "enum-keys"
   ],
   "sideEffects": false,
   "types": "./dist/enum-to-array.d.ts",

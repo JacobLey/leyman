@@ -1,7 +1,7 @@
 {
   "name": "juniper-validator",
   "version": "0.8.1",
-  "description": "StandardSchema-compliant validator for Juniper schemas.",
+  "description": "Validate data against a Juniper schema and narrow it to the schema's type. Works with any library that accepts Standard Schema.",
   "engines": {
     "node": ">=22.13.0"
   },
@@ -19,7 +19,13 @@
   },
   "keywords": [
     "json",
-    "StandardSchema"
+    "StandardSchema",
+    "json-schema",
+    "validator",
+    "validation",
+    "typescript",
+    "ajv",
+    "standard-schema"
   ],
   "sideEffects": false,
   "types": "./dist/index.d.ts",

@@ -2,7 +2,7 @@
 
 # Juniper Arbitrary
 
-fast-check arbitraries from Juniper schemas.
+Generate typed test data from Juniper schemas, as fast-check arbitraries for property-based tests.
 
 [![npm package](https://badge.fury.io/js/juniper-arbitrary.svg)](https://www.npmjs.com/package/juniper-arbitrary)
 [![License](https://img.shields.io/npm/l/juniper-arbitrary.svg)](https://github.com/JacobLey/leyman/blob/main/apps/juniper-arbitrary/LICENSE)

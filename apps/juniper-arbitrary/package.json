@@ -1,7 +1,7 @@
 {
   "name": "juniper-arbitrary",
   "version": "0.3.2",
-  "description": "fast-check arbitraries from Juniper schemas.",
+  "description": "Generate typed test data from Juniper schemas, as fast-check arbitraries for property-based tests.",
   "engines": {
     "node": ">=22.13.0"
   },

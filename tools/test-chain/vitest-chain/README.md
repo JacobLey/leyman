@@ -2,14 +2,14 @@
 
 # vitest-chain
 
-Chain vitest hooks together for deterministic and type safe tests.
+Vitest hooks that return typed context to the tests that use it, instead of `let` variables.
 
 [![npm package](https://badge.fury.io/js/vitest-chain.svg)](https://www.npmjs.com/package/vitest-chain)
 [![License](https://img.shields.io/npm/l/vitest-chain.svg)](https://github.com/JacobLey/leyman/blob/main/tools/test-chain/vitest-chain/LICENSE)
 
 </div>
 
-Setting up fresh state in a `beforeEach` usually means assigning it to a `let` variable in the suite, which TypeScript has to type as `T | undefined` and every test has to assert is set.
+Setting up fresh state in a `beforeEach` usually means assigning it to a `let` variable in the suite, which is typed `T | undefined` and asserted to be set in every test, or typed `T` though nothing checks that it's set.
 
 `vitest-chain` wraps Vitest's hooks so they can return that state instead. The object a hook returns is passed to the hooks and tests chained from it, merged with what earlier hooks returned, and fully typed. Chained callbacks still receive Vitest's own arguments (like the test context) after it, and you can mix native Vitest calls into the same suite.
 

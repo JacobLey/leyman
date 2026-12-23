@@ -1,7 +1,7 @@
 {
   "name": "static-emitter",
   "version": "4.1.4",
-  "description": "Statically typed event emitter.",
+  "description": "A typed EventTarget with on, once and emit, for Node.js, browsers, Deno and Bun.",
   "engines": {
     "node": ">=22.12.0"
   },
@@ -20,7 +20,10 @@
   "keywords": [
     "event",
     "emitter",
-    "types"
+    "types",
+    "eventtarget",
+    "typescript",
+    "typed-events"
   ],
   "sideEffects": false,
   "types": "./dist/index.d.ts",
