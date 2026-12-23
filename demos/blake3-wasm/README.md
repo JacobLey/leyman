@@ -11,7 +11,7 @@ It's a worked example rather than a package, and nothing here is published.
 
 ## What was measured
 
-`pnpm bench` in [`typescript`](./typescript) runs this on Node.js 24, Chromium, Firefox and WebKit, each with three implementations of the same function:
+`pnpm bench` in [`typescript`](./typescript) runs this on Node.js, Chromium, Firefox and WebKit. The Node.js figures below were taken on version 24, and the package has needed 26 since, so a run today will differ. Each platform runs three implementations of the same function:
 
 - `noble` is [`@noble/hashes`](https://github.com/paulmillr/noble-hashes), the JavaScript library you would reach for. It's written to be easy to audit rather than to be fast.
 - `tight` is [the fastest JavaScript I could write](./typescript/test/bench/tight-blake3.ts), with every step inlined and all state in local variables. It would be unpleasant to maintain, and it's only there as a fair baseline. Without it, this demo would credit WASM with what is mostly noble's choice to be readable.
@@ -65,7 +65,7 @@ An empty round trip took 64 µs on Node.js, and was below the browsers' clock re
 
 - Everything ran on one machine, arm64 under Linux, in a container. WebKit is Playwright's Linux build rather than Safari. Firefox's clock only resolves to 1 ms, so its small cold numbers are rough.
 - Pages are served from memory, so a cold browser number has no download in it. A browser would also have to fetch the `.wasm`, which is 37 KB (13 KB gzipped).
-- Bundle size compared with noble, and memory use, weren't measured.
+- Bundle size compared with noble wasn't measured, and nor was memory use. WASM's memory only grows, so the blocking `hash` keeps as much as its largest input took, for as long as the module is loaded. A worker has memory of its own, and closing it gives that back, which is one more reason to hash the occasional very large input there.
 - This is one hash, chosen because it should favor WASM. It says nothing about work that doesn't use SIMD or 64-bit math.
 
 There are no external services to test against, so the tests run in real browsers.

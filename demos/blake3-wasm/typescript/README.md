@@ -25,6 +25,12 @@ const digestInWorker = await worker.hash(largeBytes, { transfer: true });
 - `new Worker(new URL('worker-browser.js', import.meta.url), { type: 'module' })` has to be written exactly like that for bundlers to find it, and build the worker as an entry point of its own, with its own copy of the `.wasm`.
 - A worker starts listening before it has loaded. A message sent to a worker with no listener yet is lost, so [`worker-browser.ts`](./src/worker-browser.ts) exposes its API first, and each call waits for the load.
 
+## Large inputs
+
+An input has to be smaller than 2 GiB. The bytes are copied into WASM's memory, and Rust never allocates 2 GiB (`isize::MAX` bytes, on a 32-bit target) or more at once, so a larger input throws a `RuntimeError`. In a worker, that rejects the call. A stream would be hashed in pieces instead, which this demo leaves out.
+
+The memory an input took is kept for the next one, as WASM's memory never shrinks. Hashing one very large file with `hash` leaves the process that much larger. Hash it in a worker and close the worker to give the memory back.
+
 ## Why Comlink
 
 [Comlink](https://github.com/GoogleChromeLabs/comlink) is the usual way to call a worker. It matches each answer to its call, carries errors back, and handles transfers. [Piscina](https://github.com/piscinajs/piscina) and [Tinypool](https://github.com/tinylibs/tinypool) are the usual choices for a pool of workers on Node.js, which this demo doesn't need.

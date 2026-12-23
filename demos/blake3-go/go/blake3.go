@@ -21,8 +21,12 @@ const Size = 32
 // The room reserved for input when a [Hasher] starts, so small inputs never grow it.
 const initialCapacity = 1024
 
-// ErrTooLarge is returned for input that WASM's 32-bit memory can't hold.
-var ErrTooLarge = errors.New("input is too large for WASM's 32-bit memory")
+// maxInput is the most that Rust allocates at once on a 32-bit target, isize::MAX bytes: half of what WASM's memory could
+// hold. https://doc.rust-lang.org/std/alloc/struct.Layout.html#method.from_size_align
+const maxInput = math.MaxInt32
+
+// ErrTooLarge is returned for input of 2 GiB or more, which the crate can't allocate room for.
+var ErrTooLarge = errors.New("input is too large: it must be under 2 GiB")
 
 // Module is the crate, compiled for one wazero runtime. Safe for concurrent use.
 type Module struct {
@@ -109,11 +113,11 @@ func (m *Module) NewHasher(ctx context.Context) (*Hasher, error) {
 func (h *Hasher) Hash(ctx context.Context, data []byte) ([Size]byte, error) {
 	var hash [Size]byte
 
-	if uint64(len(data)) > math.MaxUint32 {
+	if uint64(len(data)) > maxInput {
 		return hash, ErrTooLarge
 	}
 
-	length := uint32(len(data)) //nolint:gosec // Checked against math.MaxUint32 above
+	length := uint32(len(data)) //nolint:gosec // Checked against maxInput above
 	if length > h.capacity {
 		err := h.grow(ctx, length)
 		if err != nil {

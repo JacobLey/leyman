@@ -187,13 +187,13 @@ func TestHashFailsOutOfMemory(t *testing.T) {
 	}
 }
 
-func TestHashRejectsMoreThan32Bits(t *testing.T) {
+func TestHashRejectsMoreThanAnAllocation(t *testing.T) {
 	t.Parallel()
 
 	hasher := mustHasher(t, mustCompile(t, wazero.NewRuntimeConfig()))
 
 	// Never written or read, so the operating system never backs it with memory
-	_, err := hasher.Hash(t.Context(), make([]byte, 1<<32))
+	_, err := hasher.Hash(t.Context(), make([]byte, 1<<31))
 	if !errors.Is(err, blake3.ErrTooLarge) {
 		t.Fatalf("got %v", err)
 	}
