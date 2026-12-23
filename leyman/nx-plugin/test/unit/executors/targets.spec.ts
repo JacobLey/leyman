@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import Os from 'node:os';
 import Path from 'node:path';
 import { expect } from '@leyman/expect';
-import { beforeEach, suite } from 'mocha-chain';
+import { afterEach, beforeEach, suite } from 'mocha-chain';
 import targetsExecutor from '#internal/executors/targets.js';
 
 suite('targets executor', () => {
@@ -39,27 +39,103 @@ suite('targets executor', () => {
         expect(projectJson).to.deep.equal({ name: 'a', targets: { format: {} } });
     });
 
-    withWorkspace.test('Checks in CI, unless told otherwise', async ({ root, context }) => {
-        const projectJsonPath = Path.join(root, 'packages/a/project.json');
-        // eslint-disable-next-line n/no-process-env -- The default follows CI
+    suite('Whether to check', () => {
+        const config = 'tools/main/nx-plugin.json';
+        const outsideOfCi = [
+            ['when CI is unset', undefined],
+            ['when CI is false', 'false'],
+            ['when CI is 0', '0'],
+            ['when CI is empty', ''],
+        ] as const;
+        // eslint-disable-next-line n/no-process-env -- What says it is CI
         const original = process.env.CI;
-        try {
-            // eslint-disable-next-line n/no-process-env -- The default follows CI
-            process.env.CI = 'true';
-            await expect(
-                targetsExecutor({ config: 'tools/main/nx-plugin.json' }, context)
-            ).to.eventually.be.rejectedWith('Not up to date');
-
-            for (const notCi of ['false', '0', '']) {
-                await writeFile(projectJsonPath, JSON.stringify({ name: 'a' }));
-                // eslint-disable-next-line n/no-process-env -- The default follows CI
-                process.env.CI = notCi;
-                await targetsExecutor({ config: 'tools/main/nx-plugin.json' }, context);
+        const setCi = (ci: string | undefined): void => {
+            if (ci === undefined) {
+                // eslint-disable-next-line n/no-process-env -- What says it is CI
+                delete process.env.CI;
+            } else {
+                // eslint-disable-next-line n/no-process-env -- What says it is CI
+                process.env.CI = ci;
             }
-            await targetsExecutor({ config: 'tools/main/nx-plugin.json', check: true }, context);
-        } finally {
-            // eslint-disable-next-line n/no-process-env, require-atomic-updates -- The default follows CI; tests run one at a time
-            process.env.CI = original;
+        };
+        afterEach(() => {
+            setCi(original);
+        });
+        const withStaleProject = withWorkspace.beforeEach(({ root, context }) => {
+            const path = Path.join(root, 'packages/a/project.json');
+            return {
+                run: async (options: { check?: boolean; unsafeCheckInCi?: boolean }) =>
+                    targetsExecutor({ config, ...options }, context),
+                hasWritten: async () => {
+                    const projectJson = await readFile(path, 'utf8');
+                    return projectJson.includes('format');
+                },
+            };
+        });
+
+        for (const [where, ci] of [['when CI is true', 'true'], ...outsideOfCi] as const) {
+            for (const options of [{}, { check: true }, { unsafeCheckInCi: false }]) {
+                withStaleProject.test(
+                    `Checks with ${JSON.stringify(options)} ${where}`,
+                    async ({ run, hasWritten }) => {
+                        setCi(ci);
+
+                        await expect(run(options)).to.be.rejectedWith(
+                            /^Not up to date with @leyman\/nx-plugin:\n[\s\S]+\nTo update them, run its targets executor with --no-check/v
+                        );
+
+                        expect(await hasWritten()).to.equal(false);
+                    }
+                );
+            }
+
+            withStaleProject.test(
+                `Writes with check: false ${where}`,
+                async ({ run, hasWritten }) => {
+                    setCi(ci);
+
+                    await run({ check: false });
+
+                    expect(await hasWritten()).to.equal(true);
+                }
+            );
+        }
+
+        withStaleProject.test('Checks in CI with unsafeCheckInCi', async ({ run, hasWritten }) => {
+            setCi('true');
+
+            await expect(run({ unsafeCheckInCi: true })).to.be.rejectedWith('Not up to date');
+
+            expect(await hasWritten()).to.equal(false);
+        });
+
+        for (const [where, ci] of outsideOfCi) {
+            withStaleProject.test(
+                `Writes with unsafeCheckInCi ${where}`,
+                async ({ run, hasWritten }) => {
+                    setCi(ci);
+
+                    await run({ unsafeCheckInCi: true });
+
+                    expect(await hasWritten()).to.equal(true);
+                }
+            );
+        }
+
+        for (const check of ['true', 'false']) {
+            withStaleProject.test(
+                `Refuses unsafeCheckInCi with check: ${check}`,
+                async ({ run, hasWritten }) => {
+                    await expect(
+                        run({ check: check === 'true', unsafeCheckInCi: true })
+                    ).to.be.rejectedWith(
+                        TypeError,
+                        '`unsafeCheckInCi` does not apply with `check`'
+                    );
+
+                    expect(await hasWritten()).to.equal(false);
+                }
+            );
         }
     });
 });

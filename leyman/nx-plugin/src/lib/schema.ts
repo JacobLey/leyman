@@ -126,7 +126,7 @@ export const optionsJsonSchema = optionsSchema
 const executorSchema = objectSchema({
     title: 'targets',
     description:
-        "Writes the plugin's named inputs and target defaults into nx.json, and the targets each project gets into its project.json",
+        "Checks the plugin's named inputs and target defaults in nx.json, and the targets each project gets in its project.json, or writes them with check: false",
     properties: {
         config: stringSchema({
             description:
@@ -134,7 +134,11 @@ const executorSchema = objectSchema({
         }),
         check: booleanSchema({
             description:
-                'Fail rather than write when a file is out of date. Defaults to true in CI',
+                'Write nothing, and fail when a file is out of date. Files are only written with false. Defaults to true',
+        }),
+        unsafeCheckInCi: booleanSchema({
+            description:
+                'Check in CI and write anywhere else, so what the target does depends on where it runs. Fails together with check',
         }),
     },
     required: ['config'],

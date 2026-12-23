@@ -174,7 +174,7 @@ suite('syncTargets', () => {
         await expect(
             syncTargets({ root, projects, options: {}, optionsSource: 'test', check: true })
         ).to.eventually.be.rejectedWith(
-            'Not up to date with @leyman/nx-plugin; run its targets executor:\n- nx.json\n- packages/a/project.json'
+            'Not up to date with @leyman/nx-plugin:\n- nx.json\n- packages/a/project.json\n- packages/b/project.json\n- packages/d/project.json\nTo update them, run its targets executor with --no-check, or outside of CI if it sets unsafeCheckInCi'
         );
         const nxJson = await readJson(root, 'nx.json');
         expect(nxJson.targetDefaults).to.deep.equal({

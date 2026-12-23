@@ -28,7 +28,8 @@
     "nx-plugin-targets": {
       "executor": "@leyman/nx-plugin:targets",
       "options": {
-        "config": "leyman/main/nx-plugin.json"
+        "config": "leyman/main/nx-plugin.json",
+        "unsafeCheckInCi": true
       },
       "dependsOn": [
         "^build"

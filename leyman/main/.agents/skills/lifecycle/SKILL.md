@@ -27,7 +27,7 @@ install → prepare ┬→ check ─────────┬→ verify
 | `test`    | `compile` → `fixtures` → `run` → `report` | `compile`: compile and type-check `test/` into `dist-test/` (`tsc-test`). `fixtures`: what the suites read that only the compiled tests can make (`xmllint-verdicts`). `run`: test suites, each clearing its own coverage data (unit and integration can both run), and `go-test`. `report`: enforce coverage thresholds (`coverage-report`, `go-coverage-report`). Does not test dependencies; use `nx run-many`/`nx affected` for that |
 | `verify`  | —                                         | `check` + `test`: everything CI requires of a project                                                                                                                                                                                                                                                                                                                                                                                    |
 
-`prepare` targets must write by default and only check (failing on drift) when `CI` is set. Formatting before `build` keeps its cache inputs stable.
+`prepare` targets must write on a developer's machine and only check (failing on drift) when `CI` is set. The generators here check unless told to write, so the target says so: end the command with `$(test -n "$CI" || echo --write)`, or set `unsafeCheckInCi` on an executor, whose options don't go through a shell. Formatting before `build` keeps its cache inputs stable.
 
 What each work target does: [nx-tasks-reference](../../../../../.agents/skills/nx-tasks-reference/SKILL.md).
 

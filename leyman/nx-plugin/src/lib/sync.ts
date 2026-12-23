@@ -190,8 +190,9 @@ export const syncTargets = async ({
     if (check && outdated.length > 0) {
         throw new Error(
             [
-                'Not up to date with @leyman/nx-plugin; run its targets executor:',
+                'Not up to date with @leyman/nx-plugin:',
                 ...outdated.map(({ path }) => `- ${Path.relative(root, path)}`),
+                'To update them, run its targets executor with --no-check, or outside of CI if it sets unsafeCheckInCi',
             ].join('\n')
         );
     }

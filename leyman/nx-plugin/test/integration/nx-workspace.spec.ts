@@ -297,4 +297,40 @@ suite('Nx workspace', () => {
                 .that.includes('Invalid @leyman/nx-plugin options in nx.json:');
         }
     );
+
+    withWorkspace.test(
+        'The targets executor checks, and writes with --no-check',
+        async function (this: Context, { root }) {
+            this.timeout(60_000);
+            await writeJson(Path.join(root, 'nx.json'), {});
+            await writeJson(Path.join(root, 'tools/nx-plugin.json'), {});
+            await writeJson(Path.join(root, 'tools/project.json'), {
+                name: 'tools',
+                targets: {
+                    sync: {
+                        executor: '@leyman/nx-plugin:targets',
+                        options: { config: 'tools/nx-plugin.json' },
+                    },
+                },
+            });
+            const sync = async (...args: string[]): Promise<{ stdout: string }> =>
+                execFileAsync(
+                    process.execPath,
+                    [nxBin, 'run', 'tools:sync', '--output-style=static', ...args],
+                    { cwd: root, env }
+                );
+
+            const thrown = (await expect(sync()).to.be.rejectedWith(Error)) as {
+                stdout: string;
+                stderr: string;
+            };
+            expect(`${thrown.stdout}${thrown.stderr}`).to.include(
+                'Not up to date with @leyman/nx-plugin:'
+            );
+            expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.equal('{}');
+
+            await sync('--no-check');
+            expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.include('namedInputs');
+        }
+    );
 });

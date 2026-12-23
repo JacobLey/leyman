@@ -225,7 +225,16 @@ A workspace that can't load the plugin, such as one that builds it, writes the s
 }
 ```
 
-`config` is a file of the [options](#options), relative to the workspace root, which can name `./node_modules/@leyman/nx-plugin/out/schema.json` as its `$schema`. The executor writes the named inputs and target defaults into `nx.json`, keeping each target default's `dependsOn`, and into each `project.json` the targets the project gets, as `{}`. A declaration with options of its own is kept. With `check` (the default when `CI` is set), it fails instead of writing when a file is out of date.
+`config` is a file of the [options](#options), relative to the workspace root, which can name `./node_modules/@leyman/nx-plugin/out/schema.json` as its `$schema`. By default the executor writes nothing, and fails when a file is out of date. `--no-check` (`"check": false`) writes them:
+
+```sh
+nx run tools:nx-plugin-targets --no-check   # write the files
+nx run tools:nx-plugin-targets              # fail if any is out of date, e.g. in CI
+```
+
+It writes the named inputs and target defaults into `nx.json`, keeping each target default's `dependsOn`, and into each `project.json` the targets the project gets, as `{}`. A declaration with options of its own is kept.
+
+An executor's options can't depend on the environment, so for one target that writes on your machine and checks in CI, set `"unsafeCheckInCi": true`. It checks when `CI` is set (to anything but `false` or `0`) and writes otherwise. It is `unsafe` because what the target does then depends on where it runs, and fails together with `check`.
 
 ## API
 
