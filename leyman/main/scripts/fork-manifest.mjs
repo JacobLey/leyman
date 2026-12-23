@@ -460,6 +460,31 @@ const dropMissingReferences = (files, to) => {
     }
 };
 
+// Cargo reads no crate of a workspace when one of its members is missing
+const dropMissingCrates = (files, to) => {
+    const cargoToml = 'Cargo.toml';
+    if (!files.includes(cargoToml)) {
+        return;
+    }
+    const target = path.join(to, cargoToml);
+    const text = readFileSync(target, 'utf8');
+    const membersPattern = /^members = \[\n(?<lines>(?: {4}"[^\n"]+",\n)*)\]$/mv;
+    const { lines } = membersPattern.exec(text)?.groups ?? {};
+    if (lines === undefined) {
+        throw new Error(
+            `${cargoToml} no longer lists \`members\` one to a line: update dropMissingCrates`
+        );
+    }
+    const members = lines
+        .split('\n')
+        .filter(line => line !== '' && existsSync(path.join(to, line.split('"', 2)[1])));
+    const kept = members.length === 0 ? 'members = []' : `members = [\n${members.join('\n')}\n]`;
+    writeFileSync(
+        target,
+        text.replace(membersPattern, () => kept)
+    );
+};
+
 const catalogReferences = (files, to) => {
     const references = new Map();
     const ranges = packageJsons(files).flatMap(file =>
@@ -1019,6 +1044,7 @@ export const apply = ({ conditions = [], extraPackages = [], to }) => {
     pointAtNpm(files, to);
     installTools(files, to);
     dropMissingReferences(files, to);
+    dropMissingCrates(files, to);
     pruneWorkspaceYaml(manifest, files, to);
     const skills = installedSkills(files, to);
     approveInstalledSkills(skills, to);
