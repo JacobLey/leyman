@@ -95,7 +95,7 @@ CREATE TRIGGER announce_item AFTER INSERT ON public.item
 
 Because it's SQL, everything a migration can create (triggers, functions, views, extensions) is in every test database, not only what an ORM models.
 
-Don't write it by hand. [`pg-dolly-schema`](https://www.npmjs.com/package/pg-dolly-schema) runs your migrate command (`drizzle-kit migrate`, `prisma migrate deploy`, ...) on an empty database and dumps the result to `schema.sql`, and in CI it fails when the file is out of date. The [OpenAPI demo's server](https://github.com/JacobLey/leyman/tree/main/demos/openapi/server) does this with Drizzle. To run migrations in each test instead, start from `template('')`, an empty database.
+Don't write it by hand. [`pg-dolly-schema`](https://www.npmjs.com/package/pg-dolly-schema) runs your migrate command (`drizzle-kit migrate`, `prisma migrate deploy`, ...) on an empty database, and with `--write` dumps the result to `schema.sql`. Run it without `--write` in CI, and it fails when the file is out of date. The [OpenAPI demo's server](https://github.com/JacobLey/leyman/tree/main/demos/openapi/server) does this with Drizzle. To run migrations in each test instead, start from `template('')`, an empty database.
 
 ## In tests
 

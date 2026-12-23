@@ -14,10 +14,10 @@ The best source is a `pg_dump --schema-only` of a database the project's migrati
 - A PR's diff shows the real schema change, as well as the migration that makes it.
 - The test run builds nothing new unless the schema changed, since the template is named by the hash of the file.
 
-[pg-dolly-schema](/packages/pg-dolly-schema/) keeps that file up to date. It migrates an empty database with your migrate command, dumps it, and writes `schema.sql`, or fails CI when it's stale.
+[pg-dolly-schema](/packages/pg-dolly-schema/) keeps that file up to date. It migrates an empty database with your migrate command, dumps it, and writes `schema.sql`. In CI, run it without `--write`, and it fails when the file is stale.
 
 ```sh
-pg-dolly-schema --migrate 'drizzle-kit migrate'
+pg-dolly-schema --migrate 'drizzle-kit migrate' --write
 ```
 
 The [OpenAPI demo](/demos/openapi/) does this with Drizzle.
