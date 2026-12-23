@@ -15,11 +15,17 @@ export interface WriterPolicy {
      * reused by another repository.
      */
     readonly repositoryId: string;
+    /**
+     * Path of the one workflow that may write, such as `.github/workflows/ci.yml`. Another workflow of the repository
+     * may run code that wasn't reviewed for this.
+     */
+    readonly workflow: string;
 }
 
 /**
  * Whether a token may write: `valid` if so, `invalid` if it isn't a token from the issuer (expired, malformed,
- * or badly signed), and `forbidden` if it is, but not from a push to `main` of the repository or a scheduled run.
+ * or badly signed), and `forbidden` if it is, but not from the workflow on a push to `main` of the repository or a
+ * scheduled run.
  */
 export type TokenCheck = 'forbidden' | 'invalid' | 'valid';
 
@@ -109,9 +115,9 @@ const signingKey = async (issuer: string, kid: string, now: number): Promise<Sig
 const writerEvents: ReadonlySet<unknown> = new Set(['push', 'schedule']);
 
 /**
- * Check a GitHub Actions OIDC token: signed by the issuer with RS256, for the audience, unexpired, and from a push to
- * `main` of the repository or a scheduled run of it. So a pull request, even one from the same repository, can never
- * write.
+ * Check a GitHub Actions OIDC token: signed by the issuer with RS256, for the audience, unexpired, and from the
+ * workflow, as it is on `main`, on a push to `main` of the repository or a scheduled run of it. So a pull request, even
+ * one from the same repository, can never write.
  *
  * @param token - the JWT
  * @param policy - claims it must have
@@ -173,6 +179,10 @@ export const checkToken = async (
     }
     return claims.repository_id === policy.repositoryId &&
         claims.ref === 'refs/heads/main' &&
+        // `<owner>/<repository>/<path>@<ref>`. Only its end is compared, so renaming the repository changes nothing:
+        // its ID is checked above
+        typeof claims.workflow_ref === 'string' &&
+        claims.workflow_ref.endsWith(`/${policy.workflow}@refs/heads/main`) &&
         writerEvents.has(claims.event_name)
         ? 'valid'
         : 'forbidden';

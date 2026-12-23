@@ -39,6 +39,10 @@ export interface Env {
      * ID of the repository whose pushes to `main`, and scheduled runs, may write.
      */
     readonly repositoryId: string;
+    /**
+     * Path of the repository's workflow that may write.
+     */
+    readonly writerWorkflow: string;
 }
 
 const statusOk = 200;
@@ -79,6 +83,7 @@ const isOlderThan = (uploaded: Date, days: string, now: number): boolean =>
  * @param env - the Worker's bindings
  * @param now - current time, in milliseconds
  * @returns the tarball, or 404
+ * @rejects {Error} if the bucket fails
  */
 const read = async (hash: string, env: Env, now: number): Promise<Response> => {
     const object = await env.cache.get(hash);
@@ -96,15 +101,16 @@ const read = async (hash: string, env: Env, now: number): Promise<Response> => {
 };
 
 /**
- * Store a task result, if the request is from CI on a push to `main` or a scheduled run. The first result stored for
- * a hash is kept until it is `refreshAfterDays` old, then replaced by the next one (the same result, re-uploaded).
+ * Store a task result, if the request is from CI's workflow on a push to `main` or a scheduled run. The first result
+ * stored for a hash is kept until it is `refreshAfterDays` old, then replaced by the next one (the same result, re-uploaded).
  *
  * @param hash - Nx's hash of the task
  * @param request - the request, with the tarball as its body
  * @param env - the Worker's bindings
  * @param now - current time, in milliseconds
- * @returns 200 if stored, 409 if already stored (and not old enough to replace), 401 or 403 if it may not write, 411 without a length, and 503 if
- * the token can't be checked
+ * @returns 200 if stored, 409 if already stored (and not old enough to replace), 401 or 403 if it may not write, 411
+ * without a length, and 503 if the token can't be checked
+ * @rejects {Error} if the bucket fails
  */
 const write = async (hash: string, request: Request, env: Env, now: number): Promise<Response> => {
     const authorization = request.headers.get('authorization') ?? '';
@@ -113,6 +119,7 @@ const write = async (hash: string, request: Request, env: Env, now: number): Pro
         audience: env.oidcAudience,
         issuer: env.oidcIssuer,
         repositoryId: env.repositoryId,
+        workflow: env.writerWorkflow,
     };
     let check: TokenCheck;
     try {
@@ -124,7 +131,10 @@ const write = async (hash: string, request: Request, env: Env, now: number): Pro
         return status(statusUnauthorized, 'A GitHub Actions OIDC token is required to write');
     }
     if (check === 'forbidden') {
-        return status(statusForbidden, 'Only pushes to main, and scheduled runs, may write');
+        return status(
+            statusForbidden,
+            `Only ${env.writerWorkflow} may write, on a push to main or a scheduled run`
+        );
     }
     // R2 stores a stream only of a known length
     if (!request.body || !request.headers.has('content-length')) {
@@ -144,7 +154,7 @@ const write = async (hash: string, request: Request, env: Env, now: number): Pro
  * @param request - a request from Nx, or from a cache server in front of this one
  * @param env - the Worker's bindings
  * @param now - current time, in milliseconds
- * @returns the response
+ * @returns the response, a 503 with the reason if the bucket fails
  */
 export const handle = async (request: Request, env: Env, now: number): Promise<Response> => {
     const { pathname } = new URL(request.url);
@@ -152,10 +162,19 @@ export const handle = async (request: Request, env: Env, now: number): Promise<R
     if (hash === undefined) {
         return status(statusNotFound);
     }
-    if (request.method === 'GET') {
-        return read(hash, env, now);
+    try {
+        switch (request.method) {
+            case 'GET': {
+                return await read(hash, env, now);
+            }
+            case 'PUT': {
+                return await write(hash, request, env, now);
+            }
+            default: {
+                return status(statusMethodNotAllowed);
+            }
+        }
+    } catch (error) {
+        return status(statusUnavailable, `The bucket failed: ${(error as Error).message}`);
     }
-    return request.method === 'PUT'
-        ? write(hash, request, env, now)
-        : status(statusMethodNotAllowed);
 };

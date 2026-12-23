@@ -18,7 +18,7 @@ CI (main):    Nx ──> runner's cache server ──read/write (GitHub OIDC)─
 
 ## Why it is built this way
 
-Only CI on `main` (a push or a scheduled run) can write, using a GitHub OIDC token that the Worker checks itself. That way no pull request, from a fork or not, can write a result that `main` then trusts. That attack is cache poisoning, such as CVE-2025-36852 against bucket-backed Nx caches. There is also no long-lived write secret to leak, because the token is minted per job and lasts minutes, and the cache server requests a new one as it expires.
+Only the `ci.yml` workflow on `main` (a push or a scheduled run) can write, using a GitHub OIDC token that the Worker checks itself. That way no pull request, from a fork or not, can write a result that `main` then trusts. That attack is cache poisoning, such as CVE-2025-36852 against bucket-backed Nx caches. There is also no long-lived write secret to leak, because the token is minted per job and lasts minutes, and the cache server requests a new one as it expires.
 
 Reads are public, since results are built from this public repository and hold nothing that isn't already public.
 
@@ -65,10 +65,12 @@ Done once, by the maintainer. You need a Cloudflare account with R2 enabled (R2 
 - **The Worker**: change `worker/`, merge to `main`, and CI deploys it.
 - **The bucket, its lifecycle or the token**: change `tofu/`, then `tofu plan` and `tofu apply` as in step 5. The deploy token has no expiry: to rotate it, `tofu apply -replace=cloudflare_account_token.deploy`, and update the environment's secret.
 - **Discarding one cached result**: delete the object named by its hash from the bucket in the dashboard, then from each devcontainer's cache ([how to find the hash](../../.agents/skills/worktrees/SKILL.md#maintenance-and-troubleshooting)). Nothing else replaces it until it is 5 days old.
+- **Renaming `ci.yml`**: change `writerWorkflow` in `worker/wrangler.jsonc` with it. Until the Worker is deployed again, uploads get a 403, which CI shows as warnings.
 - **Discarding every cached result** (e.g. after finding an input Nx doesn't hash): empty the bucket from the dashboard. CI keeps nothing between runs, and each devcontainer's local results expire on their own (`NX_CACHE_SERVER_MAX_AGE_DAYS`), or delete the shared cache directory to drop them at once.
 - **Removing it**: unset `NX_CACHE_UPSTREAM` and `CLOUDFLARE_ACCOUNT_ID`, delete the Worker (dashboard, or `wrangler delete`), then `tofu destroy`.
 
 ## What it doesn't fix
 
+- Code that runs inside CI on `main` can still poison the cache. Any npm dependency or test that runs in `test` or `floors` there can `PUT` a result under any hash to the runner's cache server, which asks for no credentials and forwards it with the job's token. The first result stored for a hash is kept until it is 5 days old, and it reaches pull requests' checks, the docs site and every devcontainer, which run it. It doesn't reach npm directly, since `publish` builds with no cache, though it can make `test` pass for the commit being released. A cache that CI writes to always has this risk. What limits it is holding new dependency versions back for 7 days, and the weekly run with no cache.
 - Most of CI's misses are real, because a "Version Packages" commit or a lockfile change invalidates most hashes. The cache helps devcontainers most, since a fresh worktree starts with `main`'s results.
 - Dagger's own layers (apt, Playwright's dependencies, `pnpm install`) still rebuild every run. Their only remote cache is Dagger Cloud, which is paid and not scoped by branch.

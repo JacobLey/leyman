@@ -50,10 +50,11 @@ export interface Issuer {
 }
 
 /**
- * Audience and repository the test Worker expects.
+ * Audience, repository and workflow the test Worker expects.
  */
 export const audience = 'test-nx-cache';
 export const repositoryId = '1234';
+export const writerWorkflow = '.github/workflows/ci.yml';
 
 const base64url = (value: string | Uint8Array): string =>
     (typeof value === 'string' ? textEncoder.encode(value) : value).toBase64({
@@ -123,6 +124,7 @@ export const startIssuer = async (): Promise<Issuer> => {
                     ref: 'refs/heads/main',
                     repository: 'JacobLey/leyman',
                     repository_id: repositoryId,
+                    workflow_ref: `JacobLey/leyman/${writerWorkflow}@refs/heads/main`,
                     ...claims,
                 })
             );

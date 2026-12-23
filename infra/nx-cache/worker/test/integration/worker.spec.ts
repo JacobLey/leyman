@@ -272,6 +272,17 @@ suite('nx-cache-worker', () => {
                 expect(response.status).to.equal(200);
             });
 
+            withWorker.test('after the repository is renamed', async ({ env, issuer }) => {
+                const token = issuer.sign({
+                    repository: 'JacobLey/renamed',
+                    workflow_ref: 'JacobLey/renamed/.github/workflows/ci.yml@refs/heads/main',
+                });
+
+                const response = await handle(put(uniqueHash(), 'tarball', token), env, Date.now());
+
+                expect(response.status).to.equal(200);
+            });
+
             withWorker.test('one of several audiences', async ({ env, issuer }) => {
                 const response = await handle(
                     put(uniqueHash(), 'tarball', issuer.sign({ aud: ['other', env.oidcAudience] })),
@@ -283,7 +294,7 @@ suite('nx-cache-worker', () => {
             });
 
             withWorker.test(
-                'not from a push to main of the repository, or a scheduled run',
+                'not from the workflow, on a push to main of the repository or a scheduled run',
                 async ({ env, issuer }) => {
                     const tokens = {
                         'another repository': issuer.sign({ repository_id: '1' }),
@@ -296,6 +307,19 @@ suite('nx-cache-worker', () => {
                         'a pull_request_target': issuer.sign({ event_name: 'pull_request_target' }),
                         // Runs whatever branch it is given, so `main`'s can't be told from another's by the event
                         'a workflow_dispatch': issuer.sign({ event_name: 'workflow_dispatch' }),
+                        'another workflow': issuer.sign({
+                            workflow_ref:
+                                'JacobLey/leyman/.github/workflows/comparison-report.yml@refs/heads/main',
+                        }),
+                        'a workflow named like it': issuer.sign({
+                            workflow_ref:
+                                'JacobLey/leyman/.github/workflows/other-ci.yml@refs/heads/main',
+                        }),
+                        "another branch's workflow": issuer.sign({
+                            workflow_ref:
+                                'JacobLey/leyman/.github/workflows/ci.yml@refs/heads/feature',
+                        }),
+                        'no workflow': issuer.sign({ workflow_ref: undefined }),
                         'a scheduled run of another branch': issuer.sign({
                             event_name: 'schedule',
                             ref: 'refs/heads/feature',
@@ -367,6 +391,26 @@ suite('nx-cache-worker', () => {
                 }
             });
         });
+    });
+
+    withWorker.test('the bucket failing', async ({ env, issuer }) => {
+        const failing = async (): Promise<never> => {
+            throw new Error('R2 is down');
+        };
+        const token = issuer.sign({});
+        const hash = uniqueHash();
+        const cases = [
+            { request: new Request(url(hash)), cache: { ...env.cache, get: failing } },
+            { request: put(hash, 'tarball', token), cache: { ...env.cache, head: failing } },
+            { request: put(hash, 'tarball', token), cache: { ...env.cache, put: failing } },
+        ];
+
+        for (const { request, cache } of cases) {
+            const response = await handle(request, { ...env, cache }, Date.now());
+
+            expect(response.status).to.equal(503);
+            expect(await response.text()).to.equal('The bucket failed: R2 is down');
+        }
     });
 
     suite('the Worker', () => {

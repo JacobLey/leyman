@@ -37,7 +37,10 @@ A result written by a pull request and then served to `main` runs that pull requ
 
 - signed with RS256 by GitHub Actions, for this cache's audience, and unexpired;
 - from this repository, by its numeric ID, which unlike its name can't be renamed and claimed by someone else;
-- from a `push` to `refs/heads/main`, or a `schedule` run (CI's nightly run), which always runs `main`. A pull request's token has another ref and event, and a fork's pull request gets no token at all. A `workflow_dispatch` can't write even on `main`, because it runs whatever branch it is given.
+- from a `push` to `refs/heads/main`, or a `schedule` run (CI's nightly run), which always runs `main`. A pull request's token has another ref and event, and a fork's pull request gets no token at all. A `workflow_dispatch` can't write even on `main`, because it runs whatever branch it is given;
+- from CI's own workflow file, as it is on `main`, so no other workflow in the repository can write.
+
+This keeps out every pull request, but not code that `main` already runs. A compromised npm dependency, or a test, that runs in CI on `main` can write a wrong result through the runner's cache server. That is the price of a cache CI writes to, and why npm releases are built without it.
 
 There is no long-lived write secret, since each job gets its own token. The first result stored for a hash is kept until it is 5 days old, when CI may upload it again, and results expire 7 days after they were stored. Reading needs nothing: results are built from this public repository, so they hold nothing that isn't public already.
 
@@ -61,7 +64,7 @@ The state bucket itself is made by hand, since it can't hold the state of its ow
 
 ## Tested without the cloud
 
-The Worker's tests run it on [Miniflare](https://developers.cloudflare.com/workers/testing/miniflare/), Cloudflare's local simulator, on workerd, the runtime Cloudflare runs Workers on, with a real R2 bucket in memory. A stand-in OIDC issuer signs tokens and serves its keys, so every rule above is tested: tokens of other repositories, branches and events, expired and badly signed ones, rotated keys, and GitHub's keys being unreachable. The time is passed in, so expiry is tested without waiting. The Worker has 100% coverage, like every package here.
+The Worker's tests run it on [Miniflare](https://developers.cloudflare.com/workers/testing/miniflare/), Cloudflare's local simulator, on workerd, the runtime Cloudflare runs Workers on, with a real R2 bucket in memory. A stand-in OIDC issuer signs tokens and serves its keys, so every rule above is tested: tokens of other repositories, branches, events and workflows, expired and badly signed ones, rotated keys, and GitHub's keys or the bucket being unreachable. The time is passed in, so expiry is tested without waiting. The Worker has 100% coverage, like every package here.
 
 ## Cost
 

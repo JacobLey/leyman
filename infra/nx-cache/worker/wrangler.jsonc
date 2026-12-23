@@ -23,6 +23,8 @@
     // Keep in sync with `NX_CACHE_REFRESH_AFTER_DAYS` in `.github/workflows/ci.yml`
     "refreshAfterDays": "5",
     // JacobLey/leyman: `gh api repos/JacobLey/leyman --jq .id`
-    "repositoryId": "785932586"
+    "repositoryId": "785932586",
+    // The only workflow that may write: change it with the file's name, or CI's uploads get a 403
+    "writerWorkflow": ".github/workflows/ci.yml"
   }
 }

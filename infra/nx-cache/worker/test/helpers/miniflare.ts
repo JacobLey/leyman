@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { Miniflare } from 'miniflare';
-import { audience, repositoryId } from './issuer.js';
+import { audience, repositoryId, writerWorkflow } from './issuer.js';
 
 /**
  * The built Worker, which `wrangler deploy` bundles.
@@ -39,6 +39,7 @@ export const startWorker = async (issuer: string): Promise<{ env: Env; miniflare
         oidcIssuer: issuer,
         refreshAfterDays: '5',
         repositoryId,
+        writerWorkflow,
     };
     const miniflare = new Miniflare({
         // Shares nothing with other Miniflare processes on the machine
