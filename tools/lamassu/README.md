@@ -19,5 +19,6 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 | [`ts`](./ts/) | Published to npm as [`lamassu`](https://www.npmjs.com/package/lamassu), with the specification |
 | [`go`](./go/) | The Go implementation, with a rule builder, typed calls over Go structs and a test kit, in this repository only |
 | [`test-vectors`](./test-vectors/) | The policies, worlds and expected decisions every implementation runs, in this repository only |
+| [`random-policies`](./random-policies/) | Draws the random policies and worlds that tests compare implementations on, in this repository only |
 
 A worked example on Postgres, with both pg and Drizzle, is the [documents demo](../../demos/lamassu-documents/).

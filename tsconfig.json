@@ -216,6 +216,9 @@
     },
     {
       "path": "./leyman/seeded-random"
+    },
+    {
+      "path": "./tools/lamassu/random-policies"
     }
   ]
 }
