@@ -321,7 +321,7 @@ To catch a write that skips both the gate and `unsafeRawWrite`, a database trigg
 
 `{ op: 'upsert', row, onConflict: { op, patch } }` is a create when the key is free and the named update when it isn't, each with its own rules, never both. The resource names the key column it is scoped by, `upsert: { scopedBy }`, a foreign key such as the folder or workspace a row belongs to, and that reference is decided first, so a writer who may not write under that key learns nothing about whether the row exists. The approval names the op it took.
 
-Postgres row-level security gets this wrong both ways. `INSERT ... ON CONFLICT DO UPDATE` checks the insert policy on the proposed row even when the update path runs, so someone who may only update can't upsert, and `ON CONFLICT DO NOTHING` against a row the writer can't see does nothing, which says the row is there.
+Postgres row-level security gets this wrong both ways. `INSERT ... ON CONFLICT DO UPDATE` checks the insert policy on the proposed row [even when the update path runs](https://www.postgresql.org/docs/current/sql-createpolicy.html), so someone who may only update can't upsert, and `ON CONFLICT DO NOTHING` against a row the writer can't see does nothing, which says the row is there.
 
 ## Principals that write
 

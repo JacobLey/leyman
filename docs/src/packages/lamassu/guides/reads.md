@@ -206,7 +206,11 @@ export default [
 
 ## Values from a database
 
-The gate takes rows as drivers and ORMs return them. An `integer` or `timestamp` may be a `bigint` within the safe range, and a `timestamp` may be a `Date`, which is read as the floor of its milliseconds. Rows come back in the encoding they were handed in, so a row of `bigint` ids returns `bigint` ids. A few encodings still need mapping first:
+The gate takes rows as drivers and ORMs return them. An `integer` or `timestamp` may be a `bigint` within the safe range, and a `timestamp` may be a `Date`, which is read as the floor of its milliseconds. A `bigint` outside the safe range or an invalid `Date` fails the call rather than losing precision, as a `LamassuRowError` in a row and a `LamassuLoaderError` from a loader.
+
+Rows come back in the encoding they were handed in, so a row of `bigint` ids returns `bigint` ids, and the types say so. A page's rows have its fetcher's row type (`CandidateFetcher<Types, 'document', DocumentRow>`). Keys and positions are the exception. The keys a loader gets, a fetcher's `after` and an unsealed `nextCursor` hold numbers, so a cursor is plain JSON.
+
+A few encodings still need mapping first:
 
 | Source  | Returns                                                                 | For the gate                                                                                                                                    |
 | ------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
