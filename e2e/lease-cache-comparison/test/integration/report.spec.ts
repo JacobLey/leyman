@@ -67,11 +67,21 @@ suite('createReport', () => {
         expect(commands).to.deep.equal({ miss: 7, hit: 3 });
     });
 
-    test('runs every library, with a cell for each row', async function (this: Context) {
+    test('the command runs every library, with a cell for each row', async function (this: Context) {
         this.timeout(60_000);
-        const report = await createReport(options);
+        const directory = await mkdtemp(Path.join(tmpdir(), 'lease-cache-comparison-'));
+        await promisify(execFile)(process.execPath, [Path.resolve('bin.mjs')], {
+            cwd: directory,
+            // eslint-disable-next-line n/no-process-env -- What it reads
+            env: { ...process.env, COMPARISON_COMMIT: 'from-ci' },
+        });
 
-        expect(report.commit).to.equal('abc');
+        const report = JSON.parse(
+            await readFile(Path.join(directory, 'report/lease-cache.json'), 'utf8')
+        ) as Awaited<ReturnType<typeof createReport>>;
+        await rm(directory, { recursive: true });
+
+        expect(report.commit).to.equal('from-ci');
         expect(report.settings).to.deep.include({
             instances: 5,
             readsPerInstance: 4,
@@ -94,22 +104,6 @@ suite('createReport', () => {
             }
             expect(library.cells).to.have.lengthOf(report.rows.length);
         }
-    });
-
-    test('the command writes a report', async function (this: Context) {
-        this.timeout(60_000);
-        const directory = await mkdtemp(Path.join(tmpdir(), 'lease-cache-comparison-'));
-        await promisify(execFile)(process.execPath, [Path.resolve('bin.mjs')], {
-            cwd: directory,
-            // eslint-disable-next-line n/no-process-env -- What it reads
-            env: { ...process.env, COMPARISON_COMMIT: 'from-ci' },
-        });
-
-        const report = JSON.parse(
-            await readFile(Path.join(directory, 'report/lease-cache.json'), 'utf8')
-        ) as { commit: string };
-        expect(report.commit).to.equal('from-ci');
-        await rm(directory, { recursive: true });
     });
 
     /* eslint-disable n/no-process-env -- What it reads */
