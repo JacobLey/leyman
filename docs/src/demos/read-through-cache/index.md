@@ -4,7 +4,7 @@ description: A read-through cache on Valkey built from BentoCache and lease-cach
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:ff726e56dd0ff2fa745a1fd115fe9996 Generated from demos/read-through-cache/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/read-through-cache/README.md instead, and the description only here. -->
+<!-- @generated-signature v1:e1b6a2935c5f0be67e884b2c2c0480a6 Generated from demos/read-through-cache/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/read-through-cache/README.md instead, and the description only here. -->
 
 # Read-through cache
 
@@ -160,6 +160,8 @@ BentoCache then only does what lease-cache doesn't, which is the memory tier, it
 - After `expire()` or `invalidate()`, lease-cache can keep the old value, with `leases: { ..., staleMs }`. Instances that would wait on the next load return the old value instead, with or without a memory tier.
 - BentoCache gets no Valkey layer at all, so it can't cache an outdated value behind lease-cache's back.
 - The memory tier only keeps what lease-cache cached. lease-cache's `read()` says whether it cached each value, and for how long. lease-cache doesn't cache a load that lost its lease to an invalidation, a stale value, or a load after `waitMs`, so the factory skips BentoCache's cache for them too (`ctx.skip()`), and the value is returned without any tier keeping it. Otherwise the memory tier would keep exactly the outdated load that lease-cache refused, for the whole TTL. Tests show both cases, with a memory tier.
+- Nor does it keep a value that was invalidated while it was being read. lease-cache may answer a read just before an invalidation, and that answer reach the memory tier just after it dropped its copy, whichever instance invalidated. [`KeyReads`](https://github.com/JacobLey/leyman/blob/main/demos/read-through-cache/src/lib/key-reads.ts) counts how often each key being read was dropped, by this instance or by a message on the bus. If that changed while the value was on its way, the read returns it and no tier keeps it. With BentoCache's own tier this isn't checked, as Valkey itself may keep the outdated load.
+- Reads that wait in one instance share a value that isn't cached. BentoCache's lock lets one read of a key load at a time, and the others then look for what it cached. When nothing was cached they would load one after another, each as slow as the last. `KeyReads` hands them the value instead, if its load started after they did, so it is as fresh as one they would load themselves.
 
 Two things were learned along the way:
 

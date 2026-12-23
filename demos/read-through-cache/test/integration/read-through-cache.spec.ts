@@ -1,4 +1,5 @@
 import type { EventEmitter } from 'node:events';
+import type { DeferredPromise } from 'p-defer';
 import type {
     CacheConfig,
     LeaseCacheTierOptions,
@@ -347,6 +348,31 @@ suite('ReadThroughCache', () => {
             leased: baseline.replaceBinding(leaseCacheTierBinding(lease)),
         }));
 
+        withInstances.test(
+            'Shares a load that is not cached between the reads waiting for it',
+            async ({ baseline, connection, instance, prefix }) => {
+                // Another instance holds the lease, and never fills it
+                await connection.set([prefix, '{key}', 'lease'].join(':'), 'token', 'PX', 60_000);
+                const cache = instance(
+                    baseline.replaceBinding(leaseCacheTierBinding({ ...lease, waitMs: 0 }))
+                );
+                const loader = controlledLoader<{ id: number }>();
+
+                const reads = Array.from({ length: 10 }, async () => cache.get('key', loader.load));
+                await loader.called(1);
+                // Started once the first load was running, which it can't tell from an outdated one
+                const later = cache.get('key', loader.load);
+                await loader.resolve(1, { id: 1 });
+                await loader.resolve(2, { id: 2 });
+
+                const values = await Promise.all(reads);
+                expect(values).to.deep.equal(Array.from({ length: 10 }, () => ({ id: 1 })));
+                expect(new Set(values)).to.have.property('size', 10);
+                expect(await later).to.deep.equal({ id: 2 });
+                expect(loader.calls()).to.equal(2);
+            }
+        );
+
         withLease.test(
             'Loads a key missed by every instance once',
             async ({ baseline, instance, leased }) => {
@@ -454,6 +480,25 @@ suite('ReadThroughCache', () => {
                 await cache.invalidate('key');
                 await loader.resolve(1, 'old');
                 await outdated;
+
+                expect(await cache.get('key', async () => 'new')).to.equal('new');
+            }
+        );
+
+        withLease.test(
+            'Never keeps what it read just before its own invalidation in memory',
+            async ({ instance, leased }) => {
+                await instance(leased).get('key', async () => 'old');
+                const cache = instance(leased.replaceBinding(memoryTierBinding({ maxItems: 100 })));
+
+                const outdated = cache.get('key', async () => 'unused');
+                // Lets the read send its command first. Valkey can't answer yet, as no I/O runs in between.
+                for (let turn = 0; turn < 40; turn++) {
+                    await Promise.resolve();
+                }
+                // Both answers then arrive together
+                await cache.invalidate('key');
+                expect(await outdated).to.equal('old');
 
                 expect(await cache.get('key', async () => 'new')).to.equal('new');
             }
@@ -1143,6 +1188,61 @@ suite('ReadThroughCache', () => {
                 expect(await connection.exists(`${prefix}:${String(onUp)}`)).to.equal(1);
             }
         );
+
+        for (const [change, message] of [
+            ['invalidate', 'delete'],
+            ['expire', 'expire'],
+        ] as const) {
+            withInstances.test(
+                `Keeps no copy of what it read before an instance called ${change}()`,
+                async ({ baseline, config, instance, prefix }) => {
+                    // Valkey's answer to the next command is held back until the test lets it through
+                    const slow = new Redis(valkeyUrl(1));
+                    const answer: {
+                        held?: DeferredPromise<void>;
+                        arrived?: DeferredPromise<void>;
+                    } = {};
+                    const evaluate = slow.eval.bind(slow) as (
+                        ...args: unknown[]
+                    ) => Promise<unknown>;
+                    Object.assign(slow, {
+                        eval: async (...args: unknown[]) => {
+                            const result = await evaluate(...args);
+                            answer.arrived?.resolve();
+                            await answer.held?.promise;
+                            return result;
+                        },
+                    });
+                    const emitter = cacheEvents();
+                    const synced = baseline
+                        .replaceBinding(leaseCacheTierBinding(lease))
+                        .replaceBinding(syncedMemoryTierBinding({ maxItems: 100 }));
+                    const writer = instance(synced);
+                    const reader = instance(
+                        synced
+                            .replaceBinding(config({ emitter }))
+                            .replaceBinding(bind(valkeyConnectionId).withInstance(slow))
+                    );
+                    await writer.get('key', async () => 'old');
+                    // An instance subscribes once it is used
+                    await reader.get('other', async () => 'unused');
+                    await waitForSubscribers(`bentocache.notifications:${prefix}`, 2);
+
+                    answer.held = pDefer();
+                    answer.arrived = pDefer();
+                    const read = reader.get('key', async () => 'unused');
+                    await answer.arrived.promise;
+                    const told = busMessage(emitter, message);
+                    await writer[change]('key');
+                    await told;
+                    answer.held.resolve();
+
+                    expect(await read).to.equal('old');
+                    expect(await reader.get('key', async () => 'new')).to.equal('new');
+                    await slow.quit();
+                }
+            );
+        }
 
         withInstances.test('Combines every feature', async ({ connection, prefix }) => {
             const waiting = pDefer();

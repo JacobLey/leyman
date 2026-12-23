@@ -3,8 +3,10 @@ import type { ReadThroughBentoCache } from './ids.js';
 import type { ResourceOptions } from './resource.js';
 import type { SharedTier } from './shared-tier.js';
 import { BentoCache, bentostore } from 'bentocache';
+import { CacheBusMessageType } from 'bentocache/types';
 import { bind, createModule, singletonScope } from 'haywire';
 import { bentoCacheId, cacheConfigId, expiryPolicyId, memoryTierId, sharedTierId } from './ids.js';
+import { KeyReads } from './key-reads.js';
 import { Resource } from './resource.js';
 
 /**
@@ -13,6 +15,7 @@ import { Resource } from './resource.js';
 export class ReadThroughCache {
     readonly #bento: ReadThroughBentoCache;
     readonly #sharedTier: SharedTier;
+    readonly #reads = new KeyReads();
 
     /**
      * @param bento - BentoCache, with the chosen tiers and expiry
@@ -21,6 +24,15 @@ export class ReadThroughCache {
     public constructor(bento: ReadThroughBentoCache, sharedTier: SharedTier) {
         this.#bento = bento;
         this.#sharedTier = sharedTier;
+        // Other instances', through the bus of a synced memory tier. `set` only says there is a newer copy, which
+        // replaces one an invalidation dropped before.
+        bento.on('bus:message:received', ({ message: { type, keys } }) => {
+            if (type !== CacheBusMessageType.Set) {
+                for (const key of keys) {
+                    this.#reads.drop(key);
+                }
+            }
+        });
     }
 
     /**
@@ -47,14 +59,27 @@ export class ReadThroughCache {
         load: () => Promise<T>,
         options: GetOptions<T> = {}
     ): Promise<T> {
+        using read = this.#reads.start(key);
         let uncached: { readonly value: T } | undefined;
         const cached = await this.#bento.getOrSet<T | undefined>({
             key,
             factory: async ctx => {
+                // BentoCache runs one factory per key at a time, so this may have waited for others
+                const shared = read.uncached() as { readonly value: T } | undefined;
+                if (shared) {
+                    // A copy, as every read returns a value of its own
+                    uncached = { value: structuredClone(shared.value) };
+                    // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Typed `undefined`, but returns the symbol BentoCache checks for
+                    return ctx.skip();
+                }
+                // Of its own, as a background refresh outlives the read that started it
+                using loading = this.#reads.start(key);
                 const { value, ttlMs } = await this.#sharedTier.load(key, load, options);
-                if (ttlMs === 0) {
-                    // The shared tier didn't cache it, so it may already be outdated: kept by no tier
+                if (ttlMs === 0 || (this.#sharedTier.refusesOutdated && loading.wasDropped())) {
+                    // Not cached by the shared tier, or dropped from it since, so it may already be outdated: kept by
+                    // no tier
                     uncached = { value };
+                    loading.share(value);
                     // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Typed `undefined`, but returns the symbol BentoCache checks for
                     return ctx.skip();
                 }
@@ -76,6 +101,7 @@ export class ReadThroughCache {
     public async expire(key: string): Promise<void> {
         // The shared tier first: BentoCache tells the other instances to drop their copy, and one that read the
         // key again before the shared tier forgot it would copy the old value back into memory
+        this.#reads.drop(key);
         await this.#sharedTier.invalidate(key);
         await this.#bento.expire({ key });
     }
@@ -86,7 +112,9 @@ export class ReadThroughCache {
      * @param key - Value to delete
      */
     public async invalidate(key: string): Promise<void> {
-        // The shared tier first, as in `expire`
+        // The shared tier first, as in `expire`. Reads on their way are noted before that: what they read may still
+        // reach memory after BentoCache dropped its copy. A later read's command follows this one to the same node.
+        this.#reads.drop(key);
         await this.#sharedTier.invalidate(key);
         await this.#bento.delete({ key });
     }

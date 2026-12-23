@@ -32,6 +32,10 @@ export interface SharedTier {
      */
     readonly layer: (store: BentoStore) => BentoStore;
     /**
+     * Whether the tier never caches a load that an invalidation overtook. No tier in front may keep one then either.
+     */
+    readonly refusesOutdated: boolean;
+    /**
      * Loads a value BentoCache missed, through the tier when it caches values itself.
      */
     readonly load: <T extends Json>(
@@ -55,6 +59,7 @@ export const bentoValkeyTierBinding = bind(sharedTierId)
         // BentoCache's L2 keys are `<prefix>:<key>`, as this driver stores them
         const elsewhere = new ShardedValkeyDriver(topology, config.prefix, breaker);
         return {
+            refusesOutdated: false,
             layer: store =>
                 store.useL2Layer({
                     options: {},
@@ -141,6 +146,7 @@ export const leaseCacheTierBinding = (
                 });
             return {
                 layer: store => store,
+                refusesOutdated: true,
                 load: async <T extends Json>(
                     key: string,
                     load: () => Promise<T>,
