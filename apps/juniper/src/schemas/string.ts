@@ -407,7 +407,8 @@ export class StringSchema<
             base.pattern = pattern;
             mergeAllOf(
                 base,
-                patterns.map(p => ({ pattern: p }))
+                patterns.map(p => ({ pattern: p })),
+                params
             );
         }
 

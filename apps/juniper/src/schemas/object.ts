@@ -1025,7 +1025,7 @@ export class ObjectSchema<
             if (anyOf) {
                 const extraAnyOfs = base.anyOf ? [anyOf, ...anyOfs] : anyOfs;
                 base.anyOf ??= anyOf.anyOf;
-                mergeAllOf(base, extraAnyOfs);
+                mergeAllOf(base, extraAnyOfs, params);
             }
         } else {
             if (dependentRequiredEntries.length > 0) {

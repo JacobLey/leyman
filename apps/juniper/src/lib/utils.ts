@@ -28,9 +28,20 @@ export const isDeepStrictEqual = (a: unknown, b: unknown): boolean => {
 };
 
 /**
+ * Keywords whose meaning depends on the ones beside them, so a schema with one of them takes no more: the unevaluated
+ * keywords only apply to what their siblings didn't evaluate
+ * (https://json-schema.org/draft/2020-12/json-schema-core#section-11), and OpenAPI 3.0 ignores whatever is beside a
+ * `$ref` (https://spec.openapis.org/oas/v3.0.4.html#reference-object).
+ */
+const mergesNothing = {
+    draft202012: ['unevaluatedItems', 'unevaluatedProperties'],
+    openApi30: ['$ref'],
+};
+
+/**
  * Merge and `allOf` schema with existing schema's `allOf`.
  *
- * Optimization to re-use schema objects.
+ * Optimization to re-use schema objects. Never changes what the combined schema accepts.
  *
  * __Modifies schema in place.__
  *
@@ -42,7 +53,8 @@ export const isDeepStrictEqual = (a: unknown, b: unknown): boolean => {
  *         type: 'string',
  *         allOf: [{ pattern: 'a' }, { pattern: 'b' }],
  *     },
- *     [{ minLength: 1 }, { maxLength: 5 }, { enum: ['abc', 'abcd'] }]
+ *     [{ minLength: 1 }, { maxLength: 5 }, { enum: ['abc', 'abcd'] }],
+ *     { openApi30: false }
  * ) -> {
  *     type: 'string',
  *     allOf: [
@@ -54,23 +66,29 @@ export const isDeepStrictEqual = (a: unknown, b: unknown): boolean => {
  *
  * @param base - base schema object. Modified in place.
  * @param allOf - schema objects to append/merge to `allOf`.
+ * @param params - serialization params
+ * @param params.openApi30 - open API 3.0 compliant
  * @returns base object, with `allOf` merged
  */
 export const mergeAllOf = <S extends JsonSchema<unknown>>(
     base: S,
-    allOf: NonNullable<S['allOf']>
+    allOf: NonNullable<S['allOf']>,
+    { openApi30 }: { openApi30: boolean }
 ): S => {
     if (allOf.length === 0) {
         return base;
     }
     const { allOf: baseAllOf = [] } = base;
+    const separate = openApi30 ? mergesNothing.openApi30 : mergesNothing.draft202012;
     for (const schema of allOf) {
         const schemaKeys = new Set(Object.keys(schema));
         // Merge into the first `allOf` entry that does not set any of the same keys differently
-        const compatibleIndex = baseAllOf.findIndex(baseAll =>
-            Object.keys(baseAll).every(
-                key => !schemaKeys.has(key) || isDeepStrictEqual(schema[key], baseAll[key])
-            )
+        const compatibleIndex = baseAllOf.findIndex(
+            baseAll =>
+                separate.every(key => !Object.hasOwn(baseAll, key)) &&
+                Object.keys(baseAll).every(
+                    key => !schemaKeys.has(key) || isDeepStrictEqual(schema[key], baseAll[key])
+                )
         );
         const i = compatibleIndex === -1 ? baseAllOf.length : compatibleIndex;
         baseAllOf[i] = {

@@ -1036,10 +1036,10 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
                   return mergeSchema;
               });
         if (conditional?.then) {
-            mergeAllOf(base, [conditional, ...conditionals]);
+            mergeAllOf(base, [conditional, ...conditionals], params);
         } else {
             Object.assign(base, conditional);
-            mergeAllOf(base, conditionals);
+            mergeAllOf(base, conditionals, params);
         }
 
         // A `not` of `null` is redundant once `type` excludes null
@@ -1049,7 +1049,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
                 not: schema.getChildSchema(compositionParams),
             }));
         Object.assign(base, not);
-        mergeAllOf(base, nots);
+        mergeAllOf(base, nots, params);
 
         const [anyOf, ...anyOfs] = this.#anyOf.map(schemas =>
             schemas.map(schema => schema.getChildSchema(compositionParams))
@@ -1059,7 +1059,8 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
             base.anyOf ??= anyOf;
             mergeAllOf(
                 base,
-                extraAnyOfs.map(o => ({ anyOf: o }))
+                extraAnyOfs.map(o => ({ anyOf: o })),
+                params
             );
         }
 
@@ -1073,7 +1074,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
             return json;
         });
         Object.assign(base, oneOf);
-        mergeAllOf(base, oneOfs);
+        mergeAllOf(base, oneOfs, params);
 
         return base;
     }

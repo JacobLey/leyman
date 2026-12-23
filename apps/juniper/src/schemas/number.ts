@@ -391,7 +391,8 @@ export class NumberSchema<
             base.multipleOf = multipleOf;
             mergeAllOf(
                 base,
-                multipleOfs.map(value => ({ multipleOf: value }))
+                multipleOfs.map(value => ({ multipleOf: value })),
+                params
             );
         }
 

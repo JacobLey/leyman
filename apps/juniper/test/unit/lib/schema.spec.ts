@@ -1235,6 +1235,63 @@ suite('schema', () => {
         });
     });
 
+    suite('Keywords merged into an existing allOf', () => {
+        test('Are kept out of an OpenAPI 3.0 reference, which ignores them', () => {
+            const id = stringSchema().define('Id');
+            const schema = stringSchema()
+                .allOf(id)
+                .startsWith('a')
+                .endsWith('b')
+                .if(stringSchema().contains('c'), {
+                    then: stringSchema().minLength(5),
+                    else: stringSchema().minLength(3),
+                });
+
+            expect(schema.toJSON({ openApi30: true })).to.deep.equal({
+                type: 'string',
+                pattern: '^a',
+                allOf: [
+                    { $ref: '#/components/schemas/Id' },
+                    { anyOf: [{ pattern: 'c' }, { minLength: 3 }], pattern: 'b$' },
+                ],
+                anyOf: [{ not: { pattern: 'c' } }, { minLength: 5 }],
+            });
+            expect(schema.toJSON().allOf).to.deep.equal([
+                {
+                    $ref: '#/$defs/Id',
+                    if: { pattern: 'c' },
+                    then: { minLength: 5 },
+                    else: { minLength: 3 },
+                    pattern: 'b$',
+                },
+            ]);
+        });
+
+        test('Are kept away from unevaluatedProperties, which would count what they evaluate', () => {
+            const closed = objectSchema({
+                properties: { a: stringSchema() },
+                unevaluatedProperties: false,
+            });
+            const schema = objectSchema()
+                .allOf(closed)
+                .if(objectSchema({ properties: { b: stringSchema() } }), {
+                    then: objectSchema({ properties: { a: stringSchema().minLength(1) } }),
+                });
+
+            const json = schema.toJSON();
+            expect(json.allOf).to.deep.equal([
+                { properties: { a: { type: 'string' } }, unevaluatedProperties: false },
+                {
+                    if: { properties: { b: { type: 'string' } } },
+                    then: { properties: { a: { type: 'string', minLength: 1 } } },
+                },
+            ]);
+            const validate = compile(json);
+            expect(validate({ a: 'x' })).to.equal(true);
+            expect(validate({ b: 'x' })).to.equal(false);
+        });
+    });
+
     suite('not', () => {
         test('success', () => {
             const schema = numberSchema()
