@@ -15,7 +15,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/JacobLey/leyman/demos/openapi/go/internal/pgtest"
+	"github.com/JacobLey/leyman/demos/openapi/go/server"
 )
 
 // schemaPath is the database package's schema.sql, read by path: project.json lists the package as an implicit
@@ -236,15 +239,18 @@ func TestServerLimits(t *testing.T) {
 	static := []string{"--database-url", "postgres://", "--static-token", "alice=secret"}
 
 	for name, test := range map[string]struct {
-		env                         map[string]string
-		args                        []string
-		readHeader, read, idle, end time.Duration
+		env                                map[string]string
+		args                               []string
+		readHeader, read, write, idle, end time.Duration
 	}{
-		"defaults": {env: nil, args: static, readHeader: 10 * time.Second, read: 30 * time.Second, idle: time.Minute, end: 30 * time.Second},
+		"defaults": {
+			env: nil, args: static,
+			readHeader: 10 * time.Second, read: 30 * time.Second, write: time.Minute, idle: time.Minute, end: 30 * time.Second,
+		},
 		"flags": {
-			env:        map[string]string{"NOTES_READ_TIMEOUT": "1h", "NOTES_IDLE_TIMEOUT": "1h", "NOTES_SHUTDOWN_TIMEOUT": "1h"},
-			args:       append(static, "--read-timeout", "2s", "--idle-timeout", "3s", "--shutdown-timeout", "4s"),
-			readHeader: 2 * time.Second, read: 2 * time.Second, idle: 3 * time.Second, end: 4 * time.Second,
+			env:        map[string]string{"NOTES_READ_TIMEOUT": "1h", "NOTES_WRITE_TIMEOUT": "1h", "NOTES_IDLE_TIMEOUT": "1h", "NOTES_SHUTDOWN_TIMEOUT": "1h"},
+			args:       append(static, "--read-timeout", "2s", "--write-timeout", "5s", "--idle-timeout", "3s", "--shutdown-timeout", "4s"),
+			readHeader: 2 * time.Second, read: 2 * time.Second, write: 5 * time.Second, idle: 3 * time.Second, end: 4 * time.Second,
 		},
 	} {
 		parsed, err := parse(test.args, func(name string) string { return test.env[name] }, io.Discard)
@@ -254,9 +260,71 @@ func TestServerLimits(t *testing.T) {
 
 		httpServer := parsed.httpServer(nil)
 		if httpServer.ReadHeaderTimeout != test.readHeader || httpServer.ReadTimeout != test.read ||
-			httpServer.IdleTimeout != test.idle || parsed.shutdownTimeout != test.end {
+			httpServer.WriteTimeout != test.write || httpServer.IdleTimeout != test.idle || parsed.shutdownTimeout != test.end {
 			t.Errorf("%s: %+v", name, parsed)
 		}
+	}
+}
+
+// A client that never reads its response is dropped at --write-timeout, rather than hold its connection for ever: the
+// server, which waits for running requests to finish, stops long before the shutdown deadline.
+func TestWriteTimeout(t *testing.T) {
+	t.Parallel()
+
+	databaseURL := newDatabaseURL(t)
+
+	database, err := pgx.Connect(context.Background(), databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close(context.Background())
+
+	// 6 MB as JSON, which writes a control character as 6 bytes: more than a socket's buffers hold for a client that
+	// doesn't read
+	if _, err := database.Exec(context.Background(),
+		`INSERT INTO notes (owner, title, body) SELECT 'alice', 'Long', repeat(E'\x01', 10000) FROM generate_series(1, 100)`); err != nil {
+		t.Fatal(err)
+	}
+
+	server := start(t, []string{"--listen", "127.0.0.1:0", "--static-token", "alice=secret", "--write-timeout", "2s"},
+		map[string]string{"DATABASE_URL": databaseURL})
+
+	conn, err := (&net.Dialer{}).DialContext(context.Background(), "tcp", strings.TrimPrefix(server.url, "http://")) //nolint:exhaustruct_v5 // Defaults
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+
+	if _, err := io.WriteString(conn, "GET /notes?limit=100 HTTP/1.1\r\nHost: notes\r\nAuthorization: Bearer secret\r\n\r\n"); err != nil {
+		t.Fatal(err)
+	}
+
+	// The response has started, and is read no further
+	status := make([]byte, len("HTTP/1.1 200 OK"))
+	if _, err := io.ReadFull(conn, status); err != nil || string(status) != "HTTP/1.1 200 OK" {
+		t.Fatalf("%q %v", status, err)
+	}
+
+	server.stop()
+
+	if code := <-server.code; code != exitOK {
+		t.Fatalf("exited %d: %s", code, server.stderr.String())
+	}
+}
+
+// A handler's panic is printed with its stack, and any other error on a line of its own.
+func TestReport(t *testing.T) {
+	t.Parallel()
+
+	stderr := &syncBuffer{buffer: bytes.Buffer{}, mu: sync.Mutex{}}
+	report := reportTo(&lockedWriter{writer: stderr, mu: sync.Mutex{}})
+
+	report(io.ErrUnexpectedEOF)
+	report(&server.PanicError{Value: "broken", Stack: []byte("goroutine 1 [running]:")})
+
+	want := "notes-server: unexpected EOF\nnotes-server: handler panicked: broken\ngoroutine 1 [running]:\n"
+	if got := stderr.String(); got != want {
+		t.Fatalf("%q", got)
 	}
 }
 
@@ -323,6 +391,7 @@ func TestExitCodes(t *testing.T) {
 		"bad fetch time":  {env: map[string]string{"NOTES_JWT_FETCH_TIMEOUT": "soon"}, args: static, code: exitUsage},
 		"no fetch time":   {env: nil, args: append(static, "--jwt-fetch-timeout", "0s"), code: exitUsage},
 		"bad read time":   {env: map[string]string{"NOTES_READ_TIMEOUT": "soon"}, args: static, code: exitUsage},
+		"no write time":   {env: nil, args: append(static, "--write-timeout", "0s"), code: exitUsage},
 		"no idle time":    {env: nil, args: append(static, "--idle-timeout", "-1s"), code: exitUsage},
 		"bad resource":    {env: nil, args: append(static, "--resource", "/notes"), code: exitError},
 		"bad database":    {env: nil, args: []string{"--database-url", "://", "--static-token", "a=b"}, code: exitError},

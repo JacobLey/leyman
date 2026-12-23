@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -44,19 +43,24 @@ const isoMillis = "2006-01-02T15:04:05.000Z"
 
 const noteColumns = "id::text, title, body, created_at"
 
-func scanNote(row pgx.Row) (notes.Note, error) {
-	var (
-		note      notes.Note
-		createdAt time.Time
-	)
+// row is a row of the notes table: the note as the API returns it, and its place in the list.
+type row struct {
+	note  notes.Note
+	place position
+}
 
-	if err := row.Scan(&note.ID, &note.Title, &note.Body, &createdAt); err != nil {
-		return notes.Note{}, fmt.Errorf("reading a note: %w", err)
+func scanRow(from pgx.Row) (row, error) {
+	var scanned row
+
+	note, place := &scanned.note, &scanned.place
+	if err := from.Scan(&note.ID, &note.Title, &note.Body, &place.createdAt); err != nil {
+		return row{}, fmt.Errorf("reading a note: %w", err)
 	}
 
-	note.CreatedAt = createdAt.UTC().Format(isoMillis)
+	note.CreatedAt = place.createdAt.UTC().Format(isoMillis)
+	place.id = note.ID
 
-	return note, nil
+	return scanned, nil
 }
 
 // containing is a LIKE pattern matching text anywhere. %, _ and a backslash in it match themselves, escaped with
@@ -67,32 +71,59 @@ func containing(text string) string {
 	return "%" + escaped + "%"
 }
 
-// ListNotes is the caller's newest notes, those whose title contains q (ignoring case) when given.
+// ListNotes is a page of the caller's notes, newest first: those whose title contains q (ignoring case) when given, and
+// from after the cursor when given.
 func (h PostgresHandlers) ListNotes(
 	ctx context.Context,
 	caller Caller,
 	request notes.ListNotesRequest,
 ) (notes.ListNotesResult, error) {
-	var pattern *string
+	// The limit is the spec's default unless given, filled in by validation. One more says whether there is a next page
+	matching, args := "owner = $1", []any{caller.Subject, request.Query.Limit + 1}
 
 	if request.Query.Q != nil {
-		value := containing(*request.Query.Q)
-		pattern = &value
+		args = append(args, containing(*request.Query.Q))
+		matching += fmt.Sprintf(" AND title ILIKE $%d", len(args))
 	}
 
-	// The limit is the spec's default unless given, filled in by validation
-	rows, err := h.db.Query(ctx, "SELECT "+noteColumns+" FROM notes WHERE owner = $1 AND ($2::text IS NULL OR title ILIKE $2) "+
-		"ORDER BY created_at DESC, id DESC LIMIT $3", caller.Subject, pattern, request.Query.Limit)
+	if request.Query.Cursor != nil {
+		after, ok := decodeCursor(*request.Query.Cursor)
+		if !ok {
+			return notes.ListNotesResult{BadRequest: &notes.ApiError{
+				Code: invalidRequest, Message: "query/cursor must be a nextCursor this API gave",
+			}}, nil
+		}
+
+		// Compared as a pair, so the index starts right there:
+		// https://www.postgresql.org/docs/current/functions-comparisons.html#ROW-WISE-COMPARISON
+		args = append(args, after.createdAt, after.id)
+		matching += fmt.Sprintf(" AND (created_at, id) < ($%d, $%d)", len(args)-1, len(args))
+	}
+
+	rows, err := h.db.Query(ctx, "SELECT "+noteColumns+" FROM notes WHERE "+matching+
+		" ORDER BY created_at DESC, id DESC LIMIT $2", args...)
 	if err != nil {
 		return notes.ListNotesResult{}, fmt.Errorf("listing notes: %w", err)
 	}
 
-	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (notes.Note, error) { return scanNote(row) })
+	found, err := pgx.CollectRows(rows, func(from pgx.CollectableRow) (row, error) { return scanRow(from) })
 	if err != nil {
 		return notes.ListNotesResult{}, fmt.Errorf("listing notes: %w", err)
 	}
 
-	return notes.ListNotesResult{OK: &notes.NoteList{Items: items}}, nil
+	page := &notes.NoteList{Items: []notes.Note{}, NextCursor: nil}
+
+	if int64(len(found)) > request.Query.Limit {
+		found = found[:request.Query.Limit]
+		next := encodeCursor(found[len(found)-1].place)
+		page.NextCursor = &next
+	}
+
+	for _, listed := range found {
+		page.Items = append(page.Items, listed.note)
+	}
+
+	return notes.ListNotesResult{OK: page}, nil
 }
 
 // CreateNote adds a note, as the caller's.
@@ -101,13 +132,13 @@ func (h PostgresHandlers) CreateNote(
 	caller Caller,
 	request notes.CreateNoteRequest,
 ) (notes.CreateNoteResult, error) {
-	note, err := scanNote(h.db.QueryRow(ctx, "INSERT INTO notes (owner, title, body) VALUES ($1, $2, $3) RETURNING "+noteColumns,
+	created, err := scanRow(h.db.QueryRow(ctx, "INSERT INTO notes (owner, title, body) VALUES ($1, $2, $3) RETURNING "+noteColumns,
 		caller.Subject, request.Body.Title, request.Body.Body))
 	if err != nil {
 		return notes.CreateNoteResult{}, err
 	}
 
-	return notes.CreateNoteResult{Created: &note}, nil
+	return notes.CreateNoteResult{Created: &created.note}, nil
 }
 
 // GetNote is one of the caller's notes, or a 404.
@@ -116,7 +147,7 @@ func (h PostgresHandlers) GetNote(
 	caller Caller,
 	request notes.GetNoteRequest,
 ) (notes.GetNoteResult, error) {
-	note, err := scanNote(h.db.QueryRow(ctx, "SELECT "+noteColumns+" FROM notes WHERE id = $1 AND owner = $2",
+	found, err := scanRow(h.db.QueryRow(ctx, "SELECT "+noteColumns+" FROM notes WHERE id = $1 AND owner = $2",
 		request.Path.NoteID, caller.Subject))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return notes.GetNoteResult{
@@ -128,5 +159,5 @@ func (h PostgresHandlers) GetNote(
 		return notes.GetNoteResult{}, err
 	}
 
-	return notes.GetNoteResult{OK: &note}, nil
+	return notes.GetNoteResult{OK: &found.note}, nil
 }

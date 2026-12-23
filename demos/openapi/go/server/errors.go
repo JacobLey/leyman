@@ -46,6 +46,8 @@ func (e *AuthorizationServerError) Unwrap() error {
 type PanicError struct {
 	// Value is what the handler panicked with.
 	Value any
+	// Stack is the handler's, as debug.Stack prints it: where it panicked.
+	Stack []byte
 }
 
 func (e *PanicError) Error() string {

@@ -141,11 +141,12 @@ func (i *issuer) sign(t *testing.T, key jwk.Key, typ string, extra claims) strin
 	t.Helper()
 
 	values := claims{
-		"iss":   i.url,
-		"aud":   audience,
-		"sub":   "alice",
-		"scope": "notes:read notes:write",
-		"exp":   time.Now().Add(time.Minute).Unix(),
+		"iss":       i.url,
+		"aud":       audience,
+		"sub":       "alice",
+		"client_id": "cli",
+		"scope":     "notes:read notes:write",
+		"exp":       time.Now().Add(time.Minute).Unix(),
 	}
 	maps.Copy(values, extra)
 
@@ -187,7 +188,7 @@ func TestJWTTokens(t *testing.T) {
 	for name, token := range map[string]string{
 		"at+jwt":             served.sign(t, key, "at+jwt", nil),
 		"application/at+jwt": served.sign(t, key, "Application/AT+JWT", nil),
-		"another client":     served.sign(t, key, "at+jwt", claims{"client_id": "cli"}),
+		"another client":     served.sign(t, key, "at+jwt", claims{"client_id": "web"}),
 	} {
 		caller, err := authenticator.Authenticate(ctx, token, []string{"notes:read", "notes:write"})
 		if err != nil || caller.Subject != "alice" {
@@ -205,6 +206,7 @@ func TestJWTTokens(t *testing.T) {
 		"expired":            served.sign(t, key, "at+jwt", claims{"exp": time.Now().Add(-time.Minute).Unix()}),
 		"no subject":         served.sign(t, key, "at+jwt", claims{"sub": nil}),
 		"never expires":      served.sign(t, key, "at+jwt", claims{"exp": nil}),
+		"no client":          served.sign(t, key, "at+jwt", claims{"client_id": nil}),
 		"client credentials": served.sign(t, key, "at+jwt", claims{"sub": "cli", "client_id": "cli"}),
 		"another key":        served.sign(t, other, "at+jwt", nil),
 	} {

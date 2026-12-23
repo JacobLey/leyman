@@ -108,7 +108,9 @@ func (a *JWTAuthenticator) Authenticate(ctx context.Context, token string, scope
 	// A client's own token (client credentials: sub is its client_id, https://www.rfc-editor.org/rfc/rfc9068#section-5),
 	// not a user's
 	var clientID any
-	if parsed.Get("client_id", &clientID) == nil && clientID == subject {
+
+	_ = parsed.Get("client_id", &clientID) // Required, so it's there
+	if clientID == subject {
 		return Caller{}, ErrInvalidToken
 	}
 
@@ -128,7 +130,7 @@ func (a *JWTAuthenticator) Authenticate(ctx context.Context, token string, scope
 }
 
 // verify checks a token is an access token signed by one of the issuer's keys, issued by it for the audience, not
-// expired, and with a subject.
+// expired, and with a subject and a client.
 func (a *JWTAuthenticator) verify(ctx context.Context, token string) (jwt.Token, error) { //nolint:ireturn // jwx's
 	keys, err := a.keySet(ctx, false)
 	if err != nil {
@@ -151,9 +153,11 @@ func (a *JWTAuthenticator) verify(ctx context.Context, token string) (jwt.Token,
 		jwt.WithValidate(true),
 		jwt.WithIssuer(a.options.Issuer),
 		jwt.WithAudience(a.options.Audience),
-		// RFC 9068 requires both (https://www.rfc-editor.org/rfc/rfc9068#section-2.2): sub says whose notes, and jwx
-		// checks exp only when it's there, so a token without one would be good forever
+		// RFC 9068 requires each (https://www.rfc-editor.org/rfc/rfc9068#section-2.2): sub says whose notes, client_id
+		// tells a user's token from a client's own (see Authenticate), and jwx checks exp only when it's there, so a
+		// token without one would be good forever
 		jwt.WithRequiredClaim("sub"),
+		jwt.WithRequiredClaim("client_id"),
 		jwt.WithRequiredClaim("exp"),
 	)
 	if err != nil {

@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -104,7 +105,7 @@ func recovering[Result responder](call func() (Result, error)) (Result, error) {
 					panic(recovered)
 				}
 
-				err = &PanicError{Value: recovered}
+				err = &PanicError{Value: recovered, Stack: debug.Stack()}
 			}
 		}()
 
@@ -300,6 +301,9 @@ func writeProblem(writer http.ResponseWriter, status int, code, message string) 
 	writeJSON(writer, status, encodeJSON(apiError{Code: code, Message: message}))
 }
 
+// invalidRequest is the code of a request the document doesn't allow.
+const invalidRequest = "invalid_request"
+
 // idempotencyProblems are idempotency-keys' answers to a request it can't run, as the document's ApiError, with the
 // statuses the document gives them: the same as the TypeScript server's idempotencyProblem.
 //
@@ -310,10 +314,10 @@ var idempotencyProblems = map[idempotencykeys.ProblemKind]struct {
 }{
 	// The document never requires a key, so this is only reached by a document that changes it to
 	idempotencykeys.ProblemMissingKey: {
-		code: "invalid_request", message: "This operation requires an Idempotency-Key header", status: http.StatusBadRequest,
+		code: invalidRequest, message: "This operation requires an Idempotency-Key header", status: http.StatusBadRequest,
 	},
 	idempotencykeys.ProblemInvalidKey: {
-		code:    "invalid_request",
+		code:    invalidRequest,
 		message: "The Idempotency-Key header must be one key of 1 to 255 printable ASCII characters",
 		status:  http.StatusBadRequest,
 	},
@@ -465,7 +469,9 @@ func (s *server) serveOperation(writer http.ResponseWriter, request *http.Reques
 	}, next)
 }
 
-var bearer = regexp.MustCompile(`^Bearer (\S+)$`)
+// bearer is an Authorization header's bearer token. A scheme's name is case-insensitive, and followed by one or more
+// spaces: https://www.rfc-editor.org/rfc/rfc9110#section-11.4
+var bearer = regexp.MustCompile(`^(?i:bearer) +(\S+)$`)
 
 // challenge is a WWW-Authenticate challenge, pointing to the API's metadata when it has some.
 func (s *server) challenge(parameters ...string) string {
@@ -664,7 +670,7 @@ func (s *server) serve(writer http.ResponseWriter, request *http.Request, compil
 	}
 
 	if bad := new(badRequestError); errors.As(err, &bad) {
-		writeProblem(writer, http.StatusBadRequest, "invalid_request", bad.message)
+		writeProblem(writer, http.StatusBadRequest, invalidRequest, bad.message)
 
 		return
 	}

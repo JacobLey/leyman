@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/http"
@@ -83,6 +84,50 @@ func TestListLimit(t *testing.T) {
 
 		if list := decode[notes.NoteList](t, res); len(list.Items) != want {
 			t.Errorf("%q: %d notes, want %d", query, len(list.Items), want)
+		}
+	}
+}
+
+func TestListPages(t *testing.T) {
+	t.Parallel()
+
+	api := serve(t)
+
+	// Two at the same moment, so only their ids tell which page each is on
+	if _, err := api.pool.Exec(context.Background(), `INSERT INTO notes (id, owner, title, body, created_at) VALUES
+		('019b0000-0000-7000-8000-000000000001', 'alice', 'First', '', '2026-01-01T00:00:00.001Z'),
+		('019b0000-0000-7000-8000-000000000002', 'alice', 'Second', '', '2026-01-01T00:00:00.002Z'),
+		('019b0000-0000-7000-8000-000000000003', 'alice', 'Third', '', '2026-01-01T00:00:00.002Z')`); err != nil {
+		t.Fatal(err)
+	}
+
+	cursor := ""
+
+	for _, want := range []string{"Third", "Second", "First"} {
+		list := decode[notes.NoteList](t, api.request(t, http.MethodGet, "/notes?limit=1"+cursor, aliceToken, ""))
+		if len(list.Items) != 1 || list.Items[0].Title != want {
+			t.Fatalf("%+v, want %s", list.Items, want)
+		}
+
+		if last := want == "First"; last != (list.NextCursor == nil) {
+			t.Fatalf("%s: next page %v", want, list.NextCursor)
+		} else if !last {
+			cursor = "&cursor=" + *list.NextCursor
+		}
+	}
+}
+
+func TestListRefusesCursors(t *testing.T) {
+	t.Parallel()
+
+	api := serve(t)
+
+	// Not base64url, and not what a server writes in it
+	for _, cursor := range []string{"a", base64.RawURLEncoding.EncodeToString([]byte("dolly"))} {
+		problem := expectProblem(t, api.request(t, http.MethodGet, "/notes?cursor="+cursor, aliceToken, ""),
+			http.StatusBadRequest, "invalid_request")
+		if problem.Message != "query/cursor must be a nextCursor this API gave" {
+			t.Errorf("%s: %q", cursor, problem.Message)
 		}
 	}
 }
@@ -238,6 +283,11 @@ func TestAuthentication(t *testing.T) {
 	}
 
 	expectStatus(t, api.request(t, http.MethodGet, "/notes", "read-only", ""), http.StatusOK)
+
+	// The scheme in any case, and any number of spaces after it (https://www.rfc-editor.org/rfc/rfc9110#section-11.4)
+	for _, authorization := range []string{"bearer read-only", "BEARER  read-only"} {
+		expectStatus(t, api.request(t, http.MethodGet, "/notes", "", "", header{"Authorization", authorization}), http.StatusOK)
+	}
 
 	// Before the body is even looked at
 	res = api.request(t, http.MethodPost, "/notes", "read-only", "not json")
@@ -423,10 +473,12 @@ func brokenListNotes(_ context.Context, _ server.Caller, request notes.ListNotes
 	case "none":
 		return notes.ListNotesResult{}, nil
 	case "both":
-		return notes.ListNotesResult{OK: &notes.NoteList{Items: nil}, BadRequest: &notes.ApiError{Code: "", Message: ""}}, nil
+		return notes.ListNotesResult{OK: &notes.NoteList{Items: nil, NextCursor: nil}, BadRequest: &notes.ApiError{Code: "", Message: ""}}, nil
 	default:
-		// null, where the document wants an array
-		return notes.ListNotesResult{OK: &notes.NoteList{Items: nil}}, nil
+		// Without a title, which the document wants
+		untitled := notes.Note{ID: "019b0000-0000-7000-8000-000000000000", Title: "", Body: "", CreatedAt: "2026-01-01T00:00:00.000Z"}
+
+		return notes.ListNotesResult{OK: &notes.NoteList{Items: []notes.Note{untitled}, NextCursor: nil}}, nil
 	}
 }
 
@@ -464,7 +516,7 @@ func TestHandlerErrors(t *testing.T) {
 		"panic": "handler panicked: handler failed",
 		"none":  "listNotes answered 0, which the spec does not allow: the result sets no response, or more than one",
 		"both":  "listNotes answered 0, which the spec does not allow: the result sets no response, or more than one",
-		"null":  "listNotes answered 200, which the spec does not allow: body/items got null, want array",
+		"title": "listNotes answered 200, which the spec does not allow: body/items/0/title minLength: got 0, want 1",
 	} {
 		expectProblem(t, api.request(t, http.MethodGet, "/notes?q="+query, aliceToken, ""), http.StatusInternalServerError, "internal_error")
 
@@ -485,6 +537,19 @@ func TestHandlerErrors(t *testing.T) {
 
 	if !found {
 		t.Errorf("no ResponseError for the 200: %v", api.errors.all())
+	}
+}
+
+func TestPanicStack(t *testing.T) {
+	t.Parallel()
+
+	api := serve(t, withHandlers(stubHandlers{Handlers: nil, listNotes: brokenListNotes, createNote: nil}))
+	expectStatus(t, api.request(t, http.MethodGet, "/notes?q=panic", aliceToken, ""), http.StatusInternalServerError)
+
+	// Where the handler panicked, for whoever reads the report
+	var panicked *server.PanicError
+	if err := api.errors.all()[0]; !errors.As(err, &panicked) || !strings.Contains(string(panicked.Stack), "brokenListNotes") {
+		t.Errorf("reported %#v", err)
 	}
 }
 

@@ -193,12 +193,12 @@ func TestInteropListNotes(t *testing.T) {
 	older := interopNote(t, notesClient, prefix)
 	newer := interopNote(t, notesClient, prefix)
 
-	listed, err := notesClient.ListNotes(ctx, notes.ListNotesInput{Query: &notes.ListNotesInputQuery{Q: &prefix, Limit: nil}})
+	listed, err := notesClient.ListNotes(ctx, notes.ListNotesInput{Query: &notes.ListNotesInputQuery{Q: &prefix, Limit: nil, Cursor: nil}})
 	if err != nil || listed.OK == nil || !slices.Equal(listed.OK.Items, []notes.Note{newer, older}) {
 		t.Errorf("listed %+v %v", listed, err)
 	}
 
-	limited, err := notesClient.ListNotes(ctx, notes.ListNotesInput{Query: &notes.ListNotesInputQuery{Q: &prefix, Limit: new(int64(1))}})
+	limited, err := notesClient.ListNotes(ctx, notes.ListNotesInput{Query: &notes.ListNotesInputQuery{Q: &prefix, Limit: new(int64(1)), Cursor: nil}})
 	if err != nil || limited.OK == nil || !slices.Equal(limited.OK.Items, []notes.Note{newer}) {
 		t.Errorf("limited %+v %v", limited, err)
 	}
@@ -211,8 +211,8 @@ func TestInteropListNotesRefused(t *testing.T) {
 	notesClient := interopClient(t, "NOTES_INTEROP_TOKEN")
 
 	for name, query := range map[string]notes.ListNotesInputQuery{
-		"limit 0": {Q: nil, Limit: new(int64(0))},
-		"empty q": {Q: new(""), Limit: nil},
+		"limit 0": {Q: nil, Limit: new(int64(0)), Cursor: nil},
+		"empty q": {Q: new(""), Limit: nil, Cursor: nil},
 	} {
 		invalid, err := notesClient.ListNotes(ctx, notes.ListNotesInput{Query: &query})
 		if err != nil || !isCode(invalid.BadRequest, "invalid_request") {

@@ -33,6 +33,18 @@ func (e *UnexpectedStatusError) Error() string {
 	return fmt.Sprintf("%s answered %d, which the spec does not document", e.OperationID, e.Status)
 }
 
+// PathParameterError is a path parameter that can't be sent: an empty one, "." or "..", which servers and proxies drop
+// or resolve even percent-encoded (https://url.spec.whatwg.org/#double-dot-path-segment), so the request would go to
+// another path.
+type PathParameterError struct {
+	Parameter string
+	Value     string
+}
+
+func (e *PathParameterError) Error() string {
+	return fmt.Sprintf("%s can not be %q: it goes in the URL's path", e.Parameter, e.Value)
+}
+
 // TokenSource returns the bearer token for a request, so a token that expires can be refreshed. "" sends none.
 type TokenSource func(ctx context.Context) (string, error)
 
@@ -111,13 +123,13 @@ func format(value any) string {
 	return string(data)
 }
 
-// request builds an operation's request from its input.
-func (c *Client) request(ctx context.Context, operation openapi.Operation, operationInput any) (*http.Request, error) {
-	var parsed input
-
-	// Encoding and decoding genever-go's types, which always succeed
-	encoded, _ := json.Marshal(operationInput) //nolint:errchkjson // genever-go's types always encode
-	_ = json.Unmarshal(encoded, &parsed)
+// target is the URL of an operation, with its input's path and query parameters.
+func (c *Client) target(operation openapi.Operation, parsed input) (string, error) {
+	for name, value := range parsed.Path {
+		if text := format(value); text == "" || text == "." || text == ".." {
+			return "", fmt.Errorf("%s: %w", operation.ID, &PathParameterError{Parameter: name, Value: text})
+		}
+	}
 
 	path := pathParameter.ReplaceAllStringFunc(operation.Path, func(match string) string {
 		return url.PathEscape(format(parsed.Path[match[1:len(match)-1]]))
@@ -128,9 +140,24 @@ func (c *Client) request(ctx context.Context, operation openapi.Operation, opera
 		query.Set(name, format(value))
 	}
 
-	target := c.baseURL + path
 	if len(query) > 0 {
-		target += "?" + query.Encode()
+		path += "?" + query.Encode()
+	}
+
+	return c.baseURL + path, nil
+}
+
+// request builds an operation's request from its input.
+func (c *Client) request(ctx context.Context, operation openapi.Operation, operationInput any) (*http.Request, error) {
+	var parsed input
+
+	// Encoding and decoding genever-go's types, which always succeed
+	encoded, _ := json.Marshal(operationInput) //nolint:errchkjson // genever-go's types always encode
+	_ = json.Unmarshal(encoded, &parsed)
+
+	target, err := c.target(operation, parsed)
+	if err != nil {
+		return nil, err
 	}
 
 	var body io.Reader

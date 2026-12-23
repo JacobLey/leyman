@@ -169,12 +169,12 @@ func TestListNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	listed, err := notesClient.ListNotes(ctx, notes.ListNotesInput{Query: &notes.ListNotesInputQuery{Q: new("dol"), Limit: new(int64(1))}})
+	listed, err := notesClient.ListNotes(ctx, notes.ListNotesInput{Query: &notes.ListNotesInputQuery{Q: new("dol"), Limit: new(int64(1)), Cursor: nil}})
 	if err != nil || len(listed.OK.Items) != 1 || listed.OK.Items[0] != *created.Created {
 		t.Fatalf("listed %+v %v", listed, err)
 	}
 
-	invalid, err := notesClient.ListNotes(ctx, notes.ListNotesInput{Query: &notes.ListNotesInputQuery{Q: nil, Limit: new(int64(0))}})
+	invalid, err := notesClient.ListNotes(ctx, notes.ListNotesInput{Query: &notes.ListNotesInputQuery{Q: nil, Limit: new(int64(0)), Cursor: nil}})
 	if err != nil || invalid.BadRequest == nil || invalid.BadRequest.Code != "invalid_request" {
 		t.Fatalf("invalid %+v %v", invalid, err)
 	}
@@ -238,7 +238,7 @@ func TestBasePath(t *testing.T) {
 	for _, base := range []string{httpServer.URL + "/api", httpServer.URL + "/api/"} {
 		notesClient := newClient(t, client.Options{HTTPClient: httpServer.Client(), Token: nil, BaseURL: base})
 
-		result, err := notesClient.ListNotes(context.Background(), notes.ListNotesInput{Query: &notes.ListNotesInputQuery{Q: new("a b"), Limit: nil}})
+		result, err := notesClient.ListNotes(context.Background(), notes.ListNotesInput{Query: &notes.ListNotesInputQuery{Q: new("a b"), Limit: nil, Cursor: nil}})
 		if err != nil || result.OK == nil || path != "/api/notes?q=a+b" {
 			t.Errorf("%s: %s %+v %v", base, path, result, err)
 		}
@@ -265,7 +265,7 @@ func TestResponseFailures(t *testing.T) {
 	ctx := context.Background()
 	notesClient := newClient(t, client.Options{HTTPClient: nil, Token: nil, BaseURL: httpServer.URL})
 	list := func(q string) error {
-		_, err := notesClient.ListNotes(ctx, notes.ListNotesInput{Query: &notes.ListNotesInputQuery{Q: new(q), Limit: nil}})
+		_, err := notesClient.ListNotes(ctx, notes.ListNotesInput{Query: &notes.ListNotesInputQuery{Q: new(q), Limit: nil, Cursor: nil}})
 
 		return err //nolint:wrapcheck // The client's error, as it is
 	}
@@ -279,6 +279,26 @@ func TestResponseFailures(t *testing.T) {
 	for _, q := range []string{"not-json", "short"} {
 		if err := list(q); err == nil {
 			t.Errorf("%s: no error", q)
+		}
+	}
+}
+
+func TestPathParameters(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		t.Errorf("sent %s", request.URL)
+	}))
+	t.Cleanup(server.Close)
+
+	notesClient := newClient(t, client.Options{HTTPClient: nil, Token: nil, BaseURL: server.URL})
+
+	for _, id := range []string{"", ".", ".."} {
+		_, err := notesClient.GetNote(context.Background(), notes.GetNoteInput{Path: notes.GetNoteInputPath{NoteID: id}})
+
+		var refused *client.PathParameterError
+		if !errors.As(err, &refused) || refused.Parameter != "noteId" || refused.Value != id {
+			t.Errorf("%q: got %v, expected a PathParameterError", id, err)
 		}
 	}
 }
