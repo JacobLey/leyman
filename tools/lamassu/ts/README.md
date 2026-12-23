@@ -453,7 +453,7 @@ The gate checks what your applier returns, not what it wrote, so three things ar
 
 | Check                      | Fails when                                                                                                                           |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `checkCandidates`          | a candidate fetcher, fetched to its end, misses a row the gate allows, or returns one an exact scope rules out                       |
+| `checkCandidates`          | a candidate fetcher, fetched to its end, misses a row the gate allows, repeats one, or returns one an exact scope rules out          |
 | `checkExactCount`          | `countExact`'s count differs from the rows the gate allows                                                                           |
 | `checkRelation`            | a relational fact's loader answers other than what its relation's rows hold (a set's elements, the one record, whether a row exists) |
 | `compareWithReference`     | the gate and a reference model you write apart from the policy decide a row and view differently                                     |

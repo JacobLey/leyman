@@ -120,7 +120,7 @@ The [documents demo](https://github.com/JacobLey/leyman/tree/main/demos/lamassu-
 
 | Check                      | Fails when                                                                                                                           |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `checkCandidates`          | a candidate fetcher, fetched to its end, misses a row the gate allows, or returns one an exact scope rules out                       |
+| `checkCandidates`          | a candidate fetcher, fetched to its end, misses a row the gate allows, repeats one, or returns one an exact scope rules out          |
 | `checkExactCount`          | `countExact`'s count differs from the rows the gate allows                                                                           |
 | `checkRelation`            | a relational fact's loader answers other than what its relation's rows hold (a set's elements, the one record, whether a row exists) |
 | `compareWithReference`     | the gate and a reference model you write apart from the policy decide a row and view differently                                     |
@@ -172,7 +172,9 @@ await checkRelation({
 });
 ```
 
-`checkRelation` also fails when a record or boolean fact's relation holds two rows for one key, which an exact scope can't read as one.
+`checkCandidates` walks the fetcher as `page` does, so it takes one that returns `{ keys }` too. For an ordered page, check the fetcher with each `order` it serves, passed as `page` takes it: the check then also fails for candidates out of that order, which the gate itself doesn't notice.
+
+`checkRelation` compares the values rules read, so a time as a `Date` or as its milliseconds, or fields the fact doesn't declare, make no difference. It also fails when a record or boolean fact's relation holds two rows for one key, which an exact scope can't read as one.
 
 A reference model is a function you write from what the policy should mean, not from its rules: "ada sees documents in her workspaces, and those she wrote, unless they are held". `compareWithReference` runs the gate and the model over the same rows and reports every row and view they disagree on. Written apart from the rules, it catches a rule that says something other than what was meant.
 

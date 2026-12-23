@@ -10,7 +10,7 @@ import * as entry from 'lamassu/testing';
 import * as arbitraryEntry from 'lamassu/testing/arbitrary';
 import { suite, test } from 'mocha-chain';
 import { arbitraryPrincipal } from '#internal/lib/arbitrary.js';
-import { LamassuUsageError } from '#internal/lib/errors.js';
+import { LamassuRowError, LamassuUsageError } from '#internal/lib/errors.js';
 import { createGate, definePolicy, memorySources } from '#internal/lib/policy.js';
 import {
     accessReport,
@@ -22,6 +22,7 @@ import {
     compareWithReference,
     LamassuCheckError,
 } from '#internal/lib/testing.js';
+import { rowsAfter } from '#test/helpers/order.js';
 import { scopeLabCode, scopeLabDocument } from '#test/helpers/scope-lab.js';
 
 type Row = Readonly<Record<string, unknown>>;
@@ -195,18 +196,117 @@ suite('Test kit', () => {
         ).to.deep.equal({ candidates: 4, allowed: 2, exact: false });
         // No more batches than the rows fill: three of two for four rows
         let calls = 0;
-        const endless = (): readonly Row[] => {
+        const endless = ({ limit }: CandidateRequest): readonly Row[] => {
             calls += 1;
-            return rows.slice(0, 2);
+            return Array.from({ length: limit }, (_, index) => ({
+                ...rows[0],
+                id: calls * limit + index,
+            }));
         };
         await expectFailures(checkCandidates({ ...base, fetch: endless, batchSize: 2 }), fetched, [
             'returned more batches of 2 than 4 rows fill',
         ]);
         expect(calls).to.equal(3);
+        for (const [fetch, failure] of [
+            [() => rows.slice(0, 1), 'returned 1 twice'],
+            [
+                () => rows,
+                'Loader item fetch: must return a list of at most the 1 rows asked for, or { keys } of as many',
+            ],
+        ] as const) {
+            await expectFailures(checkCandidates({ ...base, fetch }), fetched, [failure]);
+        }
+        // What isn't the fetcher's answer isn't its failure
+        const failing = checkCandidates({
+            ...base,
+            fetch: async () => {
+                throw new RangeError('No connection');
+            },
+        });
+        await expect(failing).to.be.rejectedWith(RangeError, 'No connection');
+        await expect(
+            checkCandidates({ ...base, fetch: () => [{ id: 'one' }] as never })
+        ).to.be.rejectedWith(LamassuRowError, 'item.id');
         for (const resource of ['nope', 'toString']) {
             await expect(
                 checkCandidates({ ...base, resource: resource as never, fetch: fetchOf(rows) })
             ).to.be.rejectedWith(LamassuUsageError, `The policy has no resource "${resource}"`);
+        }
+    });
+
+    test('Checks a candidate fetcher that returns keys, or is asked for an order', async () => {
+        const kinds: readonly (string | null)[] = ['b', 'a', null, 'a', 'c', null];
+        const listed = kinds.map((kind, index) => ({ ...rows[0]!, kind, id: index + 1 }));
+        const listing = definePolicy(
+            scopeLabDocument({
+                base: viewOf(['id', 'kind'], [{ const: true }]),
+                full: viewOf(['id'], []),
+            }),
+            { code: scopeLabCode }
+        );
+        const { sources } = memorySources(listing, {
+            resources: { item: { rows: listed, facts: {} } },
+        });
+        const base = {
+            gate: createGate(listing, {
+                sources,
+                principal: { kind: 'user', id: 1 },
+                now: 0,
+                audit: () => {},
+            }),
+            policy: listing,
+            resource: 'item',
+            views: ['base'],
+            rows: listed,
+            batchSize: 2,
+        } as const;
+        const all = { candidates: 6, allowed: 6, exact: true };
+        const positions = ({ after, limit, order }: CandidateRequest): readonly Row[] =>
+            rowsAfter(listed, order, ['id'], after)
+                .slice(0, limit)
+                .map(({ id, kind }) => ({ id: BigInt(id as number), kind }));
+        expect(
+            await checkCandidates({ ...base, fetch: request => ({ keys: positions(request) }) })
+        ).to.deep.equal(all);
+        for (const [direction, nulls] of [
+            ['asc', 'first'],
+            ['asc', 'last'],
+            ['desc', 'first'],
+            ['desc', 'last'],
+        ] as const) {
+            const order = [{ column: 'kind', direction, nulls }] as const;
+            expect(
+                await checkCandidates({
+                    ...base,
+                    order,
+                    fetch: request => ({ keys: positions(request) }),
+                })
+            ).to.deep.equal(all);
+            expect(
+                await checkCandidates({
+                    ...base,
+                    order,
+                    fetch: ({ after, limit }) =>
+                        rowsAfter(listed, order, ['id'], after).slice(0, limit),
+                })
+            ).to.deep.equal(all);
+        }
+        const title = 'The candidate fetcher of item disagrees with the gate';
+        // By id whatever it is asked for: kinds b then a, and in the last case a then null
+        for (const [by, slice, failure] of [
+            [{ column: 'kind', direction: 'asc', nulls: 'last' }, listed, '2 after 1'],
+            [{ column: 'id', direction: 'desc' }, listed, '2 after 1'],
+            [{ column: 'kind', direction: 'asc', nulls: 'first' }, listed.slice(1), '3 after 2'],
+        ] as const) {
+            await expectFailures(
+                checkCandidates({
+                    ...base,
+                    order: [by] as never,
+                    fetch: ({ limit }) => slice.slice(0, limit),
+                }),
+                title,
+                [`returned ${failure}, which the order asked for puts the other way round`]
+            );
         }
     });
 

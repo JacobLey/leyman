@@ -1,10 +1,12 @@
 import type { PolicyTypes } from '#internal/lib/builder.js';
 import type { RowFactDocument } from '#internal/lib/document.js';
 import type { LoaderContext } from '#internal/lib/gate.js';
+import type { CandidateRequest, PageOrder } from '#internal/lib/paging.js';
 import type {
     CandidateFetcher,
     Gate,
     GateOptions,
+    OrderOf,
     Policy,
     RowFactLoader,
     UntypedPolicy,
@@ -14,7 +16,7 @@ import type { Scope } from '#internal/lib/scope.js';
 import type { RuntimeValue } from '#internal/lib/types.js';
 import type { Key } from '#internal/lib/verdict.js';
 import { byCodeUnit } from '#internal/lib/document.js';
-import { LamassuError, LamassuUsageError } from '#internal/lib/errors.js';
+import { LamassuError, LamassuLoaderError, LamassuUsageError } from '#internal/lib/errors.js';
 import { own } from '#internal/lib/own.js';
 import {
     columnsIdOfPolicy,
@@ -101,13 +103,37 @@ const idsOf =
     };
 
 /**
- * Checks a candidate fetcher against the gate (SPEC.md section 7.7). Fetched to its end, it must return every row of
- * `rows` the gate allows; and when the scope is exact, unless `isExact` is `false`, no other.
+ * Whether an ordered walk reaches one position before another (SPEC.md section 7.7).
+ *
+ * @param order - the page's order, then the key's columns ascending
+ * @param a - a position, its values as rules read them
+ * @param b - the position of another row
+ * @returns whether `a` comes first
+ */
+const isBefore = (order: readonly PageOrder[], a: Row, b: Row): boolean => {
+    // Two rows differ in their keys at least
+    const { column, direction, nulls } = order.find(entry => a[entry.column] !== b[entry.column])!;
+    const [x, y] = [a[column], b[column]];
+    if (x === null || y === null) {
+        // A null comes first or last whatever the direction
+        return (x === null) === (nulls === 'first');
+    }
+    // Numbers by value, strings by code unit, and false before true
+    const isLess = typeof x === 'string' ? byCodeUnit(x, y as string) < 0 : Number(x) < Number(y);
+    return isLess === (direction === 'asc');
+};
+
+/**
+ * Checks a candidate fetcher against the gate (SPEC.md section 7.7). `gate.page` walks it to its end, so it may return
+ * rows or `{ keys }`. Every row of `rows` the gate allows must be among what it returns, each candidate once, and in the
+ * page's `order` when there is one. When the scope is exact, unless `isExact` is `false`, it must return no other.
  *
  * `rows` is every row of the resource, as the database the fetcher reads holds them.
  *
  * @template T - the policy's types
  * @template R - the resource
+ * @template Req - the views to check
+ * @template O - the page's order, `readonly []` for none
  * @param options - what to check
  * @param options.policy - the policy, for the resource's key
  * @param options.gate - a gate for the principal to check for
@@ -115,62 +141,123 @@ const idsOf =
  * @param options.views - the views to check, as `filter` takes them
  * @param options.rows - every row of the resource
  * @param options.fetch - the fetcher
+ * @param options.order - the order to ask the fetcher for, as `page` takes it
  * @param options.batchSize - how many candidates to ask for at a time, 50 by default
  * @param options.isExact - `false` for a fetcher that may return more than an exact scope, such as one ignoring it
  * @returns how many candidates the fetcher returned, how many rows the gate allows, and whether the scope was exact
- * @rejects {LamassuCheckError} for a row the fetcher missed, a row it returned that an exact scope rules out, or a
- * fetcher that never ends
+ * @rejects {LamassuCheckError} for a row the fetcher missed, a row it returned that an exact scope rules out, a
+ * candidate returned twice or out of order, an answer `page` refuses, or a fetcher that never ends
  */
-export const checkCandidates = async <T extends PolicyTypes, R extends ResourceName<T>>(options: {
+export const checkCandidates = async <
+    T extends PolicyTypes,
+    R extends ResourceName<T>,
+    const Req extends ViewName<T, R>,
+    const O extends readonly OrderOf<T, R, Req>[] = readonly [],
+>(options: {
     readonly policy: Policy<T>;
     readonly gate: Gate<T>;
     readonly resource: R;
-    readonly views: readonly [ViewName<T, R>, ...ViewName<T, R>[]];
+    readonly views: readonly [Req, ...Req[]];
     readonly rows: readonly RowOf<T, R>[];
-    readonly fetch: CandidateFetcher<T, R>;
+    readonly fetch: CandidateFetcher<T, R, RowOf<T, R>, O>;
+    readonly order?: O;
     readonly batchSize?: number;
     readonly isExact?: boolean;
 }): Promise<{ readonly candidates: number; readonly allowed: number; readonly exact: boolean }> => {
-    const { resource, views, batchSize = defaultBatchSize } = options;
+    const { policy, resource, views, batchSize = defaultBatchSize } = options;
     const gate = options.gate as unknown as AnyGate;
     const rows = options.rows as readonly Row[];
-    const fetch = options.fetch as unknown as CandidateFetcher<UntypedPolicy, string>;
-    const { key } = resourceOf(options.policy, resource);
-    const idOf = idsOf(options.policy, resource, key);
+    const fetch = options.fetch as unknown as (request: CandidateRequest) => Promise<unknown>;
+    const order = (options.order ?? []) as readonly PageOrder[];
+    const { key } = resourceOf(policy, resource);
+    const idOf = idsOf(policy, resource, key);
     const check = `The candidate fetcher of ${resource} disagrees with the gate`;
-    const scope = await gate.scope(resource, { views });
+    const fullOrder: readonly PageOrder[] = [
+        ...order,
+        ...key.map(column => ({ column, direction: 'asc' as const })),
+    ];
+    const columns = fullOrder.map(entry => entry.column);
     const fetched = new Set<string>();
-    let after: Key | null = null;
-    // No table holds more batches than rows fill, so a fetcher still going after that never ends
-    for (let batch = 0; batch <= rows.length / batchSize; batch++) {
-        const candidates = (await fetch({
-            after,
-            scope,
-            limit: batchSize,
-            order: [],
-        })) as readonly Row[];
-        for (const candidate of candidates) {
-            fetched.add(idOf(candidate));
-            after = Object.fromEntries(key.map(column => [column, own(candidate, column)]));
+    let last: { readonly id: string; readonly position: Row } | null = null;
+    /**
+     * Notes one candidate.
+     *
+     * @param candidate - a row or key, whose key and order columns are valid
+     * @throws {LamassuCheckError} when it came before, or belongs before the last one
+     */
+    const note = (candidate: Row): void => {
+        const id = idOf(candidate);
+        if (fetched.has(id)) {
+            throw new LamassuCheckError(check, [`returned ${id} twice`]);
         }
-        if (candidates.length < batchSize) {
-            const { visible } = await gate.filter(resource, rows, { views });
-            const allowed = new Set(visible.map(row => idOf(row as Row)));
-            const isExact = scope.exact && options.isExact !== false;
-            report(check, [
-                ...[...allowed]
-                    .filter(id => !fetched.has(id))
-                    .map(id => `missed ${id}, which the gate allows`),
-                ...[...fetched]
-                    .filter(id => isExact && !allowed.has(id))
-                    .map(id => `returned ${id}, which the exact scope rules out`),
+        const values = JSON.parse(
+            `[${idsOf(policy, resource, columns)(candidate)}]`
+        ) as readonly unknown[];
+        const position = Object.fromEntries(
+            columns.map((column, index) => [column, values[index]])
+        );
+        // Without an order the fetcher's own is its business
+        if (last !== null && order.length > 0 && !isBefore(fullOrder, last.position, position)) {
+            throw new LamassuCheckError(check, [
+                `returned ${id} after ${last.id}, which the order asked for puts the other way round`,
             ]);
-            return { candidates: fetched.size, allowed: allowed.size, exact: scope.exact };
         }
+        fetched.add(id);
+        last = { id, position };
+    };
+    const scope = await gate.scope(resource, { views });
+    let isEnded: boolean;
+    try {
+        const { nextCursor } = await gate.page(resource, {
+            views,
+            batchSize,
+            order: order as readonly never[],
+            cursor: 'unsafePlain',
+            // One page, which no number of visible rows ends before the candidates do
+            limit: rows.length + 1,
+            // No table holds more batches than rows fill, so a fetcher still going after that never ends
+            maxFetches: Math.floor(rows.length / batchSize) + 1,
+            fetch: async request => {
+                const answer = await fetch(request);
+                const candidates = own(answer, 'keys') ?? answer;
+                // `page` refuses an answer of another shape, or a candidate that isn't valid, once it has it
+                if (Array.isArray(candidates) && candidates.length <= batchSize) {
+                    for (const candidate of candidates as readonly unknown[]) {
+                        if (
+                            columnsIdOfPolicy(policy, resource, columns, candidate as Row) !==
+                            undefined
+                        ) {
+                            note(candidate as Row);
+                        }
+                    }
+                }
+                return answer as readonly never[];
+            },
+        });
+        isEnded = nextCursor === null;
+    } catch (error) {
+        if (error instanceof LamassuLoaderError && error.loader === `${resource} fetch`) {
+            throw new LamassuCheckError(check, [error.message]);
+        }
+        throw error;
     }
-    throw new LamassuCheckError(check, [
-        `returned more batches of ${batchSize} than ${rows.length} rows fill`,
+    if (!isEnded) {
+        throw new LamassuCheckError(check, [
+            `returned more batches of ${batchSize} than ${rows.length} rows fill`,
+        ]);
+    }
+    const { visible } = await gate.filter(resource, rows, { views });
+    const allowed = new Set(visible.map(row => idOf(row as Row)));
+    const isExact = scope.exact && options.isExact !== false;
+    report(check, [
+        ...[...allowed]
+            .filter(id => !fetched.has(id))
+            .map(id => `missed ${id}, which the gate allows`),
+        ...[...fetched]
+            .filter(id => isExact && !allowed.has(id))
+            .map(id => `returned ${id}, which the exact scope rules out`),
     ]);
+    return { candidates: fetched.size, allowed: allowed.size, exact: scope.exact };
 };
 
 /**

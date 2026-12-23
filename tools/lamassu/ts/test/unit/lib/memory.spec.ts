@@ -58,6 +58,44 @@ suite('memorySources', () => {
         expect(memorySources(policy, {}).sources).to.deep.equal({ facts: {}, resources: {} });
     });
 
+    test('Finds a key by its value, whichever encoding the world holds it in', async () => {
+        const events = definePolicy({
+            lamassu: '0.3',
+            subject: 'integer',
+            facts: [],
+            resources: {
+                event: {
+                    key: ['id', 'at'],
+                    columns: { id: 'integer', at: 'timestamp' },
+                    immutable: [],
+                    facts: [{ name: 'held', key: ['at'], type: 'boolean' }],
+                    code: [],
+                    views: { main: { columns: ['id', 'at'], allow: [], deny: [], boundary: [] } },
+                },
+            },
+        });
+        const row = { id: 7n, at: new Date(5) };
+        const world = {
+            resources: {
+                event: {
+                    rows: [row],
+                    facts: { held: [{ key: { at: new Date(5) }, value: true }] },
+                },
+            },
+        };
+        const { event } = memorySources(events, world).sources.resources;
+        expect(await event?.load?.([{ id: 7, at: 5 }], context)).to.deep.equal([row]);
+        expect(await event?.facts?.held?.([{ at: 5 }], context)).to.deep.equal([
+            { key: { at: 5 }, value: true },
+        ]);
+        for (const wrong of [{ rows: [{ id: 7 }] }, { facts: { held: [{ key: {}, value: 1 }] } }]) {
+            expect(() => memorySources(events, { resources: { event: wrong } })).to.throw(
+                LamassuUsageError,
+                /^The world has a row or key of event that doesn't hold .*at, each a value of its type$/v
+            );
+        }
+    });
+
     test('Refuses a world with a resource or fact the policy does not declare', () => {
         for (const [world, message] of [
             [

@@ -1,8 +1,8 @@
-import type { CompiledPolicy } from '#internal/lib/analyze.js';
+import type { CompiledPolicy, CompiledResource } from '#internal/lib/analyze.js';
 import type { RuntimeSources } from '#internal/lib/gate.js';
 import type { Key } from '#internal/lib/verdict.js';
 import { LamassuUsageError } from '#internal/lib/errors.js';
-import { own } from '#internal/lib/own.js';
+import { columnsIdOf } from '#internal/lib/keys.js';
 
 /**
  * One loader call, as the load log records it (SPEC.md, "Load log"): a viewer fact, a batch of a row fact's keys, or
@@ -32,8 +32,24 @@ export interface MemoryWorld {
     >;
 }
 
-const idOf = (columns: readonly string[], record: Key): string =>
-    JSON.stringify(columns.map(column => own(record, column)));
+/**
+ * Names a key of the world as the gate does, so a world may hold any encoding a loader may (a `bigint`, a `Date`).
+ *
+ * @param resource - the resource the key's columns are of
+ * @param columns - the key's columns
+ * @param record - the key, or a row holding it
+ * @returns its id
+ * @throws {LamassuUsageError} when a column holds neither null nor a value of its type
+ */
+const idIn = (resource: CompiledResource, columns: readonly string[], record: Key): string => {
+    const id = columnsIdOf(resource, columns, record);
+    if (id === undefined) {
+        throw new LamassuUsageError(
+            `The world has a row or key of ${resource.name} that doesn't hold ${columns.join(', ')}, each a value of its type`
+        );
+    }
+    return id;
+};
 
 /**
  * Builds loaders over an in-memory world, recording every call: for tests, examples and the test vectors.
@@ -73,7 +89,7 @@ export const createMemorySources = (
             }
             const keyColumns = resource.key;
             const rows = new Map(
-                (resourceWorld.rows ?? []).map(row => [idOf(keyColumns, row), row])
+                (resourceWorld.rows ?? []).map(row => [idIn(resource, keyColumns, row), row])
             );
             const rowFacts = Object.fromEntries(
                 Object.entries(resourceWorld.facts ?? {}).map(([fact, entries]) => {
@@ -85,7 +101,7 @@ export const createMemorySources = (
                     }
                     const factKey = declared.key;
                     const values = new Map(
-                        entries.map(entry => [idOf(factKey, entry.key), entry.value])
+                        entries.map(entry => [idIn(resource, factKey, entry.key), entry.value])
                     );
                     return [
                         fact,
@@ -93,7 +109,10 @@ export const createMemorySources = (
                             log.push({ resource: name, fact, keys });
                             // A key the world leaves out is left out here too
                             return keys
-                                .map(key => ({ key, value: values.get(idOf(factKey, key)) }))
+                                .map(key => ({
+                                    key,
+                                    value: values.get(idIn(resource, factKey, key)),
+                                }))
                                 .filter(({ value }) => value !== undefined);
                         },
                     ];
@@ -107,7 +126,9 @@ export const createMemorySources = (
                     : {
                           load: (keys: readonly Key[]) => {
                               log.push({ resource: name, keys });
-                              return keys.map(key => rows.get(idOf(keyColumns, key)) ?? null);
+                              return keys.map(
+                                  key => rows.get(idIn(resource, keyColumns, key)) ?? null
+                              );
                           },
                           facts: rowFacts,
                       },
