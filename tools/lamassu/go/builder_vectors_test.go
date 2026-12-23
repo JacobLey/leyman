@@ -615,6 +615,44 @@ func relationsPolicy() map[string]any {
 					},
 				},
 			},
+			"file": {
+				Key:     []string{"id"},
+				Columns: map[string]lamassu.ValueType{"id": "integer"},
+				Facts: []lamassu.RowFactInput{
+					{
+						Name:     "locked",
+						Key:      []string{"id"},
+						Type:     lamassu.TypeBoolean,
+						Relation: "key",
+					},
+					{
+						Name:     "lockedByMe",
+						Key:      []string{"id"},
+						Type:     lamassu.TypeBoolean,
+						Relation: "keyAndSubject",
+					},
+				},
+				Views: map[string]lamassu.ViewInput{
+					"writable": {
+						Columns: []string{"id"},
+						Allow: []lamassu.Rule{
+							{Name: "anyone", Condition: lamassu.Constant(true)},
+						},
+						Deny: []lamassu.Rule{
+							{Name: "locks", Condition: lamassu.Ne(lamassu.Fact("locked"), lamassu.Fact("lockedByMe"))},
+						},
+					},
+					"released": {
+						Columns: []string{"id"},
+						Allow: []lamassu.Rule{
+							{Name: "anyone", Condition: lamassu.Constant(true)},
+						},
+						Deny: []lamassu.Rule{
+							{Name: "locks", Condition: lamassu.Eq(lamassu.Fact("locked"), lamassu.Fact("lockedByMe"))},
+						},
+					},
+				},
+			},
 		},
 	})
 }
