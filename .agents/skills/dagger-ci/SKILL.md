@@ -127,7 +127,7 @@ dagger call --mod ./dagger version-notes --repo=<clone>
 
 Old majors are not maintained on an ongoing basis. Each `name@version` tag is a full snapshot (source, lockfile, Dagger module, devcontainer), so a branch is only created when a fix is needed. See [`SECURITY.md`](../../../SECURITY.md) for what is promised.
 
-First check who it would help (npm's per-version downloads). If almost nobody is on that major, an advisory may be enough. Otherwise:
+First check who it would help (npm's per-version downloads). If almost nobody is on that major, `npm deprecate` and an advisory may be enough. Otherwise:
 
 1. If the latest major is affected, fix it on `main` first, with a regression test.
 2. Pick where to cut `release/<package>-<major>.x` from, in a new worktree:
