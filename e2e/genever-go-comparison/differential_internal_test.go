@@ -145,6 +145,31 @@ func TestDecodeBatch(t *testing.T) {
 	}
 }
 
+// A number that comes back rounded is changed, which reading both as a float64 would hide, however it is written.
+func TestDecodeBatchComparesEveryDigit(t *testing.T) {
+	t.Parallel()
+
+	values := []json.RawMessage{
+		json.RawMessage(`[9007199254740993]`), json.RawMessage(`[9007199254740992]`), json.RawMessage(`[1e20]`),
+	}
+
+	results, err := DecodeBatch(t.Context(), []DecodeCase{
+		{Schema: json.RawMessage(`{"type":"array","items":{"type":"integer"}}`), Values: values[:2]},
+		{Schema: json.RawMessage(`{"type":"array","items":{"type":"number"}}`), Values: values},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(results[0].Outcomes, []string{"held", "held"}) {
+		t.Errorf("got %+v", results[0])
+	}
+
+	if !slices.Equal(results[1].Outcomes, []string{"changed", "held", "held"}) {
+		t.Errorf("got %+v", results[1])
+	}
+}
+
 // A case whose source doesn't build is left out, with its build errors, and the others still decode; a panic is the
 // case's error.
 //

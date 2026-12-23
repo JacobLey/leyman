@@ -155,7 +155,9 @@ type DecodeResult struct {
 const decodeHarness = `package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"math/big"
 	"os"
 	"reflect"
 {{imports}})
@@ -177,14 +179,38 @@ func decode[T any](value json.RawMessage) (outcome string) {
 		return "changed"
 	}
 
-	var before, after any
-	_ = json.Unmarshal(value, &before)
-	_ = json.Unmarshal(encoded, &after)
-	if !reflect.DeepEqual(before, after) {
+	if !reflect.DeepEqual(exact(value), exact(encoded)) {
 		return "changed"
 	}
 
 	return "held"
+}
+
+// exact reads a JSON value with every digit of its numbers, which a float64 would round.
+func exact(data []byte) any {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	var value any
+	_ = decoder.Decode(&value)
+	return exactNumbers(value)
+}
+
+// exactNumbers replaces the numbers in a value with fractions, so 1e2 and 100 are the same.
+func exactNumbers(value any) any {
+	switch value := value.(type) {
+	case json.Number:
+		number, _ := new(big.Rat).SetString(value.String())
+		return "number " + number.String()
+	case []any:
+		for index, item := range value {
+			value[index] = exactNumbers(item)
+		}
+	case map[string]any:
+		for key, item := range value {
+			value[key] = exactNumbers(item)
+		}
+	}
+	return value
 }
 
 func each[T any](values []json.RawMessage) []string {
