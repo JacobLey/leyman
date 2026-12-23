@@ -12812,7 +12812,7 @@ packages:
     engines: {node: '>=22.12.0'}
     peerDependencies:
       '@types/mocha': ^10.0.10
-      mocha: ^12.0.0
+      mocha: ^11.1.0 || ^12.0.0
     peerDependenciesMeta:
       '@types/mocha':
         optional: true

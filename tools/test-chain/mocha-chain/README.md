@@ -39,7 +39,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 npm i --save-dev mocha-chain mocha @types/mocha
 ```
 
-`mocha-chain` is an ESM package for Node.js 22.12 or later, and must be imported (not required), so test files must be ES modules. It wraps mocha's native methods rather than replacing mocha, so `mocha` (12 or later) is a required peer dependency, and `@types/mocha` an optional one (for TypeScript). You can mix `mocha-chain` and native mocha calls in the same suite.
+`mocha-chain` is an ESM package for Node.js 22.12 or later, and must be imported (not required), so test files must be ES modules. It wraps mocha's native methods rather than replacing mocha, so `mocha` (11.1 or later) is a required peer dependency, and `@types/mocha` an optional one (for TypeScript). You can mix `mocha-chain` and native mocha calls in the same suite.
 
 The package ships a skill for coding agents, `skills/mocha-chain/SKILL.md`, which covers chaining context and which hooks run for which tests. pnpm (12.11 or later) links it into your agent's skills once you approve it: `pnpm approve`, or `mocha-chain: { skills: true }` under `permissions` in `pnpm-workspace.yaml`.
 
