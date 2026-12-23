@@ -156,6 +156,7 @@ interface ObjectParams<
     minProperties?: number;
     maxProperties?: number;
     properties?: P;
+    propertyNames?: AbstractSchema<SchemaGenerics<string>>;
     /**
      * Keys that must be present. Write the array inline, or declare a variable `as const`: a `string[]` is a
      * compile error.
@@ -285,6 +286,7 @@ export class ObjectSchema<
     readonly #properties: BaseSchemaObject;
     readonly #maxProperties: number;
     readonly #minProperties: number;
+    readonly #propertyNames: AbstractSchema<SchemaGenerics<string>> | null;
     readonly #required: R[];
     readonly #unevaluatedProperties: boolean | typeof ignoreUnevaluatedProperties;
 
@@ -417,6 +419,7 @@ export class ObjectSchema<
                 return [key, val];
             })
         );
+        this.#propertyNames = options.propertyNames ?? null;
         this.#required = [...(options.required ?? [])];
         this.#unevaluatedProperties = options.unevaluatedProperties ?? ignoreUnevaluatedProperties;
         this.#dependentRequired = options[dependentRequiredSym] ?? {};
@@ -432,6 +435,7 @@ export class ObjectSchema<
      * @param [options.minProperties] - minimum properties in object (inclusive)
      * @param [options.maxProperties] - maximum properties in object (inclusive)
      * @param [options.properties] - dictionary of property schemas
+     * @param [options.propertyNames] - schema of every property's name
      * @param [options.title] - Add title to schema
      * @param [options.description] - Add description to schema
      * @param [options.deprecated] - flag schema as deprecated
@@ -648,7 +652,7 @@ export class ObjectSchema<
      *
      * Unlike `allOf`, `additionalProperties` applies to the combined properties, so a closed object stays closed
      * over every property. When `schema` sets `additionalProperties`, `unevaluatedProperties`,
-     * `minProperties` or `maxProperties`, its value replaces this schema's.
+     * `propertyNames`, `minProperties` or `maxProperties`, its value replaces this schema's.
      * `patternProperties`, `dependentRequired`, `dependentSchemas` and combined schemas (`allOf`, `if`, ...)
      * of both apply to the result.
      * Annotations (`title`, `description`, ...), `nullable` and definitions (`define`) are kept from this schema only.
@@ -694,6 +698,7 @@ export class ObjectSchema<
                     ? other.#maxProperties
                     : this.#maxProperties,
             properties: { ...(this.#properties as P), ...other.#properties },
+            propertyNames: (other.#propertyNames ?? this.#propertyNames)!,
             required: [...this.#required, ...other.#required],
             unevaluatedProperties:
                 other.#unevaluatedProperties === ignoreUnevaluatedProperties
@@ -721,6 +726,29 @@ export class ObjectSchema<
         return (this as unknown as ObjectSchema<P, R, NewA, X, M, N>).clone({
             additionalProperties,
         });
+    }
+
+    /**
+     * Set the schema that the name of every property must match, including those in `properties`.
+     *
+     * Does not alter typings: to type the names as well, use `patternProperties`.
+     * Overwrites existing restriction.
+     *
+     * __Property Names are not supported in OpenAPI 3.0__, where the keyword is left out.
+     *
+     * @see {@link https://json-schema.org/understanding-json-schema/reference/object.html#propertyNames}
+     *
+     * @example
+     * const headers = objectSchema({ additionalProperties: stringSchema() }).propertyNames(
+     *     stringSchema({ pattern: '^[a-z-]+$' })
+     * );
+     *
+     * @param this - this instance
+     * @param propertyNames - schema of a name, which is always a string
+     * @returns cloned object schema
+     */
+    public propertyNames(this: this, propertyNames: AbstractSchema<SchemaGenerics<string>>): this {
+        return this.clone({ propertyNames });
     }
 
     /**
@@ -911,6 +939,7 @@ export class ObjectSchema<
             minProperties: this.#minProperties,
             maxProperties: this.#maxProperties,
             properties: { ...(this.#properties as P) },
+            propertyNames: this.#propertyNames!,
             required: [...this.#required],
             unevaluatedProperties: this.#unevaluatedProperties,
             [dependentRequiredSym]: { ...this.#dependentRequired },
@@ -936,7 +965,9 @@ export class ObjectSchema<
      */
     protected override isWiderInOpenApi30(): boolean {
         return (
-            this.#unevaluatedProperties === false || Object.keys(this.#patternProperties).length > 0
+            this.#propertyNames !== null ||
+            this.#unevaluatedProperties === false ||
+            Object.keys(this.#patternProperties).length > 0
         );
     }
 
@@ -1062,6 +1093,10 @@ export class ObjectSchema<
             }
             if (dependentSchemasEntries.length > 0) {
                 base.dependentSchemas = Object.fromEntries(dependentSchemasEntries);
+            }
+
+            if (this.#propertyNames !== null) {
+                base.propertyNames = ObjectSchema.getSchema(this.#propertyNames, params);
             }
 
             if (this.#unevaluatedProperties !== ignoreUnevaluatedProperties) {

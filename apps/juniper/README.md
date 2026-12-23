@@ -908,6 +908,7 @@ Represents `type: 'object'`. TypeScript type: `{}`.
 | [`required`](https://json-schema.org/draft/2020-12/json-schema-validation.html#rfc.section.6.5.3)                         |          ✅           |      ✅      |      ✅       |     ✅      |
 | [`additionalProperties`](https://json-schema.org/understanding-json-schema/reference/object.html#additional-properties)   |          ✅           |      ✅      |      ✅       |     ✅      |
 | [`patternProperties`](https://json-schema.org/understanding-json-schema/reference/object.html#pattern-properties)         |          ❌           |      ✅      |      ✅       |     ❌      |
+| [`propertyNames`](https://json-schema.org/understanding-json-schema/reference/object.html#propertyNames)                  |          ✅           |      ❌      |      ❌       |     ❌      |
 | [`dependentRequired`](https://json-schema.org/understanding-json-schema/reference/conditionals.html#dependentrequired)    |          ❌           |      ❌      |      ✅       |     ✅      |
 | [`dependentSchemas`](https://json-schema.org/understanding-json-schema/reference/conditionals.html#dependentschemas)      |          ❌           |      ❌      |      ✅       |     ✅      |
 | [`unevaluatedProperties`](https://json-schema.org/understanding-json-schema/reference/object.html#unevaluated-properties) |          ✅           |      ❌      |      ❌       |     ❌      |
@@ -929,6 +930,8 @@ type IndexedObject = SchemaType<typeof indexed>;
 ```
 
 **In OpenAPI 3.0**, which has no `patternProperties`, a set `additionalProperties` also allows the pattern schemas' values, for any key, so nothing the pattern covers is rejected: `additionalProperties: false` becomes the pattern's schema, and a schema becomes an `anyOf` with it. An unset or `true` `additionalProperties` stays as it is.
+
+**Note on `propertyNames`:** Every name must match its schema, including those in `properties`. It doesn't change the type. To type the names too, use `patternProperties`. OpenAPI 3.0 has no `propertyNames`, so it is left out there.
 
 **Note on `patternProperties`:** The key is a regular expression pattern and cannot be interpreted directly as a TypeScript string type. Wrap the key with the `PatternProperties` helper type:
 
@@ -1020,7 +1023,7 @@ const timestamps = objectSchema({
 const storedUser = user.extend(timestamps);
 ```
 
-Unlike `allOf`, `additionalProperties` applies to the combined properties, so `storedUser` is still closed over all five. When the added schema sets `additionalProperties`, `unevaluatedProperties`, `minProperties` or `maxProperties`, its value replaces the original's, in both the JSON Schema and its type. `patternProperties`, `dependentRequired`, `dependentSchemas` and combined schemas (`allOf`, `if`, ...) of both apply. Annotations (`title`, ...), `nullable()` and `define()` come from the schema `extend` is called on.
+Unlike `allOf`, `additionalProperties` applies to the combined properties, so `storedUser` is still closed over all five. When the added schema sets `additionalProperties`, `unevaluatedProperties`, `propertyNames`, `minProperties` or `maxProperties`, its value replaces the original's, in both the JSON Schema and its type. `patternProperties`, `dependentRequired`, `dependentSchemas` and combined schemas (`allOf`, `if`, ...) of both apply. Annotations (`title`, ...), `nullable()` and `define()` come from the schema `extend` is called on.
 
 **Discriminated unions:** Pass `discriminator` to `oneOf` to name the property that tells the branches apart. Every branch must require it, as a string enum of one value that no other branch uses, or it's a compile error. The output gets OpenAPI's `discriminator` keyword:
 

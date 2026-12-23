@@ -103,6 +103,6 @@ type StoredUser = SchemaType<typeof storedUser>;
 
 Unlike `allOf`, `additionalProperties` applies to the combined properties, so `storedUser` is still closed over all five.
 
-- When the added schema sets `additionalProperties`, `unevaluatedProperties`, `minProperties` or `maxProperties`, its value replaces the original's, in both the JSON Schema and its type.
+- When the added schema sets `additionalProperties`, `unevaluatedProperties`, `propertyNames`, `minProperties` or `maxProperties`, its value replaces the original's, in both the JSON Schema and its type.
 - `patternProperties`, `dependentRequired`, `dependentSchemas` and combined schemas (`allOf`, `if`, ...) of both apply.
 - Annotations (`title`, ...), `nullable()` and `define()` come from the schema `extend` is called on.

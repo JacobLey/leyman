@@ -672,6 +672,73 @@ suite('ObjectSchema', () => {
         });
     });
 
+    suite('propertyNames', () => {
+        const lowercase = stringSchema({ pattern: '^[a-z]+$' });
+        const headers = objectSchema({ additionalProperties: numberSchema() }).propertyNames(
+            lowercase
+        );
+
+        test('Holds every name to the schema, and keeps the type', () => {
+            expect(headers.toJSON()).to.deep.equal({
+                type: 'object',
+                additionalProperties: { type: 'number' },
+                propertyNames: { type: 'string', pattern: '^[a-z]+$' },
+            });
+            expect(objectSchema({ propertyNames: lowercase }).toJSON()).to.deep.equal({
+                type: 'object',
+                propertyNames: { type: 'string', pattern: '^[a-z]+$' },
+            });
+            expectTypeOf<SchemaType<typeof headers>>().toEqualTypeOf<Record<string, number>>();
+
+            const validator = compile(headers.toJSON());
+            expect(validator({ abc: 1 })).to.equal(true);
+            expect(validator({ ABC: 1 })).to.equal(false);
+        });
+
+        test('Takes only schemas of strings', () => {
+            objectSchema().propertyNames(enumSchema({ enum: ['a', 'b'] }));
+            objectSchema().propertyNames(customSchema<string>({ minLength: 1 }));
+            // @ts-expect-error -- A name is never a number
+            objectSchema().propertyNames(numberSchema());
+        });
+
+        test('The last one set applies', () => {
+            const short = stringSchema({ maxLength: 3 });
+
+            expect(headers.propertyNames(short).toJSON().propertyNames).to.deep.equal({
+                type: 'string',
+                maxLength: 3,
+            });
+            expect(
+                headers.extend(objectSchema({ propertyNames: short })).toJSON().propertyNames
+            ).to.deep.equal({ type: 'string', maxLength: 3 });
+            expect(headers.extend(objectSchema()).toJSON().propertyNames).to.deep.equal({
+                type: 'string',
+                pattern: '^[a-z]+$',
+            });
+        });
+
+        test('Collects the definitions of the names', () => {
+            const schema = objectSchema().propertyNames(lowercase.define('Name'));
+
+            expect(schema.toJSON()).to.deep.equal({
+                type: 'object',
+                propertyNames: { $ref: '#/$defs/Name' },
+                $defs: { Name: { type: 'string', pattern: '^[a-z]+$' } },
+            });
+        });
+
+        test('Is left out of OpenAPI 3.0, along with a not that needs it', () => {
+            expect(headers.toJSON({ openApi30: true })).to.deep.equal({
+                type: 'object',
+                additionalProperties: { type: 'number' },
+            });
+            expect(objectSchema().not(headers).toJSON({ openApi30: true })).to.deep.equal({
+                type: 'object',
+            });
+        });
+    });
+
     suite('patternProperties', () => {
         suite('OpenAPI 3.0, which lacks the keyword', () => {
             const pattern = '^x' as PatternProperties<`x${string}`>;
