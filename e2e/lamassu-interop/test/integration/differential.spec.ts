@@ -110,7 +110,6 @@ suite('Go answers generated cases as TypeScript does', () => {
                 'explain',
                 'fails: loader',
                 'fails: row',
-                'fails: thrown',
                 'fails: usage',
                 'filter',
                 'fromCopies',
@@ -123,8 +122,8 @@ suite('Go answers generated cases as TypeScript does', () => {
             ]) {
                 expect(counts.get(outcome) ?? 0, outcome).to.be.greaterThan(20);
             }
-            // Rarer, as each takes a write that is approved and then an applier that does it wrong
-            for (const outcome of ['apply: conflict', 'fails: apply']) {
+            // Rarer, as each takes code that throws, or an approved write that is then applied wrong
+            for (const outcome of ['apply: conflict', 'fails: apply', 'fails: thrown']) {
                 expect(counts.get(outcome) ?? 0, outcome).to.be.greaterThan(5);
             }
         });
