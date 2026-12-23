@@ -60,7 +60,9 @@ Besides the statuses of the TypeScript package, `Handle` answers two of its own,
 
 A request with a key runs to its end once it starts, even if [its caller hangs up](/packages/idempotency-keys/guides/responses#callers-that-hang-up): the handler's context has the values of the request's own, but not its cancellation or deadline, including one set by middleware outside this one. Set a deadline inside the handler if it needs one.
 
-`next` writes to a recorder, so its response is buffered and only sent once it returns. That means it can't flush, hijack the connection, or send informational (`1xx`) responses.
+`next` writes to a recorder, so its response is buffered and only sent once it returns. That means it can't flush, hijack the connection, or send informational (`1xx`) responses. In everything else the recorder does what a server's writer does: `next` can change the headers set by middleware before it, a body on a `204`, `205` or `304` is refused with `http.ErrBodyNotAllowed`, and a `Content-Type` it doesn't set is detected.
+
+Only the headers `next` set or changed are stored. The ones set by middleware before it (a request id, CORS) aren't, so a replay has its own, and the stored ones are sent in place of any of the same name.
 
 ## Valkey
 

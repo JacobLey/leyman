@@ -126,8 +126,14 @@ func (k *Keys) Middleware(options func(r *http.Request) HandleOptions) func(next
 // the whole body, and next gets it unread, so put a body-size limit ([net/http.MaxBytesReader]) before it.
 //
 // next writes to a recorder, so its response is buffered and sent once it returns: it can't flush, hijack the
-// connection, or send informational (1xx) responses. Go's Header is a map, so its response headers are stored in byte
-// order of their lower-case names (names differing only in case in byte order), each name's values in order.
+// connection, or send informational (1xx) responses. Otherwise the recorder does what a server's writer does: it has the
+// headers set by middleware before this one, to add to, replace or delete, it refuses a body on a 204, 205 or 304 with
+// [net/http.ErrBodyNotAllowed], and it detects a Content-Type that next didn't set.
+//
+// The headers next set or changed are stored, and a replay sends them in place of any of the same name. One it left as
+// middleware set it (a request id, CORS) is not, so each response has its own, and one it deleted isn't deleted from a replay. Go's Header is a map, so headers are
+// stored in byte order of their lower-case names (names differing only in case in byte order), each name's values in
+// order.
 //
 // Once a request with a key runs, it runs to its end: its context has the caller's values, but neither its cancellation
 // nor its deadline, so a caller that hangs up doesn't stop next halfway, with that failure stored as the answer to every
@@ -205,15 +211,18 @@ func (k *Keys) run(writer http.ResponseWriter, request *http.Request, attempt *A
 	ctx := context.WithoutCancel(request.Context())
 	run := request.WithContext(ctx)
 	run.Body = io.NopCloser(bytes.NewReader(body))
-	recorder := &recorder{header: make(http.Header), sent: nil, body: bytes.Buffer{}, status: 0}
+	before := writer.Header().Clone()
+	recorder := &recorder{header: writer.Header().Clone(), sent: nil, body: bytes.Buffer{}, status: 0}
 	next.ServeHTTP(recorder, run)
-	response := recorder.response()
+	response := recorder.response(before)
 
 	if _, err := attempt.Respond(ctx, response); err != nil {
 		k.onError(err, attempt.Identity())
 	}
 
-	maps.Copy(writer.Header(), recorder.sent)
+	header := writer.Header()
+	clear(header)
+	maps.Copy(header, recorder.sent)
 	writer.WriteHeader(response.Status)
 	_, _ = writer.Write(response.Body)
 }
@@ -244,13 +253,24 @@ func (k *Keys) fingerprint(request *http.Request, body []byte) string {
 func writeReplay(writer http.ResponseWriter, response StoredResponse) {
 	header := writer.Header()
 	for _, pair := range response.Headers {
+		header.Del(pair[0])
+	}
+
+	for _, pair := range response.Headers {
 		header.Add(pair[0], pair[1])
+	}
+
+	if _, isSet := header[contentType]; !isSet {
+		// The first response had none, which a server would otherwise make up: https://pkg.go.dev/net/http#ResponseWriter
+		header[contentType] = nil
 	}
 
 	header.Set("Idempotent-Replayed", "true")
 	writer.WriteHeader(response.Status)
 	_, _ = writer.Write(response.Body)
 }
+
+const contentType = "Content-Type"
 
 // recorder buffers a handler's response, as [Keys.Handle] stores it before sending it.
 type recorder struct {
@@ -277,13 +297,29 @@ func (rec *recorder) WriteHeader(status int) {
 
 func (rec *recorder) Write(data []byte) (int, error) {
 	rec.WriteHeader(http.StatusOK)
+
+	if hasNoBody(rec.status) {
+		return 0, http.ErrBodyNotAllowed
+	}
+
 	_, _ = rec.body.Write(data) // Never fails: it panics when out of memory
 
 	return len(data), nil
 }
 
-func (rec *recorder) response() StoredResponse {
+// detectContentType sets the Content-Type a server would detect as it sends the response, so a replay has it too:
+// https://pkg.go.dev/net/http#ResponseWriter
+func (rec *recorder) detectContentType() {
+	_, isSet := rec.sent[contentType]
+	if !isSet && rec.body.Len() > 0 && rec.sent.Get("Content-Encoding") == "" {
+		rec.sent.Set(contentType, http.DetectContentType(rec.body.Bytes()))
+	}
+}
+
+// response is the response to store, once the handler is done: with the headers that aren't as they were before it.
+func (rec *recorder) response(before http.Header) StoredResponse {
 	rec.WriteHeader(http.StatusOK)
+	rec.detectContentType()
 	// Names differing only in case, which a handler can only set by writing to the map directly, are told apart by their
 	// bytes, so the order is total and the map's random order never shows
 	names := slices.SortedFunc(maps.Keys(rec.sent), func(a, b string) int {
@@ -293,6 +329,10 @@ func (rec *recorder) response() StoredResponse {
 	var headers [][2]string
 
 	for _, name := range names {
+		if values, isSet := before[name]; isSet && slices.Equal(values, rec.sent[name]) {
+			continue
+		}
+
 		for _, value := range rec.sent[name] {
 			headers = append(headers, [2]string{name, value})
 		}

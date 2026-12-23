@@ -121,19 +121,27 @@ func (n *Notifier) Close(ctx context.Context) error {
 	return err
 }
 
-// listen dispatches every notification on the channel until Close, or until the connection fails.
+// listen dispatches every notification on the channel until Close, or until the connection fails, which it reports once
+// it has stopped, so onError may call Close.
 func (n *Notifier) listen(ctx context.Context, onError func(error)) {
-	defer close(n.stopped)
+	err := n.dispatch(ctx)
+	if ctx.Err() != nil {
+		close(n.stopped)
 
+		return
+	}
+
+	n.err = fmt.Errorf("idempotency-keys: Postgres listen: %w", err)
+	close(n.stopped)
+	onError(n.err)
+}
+
+// dispatch dispatches every notification on the channel until waiting for one fails, and returns why.
+func (n *Notifier) dispatch(ctx context.Context) error {
 	for {
 		notification, err := n.conn.WaitForNotification(ctx)
 		if err != nil {
-			if ctx.Err() == nil {
-				n.err = fmt.Errorf("idempotency-keys: Postgres listen: %w", err)
-				onError(n.err)
-			}
-
-			return
+			return err //nolint:wrapcheck // Its caller wraps it
 		}
 
 		if notification.Channel == n.channel {

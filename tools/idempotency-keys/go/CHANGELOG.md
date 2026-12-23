@@ -4,6 +4,11 @@
 
 - `Handle` runs a request with a key to its end when its caller hangs up. Its handler used to get the caller's context, so a dropped connection canceled its work, and the `500` it answered with was stored and replayed to every retry. The handler's context now keeps the request's values but not its cancellation or deadline: a deadline set by middleware outside `Handle` no longer reaches it, so set one inside the handler. Requests without a key are unchanged.
 - A claim whose answer is lost no longer holds its key until the lease runs out. A client that lost the answer and sent the claim again (the AWS SDK and valkey-go do) finds its own token and is told it has the key, where it was told another request was running, so nothing ran and every retry got a `409`. When a claim fails, for a store error or because the caller hung up, `Begin` also releases it before returning the error, waiting at most a second. A `Store` of your own whose client retries should do the first too: a claim that finds its own token in a running record is claimed.
+- `Handle`'s recorder does what a server's `http.ResponseWriter` does:
+  - The handler gets the headers set by middleware outside `Handle`, to add to, replace or delete. It used to start from none, so one it set twice over (`Vary`, `Cache-Control`) lost the middleware's value, and was sent twice on a replay. The headers it set or changed are stored, and a replay sends them in place of any of the same name.
+  - `Write` on a `204`, `205` or `304` returns `http.ErrBodyNotAllowed` and writes nothing. The body used to be kept, so the response couldn't be stored, and the request ran again once its lease ran out.
+  - A `Content-Type` the handler didn't set is detected and stored, so a TypeScript server replays it too, and a response sent without one is replayed without one.
+- The Postgres notifier's `OnError` may call `Close`, which used to wait for `OnError` to return, forever.
 - `SpecVersion` is `"1.2"`: in all three stores, a claim that finds its own token has the key. Records are laid out as before, so servers on 1.0 and 1.1 share keys with it.
 
 ## 0.3.1

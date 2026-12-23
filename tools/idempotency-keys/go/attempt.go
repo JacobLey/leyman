@@ -35,19 +35,16 @@ func isUnstoredHeader(name string) bool {
 	}
 }
 
-// isSendable is whether a replay could send a response, as fetch's Response would build it: a status from 200 to 599,
-// and no body with a null-body status. https://fetch.spec.whatwg.org/#null-body-status
-func isSendable(response StoredResponse) bool {
-	if response.Status < minStatus || response.Status > maxStatus {
-		return false
-	}
+// hasNoBody is whether a status is fetch's null-body status, whose response has no body:
+// https://fetch.spec.whatwg.org/#null-body-status
+func hasNoBody(status int) bool {
+	return status == http.StatusNoContent || status == http.StatusResetContent || status == http.StatusNotModified
+}
 
-	switch response.Status {
-	case http.StatusNoContent, http.StatusResetContent, http.StatusNotModified:
-		return len(response.Body) == 0
-	default:
-		return true
-	}
+// isSendable is whether a replay could send a response, as fetch's Response would build it: a status from 200 to 599,
+// and no body with a status that has none.
+func isSendable(response StoredResponse) bool {
+	return response.Status >= minStatus && response.Status <= maxStatus && (len(response.Body) == 0 || !hasNoBody(response.Status))
 }
 
 // Attempt is a request that holds its key, and runs. End it with [Attempt.Respond] or [Attempt.Release]. One that

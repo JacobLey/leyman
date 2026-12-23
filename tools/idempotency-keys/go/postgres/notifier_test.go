@@ -155,6 +155,37 @@ func TestNotifierReportsADroppedConnectionAndCloses(t *testing.T) {
 	}
 }
 
+func TestNotifierClosesFromItsOnError(t *testing.T) {
+	t.Parallel()
+
+	conn := connect(t)
+	ready := make(chan *postgres.Notifier, 1)
+	closed := make(chan error, 1)
+
+	notifier, err := postgres.Listen(t.Context(), pool, conn, postgres.NotifierOptions{
+		OnError: func(error) { closed <- (<-ready).Close(context.Background()) },
+		Channel: uniqueName("channel_"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ready <- notifier
+
+	if _, err := pool.Exec(t.Context(), "SELECT pg_terminate_backend($1)", conn.PgConn().PID()); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close never returned")
+	}
+}
+
 func TestNotifierFailsToCloseWhenUNLISTENFails(t *testing.T) {
 	t.Parallel()
 

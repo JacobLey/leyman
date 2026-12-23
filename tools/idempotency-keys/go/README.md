@@ -246,7 +246,8 @@ Go strings are bytes, so a header value is hashed and stored as the bytes receiv
 
 ## Limits
 
-- **Responses are buffered** so they can be stored. `next` writes to a recorder, which means it can't flush, hijack the connection or send informational (`1xx`) responses, and the response is only sent once `next` returns.
+- **Responses are buffered** so they can be stored. `next` writes to a recorder, which means it can't flush, hijack the connection or send informational (`1xx`) responses, and the response is only sent once `next` returns. In everything else it does what a server's writer does: `next` can change the headers set by middleware before it, a body on a `204`, `205` or `304` is refused with `http.ErrBodyNotAllowed`, and a `Content-Type` it doesn't set is detected.
+- **Only the headers `next` set or changed are stored.** The ones middleware set before it (a request id, CORS) are that middleware's to set on a replay too. A replay sends the stored ones in place of any of the same name. Middleware that sets headers after `next` returns has to go outside `Handle`.
 - **Headers are stored by name, in byte order of their lower-case names.** Go's `http.Header` is a map, so there is no other order to keep. Names differing only in case, which a handler can only set by writing to the map directly, are in byte order of the names as set. The values under each name keep their order.
 - **A request with an empty `RequestURI`** (one built to call a handler directly, rather than read by a server) is hashed by `r.URL.RequestURI()`, which Go has already escaped in its own way.
 - **`Handle` never renews.** Behind the middleware, set the lease above your slowest handler, since a request that runs longer can be taken over and run twice. Use `Begin` and `Attempt.Renew` for longer work.

@@ -423,6 +423,137 @@ func TestHandleSendsTheResponseAsWrittenAndStoresIt(t *testing.T) {
 	}
 }
 
+func TestHandleRefusesABodyOnAStatusThatHasNoneAndStoresTheResponse(t *testing.T) {
+	t.Parallel()
+
+	for _, status := range []int{http.StatusNoContent, http.StatusResetContent, http.StatusNotModified} {
+		runs := 0
+		keys := newKeys(t, testEnv.valkeyStore())
+		next := http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+			runs++
+
+			writer.WriteHeader(status)
+
+			if written, err := writer.Write([]byte("x")); written != 0 || !errors.Is(err, http.ErrBodyNotAllowed) {
+				t.Errorf("wrote %d, %v", written, err)
+			}
+		})
+
+		for range 2 {
+			if recorder := serve(keys, newRequest(t, "/notes", "k1", ""), handleOptions(), next); recorder.Code != status || recorder.Body.Len() != 0 {
+				t.Fatalf("got %d %s", recorder.Code, recorder.Body)
+			}
+		}
+
+		if runs != 1 {
+			t.Fatalf("a %d ran %d times", status, runs)
+		}
+	}
+}
+
+// serveTwice serves a request twice over a real connection, behind middleware that sets headers of its own, and
+// returns each response's headers.
+func serveTwice(t *testing.T, middleware func(header http.Header, request int), next http.HandlerFunc) []http.Header {
+	t.Helper()
+
+	keys := newKeys(t, testEnv.valkeyStore())
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		requests++
+
+		middleware(writer.Header(), requests)
+		keys.Handle(writer, request, handleOptions(), next)
+	}))
+	t.Cleanup(server.Close)
+
+	headers := make([]http.Header, 0, 2)
+
+	for range 2 {
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/notes", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		request.Header.Set("Idempotency-Key", "k1")
+
+		response, err := server.Client().Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_ = response.Body.Close()
+		headers = append(headers, response.Header)
+	}
+
+	if headers[0].Get("Idempotent-Replayed") != "" || headers[1].Get("Idempotent-Replayed") != "true" {
+		t.Fatalf("got %v", headers)
+	}
+
+	return headers
+}
+
+func TestHandleKeepsTheHeadersOfTheMiddlewareBeforeIt(t *testing.T) {
+	t.Parallel()
+
+	middleware := func(header http.Header, request int) {
+		header.Set("X-Request-ID", fmt.Sprint("r", request))
+		header.Set("Vary", "Origin")
+		header.Set("Cache-Control", "no-store")
+		header.Set("X-Powered-By", "Go")
+	}
+	headers := serveTwice(t, middleware, func(writer http.ResponseWriter, _ *http.Request) {
+		// Added to, replaced and deleted, as any handler may
+		writer.Header().Add("Vary", "Accept")
+		writer.Header().Set("Cache-Control", "private")
+		writer.Header().Del("X-Powered-By")
+		writer.WriteHeader(http.StatusCreated)
+	})
+
+	for index, header := range headers {
+		if !slices.Equal(header.Values("Vary"), []string{"Origin", "Accept"}) ||
+			!slices.Equal(header.Values("Cache-Control"), []string{"private"}) {
+			t.Errorf("response %d has %v", index+1, header)
+		}
+		// Each response has its own
+		if id := header.Get("X-Request-ID"); id != fmt.Sprint("r", index+1) {
+			t.Errorf("response %d has the request id %s", index+1, id)
+		}
+	}
+
+	if headers[0].Get("X-Powered-By") != "" {
+		t.Errorf("got %v", headers[0])
+	}
+}
+
+func TestHandleReplaysTheContentTypeAServerDetects(t *testing.T) {
+	t.Parallel()
+
+	html := []byte("<!DOCTYPE html><p>Hi")
+
+	for name, test := range map[string]struct {
+		set  func(header http.Header)
+		want []string
+	}{
+		"detected":                         {set: func(http.Header) {}, want: []string{"text/html; charset=utf-8"}},
+		"the handler's":                    {set: func(header http.Header) { header.Set("Content-Type", "text/plain") }, want: []string{"text/plain"}},
+		"none, as the handler says":        {set: func(header http.Header) { header["Content-Type"] = nil }, want: nil},
+		"none, for a body that is encoded": {set: func(header http.Header) { header.Set("Content-Encoding", "br") }, want: nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			for i, header := range serveTwice(t, func(http.Header, int) {}, func(writer http.ResponseWriter, _ *http.Request) {
+				test.set(writer.Header())
+				_, _ = writer.Write(html)
+			}) {
+				if got := header.Values("Content-Type"); !slices.Equal(got, test.want) {
+					t.Errorf("response %d has %q, want %q", i+1, got, test.want)
+				}
+			}
+		})
+	}
+}
+
 // Header names are in byte order of their lower case, names differing only in case (set in the map directly) in byte
 // order: a total order, whatever order the map gives them in.
 func TestHandleStoresHeadersInByteOrderOfTheirName(t *testing.T) {
@@ -492,12 +623,12 @@ func TestHandleSendsAResponseItCantStoreAndReportsWhy(t *testing.T) {
 
 	keys := newKeys(t, testEnv.valkeyStore(), idempotencykeys.WithOnError(func(err error, _ string) { reported = append(reported, err) }))
 	next := http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		writer.WriteHeader(http.StatusResetContent)
-		_, _ = writer.Write([]byte("x"))
+		// A status only a server's own clients could know
+		writer.WriteHeader(600)
 	})
 
 	recorder := serve(keys, newRequest(t, "/notes", "k1", ""), handleOptions(), next)
-	if recorder.Code != http.StatusResetContent || len(reported) != 1 ||
+	if recorder.Code != 600 || len(reported) != 1 ||
 		!errors.Is(reported[0], idempotencykeys.ErrUnsendableResponse) {
 		t.Fatalf("got %d, reported %v", recorder.Code, reported)
 	}
