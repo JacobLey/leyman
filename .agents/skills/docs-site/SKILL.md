@@ -126,8 +126,21 @@ Each package has the same layout. Follow an existing package (haywire is the ful
 - Add each page to its package's `pages` in [`docs/.vitepress/projects.ts`](../../../docs/.vitepress/projects.ts), which builds the sidebar.
 - Add a new package to `docs/package.json` `devDependencies` (`workspace:^`), so examples type-check against it and the site rebuilds when it changes.
 - Link between pages with site paths (`/packages/haywire/guides/scopes`, `/demos/openapi/`), and to other documented packages' pages rather than npm. Dead links fail the build.
-- Every `ts` block is type-checked. Use `// ---cut---` to hide setup, `// ^?` to show a type, and `// @errors: <code>` for an example that must fail. Use `// @noErrors` only for code that can't compile in isolation, like generated files that import their siblings.
+- Every `ts` block is type-checked, by the site's build and by [`check-pages`](#checking-a-page). Use `// ---cut---` to hide setup, `// ^?` to show a type, and `// @errors: <code>` for an example that must fail. Use `// @noErrors` only for code that can't compile in isolation, like generated files that import their siblings.
 - Use `json` or `sh` blocks for config and commands. They aren't checked, so where a config has a TypeScript type, also show it in a `ts` block with `satisfies` (see [nx-lifecycle's configuration](../../../docs/src/packages/nx-lifecycle/reference/configuration.md)).
+
+### Checking a page
+
+While editing, type-check the pages you touched without building the site:
+
+```bash
+nx run @leyman/docs:check-pages -- packages/lease-cache/guides/clients.md   # one or more, by path in docs/src/
+nx run @leyman/docs:check-pages                                             # all of them
+```
+
+It renders each page's code blocks with the site's own config, so it finds the type errors the build would, and reports every one at its line in the page (the build stops at a page's first). A page takes seconds and the whole site a minute or two, after the packages are built. `node docs/scripts/check-pages.mjs <page>` skips that, when they already are.
+
+No lifecycle stage runs it, since `verify` builds the site, which repeats the check. It doesn't replace the build, which also renders the components and fails on a dead link.
 
 ## Generated pages
 
