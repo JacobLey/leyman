@@ -1,6 +1,7 @@
 import type { XsdSchemaSet } from 'xenever/xsd';
 import { readFile } from 'node:fs/promises';
 import {
+    decodeXml,
     parse,
     x,
     XeneverInvalidSchemaError,
@@ -10,7 +11,6 @@ import {
     XeneverXmlError,
 } from 'xenever';
 import { loadXsd } from 'xenever/xsd';
-import { decodeXml } from './decode.js';
 
 /**
  * What xenever made of a schema or document: accepted it, or which error it threw.
@@ -48,10 +48,11 @@ const resultOf = (error: unknown, invalid: abstract new (...args: never[]) => Er
 };
 
 /**
- * Reads a file as `loadXsd` and `parse` should see it: decoded as an XML processor would.
+ * Reads a document's text.
  *
  * @param path - the file
  * @returns its text
+ * @rejects {XeneverXmlError} when it isn't of the encoding it says
  */
 export const readXml = async (path: string): Promise<string> => decodeXml(await readFile(path));
 
@@ -63,7 +64,7 @@ export const readXml = async (path: string): Promise<string> => decodeXml(await 
  */
 export const loadOutcome = async (path: string): Promise<Result | XsdSchemaSet> => {
     try {
-        return await loadXsd(path, { readFile: readXml, bigint: true });
+        return await loadXsd(path, { bigint: true });
     } catch (error) {
         return resultOf(error, XeneverInvalidSchemaError);
     }

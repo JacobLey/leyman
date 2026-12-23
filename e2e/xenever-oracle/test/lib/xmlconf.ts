@@ -1,8 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { parseXml, XmlElement } from '@rgrove/parse-xml';
-import { parse, x, XeneverXmlError } from 'xenever';
-import { decodeXml } from './decode.js';
+import { decodeXml, parse, x, XeneverXmlError } from 'xenever';
 
 /**
  * A test of the W3C XML conformance suite that `parse` runs.
@@ -123,15 +122,8 @@ const permissive = x.element(
  */
 export const runXmlTest = async (root: string, test: XmlTest): Promise<XmlOutcome> => {
     const bytes = await readFile(Path.join(root, test.path));
-    let text: string;
     try {
-        text = decodeXml(bytes);
-    } catch {
-        // Bytes no decoder reads are not an XML document: what an XML processor reports as a fatal error.
-        return 'xml error';
-    }
-    try {
-        parse(text, permissive);
+        parse(decodeXml(bytes), permissive);
     } catch (error) {
         if (error instanceof XeneverXmlError) {
             return 'xml error';

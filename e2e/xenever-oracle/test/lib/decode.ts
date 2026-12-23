@@ -12,8 +12,8 @@ const declaredEncoding = (text: string): string | undefined =>
 /**
  * Decodes an XML file as an XML processor would ([XML 1.0 §4.3.3](https://www.w3.org/TR/xml/#charencoding)):
  * by its byte order mark, else by the encoding its XML declaration names, else as UTF-8. A byte order mark
- * with a declaration naming another encoding is a fatal error. `parse` and `loadXsd`'s `readFile` take
- * text, so decoding is the caller's job.
+ * with a declaration naming another encoding is a fatal error. Apart from xenever's own `decodeXml`, as what is
+ * in the subset, and what xmllint says of it, don't depend on xenever.
  *
  * @param bytes - the file
  * @returns its text, without a byte order mark
