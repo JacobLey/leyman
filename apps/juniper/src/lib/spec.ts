@@ -1,7 +1,7 @@
 import type { ComponentsParams } from './schema.js';
 import type { JsonSchema, OpenApi30JsonSchema, Schema } from './types.js';
 import { components, isSchema } from './schema.js';
-import { definitionRef } from './utils.js';
+import { definitionRef, isPlainObject } from './utils.js';
 
 const componentsPath = '#/components/schemas/';
 
@@ -30,7 +30,9 @@ export type SerializedSpecValue<V, OpenApi30 extends boolean> =
             ? OpenApi30JsonSchema<T>
             : JsonSchema<T>
         : V extends object
-          ? { [K in keyof V]: SerializedSpecValue<V[K], OpenApi30> }
+          ? V extends Date
+              ? V
+              : { [K in keyof V]: SerializedSpecValue<V[K], OpenApi30> }
           : V;
 
 /**
@@ -117,7 +119,8 @@ export const serializeSpec = <
         if (Array.isArray(value)) {
             return value.map(item => serialize(item));
         }
-        if (isRecord(value)) {
+        // Not an instance of a class, such as a `Date` in an extension, which `JSON.stringify` renders in its own way
+        if (isPlainObject(value)) {
             return Object.fromEntries(
                 Object.entries(value).map(([key, item]) => [key, serialize(item)])
             );

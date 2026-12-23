@@ -13,6 +13,14 @@ const team = objectSchema({ properties: { owner: user } }).define('Team');
 const content = (schema: unknown) => ({ 'application/json': { schema } });
 
 suite('serializeSpec', () => {
+    test('Keeps instances of classes as they are', () => {
+        const released = new Date(0);
+        const spec = serializeSpec({ openapi: '3.1.0', info: { 'x-released': released } });
+
+        expect(spec.info['x-released']).to.equal(released);
+        expectTypeOf(spec.info['x-released']).toEqualTypeOf<Date>();
+    });
+
     test('OpenAPI 3.1', () => {
         const spec = serializeSpec({
             openapi: '3.1.0',

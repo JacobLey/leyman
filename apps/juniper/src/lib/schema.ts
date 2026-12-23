@@ -11,8 +11,8 @@ import type {
 } from './types.js';
 import { openApi30Null } from './constants.js';
 import { toDraft07 } from './draft-07.js';
-import { reservedWords } from './types.js';
 import { openApiName } from './hoist-references.js';
+import { reservedWords } from './types.js';
 import { copyJson, definitionRef, mergeAllOf, mergeRef } from './utils.js';
 
 const allOfSym = Symbol('allOf');

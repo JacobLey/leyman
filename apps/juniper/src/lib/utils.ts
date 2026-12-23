@@ -182,6 +182,20 @@ export const mergeRef = <T>({
 };
 
 /**
+ * Whether a value is an object JSON could hold, rather than an array or an instance of a class.
+ *
+ * @param value - value to check
+ * @returns whether JSON could hold it as an object
+ */
+export const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const prototype: unknown = Object.getPrototypeOf(value);
+    return prototype === null || prototype === Object.prototype;
+};
+
+/**
  * Deep copy of the plain objects and arrays in JSON. Other values (e.g. a `Date` in metadata) are kept as is.
  *
  * Copying the values a schema is given (e.g. `default`) keeps it immutable however the caller changes them later.
@@ -195,18 +209,15 @@ export const copyJson = <T>(value: T): T => {
     if (Array.isArray(value)) {
         return value.map(item => copyJson<unknown>(item)) as T;
     }
-    if (value !== null && typeof value === 'object') {
-        const prototype: unknown = Object.getPrototypeOf(value);
-        if (prototype === null || prototype === Object.prototype) {
-            // Spread keeps symbol keys, which `customSchema` passes through
-            const copy = { ...value } as Record<string, unknown>;
-            for (const key of Object.keys(copy)) {
-                copy[key] = copyJson(copy[key]);
-            }
-            return copy as T;
-        }
+    if (!isPlainObject(value)) {
+        return value;
     }
-    return value;
+    // Spread keeps symbol keys, which `customSchema` passes through
+    const copy = { ...value } as Record<string, unknown>;
+    for (const key of Object.keys(copy)) {
+        copy[key] = copyJson(copy[key]);
+    }
+    return copy as T;
 };
 
 /**
