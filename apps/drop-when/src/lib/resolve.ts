@@ -30,6 +30,8 @@ export interface Release {
  * - `closedUnmerged`: the pull request was closed without merging.
  * - `closedNotPlanned`: the issue was closed as not planned, or as a duplicate.
  * - `closedNoCommit`: the issue was closed with no commit named, by hand or by merging a pull request.
+ * - `closedElsewhere`: the issue was closed by a commit in another repository, whose releases may not be the ones to
+ *   follow.
  * - `failed`: a request to GitHub failed.
  */
 export type Outcome =
@@ -41,6 +43,7 @@ export type Outcome =
            */
           readonly examples: readonly string[];
       }
+    | { readonly status: 'closedElsewhere'; readonly repository: string }
     | { readonly status: 'closedNoCommit' | 'closedNotPlanned' | 'closedUnmerged' }
     | { readonly status: 'due'; readonly release?: Release }
     | { readonly status: 'failed'; readonly error: string }
@@ -59,6 +62,10 @@ export interface Timing {
     readonly now: Temporal.Instant;
 }
 
+// Where `<owner>/<repo>` is among the parts of an API URL
+const repositoryStart = 4;
+const repositoryEnd = 6;
+
 interface PullResponse {
     readonly state: 'closed' | 'open';
     readonly merged_at: string | null;
@@ -69,11 +76,19 @@ interface IssueResponse {
     readonly state: 'closed' | 'open';
     readonly state_reason: string | null;
     readonly pull_request?: unknown;
+    /**
+     * API URL of the repository the issue is in now, `https://api.github.com/repos/<owner>/<repo>`.
+     */
+    readonly repository_url: string;
 }
 
 interface TimelineEvent {
     readonly event: string;
     readonly commit_id?: string | null;
+    /**
+     * API URL of the commit, `https://api.github.com/repos/<owner>/<repo>/commits/<sha>`, in whichever repository it is.
+     */
+    readonly commit_url?: string | null;
     readonly created_at?: string;
 }
 
@@ -109,10 +124,25 @@ type FixOutcome =
     | Extract<
           Outcome,
           {
-              readonly status: 'closedNoCommit' | 'closedNotPlanned' | 'closedUnmerged' | 'open';
+              readonly status:
+                  | 'closedElsewhere'
+                  | 'closedNoCommit'
+                  | 'closedNotPlanned'
+                  | 'closedUnmerged'
+                  | 'open';
           }
       >
     | { readonly status: 'fixed'; readonly fix: Fix };
+
+/**
+ * The repository of an API URL. GitHub writes the current name in every URL it answers with, so two of them compare
+ * even when the marker has an old name.
+ *
+ * @param url - `https://api.github.com/repos/<owner>/<repo>`, and anything under it
+ * @returns `<owner>/<repo>`
+ */
+const repositoryOf = (url: string): string =>
+    url.split('/').slice(repositoryStart, repositoryEnd).join('/');
 
 const repoPath = ({ owner, repo }: ReleasedCondition): string => `/repos/${owner}/${repo}`;
 
@@ -170,7 +200,8 @@ const resolvePull = async (github: GitHub, condition: ReleasedCondition): Promis
 /**
  * An issue is fixed by the commit its last `closed` event names. GitHub names none when the issue was closed by hand,
  * or by merging a pull request, so the marker should name that pull request instead. Cross-references are never
- * guessed from.
+ * guessed from. A commit can close an issue in another repository (`Fixes owner/repo#123`), which says nothing of the
+ * issue's own releases.
  *
  * @param github - client
  * @param condition - an issue URL, which GitHub also answers for a pull request
@@ -193,6 +224,10 @@ const resolveIssue = async (github: GitHub, condition: ReleasedCondition): Promi
     const closed = timeline.findLast(({ event }) => event === 'closed');
     if (typeof closed?.commit_id !== 'string') {
         return { status: 'closedNoCommit' };
+    }
+    const repository = repositoryOf(closed.commit_url!);
+    if (repository !== repositoryOf(issue.repository_url)) {
+        return { status: 'closedElsewhere', repository };
     }
     return {
         status: 'fixed',

@@ -152,6 +152,15 @@ suite('parseMarkers', () => {
             ]);
         });
 
+        test('Rejects a day or month of 00', () => {
+            expect(
+                parseMarkers('a.ts', `${token} 2026-00-10\n${token} 2026-02-00`).malformed
+            ).to.deep.equal([
+                { path: 'a.ts', line: 1, problem: '2026-00-10 is not a day' },
+                { path: 'a.ts', line: 2, problem: '2026-02-00 is not a day' },
+            ]);
+        });
+
         test('Rejects a month that does not exist', () => {
             expect(parseMarkers('a.ts', `${token} 2026-13-01`).malformed).to.have.length(1);
         });

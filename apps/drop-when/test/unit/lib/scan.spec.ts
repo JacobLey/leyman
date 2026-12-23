@@ -40,6 +40,13 @@ suite('scan', () => {
         expect(result).to.have.nested.property('malformed[0].line', 2);
     });
 
+    withDirectory.test('Matches the case of .gitignore rules', async ({ directory, write }) => {
+        await write({ '.gitignore': 'Build/\n', 'build/a.ts': `${token} 2026-01-01` });
+
+        const result = await scan(directory.path, all);
+        expect(result).to.include({ files: 2 });
+    });
+
     withDirectory.test('Skips what .gitignore files ignore', async ({ directory, write }) => {
         await write({
             '.gitignore': 'ignored/\n*.log\n',

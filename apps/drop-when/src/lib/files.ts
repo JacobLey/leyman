@@ -91,7 +91,8 @@ const normalize = async (
  * It walks down from the working directory, reading each directory's `.gitignore`, with negations, and never enters
  * an ignored directory, as Git doesn't. It always skips `.git`. It reads no `.gitignore` above the working directory,
  * nor `.git/info/exclude` or a global excludes file, which hold one user's rules. Symbolic links are skipped: a
- * link's target is listed itself when it is inside the working directory.
+ * link's target is listed itself when it is inside the working directory. Rules match case exactly, as in Git on Linux,
+ * so every machine lists the same files.
  *
  * @param cwd - the working directory
  * @param selection - what to scan, and leave out
@@ -123,7 +124,7 @@ export const listFiles = async (
                       ...parentRules,
                       {
                           dir,
-                          matcher: ignore().add(
+                          matcher: ignore({ ignorecase: false }).add(
                               await readFile(Path.join(cwd, dir, '.gitignore'), 'utf8')
                           ),
                       },

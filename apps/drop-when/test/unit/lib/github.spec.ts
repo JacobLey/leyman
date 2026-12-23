@@ -38,6 +38,27 @@ suite('GitHub', () => {
             expect(fake.requests[0]?.headers).to.have.property('authorization', 'Bearer secret');
         });
 
+        test('Sends no token when it is empty', async () => {
+            const fake = fakeGitHub({ [`${api}/repos/o/r`]: ok({}) });
+
+            const github = new GitHub({ fetch: fake.fetch, token: '' });
+
+            await github.get('/repos/o/r');
+            expect(fake.requests[0]?.headers).to.not.have.property('authorization');
+        });
+
+        test('Says when GitHub refuses the token', async () => {
+            const github = new GitHub({
+                fetch: async () => Response.json({ message: 'Bad credentials' }, { status: 401 }),
+                token: 'expired',
+            });
+
+            await expect(github.get('/repos/o/r')).to.be.rejectedWith(
+                GitHubError,
+                'GitHub refused GITHUB_TOKEN, which may have expired'
+            );
+        });
+
         test('Requests each path once', async () => {
             const fake = fakeGitHub({ [`${api}/repos/o/r`]: ok({}) });
             const github = new GitHub({ fetch: fake.fetch });

@@ -38,7 +38,7 @@ export type Condition = DateCondition | ReleasedCondition;
  */
 export interface Location {
     /**
-     * As `git ls-files` printed it, relative to where it ran.
+     * Relative to the working directory, with `/` separators.
      */
     readonly path: string;
     /**
@@ -63,7 +63,7 @@ export interface ParsedMarkers {
     readonly malformed: readonly MalformedMarker[];
 }
 
-const datePattern = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/v;
+const datePattern = /^\d{4}-\d{2}-\d{2}$/v;
 const urlPattern =
     /^https:\/\/github\.com\/(?<owner>[\w\-.]+)\/(?<repo>[\w\-.]+)\/(?<type>issues|pull)\/(?<number>[1-9]\d*)$/v;
 const expected = 'expected "released <GitHub issue or pull request URL>" or a date (YYYY-MM-DD)';
@@ -83,17 +83,15 @@ const conditionWords = 4;
  * @returns the condition, or what is wrong with it, or `null` when it isn't shaped like a date
  */
 const parseDate = (date: string): DateCondition | { readonly problem: string } | null => {
-    const groups = datePattern.exec(date)?.groups;
-    if (!groups) {
+    if (!datePattern.test(date)) {
         return null;
     }
-    // Constraining a day that doesn't exist moves it to one that does, so it no longer prints the same
-    const day = Temporal.PlainDate.from({
-        year: Number(groups.year),
-        month: Number(groups.month),
-        day: Number(groups.day),
-    });
-    return day.toString() === date ? { kind: 'date', date } : { problem: `${date} is not a day` };
+    try {
+        Temporal.PlainDate.from(date);
+    } catch {
+        return { problem: `${date} is not a day` };
+    }
+    return { kind: 'date', date };
 };
 
 /**

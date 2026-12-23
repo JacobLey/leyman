@@ -562,6 +562,36 @@ suite('resolveMarker', () => {
             ).to.deep.equal({ status: 'closedNoCommit' });
         });
 
+        test('Leaves a commit in another repository to decide by hand', async () => {
+            expect(
+                await resolve(released('issues', 3), {
+                    [`${repo}/issues/3`]: ok(issueResponse({ number: 3, state: 'closed' })),
+                    [`${repo}/issues/3/timeline?per_page=100`]: ok([
+                        closedEvent({
+                            sha,
+                            createdAt: '2026-11-01T00:00:00Z',
+                            repository: 'owner/repo-2',
+                        }),
+                    ]),
+                })
+            ).to.deep.equal({ status: 'closedElsewhere', repository: 'owner/repo-2' });
+        });
+
+        test('Follows a commit of a repository that was renamed', async () => {
+            const repository = 'new-owner/new-name';
+            expect(
+                await resolve(released('issues', 3), {
+                    [`${repo}/issues/3`]: ok(
+                        issueResponse({ repository, number: 3, state: 'closed' })
+                    ),
+                    [`${repo}/issues/3/timeline?per_page=100`]: ok([
+                        closedEvent({ sha, repository, createdAt: '2026-11-01T00:00:00Z' }),
+                    ]),
+                    [`${repo}/releases?per_page=100`]: ok([]),
+                })
+            ).to.deep.equal({ status: 'noReleases', sha });
+        });
+
         test('Has no commit without a closed event', async () => {
             expect(
                 await resolve(released('issues', 3), {

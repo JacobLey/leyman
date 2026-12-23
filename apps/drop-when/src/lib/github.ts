@@ -9,6 +9,7 @@ export type Fetch = (
 ) => Promise<Response>;
 
 const apiUrl = 'https://api.github.com';
+const unauthorized = 401;
 const forbidden = 403;
 const tooManyRequests = 429;
 const millisecondsPerSecond = 1000;
@@ -45,12 +46,13 @@ export class GitHub {
     /**
      * @param options - how to reach GitHub
      * @param options.fetch - makes the requests
-     * @param options.token - sent as a bearer token when set. It only raises the rate limit: public data reads the
+     * @param options.token - sent as a bearer token when set and not empty (as CI sets a
+     * secret that doesn't exist). It only raises the rate limit: public data reads the
      * same without it
      */
     public constructor({ fetch, token }: { readonly fetch: Fetch; readonly token?: string }) {
         this.#fetch = fetch;
-        this.#token = token;
+        this.#token = token === '' ? undefined : token;
     }
 
     /**
@@ -129,6 +131,12 @@ export class GitHub {
      * @see {@link https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api#rate-limit-errors}
      */
     #failure(url: string, { headers, status }: Response): GitHubError {
+        if (status === unauthorized && this.#token !== undefined) {
+            return new GitHubError(
+                url,
+                `GitHub refused GITHUB_TOKEN, which may have expired (401 for ${url})`
+            );
+        }
         if (status === forbidden || status === tooManyRequests) {
             const hint = this.#token === undefined ? ' (set GITHUB_TOKEN for a higher limit)' : '';
             if (headers.get('x-ratelimit-remaining') === '0') {

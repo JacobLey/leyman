@@ -66,6 +66,7 @@ const sections: readonly { readonly section: Section; readonly heading: string }
 const sectionOf: Readonly<Record<Outcome['status'], Section>> = {
     due: 'due',
     ambiguousTags: 'decide',
+    closedElsewhere: 'decide',
     closedNoCommit: 'decide',
     closedNotPlanned: 'decide',
     closedUnmerged: 'decide',
@@ -116,6 +117,8 @@ const describers: {
     closedNotPlanned: () => 'closed as not planned',
     closedNoCommit: () =>
         'closed with no commit named: point the marker at the pull request that fixed it',
+    closedElsewhere: ({ repository }) =>
+        `closed by a commit in ${repository}: point the marker at the pull request that fixed it`,
     failed: ({ error }) => error,
 };
 

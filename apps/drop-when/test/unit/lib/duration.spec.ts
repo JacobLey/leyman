@@ -17,5 +17,6 @@ suite('parseMinAge', () => {
 
     test('Rejects anything else', () => {
         expect(parseMinAge('1w')).to.equal(null);
+        expect(parseMinAge('9999999999999999999d')).to.equal(null);
     });
 });

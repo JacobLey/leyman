@@ -39,7 +39,7 @@ It only knows GitHub, and only GitHub Releases: a repository that publishes from
 
 `drop-when` isn't published yet. In this repository, `nx run @leyman/main:drop-when-check` runs `check` as part of `verify`, and `nx run @leyman/main:drop-when-report` prints the report.
 
-Both commands read every file under the working directory that no `.gitignore` ignores, the way Git decides which new files it would add, so they list the same files with or without a Git repository (in CI, say). They read each directory's `.gitignore` on the way down, including nested ones and their negations, and never enter an ignored directory. They always skip `.git`, binary files (those with a NUL byte, as Git decides) and symbolic links. A `.gitignore` above the working directory, `.git/info/exclude` and a global excludes file aren't read, so run them from the repository's root. A tracked file that matches a `.gitignore` rule is skipped too.
+Both commands read every file under the working directory that no `.gitignore` ignores, the way Git decides which new files it would add, so they list the same files with or without a Git repository (in CI, say). They read each directory's `.gitignore` on the way down, including nested ones and their negations, match case exactly, and never enter an ignored directory. They always skip `.git`, binary files (those with a NUL byte, as Git decides) and symbolic links. A `.gitignore` above the working directory, `.git/info/exclude` and a global excludes file aren't read, so run them from the repository's root. A tracked file that matches a `.gitignore` rule is skipped too.
 
 They take the files or directories to scan (by default the working directory), and `--exclude` leaves out a file, or everything under a directory. Each path is relative to the working directory, and must exist:
 
@@ -104,12 +104,12 @@ It prints each malformed marker as `path:line: problem` on stderr and exits with
 
 Resolves each marker against GitHub's REST API, and prints a Markdown report.
 
-| Option          | Description                                                                                                                                                                                     |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--min-age`     | Required. How old the release with a fix must be before its marker is due, in whole days or hours (`7d`, `12h`). A day is 24 hours. There is no default, so a run always says what it waits for |
-| `--fail-on-due` | Also exit with 1 when a marker is due, for a scheduled job that should fail until the workaround goes                                                                                           |
+| Option          | Description                                                                                                                                                                                                                       |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--min-age`     | Required. How old the release with a fix must be before its marker is due, in whole days or hours (`7d`, `12h`). A day is 24 hours, and the longest age is a century. There is no default, so a run always says what it waits for |
+| `--fail-on-due` | Also exit with 1 when a marker is due, for a scheduled job that should fail until the workaround goes                                                                                                                             |
 
-`GITHUB_TOKEN`, when set, is sent with each request. It only raises GitHub's rate limit (60 requests an hour without it), and never changes a result. Hitting a rate limit is a failed lookup, with when the limit resets: the report never retries, so its result never depends on how long it waited.
+`GITHUB_TOKEN`, when set and not empty, is sent with each request. It only raises GitHub's rate limit (60 requests an hour without it), and never changes a result, though GitHub fails every request with a token that has expired. Hitting a rate limit is a failed lookup, with when the limit resets: the report never retries, so its result never depends on how long it waited.
 
 ```text
 $ drop-when report --min-age 7d
@@ -151,6 +151,7 @@ A marker without `tagged` is only followed when every release that counts is tag
 | Decide by hand | The pull request was closed without merging                                                                                         |
 | Decide by hand | The issue was closed as not planned, or as a duplicate                                                                              |
 | Decide by hand | The issue was closed with no commit named, by hand or by merging a pull request. Point the marker at the pull request               |
+| Decide by hand | The issue was closed by a commit in another repository. Point the marker at the pull request that fixed it                          |
 | Decide by hand | The fix is merged, but the repository has no GitHub Releases to say when it ships                                                   |
 | Decide by hand | The fix is merged, but no GitHub Release is tagged with the marker's `tagged` pattern                                               |
 | Decide by hand | The marker has no `tagged`, and the releases aren't all tagged `<version>` or `v<version>`. Add `tagged` for the package you follow |

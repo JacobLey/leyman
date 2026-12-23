@@ -85,16 +85,22 @@ export const issueResponse = ({
     state,
     stateReason = null,
     pullRequest = false,
+    repository = 'owner/repo',
 }: {
     readonly number: number;
     readonly state: 'closed' | 'open';
     readonly stateReason?: string | null;
     readonly pullRequest?: boolean;
+    /**
+     * Its name now, which differs from the one in the marker once it was renamed.
+     */
+    readonly repository?: string;
 }): object => ({
     number,
     state,
     url: `${api}/repos/owner/repo/issues/${number}`,
     html_url: `https://github.com/owner/repo/issues/${number}`,
+    repository_url: `${api}/repos/${repository}`,
     title: 'A bug',
     state_reason: stateReason,
     closed_at: state === 'closed' ? '2026-11-17T22:17:27Z' : null,
@@ -109,14 +115,19 @@ export const issueResponse = ({
 export const closedEvent = ({
     createdAt,
     sha = null,
+    repository = 'owner/repo',
 }: {
     readonly createdAt: string;
     readonly sha?: string | null;
+    /**
+     * The repository of the commit.
+     */
+    readonly repository?: string;
 }): object => ({
     id: 26_036_054_624,
     event: 'closed',
     commit_id: sha,
-    commit_url: sha === null ? null : `${api}/repos/owner/repo/commits/${sha}`,
+    commit_url: sha === null ? null : `${api}/repos/${repository}/commits/${sha}`,
     created_at: createdAt,
     state_reason: 'completed',
 });
