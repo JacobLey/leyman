@@ -337,7 +337,11 @@ suite('keywords beside a $ref', () => {
                 .to.throw(GeneverStrictModeError)
                 .with.property(
                     'message',
-                    'Keyword "maxLength" beside "$ref" is ignored in draft-07 (at #/properties/a/maxLength)'
+                    [
+                        'Keyword "maxLength" beside "$ref" is ignored in draft-07 (at #/properties/a/maxLength)',
+                        'and 1 more:',
+                        '- Keyword "minLength" beside "$ref" is ignored in draft-07 (at #/properties/a/minLength)',
+                    ].join('\n')
                 );
         });
 

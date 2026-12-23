@@ -18,7 +18,7 @@ export abstract class GeneverError extends Error {
      * is also a `$ref` to it. In another OpenAPI document, or file of OpenAPI objects, it starts with that file's URI,
      * e.g. `file:///api/common.yaml#/components/schemas/Error`.
      *
-     * Of several errors, the one reported is the first found: keywords are checked in a fixed order, and the members
+     * Of several errors, it is the first found: keywords are checked in a fixed order, and the members
      * of an object (properties, definitions, paths...) in the UTF-16 code unit order of their keys (RFC 8785 §3.2.3,
      * https://www.rfc-editor.org/rfc/rfc8785#section-3.2.3), not the order they are written in.
      */
@@ -52,18 +52,57 @@ export class GeneverInvalidSchemaError extends GeneverError {
 }
 
 /**
- * The schema is valid, but breaks a strict mode rule, e.g. an unknown keyword.
+ * Something in a schema that breaks a strict mode rule.
+ */
+export interface StrictModeViolation {
+    /**
+     * Description of the problem, without its pointer.
+     */
+    readonly message: string;
+    /**
+     * JSON Pointer to the offending schema or keyword, as {@link GeneverError.pointer}.
+     */
+    readonly pointer: string;
+}
+
+/**
+ * Violations an error's message lists, as a schema written for another tool may have hundreds.
+ */
+const maxListed = 20;
+
+/**
+ * The schema is valid, but breaks strict mode rules, e.g. by an unknown keyword.
  * Disable strict mode to generate types anyway.
  */
 export class GeneverStrictModeError extends GeneverError {
     /**
-     * @param message - description of the problem
-     * @param options - error details
-     * @param options.pointer - JSON Pointer to the offending schema or keyword
+     * Every rule the schema breaks, in the order found. `pointer` is the first's.
      */
-    public constructor(message: string, options: ErrorOptions & { pointer: string }) {
-        super(withPointer(message, options.pointer), options);
+    public readonly violations: readonly StrictModeViolation[];
+
+    /**
+     * @param violations - what breaks the rules, at least one
+     * @param options - error details
+     */
+    public constructor(
+        violations: readonly [StrictModeViolation, ...(readonly StrictModeViolation[])],
+        options: ErrorOptions = {}
+    ) {
+        const [first, ...rest] = violations;
+        const lines = rest
+            .slice(0, maxListed - 1)
+            .map(({ message, pointer }) => `- ${withPointer(message, pointer)}`);
+        super(
+            [
+                withPointer(first.message, first.pointer),
+                ...(rest.length > 0 ? [`and ${rest.length} more:`] : []),
+                ...lines,
+                ...(rest.length > lines.length ? [`- ${rest.length - lines.length} others`] : []),
+            ].join('\n'),
+            { ...options, pointer: first.pointer }
+        );
         this.name = 'GeneverStrictModeError';
+        this.violations = violations;
     }
 }
 

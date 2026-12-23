@@ -51,7 +51,12 @@ suite('objects', () => {
                 { allOf: [{ $ref: '#/$defs/Base' }, { required: ['id'] }] },
                 { allOf: [{ required: ['id'] }, { $ref: '#/$defs/Base' }] },
                 { allOf: [{ $ref: '#/$defs/Base' }], required: ['id'] },
-                { allOf: [{ allOf: [{ $ref: '#/$defs/Base' }] }, { allOf: [{ required: ['id'] }] }] },
+                {
+                    allOf: [
+                        { allOf: [{ $ref: '#/$defs/Base' }] },
+                        { allOf: [{ required: ['id'] }] },
+                    ],
+                },
             ]) {
                 expectGenerated(
                     { ...schema, $defs: { Base: base } },

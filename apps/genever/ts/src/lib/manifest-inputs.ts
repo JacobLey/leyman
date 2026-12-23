@@ -4,6 +4,7 @@ import Path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentHash, parseManifest, verifyManifestEntry } from 'generated-signature';
 import { defaultTypedMinItems } from './convert.js';
+import { compareCodeUnits } from './visit-order.js';
 
 /**
  * What, besides its inputs' content, decides the output.
@@ -22,6 +23,7 @@ export interface GeneratorIdentity {
 export const generatorIdentity = async (options: {
     readonly name?: string | undefined;
     readonly openApi30?: boolean | undefined;
+    readonly allowKeywords?: readonly string[] | undefined;
     readonly openObjects?: boolean | undefined;
     readonly parameterDefaults?: boolean | undefined;
     readonly signed?: boolean | undefined;
@@ -34,6 +36,8 @@ export const generatorIdentity = async (options: {
     });
     // Defaults resolved, so the API and the CLI (which passes them explicitly) agree
     const resolved = {
+        // In any order, and however often, they allow the same
+        allowKeywords: [...new Set(options.allowKeywords)].toSorted(compareCodeUnits),
         name: options.name ?? 'Schema',
         openApi30: options.openApi30 ?? false,
         openObjects: options.openObjects ?? false,

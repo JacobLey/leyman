@@ -385,6 +385,40 @@ suite('cli', () => {
             });
         });
 
+        withTmpDir.test('--allow-keyword, once for each keyword', async ctx => {
+            await ctx.writeJson('user.json', { ...userSchema, foo: 1, bar: 2, baz: 3 });
+
+            // Before the input, which it doesn't take as another
+            const command = `./bin.mjs --ci=false --cwd ${ctx.tmpDir.path} --allow-keyword foo`;
+            expect(await execFailure(`${command} user.json`)).to.deep.equal({
+                code: 1,
+                stderr: [
+                    'Could not generate types for user.json. If a keyword is one your tools add, allow it with --allow-keyword. For a schema you do not control, pass --no-strict',
+                    'Caused by: GeneverStrictModeError: Unknown keyword "bar" (at #/bar)',
+                    'and 1 more:',
+                    '- Unknown keyword "baz" (at #/baz)',
+                    '',
+                ].join('\n'),
+                stdout: '',
+            });
+            await execAsync(`${command} --allow-keyword bar --allow-keyword baz user.json`);
+            expect(await ctx.read('user.ts')).to.contain('export type Schema');
+        });
+
+        withTmpDir.test('--no-strict with --allow-keyword', async ctx => {
+            await ctx.writeJson('user.json', userSchema);
+
+            expect(
+                await execFailure(
+                    `./bin.mjs user.json --ci=false --no-strict --allow-keyword foo --cwd ${ctx.tmpDir.path}`
+                )
+            ).to.deep.equal({
+                code: 1,
+                stderr: '--allow-keyword is about strict mode, which --no-strict disables\n',
+                stdout: '',
+            });
+        });
+
         withTmpDir.test('--no-strict', async ctx => {
             await ctx.writeJson('user.json', { type: 'string', unknownKeyword: true });
 
@@ -430,6 +464,16 @@ suite('cli', () => {
                 await generateRemote(ctx, '--fetch-host example.test --fetch-host 127.0.0.1');
 
                 expect(await ctx.read('user.ts')).to.contain('export type Remote');
+            });
+
+            withTmpDir.test('--fetch-host before the input', async ctx => {
+                await ctx.writeJson('user.json', userSchema);
+
+                await execAsync(
+                    `./bin.mjs --ci=false --cwd ${ctx.tmpDir.path} --fetch-host example.test user.json`
+                );
+
+                expect(await ctx.read('user.ts')).to.contain('export type Schema');
             });
 
             withTmpDir.test('--fetch-host fails on other hosts', async ctx => {

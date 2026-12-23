@@ -120,9 +120,7 @@ const isUnknown = (type: TsType): boolean => type.kind === 'keyword' && type.key
  * @returns object types to intersect
  */
 const splitObject = (type: TsType & { kind: 'object' }): (TsType & { kind: 'object' })[] => {
-    const unknownIndex = type.index.filter(
-        index => isUnknown(index.value)
-    );
+    const unknownIndex = type.index.filter(index => isUnknown(index.value));
     // One of each key, as TypeScript rejects a duplicate index signature (`patternProperties` and an
     // `additionalProperties` that both allow anything, under any key)
     const inline = unknownIndex.filter(

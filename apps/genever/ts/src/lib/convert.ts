@@ -1,8 +1,10 @@
+import type { StrictModeViolation } from './errors.js';
 import type { Dialect, JsonType, TypeFamily } from './keywords.js';
 import type { SchemaObject } from './read-keyword.js';
 import type { DocumentIndex, OpenApiFile, Target } from './resources.js';
 import type { TsDoc, TsIndex, TsProperty, TsType } from './ts-type.js';
 import {
+    GeneverError,
     GeneverInvalidSchemaError,
     GeneverStrictModeError,
     GeneverUnsupportedError,
@@ -57,10 +59,6 @@ import {
 import { compareCodeUnits, visitEntries, visitOrder } from './visit-order.js';
 
 /**
- * @import { GeneverError } from './errors.js'
- */
-
-/**
  * Default for `typedMinItems`, the same as Juniper's.
  */
 export const defaultTypedMinItems = 3;
@@ -86,6 +84,10 @@ export const readTypedMinItems = (typedMinItems: number | undefined): number => 
 };
 
 export interface ConvertOptions {
+    /**
+     * Unknown keywords strict mode allows.
+     */
+    readonly allowKeywords: ReadonlySet<string>;
     /**
      * JSON Pointers of the aliases the loader embedded (`{ $id, $ref }` giving another URI to a loaded
      * resource). They are not types of their own, and references see through them.
@@ -561,6 +563,10 @@ export class Converter {
      * Types of the schemas {@link #reference} inlined, keyed by their pointer and those of the schemas they are part of.
      */
     readonly #inlined = new Map<string, TsType>();
+    /**
+     * Strict mode rules the document breaks, in the order found, keyed by their pointer and message.
+     */
+    readonly #violations = new Map<string, StrictModeViolation>();
 
     /**
      * @param root - root schema document
@@ -579,6 +585,21 @@ export class Converter {
      * @throws {GeneverError} if the schema is invalid, breaks a strict mode rule, or is not supported
      */
     public convert(rootName: string): NamedType[] {
+        return this.#checked(() => this.#convertSchema(rootName));
+    }
+
+    /**
+     * Convert an OpenAPI document. Each of its `components.schemas` becomes a named type, followed by
+     * `Paths` and `Operations` for its operations, if it has any.
+     *
+     * @returns named types: components sorted by name, then the operation types
+     * @throws {GeneverError} if a schema is invalid, breaks a strict mode rule, or is not supported
+     */
+    public convertDocument(): NamedType[] {
+        return this.#checked(() => this.#convertOperations());
+    }
+
+    #convertSchema(rootName: string): NamedType[] {
         this.#index = indexDocument(this.#root, inputSchemas(this.#root, false), {
             baseUri: this.#options.baseUri,
             files: this.#options.files,
@@ -592,14 +613,7 @@ export class Converter {
         return [root!, ...rest.toSorted(compareNames)];
     }
 
-    /**
-     * Convert an OpenAPI document. Each of its `components.schemas` becomes a named type, followed by
-     * `Paths` and `Operations` for its operations, if it has any.
-     *
-     * @returns named types: components sorted by name, then the operation types
-     * @throws {GeneverError} if a schema is invalid, breaks a strict mode rule, or is not supported
-     */
-    public convertDocument(): NamedType[] {
+    #convertOperations(): NamedType[] {
         this.#registerContainer(['components', 'schemas']);
         // A document is not a schema, but each of its components is
         this.#index = indexDocument(this.#root, inputSchemas(this.#root, true), {
@@ -1275,9 +1289,44 @@ export class Converter {
             : schemas.toReversed().some(schema => this.#declares(schema, property, seen));
     }
 
+    /**
+     * Record that the schema breaks a strict mode rule, once for each schema, which may be converted more than once.
+     *
+     * @param message - description of the problem
+     * @param pointer - JSON Pointer to the offending schema or keyword
+     */
     #strictError(message: string, pointer: string): void {
         if (this.#options.strict) {
-            throw new GeneverStrictModeError(message, { pointer });
+            this.#violations.set(`${pointer} ${message}`, { message, pointer });
+        }
+    }
+
+    /**
+     * Run a conversion, then fail if the schema broke strict mode rules. A schema that is invalid or not supported stops
+     * it, so the rules broken before that, if any, are what is reported.
+     *
+     * @param convert - converts the document
+     * @returns its result
+     * @throws {GeneverError} if the schema is invalid, breaks a strict mode rule, or is not supported
+     */
+    #checked<Result>(convert: () => Result): Result {
+        let result: Result;
+        try {
+            result = convert();
+        } catch (error) {
+            if (error instanceof GeneverError) {
+                this.#throwViolations();
+            }
+            throw error;
+        }
+        this.#throwViolations();
+        return result;
+    }
+
+    #throwViolations(): void {
+        const [first, ...rest] = this.#violations.values();
+        if (first) {
+            throw new GeneverStrictModeError([first, ...rest]);
         }
     }
 
@@ -1349,7 +1398,9 @@ export class Converter {
             this.#lacksNewer(keyword, pointer) ||
             (!families && !this.#isKnownKeyword(keyword, pointer))
         ) {
-            this.#strictError(`Unknown keyword "${keyword}"`, keywordPointer);
+            if (!this.#options.allowKeywords.has(keyword)) {
+                this.#strictError(`Unknown keyword "${keyword}"`, keywordPointer);
+            }
             return false;
         }
         if (families) {
@@ -1709,7 +1760,10 @@ export class Converter {
      * @returns `never`
      */
     #contradiction(message: string, pointer: string): TsType {
-        this.#strictError(`${message}, so no value is valid`, pointer);
+        // A mistake inside the schema may be why, and is the one to fix
+        if (this.#violations.values().every(inside => !inside.pointer.startsWith(`${pointer}/`))) {
+            this.#strictError(`${message}, so no value is valid`, pointer);
+        }
         return neverType;
     }
 

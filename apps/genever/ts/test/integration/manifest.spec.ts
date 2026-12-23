@@ -112,6 +112,22 @@ suite('manifest', () => {
             ).to.be.rejectedWith(Error, 'content-changed');
         });
 
+        withGenerated.test('the allowed keywords changed, but not their order', async ctx => {
+            const options = { ...ctx.options, allowKeywords: ['a', 'b'] };
+            await geneverFile('input.json', options);
+
+            expect(
+                await geneverFile('input.json', {
+                    ...options,
+                    allowKeywords: ['b', 'a', 'b'],
+                    check: true,
+                })
+            ).to.have.property('updated', false);
+            await expect(
+                geneverFile('input.json', { ...options, allowKeywords: ['a'], check: true })
+            ).to.be.rejectedWith(Error, 'content-changed');
+        });
+
         withGenerated.test('the output was generated from another input', async ctx => {
             await ctx.writeJson('other.json', { type: 'number' });
 

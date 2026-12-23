@@ -172,6 +172,7 @@ Go can't express every type TypeScript can, so some types are wider:
 - A struct reads each key exactly, as JSON Schema does, but for those `encoding/json` reads alone, which match keys case-insensitively, so `{"A": 1}` fills the field for `"a"`: the parameters of an operation's input, which take keys they don't declare as a request holds more (other headers).
 - A JSON string with an escaped lone surrogate, such as `"\ud800"`, fails with `ErrSyntax`, as a Go string can't hold one: `encoding/json` would read it as U+FFFD, merging keys that differ only there. genever reads it, though I-JSON ([RFC 7493 §2.1](https://www.rfc-editor.org/rfc/rfc7493#section-2.1)) forbids it.
 - An OpenAPI document has no `Paths` or `Operations` types, only each operation's types (see [Operations](#operations)), and `--typed-min-items` doesn't apply.
+- Strict mode reports the first mistake, where genever lists them all, and there is no `--allow-keyword`.
 - `OperationResult` is a union of `{ status, body }`, with a member for any key of `responses`. Go has no unions, so `<Id>Result` is a struct with a field per response, of which one is set, and a key that is no status has none (see [Results](#results)).
 - Manifests record the generator as `genever-go`, so the Go and TypeScript genever never take each other's output as up to date. They are written unformatted. Runs that share a manifest have to follow one another, as each writes the whole file.
 

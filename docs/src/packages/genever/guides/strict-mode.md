@@ -4,11 +4,17 @@ description: The mistakes genever rejects in strict mode, and how types follow v
 
 # Strict mode
 
-A schema can be valid JSON Schema and still be a mistake. Validators ignore these, so the schema silently accepts more, or less, than it appears to. Strict mode (the default) fails on them with a `GeneverStrictModeError`, whose `pointer` names the schema at fault, rather than generating a type that hides the problem.
+A schema can be valid JSON Schema and still be a mistake. Validators ignore these, so the schema silently accepts more, or less, than it appears to. Strict mode (the default) fails on them with a `GeneverStrictModeError`, rather than generating a type that hides the problem. It lists every mistake, each with a JSON Pointer to the schema at fault, so one run shows all there is to fix:
+
+```
+"maxLength" only applies to type "string", not "number" (at #/properties/age/maxLength)
+and 1 more:
+- Unknown keyword "minLenght" (at #/properties/name/minLenght)
+```
 
 ## Keywords that do nothing
 
-- An unknown keyword, such as a misspelled `maxLenght`. Keywords starting with `x-` are allowed, as are OpenAPI's keywords in an OpenAPI document or with `openApi30`.
+- An unknown keyword, such as a misspelled `maxLenght`. Keywords starting with `x-` are allowed, as are OpenAPI's keywords in an OpenAPI document or with `openApi30`. Allow others your tools add, such as VS Code's `markdownDescription`, with `--allow-keyword markdownDescription`, once for each, or `allowKeywords: ['markdownDescription']`.
 - A keyword JSON Schema added in 2019-09 or 2020-12, such as `unevaluatedProperties` or `prefixItems`, in a schema whose `$schema` is draft-07 or earlier, or in OpenAPI 3.0, which don't have it.
 - A keyword beside a `$ref` in a schema whose `$schema` is draft-07 or earlier, or in OpenAPI 3.0, where the `$ref` replaces the whole schema, such as `maxLength` or `nullable`: `Keyword "maxLength" beside "$ref" is ignored in draft-07`. Annotations (`title`, `description`, `default`, `examples`, `deprecated`, `readOnly`, `writeOnly`, and OpenAPI's `example`, `externalDocs` and `xml`), keywords starting with `x-`, and those that name the schema or hold others (`$schema`, `$id`, `id`, `$anchor`, `$comment`, `definitions` and `$defs`) are allowed, as ignoring them changes nothing.
 - A type specific keyword in a schema without a `type`, or whose `type` it doesn't apply to, such as `maxLength` on a number. `format` applies to strings and numbers, as OpenAPI's `int64` and `double` do. Subschemas of `allOf`, `anyOf`, `oneOf`, `if`/`then`/`else` and `not` inherit their parent's type, and a schema without one has that of the `$ref` or `allOf` beside it.
@@ -33,7 +39,7 @@ Every schema Juniper builds passes.
 
 ## Without strict mode
 
-For schemas you don't control, disable strict mode with `--no-strict` (or `strict: false`). The type then follows what a validator accepts, and is never narrower:
+If only a keyword is in the way, `--allow-keyword` keeps the other checks. For schemas you don't control, disable strict mode with `--no-strict` (or `strict: false`). The type then follows what a validator accepts, and is never narrower, apart from an OpenAPI `discriminator`'s [`mapping`](/packages/genever/guides/openapi):
 
 - Unknown keywords, and keywords that don't apply to the type, are ignored, as validators ignore them.
 - A schema without a `type` accepts every type. `{ "properties": { "a": … } }` is the object, or any string, number, boolean, `null` or array.

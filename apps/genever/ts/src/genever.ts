@@ -14,6 +14,13 @@ import { defaultBaseUri } from './lib/resources.js';
  */
 export interface GeneverOptions {
     /**
+     * Keywords strict mode allows, of those genever doesn't know, such as an editor's `markdownDescription`. Those that
+     * start with `x-` are always allowed.
+     *
+     * @default none
+     */
+    allowKeywords?: readonly string[];
+    /**
      * URI the schema was read from, which relative `$id`s and `$ref`s resolve against.
      * A `$ref` to a resource not in the document is not supported: use {@link geneverFile},
      * which bundles referenced files and URLs into the document first.
@@ -137,6 +144,7 @@ export const generate = (
     const converter = new Converter(schema, {
         aliases,
         files,
+        allowKeywords: new Set(options.allowKeywords),
         baseUri: options.baseUri ?? defaultBaseUri,
         dialect: documentDialect ?? (options.openApi30 === true ? 'openapi-3.0' : 'draft-2020-12'),
         openObjects: options.openObjects ?? false,

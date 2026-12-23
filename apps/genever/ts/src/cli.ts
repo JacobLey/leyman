@@ -8,7 +8,7 @@ import { parseCwd } from 'parse-cwd';
 import { PopulateFilesCheckError, PopulateFilesOwnershipError } from 'populate-files';
 import { generateFile, geneverFile } from './genever-file.js';
 import { defaultTypedMinItems, readTypedMinItems } from './lib/convert.js';
-import { GeneverError, GeneverOutputError } from './lib/errors.js';
+import { GeneverError, GeneverOutputError, GeneverStrictModeError } from './lib/errors.js';
 import { hostFilter } from './lib/hosts.js';
 
 const yargsOutput = (e: Error | undefined, _argv: unknown, log: string): void => {
@@ -52,6 +52,12 @@ const toCliError = (error: unknown, input: string): unknown => {
     if (error instanceof PopulateFilesOwnershipError) {
         return new ExpectedError(
             'The output file may hold edits, so it was not overwritten. Pass --force to overwrite it, or --output to write another',
+            { cause: error }
+        );
+    }
+    if (error instanceof GeneverStrictModeError) {
+        return new ExpectedError(
+            `Could not generate types for ${input}. If a keyword is one your tools add, allow it with --allow-keyword. For a schema you do not control, pass --no-strict`,
             { cause: error }
         );
     }
@@ -125,6 +131,14 @@ export default class Cli extends EntryScript {
                                 type: 'boolean',
                                 default: true,
                             },
+                            allowKeyword: {
+                                alias: 'allow-keyword',
+                                describe:
+                                    'Allow this unknown keyword in strict mode, e.g. markdownDescription. Repeat for more keywords',
+                                type: 'string',
+                                array: true,
+                                nargs: 1,
+                            },
                             openApi30: {
                                 alias: 'open-api-30',
                                 describe:
@@ -165,6 +179,8 @@ export default class Cli extends EntryScript {
                                     'Load only URLs of this host, e.g. example.com, localhost:8080, or *.example.com for its subdomains. Repeat for more hosts',
                                 type: 'string',
                                 array: true,
+                                // One each time, or it would take the input after it as another
+                                nargs: 1,
                             },
                             ci: {
                                 describe:
@@ -205,6 +221,11 @@ export default class Cli extends EntryScript {
                             '--fetch-host loads URLs, which --no-fetch disables'
                         );
                     }
+                    if (!options.strict && options.allowKeyword !== undefined) {
+                        throw new ExpectedError(
+                            '--allow-keyword is about strict mode, which --no-strict disables'
+                        );
+                    }
                     let cwd: string;
                     try {
                         cwd = await parseCwd(options.cwd);
@@ -223,6 +244,7 @@ export default class Cli extends EntryScript {
                     }
 
                     const generateOptions = {
+                        allowKeywords: options.allowKeyword ?? [],
                         fetch: options.fetch ? (options.fetchHost ?? true) : false,
                         name: options.name,
                         openApi30: options.openApi30,

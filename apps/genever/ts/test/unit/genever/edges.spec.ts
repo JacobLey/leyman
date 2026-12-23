@@ -10,17 +10,17 @@ const kind = { kind: { type: 'string' } } as const;
 const openObjects = { openObjects: true } as const;
 
 /**
- * Expect a strict mode error.
+ * Expect a strict mode error, of one mistake or, in a schema that has others because of it, several.
  *
  * @param schema - schema genever rejects
  * @param pointer - pointer the error has
- * @param message - message, without the pointer
+ * @param message - message of the first, without the pointer
  */
 const expectStrictError = (schema: unknown, pointer: string, message: string): void => {
     // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Chai's `assert.throws` returns the error it caught, though its type says `void`
     const error = assert.throws(() => genever(schema)) as unknown;
     expect(error).to.be.instanceOf(GeneverStrictModeError);
-    expect(error).to.include({ pointer, message: `${message} (at ${pointer})` });
+    expect((error as GeneverStrictModeError).violations[0]).to.deep.equal({ message, pointer });
 };
 
 suite('edges', () => {

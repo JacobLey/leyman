@@ -50,6 +50,124 @@ suite('errors', () => {
         }
     });
 
+    suite('strict mode reports every mistake', () => {
+        const strictError = (schema: unknown): GeneverStrictModeError => {
+            // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Chai's `assert.throws` returns the error it caught, though its type says `void`
+            const error = assert.throws(() => genever(schema)) as unknown;
+            assert(error instanceof GeneverStrictModeError);
+            return error;
+        };
+
+        test('in the order found, with the first as the error', () => {
+            const error = strictError({
+                type: 'object',
+                properties: {
+                    b: { type: 'string', minLenght: 1 },
+                    a: { type: 'number', maxLength: 2 },
+                },
+                required: ['c'],
+            });
+
+            expect(error.violations).to.deep.equal([
+                {
+                    message: '"maxLength" only applies to type "string", not "number"',
+                    pointer: '#/properties/a/maxLength',
+                },
+                { message: 'Unknown keyword "minLenght"', pointer: '#/properties/b/minLenght' },
+                {
+                    message: 'Required property "c" is not in "properties"',
+                    pointer: '#/required',
+                },
+            ]);
+            expect(error.pointer).to.equal('#/properties/a/maxLength');
+            expect(error.message).to.equal(
+                [
+                    '"maxLength" only applies to type "string", not "number" (at #/properties/a/maxLength)',
+                    'and 2 more:',
+                    '- Unknown keyword "minLenght" (at #/properties/b/minLenght)',
+                    '- Required property "c" is not in "properties" (at #/required)',
+                ].join('\n')
+            );
+        });
+
+        test('each once, though its schema is converted for each way back to it', () => {
+            const { violations } = strictError({
+                $ref: '#/$defs/A',
+                $defs: {
+                    A: { anyOf: [{ $ref: '#/$defs/B' }, { $ref: '#/$defs/C' }] },
+                    B: { anyOf: [{ $ref: '#/$defs/A' }, { type: 'string', foo: 1 }] },
+                    C: { anyOf: [{ $ref: '#/$defs/B' }, { type: 'number' }] },
+                },
+            });
+
+            expect(violations.map(({ pointer }) => pointer)).to.deep.equal([
+                ...new Set(violations.map(({ pointer }) => pointer)),
+            ]);
+            expect(violations).to.deep.include({
+                message: 'Unknown keyword "foo"',
+                pointer: '#/$defs/B/anyOf/1/foo',
+            });
+        });
+
+        test('leaving out that no value is valid, as of a mistake inside', () => {
+            const { violations } = strictError({
+                type: 'object',
+                properties: { a: { type: 'string', minLength: 3, maxLength: 2 } },
+                required: ['a'],
+            });
+
+            expect(violations.map(({ pointer }) => pointer)).to.deep.equal(['#/properties/a']);
+        });
+
+        test('up to 20 in the message', () => {
+            const error = strictError({
+                type: 'object',
+                properties: Object.fromEntries(
+                    Array.from({ length: 25 }, (_, i) => [`p${i}`, { type: 'string', foo: i }])
+                ),
+            });
+
+            expect(error.violations).to.have.lengthOf(25);
+            const lines = error.message.split('\n');
+            expect(lines).to.have.lengthOf(22);
+            expect(lines[1]).to.equal('and 24 more:');
+            expect(lines.at(-1)).to.equal('- 5 others');
+        });
+
+        test('until one that stops it', () => {
+            const error = strictError({
+                type: 'object',
+                properties: { a: { type: 'string', foo: 1 }, b: { type: 'date' }, c: { bar: 1 } },
+            });
+
+            expect(error.violations).to.deep.equal([
+                { message: 'Unknown keyword "foo"', pointer: '#/properties/a/foo' },
+            ]);
+            expect(() =>
+                genever({ type: 'object', properties: { a: { type: 'date' }, b: { foo: 1 } } })
+            ).to.throw(GeneverInvalidSchemaError);
+        });
+    });
+
+    suite('allowKeywords', () => {
+        test('allows unknown keywords in strict mode', () => {
+            const schema = { type: 'string', tsEnumNames: [], markdownDescription: 'a', foo: 1 };
+
+            expect(() => genever(schema, { allowKeywords: ['markdownDescription', 'tsEnumNames'] }))
+                .to.throw(GeneverStrictModeError)
+                .with.property('message', 'Unknown keyword "foo" (at #/foo)');
+            expect(
+                genever(schema, { allowKeywords: ['foo', 'markdownDescription', 'tsEnumNames'] })
+            ).to.equal(genever(schema, { strict: false }));
+        });
+
+        test('leaves the keywords genever knows checked', () => {
+            expect(() =>
+                genever({ type: 'number', maxLength: 1 }, { allowKeywords: ['maxLength'] })
+            ).to.throw(GeneverStrictModeError);
+        });
+    });
+
     /**
      * Expect each case to throw its kind of error, at its pointer.
      *
@@ -58,7 +176,7 @@ suite('errors', () => {
      */
     const expectErrors = (
         cases: Readonly<Record<string, ErrorCase>>,
-        errorClass: typeof GeneverInvalidSchemaError
+        errorClass: typeof GeneverInvalidSchemaError | typeof GeneverStrictModeError
     ): void => {
         for (const [name, { schema, options, pointer }] of Object.entries(cases)) {
             test(name, () => {
@@ -128,7 +246,7 @@ suite('errors', () => {
         const rejected: readonly (readonly [
             name: string,
             schema: unknown,
-            errorClass: typeof GeneverInvalidSchemaError,
+            errorClass: typeof GeneverInvalidSchemaError | typeof GeneverStrictModeError,
             pointer: string,
             message: string,
         ])[] = [
@@ -218,6 +336,20 @@ suite('errors', () => {
                 GeneverStrictModeError,
                 '#/maxLength',
                 '"maxLength" only applies to type "string", not "number", "boolean"',
+            ],
+            [
+                'format of a type without formats',
+                { type: ['object', 'boolean'], format: 'int64' },
+                GeneverStrictModeError,
+                '#/format',
+                '"format" only applies to type "string" or "number", not "object", "boolean"',
+            ],
+            [
+                'format without a type',
+                { format: 'email' },
+                GeneverStrictModeError,
+                '#/format',
+                '"format" only applies to type "string" or "number", but the schema has no type',
             ],
             [
                 'minContains greater than maxContains',
@@ -608,6 +740,41 @@ suite('errors', () => {
 
         const cases = { ...invalidSchemas, ...strictSchemas, ...unsupportedSchemas };
 
+        /**
+         * The rest of the message of a schema with several mistakes, of which the case is the first.
+         */
+        const others: Readonly<Record<string, readonly string[]>> = {
+            '$ref through definitions of only $id and $ref back to itself': [
+                '$ref "b.json" refers back to a schema it is part of, without a property or item in between, so it never matches (at #/$defs/A/$ref)',
+            ],
+            '$ref to the root of an OpenAPI document': [
+                'Unknown keyword "info" (at #/info)',
+                'Unknown keyword "openapi" (at #/openapi)',
+                'Unknown keyword "paths" (at #/paths)',
+            ],
+            'unknown keywords in code unit order': ['Unknown keyword "foo" (at #/foo)'],
+            'discriminator mapping in code unit order': [
+                'discriminator mapping "b" refers to a schema that does not exist (at #/components/schemas/Pet/discriminator/mapping/b)',
+            ],
+            'dependents of a closed object in code unit order': [
+                'Property "c" is never valid, as it requires "x", which the object doesn\'t allow (at #/dependentRequired/c)',
+            ],
+            'parameter schema, before components': [
+                'Unknown keyword "foo" (at #/components/schemas/A/foo)',
+            ],
+        };
+
+        const messageOf = (name: string): string => {
+            const rest = others[name];
+            return rest === undefined
+                ? messages[name]!
+                : [
+                      messages[name],
+                      `and ${rest.length} more:`,
+                      ...rest.map(message => `- ${message}`),
+                  ].join('\n');
+        };
+
         test('every case has a message', () => {
             expect(Object.keys(messages)).to.have.members(Object.keys(cases));
         });
@@ -617,7 +784,7 @@ suite('errors', () => {
                 // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Chai's `assert.throws` returns the error it caught, though its type says `void`
                 const error = assert.throws(() => genever(schema, options)) as unknown;
                 expect(error).to.be.instanceOf(GeneverError);
-                expect((error as GeneverError).message).to.equal(messages[name]);
+                expect((error as GeneverError).message).to.equal(messageOf(name));
             });
         }
     });
