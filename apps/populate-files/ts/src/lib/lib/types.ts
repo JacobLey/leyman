@@ -11,6 +11,7 @@ export interface UnsignedPopulateFileParams {
     /**
      * Strings and bytes are written as they are. Any other object is written as JSON indented by 2 spaces, with a
      * trailing newline, then formatted with the Biome or Prettier config found from `cwd`, if either is installed.
+     * Rejects with a `TypeError` if it holds a value that JSON would lose, such as a `Map` or `NaN`.
      */
     content: FileContent | Promise<FileContent>;
     signed?: false;

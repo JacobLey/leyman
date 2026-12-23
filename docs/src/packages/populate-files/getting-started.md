@@ -44,7 +44,7 @@ await populateFiles(
 
 - `check: false` is what writes the files. Without it, `populateFiles` only [checks](#check-files-in-ci) that they are up to date.
 - `filePath` is resolved from `targetDir`, which is resolved from `cwd` (the current directory by default). Missing directories are created.
-- A string or a `Uint8Array` is written as is. Any other object is serialized as JSON indented by 2 spaces with a trailing newline, then formatted with your project's Biome or Prettier config, if either is installed, as a file of that name. `content` can also be a `Promise` of any of these.
+- A string or a `Uint8Array` is written as is. Any other object is serialized as JSON indented by 2 spaces with a trailing newline, then formatted with your project's Biome or Prettier config, if either is installed, as a file of that name. An object that JSON would lose part of, such as one with a `Map` or `NaN` in it, [fails](/packages/populate-files/reference/api#object-content). `content` can also be a `Promise` of any of these.
 - A file whose content is already the same isn't written again, so its modification time doesn't change. Text is the same when the file only has `\r\n` line breaks where the content has `\n`, as Git checks files out on Windows with `core.autocrlf`. Bytes must match exactly.
 
 Commit the generated files, like any other source file.
@@ -82,6 +82,8 @@ Files are only written with `check: false`, or `--write` on the command line. Be
 `unsafeCheckInCi: true` (`--unsafe-check-in-ci`) also keeps the old default, without importing anything. It is meant for migrating, and is `unsafe` because what the same call or command does then depends on where it runs. It can't be combined with `check` or its flags.
 
 In CI, a script or command that doesn't say keeps checking, and one with `check: false`, `--no-check` or `--no-ci` keeps writing. The exception is `dryRun: true` (`--dry-run`) without `check`, which used to check in CI. It now only returns what would be written, and passes, so add `check: true` (`--check`) if CI relied on it.
+
+The other changes in 3.0 are in [UPGRADING.md](https://github.com/JacobLey/leyman/blob/main/apps/populate-files/ts/UPGRADING.md).
 
 ## Remove files that are no longer generated
 

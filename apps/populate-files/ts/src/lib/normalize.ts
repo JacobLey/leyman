@@ -11,6 +11,7 @@ import Path from 'node:path';
 import { isCI } from 'ci-info';
 import { stringToUint8Array } from 'uint8array-extras';
 import { parseCwd } from 'parse-cwd';
+import { stringifyJson } from './json.js';
 
 /**
  * @import { FormatFileError } from 'format-file'
@@ -27,16 +28,18 @@ const isLfText = (text: string): boolean => !text.includes('\r\n');
  * @param file.filePath - its path. A `.json` file is formatted by its name, as a `package.json` has a layout of its own
  * @param file.cwd - directory the project's formatter config is found from
  * @returns text to write
+ * @rejects {TypeError} if JSON would lose part of the content
  * @rejects {FormatFileError} if the formatter fails on the JSON
  */
 const formatJson = async (
     content: object,
     { filePath, cwd }: { readonly filePath: string; readonly cwd: string }
 ): Promise<string> => {
+    const json = stringifyJson(content, filePath);
     // Loaded only where it is used, as most content is text
     const { formatText } = await import('format-file');
     const fileName = Path.basename(filePath);
-    return formatText(`${JSON.stringify(content, null, 2)}\n`, {
+    return formatText(`${json}\n`, {
         cwd,
         ...(fileName.endsWith('.json') ? { fileName } : { ext: '.json' }),
     });
@@ -50,6 +53,7 @@ const formatJson = async (
  * @param file.filePath - its path
  * @param file.cwd - directory the project's formatter config is found from
  * @returns bytes to write, and whether they are text without `\r\n`
+ * @rejects {TypeError} if JSON would lose part of the content
  * @rejects {FormatFileError} if the formatter fails on the JSON
  */
 const parseContent = async (
@@ -83,7 +87,7 @@ interface Directories {
  * @param params - raw file params
  * @param directoriesPromise - directories the params are resolved from
  * @returns normalized file params
- * @rejects {TypeError} if signed content isn't a string
+ * @rejects {TypeError} if signed content isn't a string, or JSON would lose part of an object
  */
 const normalizeParams = async (
     params: PopulateFileParams,
@@ -167,7 +171,7 @@ const isDryRun = (dryRun?: boolean | null): boolean => dryRun === true;
  * @param params - file path and (possibly async) content
  * @param options - raw user options
  * @returns resolved file path, content bytes, and flags
- * @rejects {TypeError} if signed content isn't a string, the file is the manifest, or both `check` and
+ * @rejects {TypeError} if signed content isn't a string, JSON would lose part of an object, the file is the manifest, or both `check` and
  *   `unsafeCheckInCi` are given
  */
 export const normalizeFileParams = async (
@@ -229,7 +233,7 @@ const shouldClean = ({ clean, unsafeCleanUnlisted, manifest }: PopulateOptions):
  * @param params - list of file paths and (possibly async) contents
  * @param options - raw user options
  * @returns resolved file paths, content bytes, target dir, and flags
- * @rejects {TypeError} if signed content isn't a string, a file is populated more than once (or is the manifest), or
+ * @rejects {TypeError} if signed content isn't a string, JSON would lose part of an object, a file is populated more than once (or is the manifest), or
  *   the `check` or `clean` options don't fit together (see {@link resolveCheck} and {@link shouldClean})
  */
 export const normalizeFilesParams = async (

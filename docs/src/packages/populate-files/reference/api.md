@@ -30,12 +30,12 @@ With `check`, which is the default, any of the `updated` results throws a `Popul
 
 ### `params`
 
-| Property         | Type                                        | Default | Description                                                                                                                                                                                                                                                                                                                                                                                               |
-| ---------------- | ------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `filePath`       | `string`                                    | —       | Required. Path of the file, resolved from `targetDir`.                                                                                                                                                                                                                                                                                                                                                    |
-| `content`        | `string \| Uint8Array \| object \| Promise` | —       | Required. A string or `Uint8Array` is written as is. Any other object is serialized as JSON indented by 2 spaces with a trailing newline, then formatted with the project's Biome or Prettier config (found from `cwd`) if either is installed, as a file of that name when it ends in `.json`. A `Promise` resolving to any of these is awaited. Must be a string (or a `Promise` of one) when `signed`. |
-| `signed`         | `boolean`                                   | `false` | Sign the file and keep its manual sections. See [Signed files](/packages/populate-files/guides/signed-files).                                                                                                                                                                                                                                                                                             |
-| `manifestInputs` | `Record<string, string>`                    | —       | With `manifest`, recorded in the file's entry. See [Recording inputs](/packages/populate-files/guides/manifest#recording-inputs).                                                                                                                                                                                                                                                                         |
+| Property         | Type                                        | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------- | ------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `filePath`       | `string`                                    | —       | Required. Path of the file, resolved from `targetDir`.                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `content`        | `string \| Uint8Array \| object \| Promise` | —       | Required. A string or `Uint8Array` is written as is. Any other object is serialized as JSON indented by 2 spaces with a trailing newline, then formatted with the project's Biome or Prettier config (found from `cwd`) if either is installed, as a file of that name when it ends in `.json`, and fails if [JSON would lose part of it](#object-content). A `Promise` resolving to any of these is awaited. Must be a string (or a `Promise` of one) when `signed`. |
+| `signed`         | `boolean`                                   | `false` | Sign the file and keep its manual sections. See [Signed files](/packages/populate-files/guides/signed-files).                                                                                                                                                                                                                                                                                                                                                         |
+| `manifestInputs` | `Record<string, string>`                    | —       | With `manifest`, recorded in the file's entry. See [Recording inputs](/packages/populate-files/guides/manifest#recording-inputs).                                                                                                                                                                                                                                                                                                                                     |
 
 The type is `PopulateFileParams`, exported by both packages. `signed: true` narrows `content` to strings:
 
@@ -49,6 +49,28 @@ const file = {
     signed: true,
 } satisfies PopulateFileParams;
 ```
+
+#### Object content
+
+An object is written as `JSON.stringify` writes it. An object with a `toJSON` method, such as a `Date`, is written as what that returns, an instance of a class as its fields, and a property that is `undefined` is left out.
+
+`JSON.stringify` also has values it drops or replaces without an error. Those reject with a `TypeError` that names the file and where the value is, so that a file never holds less than you passed:
+
+```
+TypeError: JSON would lose content.servers[1].port, which is NaN, in the content of /repo/generated/config.json. Convert it to what the file should hold, or pass `JSON.stringify(...)` as the content to write it regardless
+```
+
+| Value                                                                                         | `JSON.stringify` writes            |
+| --------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `NaN`, `Infinity`                                                                             | `null`                             |
+| `undefined` in an array                                                                       | `null`                             |
+| a `Map`, `Set` or `Error`                                                                     | `{}`, or only the fields added     |
+| a typed array                                                                                 | an object with a key for each item |
+| another instance of a class with no properties of its own: a `Blob`, a `RegExp`, a promise... | `{}`                               |
+| a function or symbol                                                                          | nothing, or `null` in an array     |
+| a bigint                                                                                      | nothing: it throws                 |
+
+Convert the value first, such as a `Map` with `Object.fromEntries(map)`.
 
 ### `options`
 
