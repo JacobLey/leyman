@@ -2678,6 +2678,10 @@
           "rowFacts": {
             "doc": [
               "held"
+            ],
+            "file": [
+              "locked",
+              "lockedByMe"
             ]
           },
           "loaders": []
@@ -2888,6 +2892,168 @@
                   "unboundedService": {
                     "exact": true,
                     "widened": []
+                  }
+                }
+              }
+            }
+          },
+          "file": {
+            "tiers": [
+              {
+                "tier": 1,
+                "readByDeny": true,
+                "kind": "row",
+                "name": "locked",
+                "key": [
+                  "id"
+                ],
+                "relation": "key"
+              },
+              {
+                "tier": 2,
+                "readByDeny": true,
+                "kind": "row",
+                "name": "lockedByMe",
+                "key": [
+                  "id"
+                ],
+                "relation": "keyAndSubject"
+              }
+            ],
+            "views": {
+              "released": {
+                "columns": [
+                  "id"
+                ],
+                "allow": [
+                  {
+                    "name": "anyone",
+                    "tier": 0,
+                    "columns": [],
+                    "copySafe": true,
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
+                  }
+                ],
+                "deny": [
+                  {
+                    "name": "locks",
+                    "tier": 2,
+                    "columns": [
+                      "id"
+                    ],
+                    "copySafe": true,
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/file/views/released/deny/0/condition",
+                          "reason": "two-row-facts"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "boundary": [],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/file/views/released/deny/0/condition",
+                        "reason": "two-row-facts"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/file/views/released/deny/0/condition",
+                        "reason": "two-row-facts"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/file/views/released/deny/0/condition",
+                        "reason": "two-row-facts"
+                      }
+                    ]
+                  }
+                }
+              },
+              "writable": {
+                "columns": [
+                  "id"
+                ],
+                "allow": [
+                  {
+                    "name": "anyone",
+                    "tier": 0,
+                    "columns": [],
+                    "copySafe": true,
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
+                  }
+                ],
+                "deny": [
+                  {
+                    "name": "locks",
+                    "tier": 2,
+                    "columns": [
+                      "id"
+                    ],
+                    "copySafe": true,
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/file/views/writable/deny/0/condition",
+                          "reason": "two-row-facts"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "boundary": [],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/file/views/writable/deny/0/condition",
+                        "reason": "two-row-facts"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/file/views/writable/deny/0/condition",
+                        "reason": "two-row-facts"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/file/views/writable/deny/0/condition",
+                        "reason": "two-row-facts"
+                      }
+                    ]
                   }
                 }
               }

@@ -668,6 +668,24 @@ export const codeRules: Readonly<Record<string, CodeMap>> = {
  */
 
 /**
+ * A view of a file that is denied when its two locks compare as given: held by someone, and held by the subject.
+ *
+ * @param operator - how a denied file's locks compare
+ * @returns the view's document
+ */
+const lockedFile = (operator: 'eq' | 'ne') => ({
+    columns: ['id'],
+    allow: [{ name: 'anyone', condition: { const: true } }],
+    deny: [
+        {
+            name: 'locks',
+            condition: { [operator]: [{ fact: 'locked' }, { fact: 'lockedByMe' }] },
+        },
+    ],
+    boundary: [],
+});
+
+/**
  * Row facts read from relations (SPEC.md, "Relational facts"), keyed by a nullable column and by the subject, beside
  * one that declares no relation, so its rule widens the scope.
  */
@@ -763,6 +781,21 @@ const relationsPolicy = {
                         { name: 'scored', condition: { gt: [{ fact: 'score' }, { literal: 5 }] } },
                     ],
                 },
+            },
+        },
+        // Two booleans, one of them matched on the subject, compared in a deny rule
+        file: {
+            key: ['id'],
+            columns: { id: 'integer' },
+            immutable: [],
+            facts: [
+                { name: 'locked', key: ['id'], type: 'boolean', relation: 'key' },
+                { name: 'lockedByMe', key: ['id'], type: 'boolean', relation: 'keyAndSubject' },
+            ],
+            code: [],
+            views: {
+                writable: lockedFile('ne'),
+                released: lockedFile('eq'),
             },
         },
     },
@@ -890,6 +923,8 @@ const relationDocs = [
     { id: 3, orgId: 2, ownerId: 8, kind: 'b' },
 ];
 
+const files = [{ id: 1 }, { id: 2 }, { id: 3 }];
+
 const relationsWorld = {
     facts: { kinds: ['b'] },
     resources: {
@@ -919,6 +954,21 @@ const relationsWorld = {
                     { key: { id: 1 }, value: 1 },
                     { key: { id: 2 }, value: 9 },
                     { key: { id: 3 }, value: 1 },
+                ],
+            },
+        },
+        file: {
+            rows: files,
+            facts: {
+                locked: [
+                    { key: { id: 1 }, value: false },
+                    { key: { id: 2 }, value: true },
+                    { key: { id: 3 }, value: true },
+                ],
+                lockedByMe: [
+                    { key: { id: 1 }, value: false },
+                    { key: { id: 2 }, value: false },
+                    { key: { id: 3 }, value: true },
                 ],
             },
         },
@@ -1033,6 +1083,65 @@ const relationCases: readonly VectorCase[] = [
                 expect: 'exact: ownerId = 9 | some orgAncestors[@ = 1] | some grant[(@.until is null or @.until > 3000)]; no held[true]',
             },
             { call: 'scope', resource: 'org', views: ['main'], expect: 'exact: nothing; false' },
+        ],
+        log: [],
+    },
+    {
+        name: 'A boolean fact compared with one matched on the subject, which an unbounded service has none of',
+        policy: 'relations',
+        world: relationsWorld,
+        principal: {
+            kind: 'unbounded-service',
+            name: 'indexer',
+            reason: 'reindex',
+            scope: ['file.writable', 'file.released'],
+        },
+        now: 1000,
+        calls: [
+            // The fact lockedByMe is false for every file, so the comparison reads locked alone, whichever way it goes
+            {
+                call: 'scope',
+                resource: 'file',
+                views: ['writable'],
+                expect: 'exact: true; no locked[true]',
+            },
+            {
+                call: 'scope',
+                resource: 'file',
+                views: ['released'],
+                expect: 'exact: true; some locked[true]',
+            },
+            {
+                call: 'explain',
+                resource: 'file',
+                rows: files,
+                views: ['writable', 'released'],
+                optional: [],
+                expect: [
+                    '1 writable allow unbounded-service 2',
+                    '1 released deny deny:locks 2',
+                    '2 writable deny deny:locks 2',
+                    '2 released allow unbounded-service 2',
+                    '3 writable deny deny:locks 2',
+                    '3 released allow unbounded-service 2',
+                ],
+            },
+        ],
+        log: [{ resource: 'file', fact: 'locked', keys: [{ id: 1 }, { id: 2 }, { id: 3 }] }],
+    },
+    {
+        name: "A user's scope widens where two row facts are compared, since both can match a row",
+        policy: 'relations',
+        world: relationsWorld,
+        principal: { kind: 'user', id: 9 },
+        now: 1000,
+        calls: [
+            {
+                call: 'scope',
+                resource: 'file',
+                views: ['writable'],
+                expect: 'widened: true; true',
+            },
         ],
         log: [],
     },

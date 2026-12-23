@@ -2245,6 +2245,94 @@
               ]
             }
           }
+        },
+        "file": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "integer"
+          },
+          "immutable": [],
+          "facts": [
+            {
+              "name": "locked",
+              "key": [
+                "id"
+              ],
+              "type": "boolean",
+              "relation": "key"
+            },
+            {
+              "name": "lockedByMe",
+              "key": [
+                "id"
+              ],
+              "type": "boolean",
+              "relation": "keyAndSubject"
+            }
+          ],
+          "code": [],
+          "views": {
+            "writable": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "anyone",
+                  "condition": {
+                    "const": true
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "locks",
+                  "condition": {
+                    "ne": [
+                      {
+                        "fact": "locked"
+                      },
+                      {
+                        "fact": "lockedByMe"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "boundary": []
+            },
+            "released": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "anyone",
+                  "condition": {
+                    "const": true
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "locks",
+                  "condition": {
+                    "eq": [
+                      {
+                        "fact": "locked"
+                      },
+                      {
+                        "fact": "lockedByMe"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "boundary": []
+            }
+          }
         }
       }
     },

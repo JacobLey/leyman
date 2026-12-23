@@ -120,6 +120,61 @@
                 }
               ]
             }
+          },
+          "file": {
+            "rows": [
+              {
+                "id": 1
+              },
+              {
+                "id": 2
+              },
+              {
+                "id": 3
+              }
+            ],
+            "facts": {
+              "locked": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                }
+              ],
+              "lockedByMe": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                }
+              ]
+            }
           }
         }
       },
@@ -479,6 +534,61 @@
                 }
               ]
             }
+          },
+          "file": {
+            "rows": [
+              {
+                "id": 1
+              },
+              {
+                "id": 2
+              },
+              {
+                "id": 3
+              }
+            ],
+            "facts": {
+              "locked": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                }
+              ],
+              "lockedByMe": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                }
+              ]
+            }
           }
         }
       },
@@ -766,6 +876,61 @@
                 }
               ]
             }
+          },
+          "file": {
+            "rows": [
+              {
+                "id": 1
+              },
+              {
+                "id": 2
+              },
+              {
+                "id": 3
+              }
+            ],
+            "facts": {
+              "locked": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                }
+              ],
+              "lockedByMe": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                }
+              ]
+            }
           }
         }
       },
@@ -1007,6 +1172,61 @@
                 }
               ]
             }
+          },
+          "file": {
+            "rows": [
+              {
+                "id": 1
+              },
+              {
+                "id": 2
+              },
+              {
+                "id": 3
+              }
+            ],
+            "facts": {
+              "locked": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                }
+              ],
+              "lockedByMe": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                }
+              ]
+            }
           }
         }
       },
@@ -1173,6 +1393,61 @@
                 }
               ]
             }
+          },
+          "file": {
+            "rows": [
+              {
+                "id": 1
+              },
+              {
+                "id": 2
+              },
+              {
+                "id": 3
+              }
+            ],
+            "facts": {
+              "locked": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                }
+              ],
+              "lockedByMe": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                }
+              ]
+            }
           }
         }
       },
@@ -1278,6 +1553,654 @@
             "branches": [],
             "filter": {
               "const": false
+            }
+          }
+        }
+      ],
+      "log": [],
+      "audit": []
+    },
+    {
+      "name": "A boolean fact compared with one matched on the subject, which an unbounded service has none of",
+      "policy": "relations",
+      "world": {
+        "facts": {
+          "kinds": [
+            "b"
+          ]
+        },
+        "resources": {
+          "org": {
+            "rows": [
+              {
+                "id": 1,
+                "open": false
+              },
+              {
+                "id": 2,
+                "open": true
+              }
+            ]
+          },
+          "doc": {
+            "rows": [
+              {
+                "id": 1,
+                "orgId": 1,
+                "ownerId": 7,
+                "kind": "a"
+              },
+              {
+                "id": 2,
+                "orgId": null,
+                "ownerId": 8,
+                "kind": null
+              },
+              {
+                "id": 3,
+                "orgId": 2,
+                "ownerId": 8,
+                "kind": "b"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": 1
+                  },
+                  "value": [
+                    1
+                  ]
+                },
+                {
+                  "key": {
+                    "orgId": 2
+                  },
+                  "value": [
+                    2
+                  ]
+                }
+              ],
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": {
+                    "until": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": null
+                }
+              ],
+              "held": [
+                {
+                  "key": {
+                    "orgId": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "orgId": 2
+                  },
+                  "value": false
+                }
+              ],
+              "score": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": 1
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": 9
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": 1
+                }
+              ]
+            }
+          },
+          "file": {
+            "rows": [
+              {
+                "id": 1
+              },
+              {
+                "id": 2
+              },
+              {
+                "id": 3
+              }
+            ],
+            "facts": {
+              "locked": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                }
+              ],
+              "lockedByMe": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "unbounded-service",
+        "name": "indexer",
+        "reason": "reindex",
+        "scope": [
+          "file.writable",
+          "file.released"
+        ]
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "scope",
+          "resource": "file",
+          "views": [
+            "writable"
+          ],
+          "result": {
+            "resource": "file",
+            "views": [
+              "writable"
+            ],
+            "widened": [],
+            "subject": null,
+            "exact": true,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "unrelated": {
+                "fact": "locked",
+                "where": {
+                  "const": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "call": "scope",
+          "resource": "file",
+          "views": [
+            "released"
+          ],
+          "result": {
+            "resource": "file",
+            "views": [
+              "released"
+            ],
+            "widened": [],
+            "subject": null,
+            "exact": true,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "related": {
+                "fact": "locked",
+                "where": {
+                  "const": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "call": "explain",
+          "resource": "file",
+          "rows": [
+            {
+              "id": 1
+            },
+            {
+              "id": 2
+            },
+            {
+              "id": 3
+            }
+          ],
+          "views": [
+            "writable",
+            "released"
+          ],
+          "optional": [],
+          "result": [
+            {
+              "resource": "file",
+              "key": {
+                "id": 1
+              },
+              "view": "writable",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "unbounded-service"
+              },
+              "definite": true,
+              "tier": 2,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "locks",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "file",
+              "key": {
+                "id": 1
+              },
+              "view": "released",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "locks"
+              },
+              "definite": true,
+              "tier": 2,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "locks",
+                  "outcome": "deny"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "file",
+              "key": {
+                "id": 2
+              },
+              "view": "writable",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "locks"
+              },
+              "definite": true,
+              "tier": 2,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "locks",
+                  "outcome": "deny"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "file",
+              "key": {
+                "id": 2
+              },
+              "view": "released",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "unbounded-service"
+              },
+              "definite": true,
+              "tier": 2,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "locks",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "file",
+              "key": {
+                "id": 3
+              },
+              "view": "writable",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "locks"
+              },
+              "definite": true,
+              "tier": 2,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "locks",
+                  "outcome": "deny"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "file",
+              "key": {
+                "id": 3
+              },
+              "view": "released",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "unbounded-service"
+              },
+              "definite": true,
+              "tier": 2,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "locks",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [
+        {
+          "resource": "file",
+          "fact": "locked",
+          "keys": [
+            {
+              "id": 1
+            },
+            {
+              "id": 2
+            },
+            {
+              "id": 3
+            }
+          ]
+        }
+      ],
+      "audit": [
+        {
+          "kind": "unbounded-service",
+          "reason": "reindex",
+          "principal": {
+            "kind": "unbounded-service",
+            "name": "indexer",
+            "reason": "reindex",
+            "scope": [
+              "file.writable",
+              "file.released"
+            ]
+          },
+          "now": 1000
+        }
+      ]
+    },
+    {
+      "name": "A user's scope widens where two row facts are compared, since both can match a row",
+      "policy": "relations",
+      "world": {
+        "facts": {
+          "kinds": [
+            "b"
+          ]
+        },
+        "resources": {
+          "org": {
+            "rows": [
+              {
+                "id": 1,
+                "open": false
+              },
+              {
+                "id": 2,
+                "open": true
+              }
+            ]
+          },
+          "doc": {
+            "rows": [
+              {
+                "id": 1,
+                "orgId": 1,
+                "ownerId": 7,
+                "kind": "a"
+              },
+              {
+                "id": 2,
+                "orgId": null,
+                "ownerId": 8,
+                "kind": null
+              },
+              {
+                "id": 3,
+                "orgId": 2,
+                "ownerId": 8,
+                "kind": "b"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": 1
+                  },
+                  "value": [
+                    1
+                  ]
+                },
+                {
+                  "key": {
+                    "orgId": 2
+                  },
+                  "value": [
+                    2
+                  ]
+                }
+              ],
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": {
+                    "until": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": null
+                }
+              ],
+              "held": [
+                {
+                  "key": {
+                    "orgId": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "orgId": 2
+                  },
+                  "value": false
+                }
+              ],
+              "score": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": 1
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": 9
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": 1
+                }
+              ]
+            }
+          },
+          "file": {
+            "rows": [
+              {
+                "id": 1
+              },
+              {
+                "id": 2
+              },
+              {
+                "id": 3
+              }
+            ],
+            "facts": {
+              "locked": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                }
+              ],
+              "lockedByMe": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": 9
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "scope",
+          "resource": "file",
+          "views": [
+            "writable"
+          ],
+          "result": {
+            "resource": "file",
+            "views": [
+              "writable"
+            ],
+            "widened": [
+              {
+                "path": "/resources/file/views/writable/deny/0/condition",
+                "reason": "two-row-facts"
+              }
+            ],
+            "subject": 9,
+            "exact": false,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "const": true
             }
           }
         }

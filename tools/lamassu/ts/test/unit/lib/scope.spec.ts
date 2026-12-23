@@ -465,6 +465,64 @@ suite('Scope', () => {
             ]);
         });
 
+        test('Groups a boolean fact compared with one that can match no row, whose value is known', async () => {
+            const rendered = async (
+                operator: 'eq' | 'ne',
+                principal: Principal
+            ): Promise<string> => {
+                const locks = [{ fact: 'locked' }, { fact: 'lockedByMe' }];
+                const policy = definePolicy({
+                    lamassu: '0.3',
+                    subject: 'integer',
+                    facts: [],
+                    resources: {
+                        file: {
+                            key: ['id'],
+                            columns: { id: 'integer' },
+                            immutable: [],
+                            facts: [
+                                { name: 'locked', key: ['id'], type: 'boolean', relation: 'key' },
+                                {
+                                    name: 'lockedByMe',
+                                    key: ['id'],
+                                    type: 'boolean',
+                                    relation: 'keyAndSubject',
+                                },
+                            ],
+                            code: [],
+                            views: {
+                                base: {
+                                    ...viewOf(['id'], { allow: [anyRow] }),
+                                    deny: ruleList('deny', [
+                                        { [operator]: locks } as unknown as Condition,
+                                    ]),
+                                },
+                            },
+                        },
+                    },
+                });
+                const gate = createGate(policy, {
+                    principal: principal as never,
+                    now: 0,
+                    audit: () => {},
+                    sources: memorySources(policy, {
+                        resources: { file: { facts: { locked: [], lockedByMe: [] } } },
+                    }).sources,
+                });
+                return renderScope(await gate.scope('file', { views: ['base'] }));
+            };
+            const service: Principal = {
+                kind: 'unbounded-service',
+                name: 'indexer',
+                reason: 'reindex',
+                scope: ['file.base'],
+            };
+            expect(await rendered('ne', service)).to.equal('exact: true; no locked[true]');
+            expect(await rendered('eq', service)).to.equal('exact: true; some locked[true]');
+            // With a subject both may match a row, so neither is known
+            expect(await rendered('ne', { kind: 'user', id: 1 })).to.equal('widened: true; true');
+        });
+
         test('Widens what has no filter, and only that, each place once', async () => {
             const { widened } = await labScope({
                 allow: [

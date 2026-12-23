@@ -512,7 +512,8 @@ export const createScopeDeriver = (context: ScopeContext): ScopeDeriver => {
 
     /**
      * The record or boolean fact a condition reads, when it is the only thing it reads per row besides columns, and it
-     * is relational and has a source: such a condition is read through its relation as a group.
+     * is relational and has a source: such a condition is read through its relation as a group. A fact that can match no
+     * row for the request isn't read per row: its value is known.
      *
      * @param resource - the condition's resource
      * @param condition - a rule's condition, or part of one
@@ -527,16 +528,23 @@ export const createScopeDeriver = (context: ScopeContext): ScopeDeriver => {
         isColumnAllowed: boolean
     ): string | null => {
         const found = reads(condition);
-        if (found.rowFacts.size !== 1 || found.isOpaque || (!isColumnAllowed && found.hasColumns)) {
+        const facts = policy.resources.get(resource)!.rowFacts;
+        const [name, ...others] = [...found.rowFacts].filter(
+            fact => !isUnmatchable(facts.get(fact)!)
+        );
+        if (
+            name === undefined ||
+            others.length > 0 ||
+            found.isOpaque ||
+            (!isColumnAllowed && found.hasColumns)
+        ) {
             return null;
         }
-        const [name] = found.rowFacts as unknown as [string];
-        const info = policy.resources.get(resource)!.rowFacts.get(name)!;
+        const info = facts.get(name)!;
         return info.relation !== null &&
             info.type.kind !== 'set' &&
             !readings.has(name) &&
-            context.hasRowFact(resource, name) &&
-            !isUnmatchable(info)
+            context.hasRowFact(resource, name)
             ? name
             : null;
     };
