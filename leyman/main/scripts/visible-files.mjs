@@ -1,7 +1,11 @@
 // The files of the workspace that Git would see, decided by the `.gitignore` files rather than by Git, so a check
 // gets the same answer with or without a repository (in Dagger, say), and leftovers under an ignored directory never
 // change it.
+//
+// Run as a script, it prints a hash of the list, for a target whose result depends on which files there are:
+//   node leyman/main/scripts/visible-files.mjs
 
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ignore from 'ignore';
@@ -84,3 +88,8 @@ export const visibleFiles = root => {
 
     return { files: files.toSorted((a, b) => Number(a > b) - Number(a < b)), isIgnored };
 };
+
+if (import.meta.main) {
+    const { files } = visibleFiles(path.resolve(import.meta.dirname, '../../..'));
+    console.log(createHash('sha256').update(files.join('\0')).digest('hex'));
+}

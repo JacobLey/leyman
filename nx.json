@@ -443,7 +443,7 @@
           ]
         },
         {
-          "runtime": "{ git ls-files --cached --others --exclude-per-directory=.gitignore; git ls-files --deleted; } 2>/dev/null | cksum"
+          "runtime": "node leyman/main/scripts/visible-files.mjs"
         },
         "{workspaceRoot}/leyman/main/scripts/check-nx-targets.mjs",
         "{workspaceRoot}/leyman/main/scripts/visible-files.mjs",
