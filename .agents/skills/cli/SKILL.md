@@ -23,16 +23,16 @@ The logic the command calls lives in `src/lib/`, as the package's API does. `tes
 
 ## Failures
 
-Both shapes run through `entry-script`, which tells a user's failure from a bug by its class, never its message. A failure the user caused (a bad flag value, a missing input, an invalid config or schema, an edited output, a failed `--ci` check) is thrown as entry-script's `ExpectedError`: it prints its message, then a `Caused by: <name>: <message>` line for each `cause`, without a stack, and exits with code 1. Anything else is a bug, so let it propagate: Node prints it with its stack.
+Both shapes run through `entry-script`, which tells a user's failure from a bug by its class, never its message. A failure the user caused (a bad flag value, a missing input, an invalid config or schema, an edited output, a failed check) is thrown as entry-script's `ExpectedError`: it prints its message, then a `Caused by: <name>: <message>` line for each `cause`, without a stack, and exits with code 1. Anything else is a bug, so let it propagate: Node prints it with its stack.
 
 The handler decides which errors are expected. Validate options by throwing `ExpectedError` directly, and wrap the errors of the libraries it calls by their classes, with a message saying what to do:
 
 ```ts
 try {
-    await populateFiles(files, { check: options.ci });
+    await populateFiles(files, { check: !options.write });
 } catch (error) {
     if (error instanceof PopulateFilesCheckError) {
-        throw new ExpectedError('Files are out of date. Run my-cli without --ci to update them', { cause: error });
+        throw new ExpectedError('Files are out of date. Run the same command with --write to update them', { cause: error });
     }
     throw error;
 }
