@@ -4,7 +4,7 @@ description: The stampede and invalidation race in read-through caches, how leas
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:859b2b5fded7b38cafb5438734946388 Generated from tools/lease-cache/WHY-LEASE-CACHE.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit tools/lease-cache/WHY-LEASE-CACHE.md instead, and the description only here. -->
+<!-- @generated-signature v1:34701c1e323b08470dc1d550515bf47c Generated from tools/lease-cache/WHY-LEASE-CACHE.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit tools/lease-cache/WHY-LEASE-CACHE.md instead, and the description only here. -->
 
 # Why lease-cache?
 
@@ -77,7 +77,8 @@ The fill that loses its lease still returns what it loaded to its own caller. Th
 
 - **Lua scripts.** Each step needs a check and a write with nothing in between, which a script gives in one round trip. The only command needed is `EVAL`, so any Valkey or Redis client works (`LeaseCacheConnection` is that one method). It has ioredis's signature, so ioredis and iovalkey fit as they are, and other clients need a few lines, each tested. A client that runs scripts by hash, like Valkey GLIDE, keeps doing so behind its adapter, which is why the interface has no `EVALSHA` of its own.
 - **Hash tags.** The value, lease and stale value keys share a `{key}` tag, so a cluster places them on the same node, which a script touching several requires. A key that is empty or starts with `}` would have an empty tag, and a prefix with `{` would change the tag, so both are rejected.
-- **Polling.** A waiting reader checks again every `pollMs` instead of subscribing to a channel. Pub/sub would answer faster, but needs a subscriber connection per process and handling for messages missed while subscribing. Waits are short (one load), so a few cheap `GET`s each are simpler.
+- **Polling.** A waiting reader checks again every `pollMs` instead of subscribing to a channel. Pub/sub would answer faster, but needs a subscriber connection per process and handling for messages missed while subscribing. Waits are short (one load), so a few cheap `GET`s are simpler. Readers of one key in one process share them, so their number grows with the number of processes rather than readers.
+- **Sharing inside a process, only with what started later.** A reader only joins a check that is yet to be sent, or a load without a lease that started after the reader did. Joining an earlier one would be cheaper still, but could return a value from before an invalidation that had finished when the read began. A test runs the real scripts in every order that two readers, a write and a lost reply can take, and random orders of more, and checks that no read returns such a value.
 - **`invalidate` frees the lease too.** The next reader takes a new lease and loads right away, rather than waiting on a load already known to be outdated.
 - **Stale values only after an invalidation, and opt-in.** A value that expires on its own has no stale copy, because `ttlMs` is the longest a value may be served, and stale-while-revalidate on expiry belongs to the cache in front (e.g. BentoCache's grace periods). An invalidation is different, since the data is known to have changed, and only the caller knows whether the old value is still useful for a moment.
 - **JSON values.** One format every client can read, and `null` caches like any value, so a missing row isn't looked up again on every read.

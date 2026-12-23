@@ -172,6 +172,26 @@ const serialize = (key: string, value: unknown): string => {
 };
 
 /**
+ * What `readOrLeaseScript` returns.
+ */
+type ReadOrLease =
+    | readonly ['hit', string, number]
+    | readonly ['lease']
+    | readonly ['wait', string | null];
+
+type EvalResult<T> =
+    | { readonly isOk: false; readonly error: LeaseCacheUnavailableError }
+    | { readonly isOk: true; readonly result: T };
+
+/**
+ * A check that is about to be sent.
+ */
+interface Poll {
+    readonly at: number;
+    readonly answer: Promise<EvalResult<ReadOrLease>>;
+}
+
+/**
  * A read-through cache on Valkey (or Redis) with leases, after memcache's leases at Facebook.
  *
  * A reader that misses takes a lease on the key, loads the value, then caches it only if it still holds the lease.
@@ -184,6 +204,14 @@ const serialize = (key: string, value: unknown): string => {
  */
 export class LeaseCache {
     readonly #options: LeaseCacheOptions & { readonly staleMs: number };
+    // Orders the starts of reads and of loads without a lease
+    #order = 0;
+    // The latest of each kind that reads of a key may join
+    readonly #polls = new Map<string, Poll>();
+    readonly #loads = new Map<
+        string,
+        { readonly order: number; readonly value: Promise<unknown> }
+    >();
 
     /**
      * @param options - Connection, and timing of values and leases
@@ -288,23 +316,20 @@ export class LeaseCache {
         load: () => Promise<T>,
         options: GetOptions<T> = {}
     ): Promise<ReadResult<T>> {
-        const { leaseMs, pollMs, waitMs } = this.#options;
+        const { leaseMs, waitMs } = this.#options;
         const { ttlMs = this.#options.ttlMs } = options;
         const keys = this.#keys(key);
         const token = randomUUID();
-        const deadline = Date.now() + waitMs;
+        this.#order++;
+        const order = this.#order;
+        const deadline = performance.now() + waitMs;
         let isWaiting = false;
+        let read = await this.#eval<ReadOrLease>(readOrLeaseScript, key, keys, token, leaseMs);
         for (;;) {
-            type GetOrLeaseResult =
-                | readonly ['hit', string, number]
-                | readonly ['lease']
-                | readonly ['wait', string | null];
-
-            const read = await this.#eval(readOrLeaseScript, key, keys, token, leaseMs);
             if (!read.isOk) {
                 return this.#unavailable(read.error, key, load);
             }
-            const [state, value, remainingMs] = read.result as GetOrLeaseResult;
+            const [state, value, remainingMs] = read.result;
 
             if (state === 'hit') {
                 return { value: JSON.parse(value) as T, source: 'hit', ttlMs: remainingMs };
@@ -350,14 +375,19 @@ export class LeaseCache {
                 // Stale, kept by an invalidation for readers that would otherwise wait
                 return { value: JSON.parse(value) as T, source: 'stale', ttlMs: 0 };
             }
-            if (Date.now() >= deadline) {
-                return { value: await load(), source: 'timeout', ttlMs: 0 };
+            const leftMs = deadline - performance.now();
+            if (leftMs <= 0) {
+                return {
+                    value: await this.#loadWithoutLease(key, order, load),
+                    source: 'timeout',
+                    ttlMs: 0,
+                };
             }
             if (!isWaiting) {
                 isWaiting = true;
                 this.#options.onWait?.(key);
             }
-            await setTimeout(pollMs);
+            read = await this.#poll(key, keys, token, leftMs);
         }
     }
 
@@ -382,6 +412,84 @@ export class LeaseCache {
         );
         if (!invalidated.isOk) {
             throw invalidated.error;
+        }
+    }
+
+    /**
+     * Checks a key again, `pollMs` from now or once `leftMs` have passed, whichever is sooner. Reads of one key that
+     * wait at the same time share the check.
+     *
+     * A read only joins a check that is yet to be sent. What Valkey answers is then from after the read started, as it
+     * would be from a check of its own.
+     *
+     * @param key - Identifies the value
+     * @param keys - Value, lease and stale value keys
+     * @param token - This reader's token
+     * @param leftMs - How much longer this reader waits
+     * @returns What the script returned, or how Valkey failed
+     */
+    async #poll(
+        key: string,
+        keys: readonly [string, string, string],
+        token: string,
+        leftMs: number
+    ): Promise<EvalResult<ReadOrLease>> {
+        const now = performance.now();
+        const next = this.#polls.get(key);
+        if (next && next.at <= now + leftMs) {
+            const read = await next.answer;
+            // The lease is for the reader whose token was sent
+            return read.isOk && read.result[0] === 'lease'
+                ? { isOk: true, result: ['wait', null] }
+                : read;
+        }
+        const sleepMs = Math.min(this.#options.pollMs, leftMs);
+        const at = now + sleepMs;
+        const answer = (async () => {
+            await setTimeout(sleepMs);
+            if (this.#polls.get(key)?.at === at) {
+                this.#polls.delete(key);
+            }
+            return this.#eval<ReadOrLease>(
+                readOrLeaseScript,
+                key,
+                keys,
+                token,
+                this.#options.leaseMs
+            );
+        })();
+        this.#polls.set(key, { at, answer });
+        return answer;
+    }
+
+    /**
+     * Loads a value without a lease, for a read that waited `waitMs`. Many reads tend to run out of time together, so
+     * they share one load.
+     *
+     * A read only joins a load that started after it did. It then can't get a value from before an invalidation that
+     * came before the read, as it couldn't from a load of its own. Another load for the same key may be running, with
+     * the lease or for earlier reads, but may have read the old value.
+     *
+     * @param key - Identifies the value
+     * @param order - When the read started
+     * @param load - Loads the value
+     * @returns Loaded value
+     */
+    async #loadWithoutLease<T>(key: string, order: number, load: () => Promise<T>): Promise<T> {
+        const latest = this.#loads.get(key);
+        if (latest && latest.order > order) {
+            // A copy, as every read returns a value of its own
+            return JSON.parse(serialize(key, await latest.value)) as T;
+        }
+        this.#order++;
+        const started = { order: this.#order, value: load() };
+        this.#loads.set(key, started);
+        try {
+            return await started.value;
+        } finally {
+            if (this.#loads.get(key) === started) {
+                this.#loads.delete(key);
+            }
         }
     }
 
@@ -434,15 +542,12 @@ export class LeaseCache {
      * @param args - Script arguments
      * @returns What the script returned, or how Valkey failed
      */
-    async #eval(
+    async #eval<T>(
         script: string,
         key: string,
         keys: readonly [string, string, string],
         ...args: (number | string)[]
-    ): Promise<
-        | { readonly isOk: false; readonly error: LeaseCacheUnavailableError }
-        | { readonly isOk: true; readonly result: unknown }
-    > {
+    ): Promise<EvalResult<T>> {
         try {
             const result = await this.#options.connection.eval(
                 script,
@@ -450,7 +555,7 @@ export class LeaseCache {
                 ...keys,
                 ...args
             );
-            return { isOk: true, result };
+            return { isOk: true, result: result as T };
         } catch (error) {
             return { isOk: false, error: new LeaseCacheUnavailableError(key, error) };
         }

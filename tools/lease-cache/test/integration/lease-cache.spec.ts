@@ -2,6 +2,7 @@ import type { Cluster } from 'ioredis';
 import type { Redis as Valkey } from 'iovalkey';
 import type { Json, LeaseCacheConnection, LeaseCacheOptions, ReadResult } from 'lease-cache';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { expectTypeOf } from 'expect-type';
 import { Redis } from 'ioredis';
 import pDefer from 'p-defer';
@@ -278,6 +279,132 @@ suite('LeaseCache', () => {
             });
 
             await expect(cache.invalidate('key')).to.be.rejectedWith(LeaseCacheUnavailableError);
+        });
+    });
+
+    suite('Reads of one key in one instance', () => {
+        /**
+         * A connection that answers each command with what `answer` returns for it.
+         *
+         * @param answer - Given the command's number, from 1
+         * @returns Connection, and how many commands were sent
+         */
+        const answering = (
+            answer: (call: number) => unknown
+        ): { connection: LeaseCacheConnection; calls: () => number } => {
+            let calls = 0;
+            return {
+                connection: {
+                    eval: async () => {
+                        calls++;
+                        return answer(calls);
+                    },
+                },
+                calls: () => calls,
+            };
+        };
+        const options = { prefix: 'unused', ttlMs: 1000, leaseMs: 1000, pollMs: 1, waitMs: 60_000 };
+
+        test('Share the checks they wait for', async () => {
+            // Every read finds the lease taken, then the next check finds the value
+            const { connection, calls } = answering(call =>
+                call <= 10 ? ['wait', null] : ['hit', '{"id":1}', 1000]
+            );
+            const cache = new LeaseCache({ ...options, connection });
+            const load = async (): Promise<{ id: number }> => ({ id: 2 });
+
+            const reads = await Promise.all(
+                Array.from({ length: 10 }, async () => cache.get('key', load))
+            );
+
+            expect(reads).to.deep.equal(Array.from({ length: 10 }, () => ({ id: 1 })));
+            expect(calls()).to.equal(11);
+            expect(new Set(reads)).to.have.property('size', 10);
+        });
+
+        test('Do not take a check sent before they started', async () => {
+            const sent = pDefer();
+            const check = pDefer<unknown>();
+            const { connection } = answering(async call => {
+                switch (call) {
+                    case 2: {
+                        // The first read's check, answered late
+                        sent.resolve();
+                        return check.promise;
+                    }
+                    case 4: {
+                        return ['hit', '"new"', 1000];
+                    }
+                    default: {
+                        return ['wait', null];
+                    }
+                }
+            });
+            const cache = new LeaseCache({ ...options, connection });
+            const load = async (): Promise<string> => 'loaded';
+
+            const first = cache.get('key', load);
+            await sent.promise;
+            const second = await cache.get('key', load);
+            check.resolve(['hit', '"old"', 1000]);
+
+            expect(await first).to.equal('old');
+            expect(second).to.equal('new');
+        });
+
+        test('Check in time for the read that has waited longest', async () => {
+            const late = pDefer<unknown>();
+            const { connection, calls } = answering(async call =>
+                call === 1 ? late.promise : ['wait', null]
+            );
+            const cache = new LeaseCache({ ...options, connection, pollMs: 100, waitMs: 100 });
+            const load = async (): Promise<string> => 'loaded';
+
+            const first = cache.read('key', load);
+            await delay(5);
+            const second = cache.read('key', load);
+            await delay(5);
+            late.resolve(['wait', null]);
+
+            expect(await first).to.include({ source: 'timeout' });
+            expect(await second).to.include({ source: 'timeout' });
+            // One each to start with, then the second's, which would be too late for the first, and the first's own
+            expect(calls()).to.be.at.least(4);
+        });
+
+        test('Share a load once they waited waitMs', async () => {
+            const { connection } = answering(() => ['wait', null]);
+            const cache = new LeaseCache({ ...options, connection, waitMs: 0 });
+            const loader = controlledLoader<{ id: number }>();
+
+            const reads = Promise.all(
+                Array.from({ length: 10 }, async () => cache.read('key', loader.load))
+            );
+            await loader.resolve(1, { id: 1 });
+
+            const results = await reads;
+            const values = results.map(({ value, source }) => {
+                expect(source).to.equal('timeout');
+                return value;
+            });
+            expect(values).to.deep.equal(Array.from({ length: 10 }, () => ({ id: 1 })));
+            expect(loader.calls()).to.equal(1);
+            expect(new Set(values)).to.have.property('size', 10);
+        });
+
+        test('Do not share a load that started before they did', async () => {
+            const { connection } = answering(() => ['wait', null]);
+            const cache = new LeaseCache({ ...options, connection, waitMs: 0 });
+            const loader = controlledLoader<string>();
+
+            const first = cache.get('key', loader.load);
+            await loader.called(1);
+            const second = cache.get('key', loader.load);
+            await loader.resolve(2, 'new');
+            await loader.resolve(1, 'old');
+
+            expect(await first).to.equal('old');
+            expect(await second).to.equal('new');
         });
     });
 
