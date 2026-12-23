@@ -269,6 +269,15 @@ suite('nx-run-lock', { skip: process.platform !== 'linux' && 'It needs Linux' },
         });
     });
 
+    test('Release starts the command when the lock is free already', async () => {
+        const { stdout } = await promisify(execFile)(
+            process.execPath,
+            [script, 'release', 'sh', '-c', 'echo up; printenv NX_RUN_LOCK || true'],
+            { env: { ...env, NX_RUN_LOCK: 'nx-run-nobody:1' } }
+        );
+        assert.equal(stdout, 'up\n');
+    });
+
     test('Release needs a command', async () => {
         await assert.rejects(promisify(execFile)(process.execPath, [script, 'release'], { env }), {
             code: 1,

@@ -368,12 +368,14 @@ if (import.meta.main) {
     if (process.env.NX_RUN_LOCK && process.platform === 'linux') {
         const [name] = process.env.NX_RUN_LOCK.split(':', 1);
         const socket = connect(`\0${name}`);
-        // Already free
+        // Free already, as when a run starts two servers
         socket.on('error', () => {});
         // It only closes once what it was sent is read
         socket.resume();
         socket.end('release');
-        await once(socket, 'close');
+        await new Promise(resolve => {
+            socket.once('close', () => resolve());
+        });
     }
     // Replaces this process, so Nx's signals reach the command. Without the variable, as it no longer is part of the run
     process.execve('/usr/bin/env', ['env', '-u', 'NX_RUN_LOCK', ...command], process.env);
