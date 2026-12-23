@@ -19,6 +19,7 @@
     "@leyman/configs": "workspace:^",
     "@leyman/eslint-config": "workspace:^",
     "@leyman/expect": "workspace:^",
+    "@leyman/seeded-random": "workspace:^",
     "@rgrove/parse-xml": "catalog:",
     "@swc/cli": "catalog:",
     "@swc/core": "catalog:",

@@ -10,6 +10,7 @@
     "tsc-test": {},
     "mocha-unit-test": {},
     "coverage-report": {},
+    "sync-injected": {},
     "install:_": {},
     "install": {},
     "prepare:_": {},

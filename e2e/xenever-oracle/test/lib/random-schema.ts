@@ -1,4 +1,4 @@
-import { Random } from './random.js';
+import { Random } from '@leyman/seeded-random';
 
 /**
  * A simple type, and text to write where it is declared.

@@ -4219,6 +4219,9 @@ importers:
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
+      '@leyman/seeded-random':
+        specifier: workspace:^
+        version: file:leyman/seeded-random
       '@rgrove/parse-xml':
         specifier: 'catalog:'
         version: 5.2.0
@@ -8592,6 +8595,10 @@ packages:
     resolution: {directory: leyman/readme-typecheck, type: directory}
     engines: {node: '>=26'}
     hasBin: true
+
+  '@leyman/seeded-random@file:leyman/seeded-random':
+    resolution: {directory: leyman/seeded-random, type: directory}
+    engines: {node: '>=22.12.0'}
 
   '@loaderkit/resolve@1.0.6':
     resolution: {integrity: sha512-G8FdIoF5CypfwmD9rl8BXod5HDn8JqB0CCNBXDTaRZ+yRYhARrrSToX1zg1zy9jX3zLqigsELwhT4gNtkdQAUg==}
@@ -17947,6 +17954,8 @@ snapshots:
       entry-script: file:tools/entry-script
       typescript: '@typescript/typescript6@6.0.2'
       yargs: 18.2.1
+
+  '@leyman/seeded-random@file:leyman/seeded-random': {}
 
   '@loaderkit/resolve@1.0.6':
     dependencies:
