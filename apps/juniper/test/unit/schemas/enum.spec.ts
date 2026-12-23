@@ -31,8 +31,9 @@ suite('EnumSchema', () => {
             const schema = enumSchema();
 
             expectTypeOf<SchemaType<typeof schema>>().toEqualTypeOf<never>();
-            expect(schema.toJSON()).to.deep.equal({ enum: [] });
+            expect(schema.toJSON()).to.deep.equal({ not: {} });
             expect(schema.toJSON({ openApi30: true })).to.deep.equal({ not: {} });
+            expect(compile(schema.toJSON())(1)).to.equal(false);
         });
 
         suite('Single value', () => {

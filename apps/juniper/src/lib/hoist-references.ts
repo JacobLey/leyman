@@ -85,7 +85,7 @@ const findReference = (
  * Names OpenAPI 3.0 allows in `components.schemas`
  * (https://spec.openapis.org/oas/v3.0.3#components-object).
  */
-const openApiName = /^[\w\-.]+$/v;
+export const openApiName = /^[\w\-.]+$/v;
 
 /**
  * A schema in the document.
