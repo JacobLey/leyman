@@ -8,9 +8,15 @@ const token = 'opaque-token';
  * Connect's well-known URL (none at RFC 8414's), no scopes, no `iss` in its authorization responses, and tokens with
  * no expiry and no refresh token. Its `/notes` lists none, for its own token.
  *
+ * @param options - What it says instead
+ * @param options.tokens - The token endpoint's answer, rather than its token
  * @returns Where it listens, and how to stop it
  */
-export const listenLeast = async (): Promise<Served> => {
+export const listenLeast = async ({
+    tokens = () => Response.json({ access_token: token, token_type: 'Bearer' }),
+}: {
+    readonly tokens?: () => Response;
+} = {}): Promise<Served> => {
     const served = await listen();
     const { url } = served;
     served.use(async request => {
@@ -35,7 +41,7 @@ export const listenLeast = async (): Promise<Served> => {
                 return Response.redirect(callback, 302);
             }
             case '/token': {
-                return Response.json({ access_token: token, token_type: 'Bearer' });
+                return tokens();
             }
             case '/notes': {
                 return request.headers.get('authorization') === `Bearer ${token}`

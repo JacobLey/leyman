@@ -8,13 +8,18 @@ const token = 'device-token';
  * the next of `answers`, to test what the dev server never says (`slow_down`), or an answer that isn't OAuth. Its
  * device authorization gives no `verification_uri_complete`, so the user would type the code.
  *
- * @param answers - The token endpoint's, one per poll
- * @param interval - Seconds between polls, as its device authorization says. None said means RFC 8628's 5
+ * @param answers - The token endpoint's, one per poll. `null` drops the connection instead
+ * @param options - What its device authorization and its metadata say
+ * @param options.interval - Seconds between polls. None said means RFC 8628's 5
+ * @param options.hasTokenEndpoint - Whether its metadata names the token endpoint
  * @returns Where it listens, and how to stop it
  */
 export const listenDevice = async (
-    answers: readonly Response[],
-    interval?: number
+    answers: readonly (Response | null)[],
+    {
+        interval,
+        hasTokenEndpoint = true,
+    }: { readonly interval?: number; readonly hasTokenEndpoint?: boolean } = {}
 ): Promise<Served> => {
     const served = await listen();
     const { url } = served;
@@ -28,7 +33,7 @@ export const listenDevice = async (
             case '/.well-known/oauth-authorization-server': {
                 return Response.json({
                     issuer: url,
-                    token_endpoint: `${url}/token`,
+                    ...(hasTokenEndpoint && { token_endpoint: `${url}/token` }),
                     device_authorization_endpoint: `${url}/device/auth`,
                 });
             }

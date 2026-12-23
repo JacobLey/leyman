@@ -8,14 +8,14 @@ import Path from 'node:path';
 import { SessionStore } from '@leyman/demo-agents-cli';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
-import { NotesCliLoginError } from '#internal/lib/errors.js';
+import { NotesCliError, NotesCliLoginError } from '#internal/lib/errors.js';
 import { connect } from '#internal/lib/notes.js';
 
 /**
- * A store where another command refreshes the login while this one waits for the lock, which the CLI's tests can't
- * make happen on demand: its commands are separate processes.
+ * A store where another command saves a session (a refreshed login, or a new one) while this one waits for the lock,
+ * which the CLI's tests can't make happen on demand: its commands are separate processes.
  */
-class RefreshedElsewhereStore extends SessionStore {
+class SavedElsewhereStore extends SessionStore {
     readonly #session: Session;
 
     public constructor(directory: string, session: Session) {
@@ -76,11 +76,12 @@ suite('connect', () => {
                 // Nothing listens here, so refreshing would fail
                 issuer: 'http://127.0.0.1:1',
                 clientId: 'client',
+                loginId: 'login',
                 accessToken: 'expired',
                 refreshToken: 'refresh',
                 expiresAt: 0,
             };
-            const store = new RefreshedElsewhereStore(directory, {
+            const store = new SavedElsewhereStore(directory, {
                 ...expired,
                 accessToken: 'fresh',
                 expiresAt: null,
@@ -103,6 +104,7 @@ suite('connect', () => {
                 // Nothing listens here, so refreshing would fail differently
                 issuer: 'http://127.0.0.1:1',
                 clientId: 'client',
+                loginId: 'login',
                 accessToken: 'expired',
                 refreshToken: 'refresh',
                 expiresAt: 0,
@@ -119,6 +121,44 @@ suite('connect', () => {
         }
     );
 
+    for (const [name, change] of [
+        ['as another user', {}],
+        ['to another API', { api: 'http://127.0.0.1:1' }],
+    ] as const) {
+        withApi.test(
+            `Fails, sending no token, when someone logged in ${name} while it waited`,
+            async ({ api, directory, tokens }) => {
+                const expired: Session = {
+                    api,
+                    issuer: 'http://127.0.0.1:1',
+                    clientId: 'client',
+                    loginId: 'login',
+                    accessToken: 'expired',
+                    refreshToken: 'refresh',
+                    expiresAt: 0,
+                };
+                const other: Session = {
+                    ...expired,
+                    ...change,
+                    loginId: 'other',
+                    accessToken: 'other',
+                    expiresAt: null,
+                };
+                const store = new SavedElsewhereStore(directory, other);
+                await store.save(expired);
+
+                const notes = await connect(store);
+
+                await expect(notes.call('listNotes', {})).to.be.rejectedWith(
+                    NotesCliError,
+                    'The login changed while this ran. Run it again to use the new one.'
+                );
+                expect(tokens).to.deep.equal([]);
+                expect(await store.load()).to.deep.equal(other);
+            }
+        );
+    }
+
     withApi.test(
         'Sends the request again with a refreshed login when the API refuses a token that has not expired',
         async ({ api, directory, refused, tokens }) => {
@@ -127,11 +167,12 @@ suite('connect', () => {
                 // Nothing listens here, so refreshing would fail
                 issuer: 'http://127.0.0.1:1',
                 clientId: 'client',
+                loginId: 'login',
                 accessToken: 'revoked',
                 refreshToken: 'refresh',
                 expiresAt: null,
             };
-            const store = new RefreshedElsewhereStore(directory, {
+            const store = new SavedElsewhereStore(directory, {
                 ...revoked,
                 accessToken: 'fresh',
             });
@@ -154,6 +195,7 @@ suite('connect', () => {
                 api,
                 issuer: 'http://127.0.0.1:1',
                 clientId: 'client',
+                loginId: 'login',
                 accessToken: 'revoked',
                 refreshToken: null,
                 expiresAt: null,
@@ -176,11 +218,12 @@ suite('connect', () => {
                 // Nothing listens here, so refreshing would fail
                 issuer: 'http://127.0.0.1:1',
                 clientId: 'client',
+                loginId: 'login',
                 accessToken: 'expired',
                 refreshToken: 'refresh',
                 expiresAt: 0,
             };
-            const store = new RefreshedElsewhereStore(directory, {
+            const store = new SavedElsewhereStore(directory, {
                 ...expired,
                 accessToken: 'fresh',
                 expiresAt: null,

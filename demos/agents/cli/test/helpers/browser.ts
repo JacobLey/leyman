@@ -1,6 +1,7 @@
 // Plays the user's browser for `notes login`, run as `$BROWSER` with the authorization URL: signs in at the dev
 // authorization server, and comes back to the CLI's redirect URI. With `BROWSER_ANSWER`, it comes back with that
-// query instead (`{state}` and `{iss}` filled in). With `BROWSER_USER`, it signs in as that user.
+// query instead (`{state}` and `{iss}` filled in). With `BROWSER_FORGES_FIRST`, a forged answer comes first. With
+// `BROWSER_USER`, it signs in as that user.
 import { followAuthorization } from 'oauth-dev-server';
 
 const authorization = new URL(process.argv[2]!);
@@ -27,4 +28,10 @@ if (answer !== undefined) {
 }
 // As a browser does, it asks for the page's icon too
 await fetch(new URL('/favicon.ico', callback));
+// eslint-disable-next-line n/no-process-env -- How a test has something else on the machine answer first
+if (process.env.BROWSER_FORGES_FIRST !== undefined) {
+    const forged = new URL(callback);
+    forged.search = '?code=forged&state=forged';
+    await fetch(forged);
+}
 await fetch(callback);

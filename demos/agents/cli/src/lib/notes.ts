@@ -47,7 +47,7 @@ export interface Notes {
  * @param store - Where the session is
  * @returns The API
  * @rejects {NotesCliLoginError} When nobody is logged in. Its `call` rejects with it too when the login has to be
- * refreshed after `notes logout` forgot it
+ * refreshed after `notes logout` forgot it, and with a `NotesCliError` when `notes login` replaced it
  */
 export const connect = async (store: SessionStore): Promise<Notes> => {
     const session = await store.load();
@@ -64,6 +64,13 @@ export const connect = async (store: SessionStore): Promise<Notes> => {
             // Logged out meanwhile: refreshing the copy held here would bring the login back
             if (latest === null) {
                 throw new NotesCliLoginError(notLoggedIn);
+            }
+            // Someone logged in again meanwhile, maybe as another user or to another API: this command was run for the
+            // login it started with, and its request may already be built for that API
+            if (latest.loginId !== current.loginId) {
+                throw new NotesCliError(
+                    'The login changed while this ran. Run it again to use the new one.'
+                );
             }
             if (latest.accessToken !== current.accessToken) {
                 return latest;

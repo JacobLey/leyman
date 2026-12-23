@@ -1,5 +1,6 @@
 import type { AddressInfo } from 'node:net';
 import type { Session } from './session.js';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -43,7 +44,9 @@ const expiryMarginSeconds = 30;
 const millisecondsPerSecond = 1000;
 
 const statusOk = 200;
+const statusBadRequest = 400;
 const statusNotFound = 404;
+const statusServerError = 500;
 
 /**
  * An authorization server's metadata, checked to be the issuer's own: at RFC 8414's well-known URL, else OpenID
@@ -106,17 +109,18 @@ const discover = async (api: URL): Promise<Discovered> => {
 /**
  * The session for a token response.
  *
- * @param base - Where the API is, its issuer, the client, and the refresh token so far
+ * @param base - Where the API is, its issuer, the client, the login, and the refresh token so far
  * @param tokens - The token endpoint's response
  * @returns The session to keep
  */
 const toSession = (
-    base: Pick<Session, 'api' | 'clientId' | 'issuer' | 'refreshToken'>,
+    base: Pick<Session, 'api' | 'clientId' | 'issuer' | 'loginId' | 'refreshToken'>,
     tokens: oauth.TokenEndpointResponse
 ): Session => ({
     api: base.api,
     issuer: base.issuer,
     clientId: base.clientId,
+    loginId: base.loginId,
     accessToken: tokens.access_token,
     // None from a server that issues none, or that doesn't rotate them (then the one so far stays good)
     refreshToken: tokens.refresh_token ?? base.refreshToken,
@@ -130,15 +134,58 @@ const toSession = (
 });
 
 /**
- * Waits for the browser to come back to a loopback redirect URI (RFC 8252), on a free port of this machine.
+ * The session of a login just made.
+ *
+ * @param from - The API, its authorization server, and the client that logged in
+ * @param from.resource - The API's identifier
+ * @param from.authorizationServer - Who issued the tokens
+ * @param from.client - Whom to
+ * @param tokens - The token endpoint's response
+ * @returns The session to keep, with an id of its own
+ */
+const newSession = (
+    from: Pick<Discovered, 'authorizationServer' | 'resource'> & { readonly client: oauth.Client },
+    tokens: oauth.TokenEndpointResponse
+): Session =>
+    toSession(
+        {
+            api: from.resource,
+            issuer: from.authorizationServer.issuer,
+            clientId: from.client.client_id,
+            loginId: randomUUID(),
+            refreshToken: null,
+        },
+        tokens
+    );
+
+/**
+ * Why the authorization server refused, as a login error.
+ *
+ * @param error - From oauth4webapi
+ * @returns The error to exit with
+ * @throws {Error} When it isn't the server refusing (an answer that isn't OAuth, say): as it is
+ */
+const loginFailed = (error: unknown): NotesCliLoginError => {
+    if (error instanceof oauth.ResponseBodyError) {
+        return new NotesCliLoginError(`Login failed (${error.error}). Run notes login again.`);
+    }
+    throw error;
+};
+
+/**
+ * Waits for the browser to come back to a loopback redirect URI (RFC 8252), on a free port of this machine. Anything
+ * else on this machine can ask for that URI too (a web page the user has open, say), so a request without this login's
+ * `state` is refused, and the wait goes on: it can neither finish the login nor end it.
  *
  * @param use - Called with the redirect URI, once listening: starts the authorization
+ * @param state - The authorization request's, which its response repeats
  * @param timeoutSeconds - How long to wait for the browser
  * @returns Where the browser came back to, with the authorization's result in its query
  * @rejects {NotesCliLoginError} When the browser doesn't come back in time
  */
 const awaitRedirect = async (
     use: (redirectUri: string) => Promise<void>,
+    state: string,
     timeoutSeconds: number
 ): Promise<URL> => {
     const server = createServer();
@@ -157,19 +204,25 @@ const awaitRedirect = async (
                 );
             }, timeoutSeconds * millisecondsPerSecond);
             server.on('request', (request, response) => {
-                const url = new URL(request.url!, redirectUri);
-                if (url.pathname !== '/callback') {
+                const url = URL.parse(request.url!, redirectUri);
+                if (url?.pathname !== '/callback') {
                     response.writeHead(statusNotFound).end();
                     return;
                 }
-                response
-                    .writeHead(statusOk, { 'content-type': 'text/plain' })
-                    .end('Done. You can close this tab.');
+                const answer = (status: number, text: string): void => {
+                    response.writeHead(status, { 'content-type': 'text/plain' }).end(text);
+                };
+                if (url.searchParams.get('state') !== state) {
+                    answer(statusBadRequest, 'Not the login that is waiting here.');
+                    return;
+                }
+                answer(statusOk, 'Done. You can close this tab.');
                 resolve(url);
             });
         });
-        await use(redirectUri);
-        return await callback;
+        // Together, so that whichever fails is what this fails with
+        const [url] = await Promise.all([callback, use(redirectUri)]);
+        return url;
     } finally {
         clearTimeout(timer);
         server.close();
@@ -207,24 +260,28 @@ export const login = async (options: LoginOptions): Promise<Session> => {
     const state = oauth.generateRandomState();
 
     let redirectUri = '';
-    const callback = await awaitRedirect(async uri => {
-        redirectUri = uri;
-        const url = new URL(authorizationServer.authorization_endpoint!);
-        const query = new URLSearchParams({
-            response_type: 'code',
-            client_id: client.client_id,
-            redirect_uri: redirectUri,
-            code_challenge: await oauth.calculatePKCECodeChallenge(codeVerifier),
-            code_challenge_method: 'S256',
-            state,
-            resource,
-        });
-        if (scopes.length > 0) {
-            query.set('scope', scopes.join(' '));
-        }
-        url.search = query.toString();
-        await options.openBrowser(url);
-    }, options.timeoutSeconds);
+    const callback = await awaitRedirect(
+        async uri => {
+            redirectUri = uri;
+            const url = new URL(authorizationServer.authorization_endpoint!);
+            const query = new URLSearchParams({
+                response_type: 'code',
+                client_id: client.client_id,
+                redirect_uri: redirectUri,
+                code_challenge: await oauth.calculatePKCECodeChallenge(codeVerifier),
+                code_challenge_method: 'S256',
+                state,
+                resource,
+            });
+            if (scopes.length > 0) {
+                query.set('scope', scopes.join(' '));
+            }
+            url.search = query.toString();
+            await options.openBrowser(url);
+        },
+        state,
+        options.timeoutSeconds
+    );
 
     let parameters: URLSearchParams;
     try {
@@ -249,20 +306,14 @@ export const login = async (options: LoginOptions): Promise<Session> => {
             ...requestOptions(new URL(authorizationServer.issuer)),
         }
     );
-    const tokens = await oauth.processAuthorizationCodeResponse(
-        authorizationServer,
-        client,
-        response
-    );
-    return toSession(
-        {
-            api: resource,
-            issuer: authorizationServer.issuer,
-            clientId: client.client_id,
-            refreshToken: null,
-        },
-        tokens
-    );
+    try {
+        return newSession(
+            { resource, authorizationServer, client },
+            await oauth.processAuthorizationCodeResponse(authorizationServer, client, response)
+        );
+    } catch (error) {
+        throw loginFailed(error);
+    }
 };
 
 /**
@@ -354,7 +405,8 @@ export const revoke = async (
 };
 
 /**
- * RFC 8628's poll interval when the server names none, and how much longer each `slow_down` makes it (§3.5).
+ * RFC 8628's poll interval when the server names none, and how much longer each `slow_down` makes it (§3.5). A poll that
+ * fails on the way makes it as much longer, as the RFC has a client slow down then too.
  */
 const defaultDeviceIntervalSeconds = 5;
 const slowDownSeconds = 5;
@@ -381,26 +433,37 @@ export interface DeviceLoginOptions {
      * How long to wait for the user to approve, in seconds. Never longer than the code lasts.
      */
     readonly timeoutSeconds: number;
+    /**
+     * Tells time, and waits between polls. Tests pass their own, to poll without waiting.
+     *
+     * @default the system's
+     */
+    readonly clock?: Clock;
+}
+
+export interface Clock {
+    /**
+     * @returns The current time, in milliseconds since the epoch
+     */
+    readonly now: () => number;
+    readonly sleep: (milliseconds: number) => Promise<unknown>;
 }
 
 /**
- * Why the authorization server refused, as a login error.
+ * Whether a poll failed on the way (no connection, or no answer in time), rather than for a reason the next would too.
  *
- * @param error - From oauth4webapi
- * @returns The error to exit with
- * @throws {Error} When it isn't the server refusing (an answer that isn't OAuth, say): as it is
+ * @param error - From sending the poll
+ * @returns `true` when the next poll may get through
  */
-const loginFailed = (error: unknown): NotesCliLoginError => {
-    if (error instanceof oauth.ResponseBodyError) {
-        return new NotesCliLoginError(`Login failed (${error.error}). Run notes login again.`);
-    }
-    throw error;
-};
+const isConnectionFailure = (error: unknown): boolean =>
+    // What `fetch` rejects with, and what `AbortSignal.timeout` aborts with
+    error instanceof TypeError || (error as Error).name === 'TimeoutError';
 
 /**
  * Logs in with the device authorization grant (RFC 8628), for a machine with no browser: the user approves on
  * another device, at a URL, checking the code shown here. Meanwhile the CLI polls for its tokens, at the interval
- * the server asks for. Asks for the same scopes and `resource` as `login`.
+ * the server asks for, and goes on when the network or the server fails for a moment. Asks for the same scopes and
+ * `resource` as `login`.
  *
  * @param options - The API, the client, and how to reach the user
  * @returns The session
@@ -441,45 +504,60 @@ export const loginWithDevice = async (options: DeviceLoginOptions): Promise<Sess
         userCode: device.user_code,
     });
 
-    const timeoutSeconds = Math.min(options.timeoutSeconds, device.expires_in);
-    const deadline = Date.now() + timeoutSeconds * millisecondsPerSecond;
-    let intervalSeconds = device.interval ?? defaultDeviceIntervalSeconds;
-    for (;;) {
-        await sleep(intervalSeconds * millisecondsPerSecond);
-        const response = await oauth.deviceCodeGrantRequest(
-            authorizationServer,
-            client,
-            oauth.None(),
-            device.device_code,
-            { additionalParameters: { resource }, ...requestOptions(issuer) }
-        );
+    /**
+     * Asks once whether the user has approved.
+     *
+     * @returns The tokens; `pending` when the user hasn't yet; `slower` when the server asks for fewer polls, or can't
+     * be reached or fails for now
+     * @rejects {NotesCliLoginError} When the login is refused
+     */
+    const poll = async (): Promise<'pending' | 'slower' | oauth.TokenEndpointResponse> => {
+        let response: Response;
         try {
-            const tokens = await oauth.processDeviceCodeResponse(
+            response = await oauth.deviceCodeGrantRequest(
                 authorizationServer,
                 client,
-                response
-            );
-            return toSession(
-                {
-                    api: resource,
-                    issuer: authorizationServer.issuer,
-                    clientId: client.client_id,
-                    refreshToken: null,
-                },
-                tokens
+                oauth.None(),
+                device.device_code,
+                { additionalParameters: { resource }, ...requestOptions(issuer) }
             );
         } catch (error) {
-            const code = error instanceof oauth.ResponseBodyError ? error.error : undefined;
-            if (code === 'slow_down') {
-                intervalSeconds += slowDownSeconds;
-            } else if (code !== 'authorization_pending') {
-                throw loginFailed(error);
+            if (isConnectionFailure(error)) {
+                return 'slower';
             }
+            throw error;
         }
-        if (Date.now() >= deadline) {
-            throw new NotesCliLoginError(
-                `Login timed out after ${timeoutSeconds}s. Run notes login again.`
-            );
+        if (response.status >= statusServerError) {
+            return 'slower';
         }
-    }
+        try {
+            return await oauth.processDeviceCodeResponse(authorizationServer, client, response);
+        } catch (error) {
+            const code = error instanceof oauth.ResponseBodyError ? error.error : null;
+            if (code === 'authorization_pending') {
+                return 'pending';
+            }
+            if (code === 'slow_down') {
+                return 'slower';
+            }
+            throw loginFailed(error);
+        }
+    };
+
+    const clock = options.clock ?? { now: Date.now, sleep };
+    const timeoutSeconds = Math.min(options.timeoutSeconds, device.expires_in);
+    const deadline = clock.now() + timeoutSeconds * millisecondsPerSecond;
+    let intervalSeconds = device.interval ?? defaultDeviceIntervalSeconds;
+    do {
+        await clock.sleep(intervalSeconds * millisecondsPerSecond);
+        const answer = await poll();
+        if (answer === 'slower') {
+            intervalSeconds += slowDownSeconds;
+        } else if (answer !== 'pending') {
+            return newSession({ resource, authorizationServer, client }, answer);
+        }
+    } while (clock.now() < deadline);
+    throw new NotesCliLoginError(
+        `Login timed out after ${timeoutSeconds}s. Run notes login again.`
+    );
 };

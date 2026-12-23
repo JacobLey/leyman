@@ -6,6 +6,7 @@ import { bind } from 'haywire';
 import { commandId } from './commands/lib/types.js';
 import { defaultConfigDir } from './lib/environment.js';
 import { NotesCliError, NotesCliUsageError } from './lib/errors.js';
+import { printable } from './lib/text.js';
 
 /**
  * The notes CLI. Run `notes --help` for its commands.
@@ -26,6 +27,8 @@ export class NotesCli implements Main {
      * @param argv - Process arguments
      */
     public async main(argv: string[]): Promise<void> {
+        // eslint-disable-next-line import-x/no-relative-parent-imports -- The build is one level below package.json
+        const packageJson = await import('../package.json', { with: { type: 'json' } });
         let cli: Argv<NotesCommandInput> = yargs()
             .scriptName('notes')
             .options({
@@ -43,6 +46,7 @@ export class NotesCli implements Main {
             .demandCommand(1)
             .strict()
             .help()
+            .version(packageJson.default.version)
             // A mistake in the command line says where help is
             .fail(message => {
                 throw new NotesCliUsageError(`${message}. Run notes --help for usage.`);
@@ -58,14 +62,13 @@ export class NotesCli implements Main {
             });
         } catch (error) {
             // One line on stderr, never a stack trace: a failure the CLI expected says what to do (and its exit code
-            // what kind it is), any other what failed
-            if (error instanceof NotesCliError) {
-                process.exitCode = error.exitCode;
-                console.error(error.message);
-            } else {
-                process.exitCode = 1;
-                console.error(`Failed: ${(error as Error).message}`);
-            }
+            // what kind it is), any other what failed. Either may quote the API or the authorization server
+            const [exitCode, message] =
+                error instanceof NotesCliError
+                    ? [error.exitCode, error.message]
+                    : [1, `Failed: ${(error as Error).message}`];
+            process.exitCode = exitCode;
+            console.error(printable(message, ['\n', '\t']));
         }
     }
 }

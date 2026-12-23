@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import Path from 'node:path';
+import { after } from 'mocha-chain';
 import { approveDevice, followAuthorization } from 'oauth-dev-server';
 
 export interface CliResult {
@@ -31,19 +32,21 @@ export interface CliOptions {
     readonly denyDevice?: boolean;
 }
 
+const browserDirectory = await mkdtemp(Path.join(tmpdir(), 'notes-browser-'));
 /**
  * The browser `notes login` opens in tests: an executable, as `$BROWSER` must be, running `browser.ts`.
  */
-export const testBrowser = Path.join(
-    await mkdtemp(Path.join(tmpdir(), 'notes-browser-')),
-    'browser'
-);
+export const testBrowser = Path.join(browserDirectory, 'browser');
 await writeFile(
     testBrowser,
     `#!/bin/sh\nexec "${process.execPath}" "${Path.join(import.meta.dirname, 'browser.js')}" "$@"\n`,
 
     { mode: 0o755 }
 );
+// At the top level of a module, a hook runs once per process
+after(async () => {
+    await rm(browserDirectory, { recursive: true, force: true });
+});
 
 /**
  * Plays the user for a login URL the CLI printed: approves a device login's code, or follows a browser login back to

@@ -1,13 +1,14 @@
-import type { Context } from 'mocha';
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import Path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { SessionStore } from '@leyman/demo-agents-cli';
 import { notes as notesTable } from '@leyman/demo-openapi-server';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { notes, testBrowser } from '#test/helpers/cli.js';
-import { deviceError, deviceTokens, listenDevice } from '#test/helpers/device.js';
 import { listenLeast } from '#test/helpers/least.js';
+import { saveLogin } from '#test/helpers/login.js';
 import { withStack } from '#test/helpers/stack.js';
 
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/v;
@@ -36,6 +37,15 @@ const readSession = async (configDir: string): Promise<Record<string, unknown>> 
         string,
         unknown
     >;
+
+/**
+ * The titles `notes list --json` printed.
+ *
+ * @param stdout - What it printed
+ * @returns Each note's
+ */
+const titles = (stdout: string): string[] =>
+    (JSON.parse(stdout) as { notes: { title: string }[] }).notes.map(({ title }) => title);
 
 suite('notes', () => {
     test('--help lists every command', async () => {
@@ -69,6 +79,12 @@ suite('notes', () => {
 
     const withStackOnly = withStack();
 
+    test('--version prints its version', async () => {
+        const { stdout } = await notes('/nowhere', ['--version']);
+
+        expect(stdout).to.match(/^\d+\.\d+\.\d+\n$/v);
+    });
+
     withStackOnly.test('Says to log in, before logging in', async ({ configDir }) => {
         const { code, stderr } = await notes(configDir, ['list']);
 
@@ -82,6 +98,21 @@ suite('notes', () => {
         expect(code).to.equal(0);
         expect(stdout).to.equal('Logged out\n');
     });
+
+    withStackOnly.test(
+        'Says to log in again when the saved login is not JSON',
+        async ({ configDir }) => {
+            const file = Path.join(configDir, 'session.json');
+            await writeFile(file, '{"api":');
+
+            const { code, stderr } = await notes(configDir, ['list']);
+
+            expect(code).to.equal(3);
+            expect(stderr).to.equal(
+                `The login saved in ${file} can't be read. Run notes login again.\n`
+            );
+        }
+    );
 
     suite('login', () => {
         withStackOnly.test('Logs in with the browser in $BROWSER', async ({ api, configDir }) => {
@@ -137,6 +168,57 @@ suite('notes', () => {
             }
         );
 
+        withStackOnly.test(
+            'Saves the login once no other command holds the lock',
+            async ({ api, configDir }) => {
+                // A command refreshing the login saves its session before it lets go: after this login's, it would
+                // bring the old login back
+                const store = new SessionStore(configDir);
+                const refreshing = Promise.withResolvers<undefined>();
+                const held = store.locked(async () => refreshing.promise);
+                const login = notes(configDir, ['login', '--api', api], {
+                    env: { BROWSER: testBrowser },
+                });
+
+                // Waiting for the lock, it has made one of its own to put in place
+                let files: readonly string[] = [];
+                while (files.every(name => !name.endsWith('.tmp'))) {
+                    expect(await store.load()).to.equal(null);
+                    await sleep(10);
+                    files = await readdir(configDir);
+                }
+                expect(await store.load()).to.equal(null);
+
+                refreshing.resolve(undefined);
+                await held;
+                const { code } = await login;
+                expect(code).to.equal(0);
+                expect(await store.load()).to.include({ api });
+            }
+        );
+
+        withStackOnly.test(
+            'Gives each login an id, which refreshing it keeps',
+            async ({ api, configDir }) => {
+                const login = async (): Promise<unknown> => {
+                    await notes(configDir, ['login', '--api', api], {
+                        env: { BROWSER: testBrowser },
+                    });
+                    const { loginId } = await readSession(configDir);
+                    return loginId;
+                };
+                const first = await login();
+                const second = await login();
+                await editSession(configDir, { expiresAt: 0 });
+                await notes(configDir, ['list']);
+                const { loginId } = await readSession(configDir);
+
+                expect(first).to.match(uuid);
+                expect(second).to.match(uuid).and.to.not.equal(first);
+                expect(loginId).to.equal(second);
+            }
+        );
+
         for (const [variable, path] of [
             ['XDG_CONFIG_HOME', ['notes-demo']],
             ['HOME', ['.config', 'notes-demo']],
@@ -184,19 +266,63 @@ suite('notes', () => {
         });
 
         withStackOnly.test(
-            'Fails when the browser comes back with another state',
+            'Waits on when something else answers, with another state',
+            async ({ api, configDir }) => {
+                const { code, stdout } = await notes(configDir, ['login', '--api', api], {
+                    env: { BROWSER: testBrowser, BROWSER_FORGES_FIRST: 'true' },
+                });
+
+                expect(code).to.equal(0);
+                expect(stdout).to.equal(`Logged in to ${api}\n`);
+            }
+        );
+
+        withStackOnly.test(
+            'Fails when the answer is from another authorization server',
             async ({ api, configDir }) => {
                 const { code, stderr } = await notes(configDir, ['login', '--api', api], {
                     env: {
                         BROWSER: testBrowser,
-                        BROWSER_ANSWER: 'code=forged&state=forged&iss={iss}',
+                        BROWSER_ANSWER: 'code=code&state={state}&iss=https://other.test',
                     },
                 });
 
                 expect(code).to.equal(3);
-                expect(stderr).to.match(/Login failed \(.*state.*\)/v);
+                expect(stderr).to.match(/Login failed \(.*"iss".*\)/v);
             }
         );
+
+        test('Says the login failed, when the code is refused', async () => {
+            const least = await listenLeast({
+                tokens: () => Response.json({ error: 'invalid_grant' }, { status: 400 }),
+            });
+            const configDir = await mkdtempConfig();
+            try {
+                const { code, stderr } = await notes(configDir, ['login', '--api', least.url], {
+                    env: { BROWSER: testBrowser },
+                });
+
+                expect(code).to.equal(3);
+                expect(stderr).to.include('Login failed (invalid_grant). Run notes login again.');
+            } finally {
+                await least.close();
+                await rm(configDir, { recursive: true, force: true });
+            }
+        });
+
+        for (const timeout of ['soon', '0', '-1', '3000000']) {
+            test(`Refuses to wait ${timeout} seconds`, async () => {
+                const { code, stderr } = await notes('/nowhere', [
+                    'login',
+                    '--api',
+                    'http://127.0.0.1:1',
+                    `--timeout=${timeout}`,
+                ]);
+
+                expect(code).to.equal(2);
+                expect(stderr).to.include('--timeout must be a number of seconds, up to 86400.');
+            });
+        }
 
         withStackOnly.test(
             'Gives up when the browser never comes back',
@@ -344,62 +470,12 @@ suite('notes', () => {
                 await rm(configDir, { recursive: true, force: true });
             }
         });
-
-        test('Polls slower when asked to', async function (this: Context) {
-            // A poll a second, then six seconds after `slow_down` (RFC 8628 §3.5)
-            this.timeout(20_000);
-            const device = await listenDevice(
-                [deviceError('authorization_pending'), deviceError('slow_down'), deviceTokens()],
-                1
-            );
-            const configDir = await mkdtempConfig();
-            try {
-                const started = Date.now();
-                const login = await notes(configDir, [
-                    'login',
-                    '--api',
-                    device.url,
-                    '--device',
-                    '--timeout',
-                    '20',
-                ]);
-                const listed = await notes(configDir, ['list']);
-
-                expect(login.code).to.equal(0);
-                // No complete URI, so the user types the code
-                expect(login.stderr).to.equal(`Log in at: ${device.url}/device\nCode: WDJB-MJHT\n`);
-                expect(Date.now() - started).to.be.at.least(8000);
-                expect(listed.stdout).to.equal('No notes\n');
-            } finally {
-                await device.close();
-                await rm(configDir, { recursive: true, force: true });
-            }
-        });
-
-        test('Says what failed, for an answer that is not OAuth', async () => {
-            // Naming no interval, so the one poll comes after RFC 8628's 5 seconds
-            const device = await listenDevice([new Response('Bad gateway', { status: 502 })]);
-            const configDir = await mkdtempConfig();
-            try {
-                const { code, stderr } = await notes(configDir, [
-                    'login',
-                    '--api',
-                    device.url,
-                    '--device',
-                ]);
-
-                expect(code).to.equal(1);
-                expect(stderr).to.match(/\nFailed: .+\n$/v);
-            } finally {
-                await device.close();
-                await rm(configDir, { recursive: true, force: true });
-            }
-        });
     });
 
     suite('Logged in', () => {
-        const withLogin = withStackOnly.beforeEach(async ({ api, configDir }) => {
-            await notes(configDir, ['login', '--api', api], { env: { BROWSER: testBrowser } });
+        // As `notes login` would have left it: the suite above tests that, and it starts two processes
+        const withLogin = withStackOnly.beforeEach(async ({ api, authorization, configDir }) => {
+            await saveLogin(configDir, { api, issuer: authorization.issuer });
         });
 
         withLogin.test('Adds, lists and gets notes', async ({ configDir }) => {
@@ -420,7 +496,8 @@ suite('notes', () => {
             const got = await notes(configDir, ['get', id, '--json']);
 
             expect(JSON.parse(listed.stdout))
-                .to.have.length(1)
+                .to.have.property('notes')
+                .with.length(1)
                 .and.to.have.nested.property('[0].id', id);
             expect(JSON.parse(got.stdout)).to.include({ id, title: 'Dolly', body: '' });
         });
@@ -448,10 +525,33 @@ suite('notes', () => {
                 '--json',
             ]);
 
-            expect(
-                (JSON.parse(stdout) as { title: string }[]).map(({ title }) => title)
-            ).to.deep.equal(['Sheep 3', 'Sheep 2']);
+            expect(titles(stdout)).to.deep.equal(['Sheep 3', 'Sheep 2']);
         });
+
+        withLogin.test(
+            'Goes on from --cursor, which a list with more to it says',
+            async ({ configDir, db }) => {
+                await db.insert(notesTable).values(
+                    ['One', 'Two', 'Three'].map(title => ({
+                        title,
+                        owner: 'dev-user',
+                        body: '',
+                    }))
+                );
+
+                const first = await notes(configDir, ['list', '--limit', '2']);
+                const cursor = /^There are more: add --cursor (?<cursor>\S+)\n$/v.exec(first.stderr)
+                    ?.groups?.cursor;
+                const last = await notes(configDir, ['list', '--limit', '2', '--cursor', cursor!]);
+                const json = await notes(configDir, ['list', '--limit', '2', '--json']);
+
+                expect(first.stdout.trimEnd().split('\n')).to.have.length(2);
+                expect(last.stdout).to.match(/^\S+ {2}\S+ {2}One\n$/v);
+                expect(last.stderr).to.equal('');
+                expect(JSON.parse(json.stdout)).to.include({ nextCursor: cursor });
+                expect(json.stderr).to.equal('');
+            }
+        );
 
         withLogin.test('Prints control characters escaped', async ({ configDir }) => {
             const added = await notes(configDir, [
@@ -467,9 +567,11 @@ suite('notes', () => {
             const got = await notes(configDir, ['get', id]);
             const json = await notes(configDir, ['get', id, '--json']);
 
-            expect(listed.stdout).to.equal(`${listed.stdout.slice(0, 64)}Red\\u001b[31m\\nline\n`);
+            expect(listed.stdout).to.equal(
+                `${listed.stdout.slice(0, 64)}Red\\u001b[31m\\u000aline\n`
+            );
             // A body keeps its lines and tabs
-            expect(got.stdout).to.equal('Red\\u001b[31m\\nline\n\nOne\n\tTwo\\rThree\n');
+            expect(got.stdout).to.equal('Red\\u001b[31m\\u000aline\n\nOne\n\tTwo\\u000dThree\n');
             expect(JSON.parse(json.stdout)).to.include({ title: 'Red\u{1B}[31m\nline' });
         });
 
@@ -492,8 +594,6 @@ suite('notes', () => {
                     notes(bobDir, ['list', '--json']),
                 ]);
 
-                const titles = (stdout: string): string[] =>
-                    (JSON.parse(stdout) as { title: string }[]).map(({ title }) => title);
                 expect(titles(mine.stdout)).to.deep.equal(['Dolly']);
                 expect(titles(bobs.stdout)).to.deep.equal(['Polly']);
             } finally {
@@ -644,6 +744,57 @@ suite('notes', () => {
             }
         );
 
+        for (const [name, answer] of [
+            ['a gateway fails after the API added it', new Response(null, { status: 502 })],
+            ['the connection is lost after the API added it', null],
+        ] as const) {
+            withLogin.test(
+                `Says the note may be there, when every time ${name}`,
+                async ({ app, configDir, db, served }) => {
+                    served.use(async request => {
+                        await app.fetch(request);
+                        return answer;
+                    });
+
+                    const { code, stderr } = await notes(configDir, ['add', '--title', 'Dolly']);
+
+                    expect(code).to.equal(1);
+                    expect(stderr).to.match(
+                        /^Failed: .+ The API may have added the note all the same\. Check notes list before adding it again\.\n$/v
+                    );
+                    expect(await db.select().from(notesTable)).to.have.length(1);
+                }
+            );
+        }
+
+        withLogin.test(
+            'Says only to log in again when the login ends before the note is sent',
+            async ({ configDir, db }) => {
+                await editSession(configDir, { expiresAt: 0, refreshToken: 'gone' });
+
+                const { code, stderr } = await notes(configDir, ['add', '--title', 'Dolly']);
+
+                expect(code).to.equal(3);
+                expect(stderr).to.equal(
+                    'The login has expired, and refreshing it was refused (invalid_grant). Run notes login again.\n'
+                );
+                expect(await db.select().from(notesTable)).to.have.length(0);
+            }
+        );
+
+        withLogin.test(
+            'Prints what the API says escaped, in an error too',
+            async ({ configDir, served }) => {
+                served.use(() =>
+                    Response.json({ code: 'no', message: 'No\u{1B}[2J\u{202E}' }, { status: 400 })
+                );
+
+                const { stderr } = await notes(configDir, ['list']);
+
+                expect(stderr).to.equal('The API refused it: No\\u001b[2J\\u202e\n');
+            }
+        );
+
         withLogin.test('Refreshes an expired login', async ({ configDir }) => {
             const session = await editSession(configDir, { expiresAt: 0 });
 
@@ -785,6 +936,27 @@ suite('notes', () => {
                     'Not logged in. Run notes login --api <url> first.\n'
                 );
             });
+
+            withLogin.test('Says whether it revoked the login, as JSON', async ({ configDir }) => {
+                const loggedOut = await notes(configDir, ['logout', '--json']);
+                const again = await notes(configDir, ['logout', '--json']);
+
+                expect(JSON.parse(loggedOut.stdout)).to.deep.equal({ revoked: true });
+                expect(JSON.parse(again.stdout)).to.deep.equal({ revoked: false });
+            });
+
+            withStackOnly.test(
+                'Forgets a login it can not read, and says it was not revoked',
+                async ({ configDir }) => {
+                    await writeFile(Path.join(configDir, 'session.json'), '');
+
+                    const { code, stderr } = await notes(configDir, ['logout']);
+
+                    expect(code).to.equal(1);
+                    expect(stderr).to.match(/^Logged out here, but .+ wasn't revoked/v);
+                    expect(await readdir(configDir)).to.deep.equal([]);
+                }
+            );
 
             withLogin.test(
                 'Revokes the login, so a copy of it is no good',

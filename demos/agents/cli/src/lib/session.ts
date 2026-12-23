@@ -12,6 +12,7 @@ import {
 } from 'node:fs/promises';
 import Path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { NotesCliLoginError } from './errors.js';
 import { maxSequentialRequests, requestTimeoutMs } from './oauth.js';
 
 /**
@@ -24,6 +25,11 @@ export interface Session {
     readonly api: string;
     readonly issuer: string;
     readonly clientId: string;
+    /**
+     * Made by `notes login`, and kept by every refresh: tells this login from a later one, which may be another
+     * user's, or to another API.
+     */
+    readonly loginId: string;
     readonly accessToken: string;
     readonly refreshToken: string | null;
     /**
@@ -95,14 +101,27 @@ export class SessionStore {
         this.#now = now;
     }
 
+    /**
+     * Reads the saved login.
+     *
+     * @returns The session, or `null` when nobody is logged in
+     * @rejects {NotesCliLoginError} When the file isn't a session (edited, say): only logging in again replaces it
+     */
     public async load(): Promise<Session | null> {
+        let content: string;
         try {
-            return JSON.parse(await readFile(this.#file, 'utf8')) as Session;
+            content = await readFile(this.#file, 'utf8');
         } catch (error) {
-            if ((error as { readonly code?: unknown }).code === 'ENOENT') {
-                return null;
-            }
-            throw error;
+            rethrowUnless(error, 'ENOENT');
+            return null;
+        }
+        try {
+            return JSON.parse(content) as Session;
+        } catch (error) {
+            throw new NotesCliLoginError(
+                `The login saved in ${this.#file} can't be read. Run notes login again.`,
+                { cause: error }
+            );
         }
     }
 

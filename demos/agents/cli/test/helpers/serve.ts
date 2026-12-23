@@ -2,12 +2,15 @@ import type { AddressInfo } from 'node:net';
 import { once } from 'node:events';
 import { serve } from '@hono/node-server';
 
+type Handler = (request: Request) => Promise<Response | null> | Response | null;
+
 export interface Served {
     readonly url: string;
     /**
-     * Serves with this, from now on. Until called, every request is a 503.
+     * Serves with this, from now on. Until called, every request is a 503. `null` drops the connection without an
+     * answer, as a network failure would.
      */
-    readonly use: (fetch: (request: Request) => Promise<Response> | Response) => void;
+    readonly use: (fetch: Handler) => void;
     /**
      * Stops listening. Does nothing once stopped, so a test may stop a server early.
      */
@@ -20,10 +23,17 @@ export interface Served {
  * @returns Where it listens, how to start serving, and how to stop
  */
 export const listen = async (): Promise<Served> => {
-    let current: (request: Request) => Promise<Response> | Response = request =>
+    let current: Handler = request =>
         new Response(`Nothing serves ${request.url} yet`, { status: 503 });
     const server = serve({
-        fetch: async request => current(request),
+        fetch: async (request, { incoming }) => {
+            const response = await current(request);
+            if (response === null) {
+                incoming.socket.destroy();
+            }
+            // Never sent, once the connection is gone
+            return response ?? new Response(null, { status: 503 });
+        },
         port: 0,
         hostname: '127.0.0.1',
     });
