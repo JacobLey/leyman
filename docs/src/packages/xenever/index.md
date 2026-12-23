@@ -39,19 +39,14 @@ Every builder, option and error is in the [API reference](/packages/xenever/refe
 
 ## Features
 
-- The schema decides the shape of a value, not the document. `maxOccurs` above 1 is always an array, `minOccurs="0"` is an optional key, and attributes are kept in `attributes`, apart from child elements in `children`, so the two never collide. An element of a complex type with types derived from it also has a `type`, saying which of them it was read as.
-- Elements match on namespace and local name, so the same document with other prefixes reads the same.
-- Children are keyed by name. Mixed content, and any type you mark `ordered`, keep text and elements in document order as a list.
-- `xs:decimal` is a string that keeps every digit. `xs:integer`, `xs:long` and the other big integer types are a `number` within the safe range and an error past it, or a `bigint` when you ask for one.
-- Dates, times and durations stay strings as written. Their range facets compare values as XSD orders them, timezones included, and their enumerations compare values too, so `2026-11-12Z` matches an enumerated `2026-11-12+00:00`. Two durations are equal when their months and their seconds are, as in XSD 1.1 and libxml2, so `P1Y` matches an enumerated `P12M`, but not `P365D`. Enumerations of binary values, QNames and unions compare values too: `0a` matches an enumerated `0A`, a QName matches by namespace whatever its prefix, and a union never matches the int `1` to the float `1.0`.
+- The schema decides the shape of a value, not the document. An element that may repeat is always an array, even when there is one.
+- `xs:decimal` is a string that keeps every digit, and an integer too big for a `number` is an error, or a `bigint` when you ask for one.
 - A document that breaks the schema throws an error with the line, column and path of the problem, such as `/order/item[2]/quantity`.
-- A document with a DTD is rejected, so no entity is expanded and no external file is read. A `pattern` is matched without backtracking, so no value makes it take more than time in proportion to its length.
-- What a wildcard matches is kept as a tree, and `parseNode` reads it against a declaration once its name says what it is, such as the payload of a SOAP envelope.
-- The `xenever` CLI turns an XSD, with the files it includes and imports, into a TypeScript file of `x` builders and named types. The same XSD always gives the same file, and `--ci` fails in CI when it is out of date.
-- In XSD, a document can give an element a type derived from its own with an `xsi:type` attribute. xenever checks the element may have the type it names, reads the element as that type, and puts its name in the value's `type`, so the value is a union to narrow on. An element of a simple type or of `xs:anyType` is validated as the type named, and keeps its own type's value, as does an element a wildcard matches without a declaration. Abstract types and substitution groups are read from the XSD too.
-- An XSD can declare keys with `xs:key`, `xs:unique` and `xs:keyref`, such as every order line naming an item the order lists. xenever checks them as it reads the document, comparing values by their type, so `01` and `1` are the same `xs:int`, and `x.key`, `x.unique` and `x.keyref` declare them in TypeScript.
-- An XSD construct xenever doesn't support fails when the schema is loaded, with its file, line and column, so a schema is never read more loosely than it says.
-- Elements implement [Standard Schema](https://standardschema.dev/), with an XML string as the input.
+- A document with a DTD is rejected, so no entity is expanded and no external file is read.
+- The CLI turns an XSD into a TypeScript file of schemas and types, and `--ci` fails when it is out of date.
+- An XSD construct xenever doesn't support fails when the schema is loaded, so a schema is never read more loosely than it says.
+
+[How a document is read](/packages/xenever/reference/api#how-a-document-is-read) covers namespaces, mixed content, dates, wildcards, `xsi:type` and keys.
 
 ## Limits
 
