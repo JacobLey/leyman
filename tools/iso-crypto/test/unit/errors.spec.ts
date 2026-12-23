@@ -275,6 +275,10 @@ const notUtf8 =
     "Bytes are not valid UTF-8. Encode raw bytes as 'hex' or 'base64', or as 'unsafe-lossy-utf8' for text with U+FFFD " +
     'in place of what is not valid, as iso-crypto 4 gave';
 
+const looseBase64 =
+    'Text is not valid base64 or base64url: it has the wrong padding, or bits left over after its last byte that are ' +
+    "not zero. To read it as iso-crypto 4 did, pass { text, encoding: 'unsafe-loose-base64' }";
+
 /**
  * Every kind of failure, and what each build throws for it.
  */
@@ -328,6 +332,42 @@ const failures: readonly Failure[] = [
         message: 'Text is not valid base64 or base64url',
         run: async build => build.hash.hash({ text: 'a', encoding: 'base64' }),
         outcomes: both(platform(DOMException, { name: 'InvalidCharacterError' })),
+    },
+    {
+        name: 'Base64 with too much padding',
+        error: IsoCryptoInputError,
+        message: looseBase64,
+        run: build => build.common.decode({ text: 'q8E==', encoding: 'base64' }),
+        outcomes: both(own(TypeError, { message: looseBase64 })),
+    },
+    {
+        name: 'A base64 secret with leftover bits',
+        error: IsoCryptoInputError,
+        message: looseBase64,
+        run: async build =>
+            build.hmac.hmac({ data: 'data', secret: { text: 'q8F=', encoding: 'base64' } }),
+        outcomes: both(own(TypeError, { message: looseBase64 })),
+    },
+    {
+        name: 'Text that is not base64, read loosely',
+        error: IsoCryptoInputError,
+        message: 'Text is not valid base64 or base64url',
+        run: async build => build.hash.hash({ text: 'a', encoding: 'unsafe-loose-base64' }),
+        outcomes: both(platform(DOMException, { name: 'InvalidCharacterError' })),
+    },
+    {
+        name: 'Loose base64 to encode with',
+        error: IsoCryptoInputError,
+        message: invalidEncoding,
+        run: build => build.common.encode('data', 'unsafe-loose-base64' as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Loose base64 to encode an empty object with',
+        error: IsoCryptoInputError,
+        message: invalidEncoding,
+        run: build => build.common.encodeObject({}, 'unsafe-loose-base64' as never),
+        outcomes: invalidOption,
     },
     {
         name: 'Additional data outside GCM',

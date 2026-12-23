@@ -115,10 +115,11 @@ export type OutputEncoding = 'unsafe-lossy-utf8' | Encoding;
 /**
  * Encodings of text passed in.
  *
- * `unsafe-lossy-utf8` reads a lone surrogate as U+FFFD, where `utf8` refuses it. So different text can be the same
- * bytes.
+ * `unsafe-lossy-utf8` reads a lone surrogate as U+FFFD, where `utf8` refuses it. `unsafe-loose-base64` is base64 or
+ * base64url with any padding, whose leftover bits are ignored, where `base64` and `base64url` refuse both. With either,
+ * different text can be the same bytes.
  */
-export type InputEncoding = 'unsafe-lossy-utf8' | Encoding;
+export type InputEncoding = 'unsafe-loose-base64' | OutputEncoding;
 
 export const defaultEncoding: Encoding = 'utf8';
 

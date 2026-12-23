@@ -8,6 +8,7 @@ import type {
     Hash,
     HashAlgorithm,
     InputEncoding,
+    OutputEncoding,
     Uint8ArrayBuffer,
 } from './types.js';
 import { IsoCryptoInputError, ownError } from './errors.js';
@@ -87,26 +88,53 @@ export const checkOptions = (options: unknown, name: string): void => {
 export const received = (value: unknown): string =>
     typeof value === 'number' ? String(value) : `a value of type ${typeof value}`;
 
-const encodings = new Set<unknown>([
+const outputEncodings = [
     'base64',
     'base64url',
     'hex',
     'utf8',
     'unsafe-lossy-utf8',
+] satisfies OutputEncoding[];
+const outputEncodingSet = new Set<unknown>(outputEncodings);
+const inputEncodingSet = new Set<unknown>([
+    ...outputEncodings,
+    'unsafe-loose-base64',
 ] satisfies InputEncoding[]);
 
 /**
- * Refuse an encoding iso-crypto doesn't support. Neither this error nor the one for input that isn't `InputText` lists
+ * Error for an encoding iso-crypto doesn't support. Neither this nor the error for input that isn't `InputText` lists
  * the unsafe encodings: the errors for text or bytes that need one name it.
  *
- * @param encoding - encoding the caller passed
- * @throws {IsoCryptoInputError} unless it is `base64`, `base64url`, `hex`, `utf8` or `unsafe-lossy-utf8`
+ * @returns error to throw
  */
-export const checkEncoding: (encoding: unknown) => asserts encoding is InputEncoding = encoding => {
-    if (!encodings.has(encoding)) {
-        throw invalidOption("Encoding must be 'base64', 'base64url', 'hex' or 'utf8'");
-    }
-};
+const invalidEncoding = (): IsoCryptoInputError =>
+    invalidOption("Encoding must be 'base64', 'base64url', 'hex' or 'utf8'");
+
+/**
+ * Refuse an encoding that isn't one of text passed in.
+ *
+ * @param encoding - encoding the caller passed
+ * @throws {IsoCryptoInputError} unless it is an `InputEncoding`
+ */
+export const checkInputEncoding: (encoding: unknown) => asserts encoding is InputEncoding =
+    encoding => {
+        if (!inputEncodingSet.has(encoding)) {
+            throw invalidEncoding();
+        }
+    };
+
+/**
+ * Refuse an encoding `encode` doesn't write.
+ *
+ * @param encoding - encoding the caller passed
+ * @throws {IsoCryptoInputError} unless it is an `OutputEncoding`
+ */
+export const checkOutputEncoding: (encoding: unknown) => asserts encoding is OutputEncoding =
+    encoding => {
+        if (!outputEncodingSet.has(encoding)) {
+            throw invalidEncoding();
+        }
+    };
 
 const { apply } = Reflect;
 const typedArrayPrototype = Object.getPrototypeOf(Uint8Array.prototype) as object;
@@ -263,7 +291,7 @@ export const readInputText = (input: unknown): ReadInputText => {
         if (encoding === 'raw' && isUint8Array(text)) {
             return { text: toOwnBytes(text), encoding };
         }
-        if (typeof text === 'string' && encodings.has(encoding)) {
+        if (typeof text === 'string' && inputEncodingSet.has(encoding)) {
             return { text, encoding: encoding as InputEncoding };
         }
     }

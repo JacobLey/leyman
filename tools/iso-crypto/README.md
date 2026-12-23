@@ -404,7 +404,9 @@ Any method that takes input "text" (`InputText`, see [Types](#types)) allows 3 f
 
 Text has to be valid in its encoding, and every function refuses it with an `IsoCryptoInputError` when it isn't. For `utf8`, that is text with a lone surrogate: half of the pair that JavaScript stores an emoji as, left behind when a string is cut in the middle of one. It has no UTF-8. If you cut text before you pass it in, cut between code points (`[...title].slice(0, 100).join('')`), or call `toWellFormed()` on it, which puts U+FFFD (`�`) in place of the half.
 
-One more encoding reads what `utf8` refuses, as iso-crypto 4 did, for data that depends on it: `unsafe-lossy-utf8` (see [Upgrading to 5.0](#upgrading-to-50)).
+For `base64` and `base64url`, it is text with the wrong amount of padding (no padding at all is fine), or whose last character has bits set beyond the last whole byte. Those bits aren't part of the data, so ignoring them would make several texts the same bytes. ASCII whitespace is ignored, and either name accepts the characters of both alphabets.
+
+Two more encodings read what these refuse, as iso-crypto 4 did, for data that depends on it: `unsafe-lossy-utf8` and `unsafe-loose-base64` (see [Upgrading to 5.0](#upgrading-to-50)).
 
 A `Uint8Array` input must be typed `Uint8Array<ArrayBuffer>`. That is what `new Uint8Array(n)`, `decode` and every iso-crypto output give you, and what `subarray()` of them gives, so outputs pass straight back in. A value typed as a plain `Uint8Array` (`Uint8Array<ArrayBufferLike>`) is a type error, because it could be backed by a `SharedArrayBuffer`, which Web Crypto refuses. `node:crypto` accepts one, so both builds check every input and throw an `IsoCryptoInputError` for bytes a `SharedArrayBuffer` backs, from any realm, before Node.js or Web Crypto sees them. So annotate variables as `Uint8Array<ArrayBuffer>`, as the examples do, or leave the type to be inferred.
 
@@ -485,9 +487,10 @@ const decrypted = await decrypt({ encrypted, iv, secret }).catch((error: unknown
 
 Everything iso-crypto 4 encrypted, hashed, signed or encoded can still be read. The changes that are easiest to miss come first:
 
-| What changed                                                                    | Who notices                                                          | The way back                     |
-| ------------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------- |
-| [Text and bytes have to be valid UTF-8](#text-and-bytes-have-to-be-valid-utf-8) | Text cut inside an emoji, and `encode` of a hash without an encoding | The encoding `unsafe-lossy-utf8` |
+| What changed                                                                                 | Who notices                                                            | The way back                       |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------- |
+| [Text and bytes have to be valid UTF-8](#text-and-bytes-have-to-be-valid-utf-8)              | Text cut inside an emoji, and `encode` of a hash without an encoding   | The encoding `unsafe-lossy-utf8`   |
+| [Base64 has to be padded right, or not at all](#base64-has-to-be-padded-right-or-not-at-all) | Base64 from another system that pads it wrongly, or that was cut short | The encoding `unsafe-loose-base64` |
 
 ### Text and bytes have to be valid UTF-8
 
@@ -526,6 +529,21 @@ await decrypt({ encrypted, iv, secret });
 ```
 
 It is `unsafe` because different text can be the same bytes, and different bytes the same text.
+
+### Base64 has to be padded right, or not at all
+
+`decode` accepted any number of `=`, and ignored bits set beyond the last whole byte, so `q8E=`, `q8E` and `q8F===` were all the same two bytes. That is a problem where the text itself is compared or stored: a revoked token could be changed to another text of the same bytes, and no longer be found in the list. Now `q8E=` and `q8E` are accepted, and `q8F===` throws an `IsoCryptoInputError`.
+
+Everything `encode` wrote, in any version, is still accepted. You are affected if you read base64 from another system that pads it wrongly, or text that was cut short or edited by hand, whether it is data, a key, or a signature for `verifyHmac` or `verifyEd25519`.
+
+The encoding `'unsafe-loose-base64'` reads it as the same bytes as before, in either alphabet, for any input of any function. `encode` never writes such text, so it doesn't take that encoding. If you have some stored, read it once and write it back:
+
+```ts
+import { encode } from 'iso-crypto';
+
+const stored = 'q8F===';
+const strict = encode({ text: stored, encoding: 'unsafe-loose-base64' }, 'base64'); // 'q8E='
+```
 
 ## Upgrading to 4.0
 
@@ -644,7 +662,7 @@ Produces a promise of Uint8Array of length `size` filled with random bytes.
 
 Decodes any input as Uint8Array, given the provided encoding (see `InputText`).
 
-Throws an `IsoCryptoInputError` for text with a lone surrogate, hex text with characters other than `0-9` and `a-f` (in either case), or text that isn't valid base64 or base64url. Odd-length hex implies a leading `0`. ASCII whitespace in base64 and base64url is ignored, so lines wrapped by MIME or PEM decode as they are.
+Throws an `IsoCryptoInputError` for text with a lone surrogate, hex text with characters other than `0-9` and `a-f` (in either case), or text that isn't valid base64 or base64url, badly padded text among it. Odd-length hex implies a leading `0`. ASCII whitespace in base64 and base64url is ignored, so lines wrapped by MIME or PEM decode as they are.
 
 ### encode(input: InputText, outputEncoding?: 'hex' | 'base64' | 'base64url' | 'utf8')
 
@@ -741,7 +759,7 @@ Asynchronously checks that `signature` is the HMAC of `data`, and resolves `true
 
 The comparison takes the same time however much of the signature matches (`timingSafeEqual` on Node.js, `crypto.subtle.verify` in the browser), so it can't be guessed a byte at a time. A signature of the wrong length resolves `false` rather than throwing. That check can show in the timing, but the expected length is no secret: it's the hash's output size.
 
-The signature is decoded like any other `InputText`, so invalid hex still throws an `IsoCryptoInputError`. So does an empty secret, as with `hmac`.
+The signature is decoded like any other `InputText`, so one that isn't valid in its encoding, such as invalid hex or badly padded base64, throws an `IsoCryptoInputError` rather than resolve `false`. So does an empty secret, as with `hmac`.
 
 ### deriveKey(params: { secret: InputText; salt: InputText }, options?: Pbkdf2Options | HkdfOptions)
 
@@ -842,6 +860,8 @@ Asynchronously checks that `signature` is of `data`, by the private key of `publ
 
 It resolves `false` for a signature of the wrong length, and for any signature when the public key isn't a point on the curve, or when the key or the signature's first half is a point of small order or isn't encoded as RFC 8032 requires. Platforms disagree on those last two, which no real signer makes but which can match data nobody signed.
 
+A signature given as text that isn't valid in its encoding throws an `IsoCryptoInputError`, as with `verifyHmac`.
+
 ## Types
 
 Each is exported as a type, e.g. `import type { InputText } from 'iso-crypto'`.
@@ -852,7 +872,7 @@ Type used to represent allowed text/data input.
 
 `string | Uint8Array<ArrayBuffer> | { text: string; encoding: 'hex' | 'base64' | 'base64url' | 'utf8' } | { text: Uint8Array<ArrayBuffer>; encoding: 'raw' }`.
 
-Text can also have the encoding `unsafe-lossy-utf8` (see [Upgrading to 5.0](#upgrading-to-50)). `InputEncoding` is every encoding text can have, and `OutputEncoding` every one `encode` writes. `Encoding` is the four that aren't unsafe.
+Text can also have the encoding `unsafe-lossy-utf8` or `unsafe-loose-base64` (see [Upgrading to 5.0](#upgrading-to-50)). `InputEncoding` is every encoding text can have, and `OutputEncoding` every one `encode` writes. `Encoding` is the four that aren't unsafe.
 
 `Uint8ArrayBuffer` is the `Uint8Array<ArrayBuffer>` member.
 

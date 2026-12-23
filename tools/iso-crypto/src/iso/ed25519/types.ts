@@ -63,7 +63,8 @@ export declare const signEd25519: (params: {
  * @param params.publicKey - signer's public key, 32 bytes
  * @param params.signature - signature to check
  * @returns whether the signature is the key's, of the data
- * @rejects {IsoCryptoInputError} for a key of another length, or in a browser without Ed25519
+ * @rejects {IsoCryptoInputError} for a key of another length, a signature given as text that isn't valid in its
+ * encoding, or in a browser without Ed25519
  */
 // eslint-disable-next-line unicorn/consistent-boolean-name -- Resolves a boolean, but named for the action, like WebCrypto's `verify`
 export declare const verifyEd25519: (params: {

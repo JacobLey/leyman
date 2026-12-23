@@ -7,7 +7,7 @@ import type {
 } from 'iso-crypto';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
-import { decode, decodeObject, encode, encodeObject } from 'iso-crypto';
+import { decode, decodeObject, encode, encodeObject, IsoCryptoInputError } from 'iso-crypto';
 import { suite, test } from 'mocha-chain';
 
 suite('Exported types', () => {
@@ -21,7 +21,8 @@ suite('Exported types', () => {
         expectTypeOf<OutputEncoding>().toEqualTypeOf<'unsafe-lossy-utf8' | Encoding>();
         expectTypeOf(encode).parameter(1).toEqualTypeOf<OutputEncoding | undefined>();
         expectTypeOf(encodeObject).parameter(1).toEqualTypeOf<OutputEncoding | undefined>();
-        expectTypeOf<InputEncoding>().toEqualTypeOf<'unsafe-lossy-utf8' | Encoding>();
+        // Loose base64 is only read
+        expectTypeOf<InputEncoding>().toEqualTypeOf<'unsafe-loose-base64' | OutputEncoding>();
         expectTypeOf(decodeObject).parameter(1).toEqualTypeOf<InputEncoding | undefined>();
         expectTypeOf<
             Extract<InputText, { text: string }>['encoding']
@@ -100,6 +101,15 @@ suite('EncodeObject', () => {
         expect(decodeObject({ key: 'a\u{D800}' }, 'unsafe-lossy-utf8')).to.deep.equal({
             key: decode('a\u{FFFD}'),
         });
+    });
+
+    test('unsafe-loose-base64 reads what base64 refuses', () => {
+        const loose = { padded: 'q8E==', leftover: 'q8F' };
+        expect(decodeObject(loose, 'unsafe-loose-base64')).to.deep.equal({
+            padded: new Uint8Array([171, 193]),
+            leftover: new Uint8Array([171, 193]),
+        });
+        expect(() => decodeObject(loose, 'base64')).to.throw(IsoCryptoInputError);
     });
 
     test('A __proto__ key is a property like any other', () => {

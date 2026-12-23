@@ -1,7 +1,7 @@
 import type { ReadInputText } from './lib/options.js';
 import type { InputText, OutputEncoding, Uint8ArrayBuffer } from './lib/types.js';
 import { IsoCryptoInputError, ownError, platformError } from './lib/errors.js';
-import { checkEncoding, invalidText, readInputText } from './lib/options.js';
+import { checkOutputEncoding, invalidText, readInputText } from './lib/options.js';
 import { defaultEncoding } from './lib/types.js';
 
 const BITS_PER_HEX = 4;
@@ -97,26 +97,67 @@ const toBinaryString = (buf: Uint8ArrayBuffer): string => {
 
 const toBase64 = (buf: Uint8ArrayBuffer): string => base64url(btoa(toBinaryString(buf)));
 /**
- * Decodes base64 or base64url text to bytes.
- * ASCII whitespace is ignored, as `atob` ignores it, but removed before the text is padded, as the padding goes by its
- * length.
+ * Decodes base64 or base64url text, of any padding and whatever its leftover bits are, to bytes.
  *
  * A plain loop, as `Uint8Array.from` with a mapping callback is about 20 times slower on large inputs.
  *
- * @param str - base64 or base64url text
+ * @param text - base64 or base64url text, without whitespace
  * @returns decoded bytes
- * @throws {IsoCryptoInputError} for text that isn't valid base64 or base64url
+ * @throws {IsoCryptoInputError} for text that isn't base64 or base64url at all
  */
-const fromBase64 = (str: string): Uint8ArrayBuffer => {
+const bytesFromBase64 = (text: string): Uint8ArrayBuffer => {
     let binary: string;
     try {
-        binary = atob(base64standard(str.replaceAll(/[\t\n\f\r ]/gv, '')));
+        binary = atob(base64standard(text));
     } catch (error) {
         throw platformError(IsoCryptoInputError, 'Text is not valid base64 or base64url', error);
     }
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) {
         bytes[i] = binary.codePointAt(i)!;
+    }
+    return bytes;
+};
+
+/**
+ * Drops the ASCII whitespace `atob` ignores. First, as the padding goes by the length of the text without it.
+ *
+ * @param str - base64 or base64url text
+ * @returns text without whitespace
+ */
+const withoutWhitespace = (str: string): string => str.replaceAll(/[\t\n\f\r ]/gv, '');
+
+const fromLooseBase64 = (str: string): Uint8ArrayBuffer => bytesFromBase64(withoutWhitespace(str));
+
+const BASE64_GROUP = 4;
+/**
+ * The last group of base64 or base64url characters, padded or not. Two characters hold a byte and 4 bits, and three hold
+ * two bytes and 2 bits, so the last of them is one whose leftover bits are zero.
+ *
+ * @see {@link https://www.rfc-editor.org/rfc/rfc4648#section-3.5}
+ */
+const strictLastGroup = /^(?:[^=]{4}|[^=]{2}[048AEIMQUYcgkosw]=?|[^=][AQgw](?:==)?)$/v;
+
+/**
+ * Decodes base64 or base64url text to bytes. Without whitespace and padding, and in one alphabet, no two texts give the
+ * same bytes.
+ *
+ * Only the last group can be padded or have leftover bits, so the check takes as long for any length of text.
+ *
+ * @param str - base64 or base64url text
+ * @returns decoded bytes
+ * @throws {IsoCryptoInputError} for text that isn't valid base64 or base64url: with another character, the wrong
+ * padding, or leftover bits that aren't zero
+ */
+const fromBase64 = (str: string): Uint8ArrayBuffer => {
+    const text = withoutWhitespace(str);
+    const bytes = bytesFromBase64(text);
+    const lastGroup = text.slice(-(text.length % BASE64_GROUP || BASE64_GROUP));
+    if (text !== '' && !strictLastGroup.test(lastGroup)) {
+        throw invalidText(
+            'Text is not valid base64 or base64url: it has the wrong padding, or bits left over after its last byte ' +
+                "that are not zero. To read it as iso-crypto 4 did, pass { text, encoding: 'unsafe-loose-base64' }"
+        );
     }
     return bytes;
 };
@@ -186,7 +227,10 @@ const decodeRead = ({ encoding, text }: ReadInputText): Uint8ArrayBuffer => {
     if (encoding === 'unsafe-lossy-utf8') {
         return encoder.encode(text);
     }
-    return encoding === 'hex' ? fromHex(text) : fromBase64(text);
+    if (encoding === 'hex') {
+        return fromHex(text);
+    }
+    return encoding === 'unsafe-loose-base64' ? fromLooseBase64(text) : fromBase64(text);
 };
 
 /**
@@ -232,7 +276,7 @@ export const encode = (
     input: InputText,
     encoding: OutputEncoding | undefined = defaultEncoding
 ): string => {
-    checkEncoding(encoding);
+    checkOutputEncoding(encoding);
     const buffer = decode(input);
 
     if (encoding === 'utf8') {

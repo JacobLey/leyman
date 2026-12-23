@@ -1,6 +1,6 @@
 import type { Encoding, InputEncoding, OutputEncoding, Uint8ArrayBuffer } from './iso/lib/types.js';
 import { decode, encode } from '#encode';
-import { checkEncoding, checkParams } from './iso/lib/options.js';
+import { checkInputEncoding, checkOutputEncoding, checkParams } from './iso/lib/options.js';
 import { defaultEncoding } from './iso/lib/types.js';
 
 /**
@@ -34,14 +34,14 @@ type Decoded<T extends PropertiesOf<T, Uint8ArrayBuffer>> = Replace<string, T>;
  * @param [encoding] - encoding of strings, defaults to UTF-8
  * @returns same interface as input, with Uint8Array
  * @throws {IsoCryptoInputError} for an `obj` that isn't an object, an encoding other than `base64`, `base64url`, `hex`,
- * `utf8` or `unsafe-lossy-utf8`, even when the object is empty, or a value `decode` refuses
+ * `utf8`, `unsafe-lossy-utf8` or `unsafe-loose-base64`, even when the object is empty, or a value `decode` refuses
  */
 export const decodeObject = <T extends PropertiesOf<T, string>>(
     obj: T,
     encoding: InputEncoding = defaultEncoding
 ): Encoded<T> => {
     checkParams(obj, "decodeObject's obj");
-    checkEncoding(encoding);
+    checkInputEncoding(encoding);
     // An optional property is absent rather than `undefined`, so every value present is text
     const entries = Object.entries(obj as Readonly<Record<string, string>>);
     // `fromEntries` defines each property, where assigning a `__proto__` key would set the prototype
@@ -66,7 +66,7 @@ export const encodeObject = <T extends PropertiesOf<T, Uint8ArrayBuffer>>(
     encoding: OutputEncoding = defaultEncoding
 ): Decoded<T> => {
     checkParams(obj, "encodeObject's obj");
-    checkEncoding(encoding);
+    checkOutputEncoding(encoding);
     // An optional property is absent rather than `undefined`, so every value present is bytes
     const entries = Object.entries(obj as Readonly<Record<string, Uint8ArrayBuffer>>);
     // See `decodeObject`

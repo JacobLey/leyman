@@ -92,7 +92,11 @@ const fixtures: readonly Fixture[] = [
     {
         // `...1dw=` as `encode` writes it: a leftover bit is set, and there is a second `=`
         name: 'base64 with a leftover bit and too much padding',
-        secret: { text: 'AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dx==', encoding: 'base64' },
+        refused: { text: 'AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dx==', encoding: 'base64' },
+        secret: {
+            text: 'AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dx==',
+            encoding: 'unsafe-loose-base64',
+        },
         keyHash: 'raw',
         encrypted: '7f8d3c7211ffd927a29a1f0f6cd9c088f9f5f30e4d0b65ef164b4baa40eefc1f5208',
         iv: 'f819914fd57e40ba974d3a79',
@@ -158,20 +162,5 @@ suite('Values from iso-crypto 4.1.0', () => {
         expect(encode(input)).to.equal('Party \u{FFFD}');
         expect(encode(input, 'unsafe-lossy-utf8')).to.equal('Party \u{FFFD}');
         expect(encode(input, 'base64')).to.equal('UGFydHkg77+9');
-    });
-
-    test('Base64 reads any padding and leftover bits', () => {
-        const read = (text: string): string[] =>
-            (['base64', 'base64url'] as const).map(encoding => encode({ text, encoding }, 'hex'));
-        for (const [text, bytes] of [
-            ['-_-_-_Q=======', 'fbffbffbf4'],
-            ['q8F', 'abc1'],
-            ['q8F===', 'abc1'],
-            ['q 8\nF= =', 'abc1'],
-            ['====', ''],
-            ['=', ''],
-        ] as const) {
-            expect(read(text), text).to.deep.equal([bytes, bytes]);
-        }
     });
 });

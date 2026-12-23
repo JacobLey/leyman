@@ -273,16 +273,28 @@ suite('Every input as text that is not strictly valid', () => {
                 }
             });
 
-            test(`${buildName} ${item.name} ignores padding and leftover bits of base64`, async () => {
-                const expected = await outcome(build, item, {});
+            test(`${buildName} ${item.name} refuses loose base64, and names the encoding to pass`, async () => {
                 for (const [input, bytes] of Object.entries(item.inputs)) {
                     const text = looseBase64(bytes);
                     for (const encoding of ['base64', 'base64url'] as const) {
-                        expect(
-                            await outcome(build, item, { [input]: { text, encoding } }),
-                            input
-                        ).to.deep.equal(expected);
+                        const { name, message } = await outcome(build, item, {
+                            [input]: { text, encoding },
+                        });
+                        expect(name, input).to.equal('IsoCryptoInputError');
+                        expect(message, input).to.include("'unsafe-loose-base64'");
                     }
+                }
+            });
+
+            test(`${buildName} ${item.name} reads loose base64 with unsafe-loose-base64`, async () => {
+                const expected = await outcome(build, item, {});
+                for (const [input, bytes] of Object.entries(item.inputs)) {
+                    expect(
+                        await outcome(build, item, {
+                            [input]: { text: looseBase64(bytes), encoding: 'unsafe-loose-base64' },
+                        }),
+                        input
+                    ).to.deep.equal(expected);
                 }
             });
         }

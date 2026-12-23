@@ -47,7 +47,7 @@ export declare const hmac: (
  * @param [options] - optional
  * @param [options.hash] - hash algorithm the HMAC is built on, defaults to SHA256
  * @returns whether the signature matches
- * @rejects {IsoCryptoInputError} when the secret is empty
+ * @rejects {IsoCryptoInputError} when the secret is empty, or the signature is text that isn't valid in its encoding
  */
 // eslint-disable-next-line unicorn/consistent-boolean-name -- Resolves a boolean, but named for the action, like WebCrypto's `verify`
 export declare const verifyHmac: (

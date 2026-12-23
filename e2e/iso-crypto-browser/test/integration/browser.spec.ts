@@ -201,6 +201,51 @@ const failures: readonly Failure[] = [
         run: async iso => iso.hash({ text: 'a', encoding: 'base64' }),
     },
     {
+        name: 'Base64 with too much padding',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => iso.hash({ text: 'q8E==', encoding: 'base64' }),
+    },
+    {
+        name: 'Base64 with leftover bits',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => iso.hash({ text: 'q8F', encoding: 'base64url' }),
+    },
+    {
+        name: 'Loose base64 to encode with',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => iso.encode('data', 'unsafe-loose-base64' as never),
+    },
+    {
+        name: 'An HMAC signature with too much padding',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso =>
+            iso.verifyHmac({
+                data: 'data',
+                secret: 'secret',
+                signature: { text: 'q8E==', encoding: 'base64' },
+            }),
+    },
+    {
+        name: 'An Ed25519 signature with too much padding',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'IsoCryptoInputError',
+        run: async iso =>
+            iso.verifyEd25519({
+                data: 'data',
+                publicKey: new Uint8Array(32),
+                signature: { text: 'q8E==', encoding: 'base64' },
+            }),
+    },
+    {
         name: 'Additional data outside GCM',
         error: 'IsoCryptoInputError',
         cause: null,
@@ -821,9 +866,47 @@ const useText = async (iso: typeof NodeIsoCrypto): Promise<string[]> => {
             iso.encode(new Uint8Array([0xef, 0xbb, 0xbf, 97, 0xe2, 0x82, 98]), 'unsafe-lossy-utf8'),
             iso.encode(cutText),
             iso.encode(await iso.hash(cutText), 'hex'),
-            iso.encode({ text: 'q8F===', encoding: 'base64' }, 'hex'),
+            iso.encode({ text: 'q8F===', encoding: 'unsafe-loose-base64' }, 'hex'),
         ];
     }
+};
+
+/**
+ * What iso-crypto 4.1.0 encrypted with a password and with a key that are now refused, which the unsafe encodings
+ * read. Sent to the page as source, so it uses nothing but its argument.
+ *
+ * @param iso - iso-crypto, of the browser or Node.js build
+ * @returns decrypted text
+ */
+const decryptFrom4 = async (iso: typeof NodeIsoCrypto): Promise<string[]> => {
+    const decrypted = await Promise.all([
+        iso.decrypt({
+            encrypted: {
+                text: '2ce172c459573be27c72e75c94fb36d8aa108cb4a92b17f2f8dfb5cb9e54c63d397e',
+                encoding: 'hex',
+            },
+            iv: { text: 'f0b15a01db55fbf1df269ed2', encoding: 'hex' },
+            secret: {
+                text: `correct ${String.fromCodePoint(0xd800)} horse`,
+                encoding: 'unsafe-lossy-utf8',
+            },
+        }),
+        iso.decrypt(
+            {
+                encrypted: {
+                    text: '12686805fb4e1ca28c8ce827e8a53b7eabd0f5d5d9dbeeba80f21625064bb2607f38',
+                    encoding: 'hex',
+                },
+                iv: { text: '3939d9c2b4c4ddc1050d8cdc', encoding: 'hex' },
+                secret: {
+                    text: 'AwoRGB8mLTQ7QklQV15lbHN6gYiPlp2kq7K5wMfO1dx==',
+                    encoding: 'unsafe-loose-base64',
+                },
+            },
+            { hash: 'raw' }
+        ),
+    ]);
+    return decrypted.map(bytes => iso.encode(bytes));
 };
 
 /**
@@ -1112,6 +1195,18 @@ suite('iso-crypto in the browser', () => {
                     'abc1',
                 ]);
             });
+
+            withPage.test(
+                'Decrypts what 4.1.0 encrypted with secrets only the unsafe encodings read',
+                async ({ page }) => {
+                    const inBrowser = await page.evaluate<string[]>(
+                        `(${decryptFrom4.toString()})(globalThis.isoCrypto)`
+                    );
+
+                    expect(inBrowser).to.deep.equal(['This is my message', 'This is my message']);
+                    expect(await decryptFrom4(NodeIsoCrypto)).to.deep.equal(inBrowser);
+                }
+            );
 
             withPage.test('Random bytes come from Web Crypto', async ({ page }) => {
                 // Beyond the 65,536 byte limit of a single `getRandomValues` call
