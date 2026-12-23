@@ -18,6 +18,8 @@ import { createMochaChain } from '#internal/lib/mocha-chain.js';
 suite('Failure cases', () => {
     const fakeCurrentTest = new mocha.Test('fake');
     const fakeContext = Object.assign(new mocha.Context(), { currentTest: fakeCurrentTest });
+    // As Mocha does before it calls a hook or test
+    fakeContext.runnable(fakeCurrentTest);
     const defaultBaseSuite = (_title: string, cb: (this: Suite) => void) => {
         const suiteContext = new mocha.Suite('fake');
         cb.call(suiteContext);
@@ -33,7 +35,8 @@ suite('Failure cases', () => {
         return new mocha.Hook('fake', () => {});
     };
     const defaultBaseTest = (_title: string, cb: Func) => {
-        cb.call(Object.assign(new mocha.Context(), { test: fakeCurrentTest }), () => {});
+        const context = Object.assign(new mocha.Context(), { test: fakeCurrentTest });
+        cb.call(context.runnable(fakeCurrentTest), () => {});
         return {};
     };
     const defaultTest = Object.assign(defaultBaseTest, {

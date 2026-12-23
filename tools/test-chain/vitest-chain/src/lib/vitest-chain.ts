@@ -42,6 +42,21 @@ const getTask = (_thisArg: unknown, [context]: unknown[]): vitest.TestContext['t
     (context as vitest.TestContext).task;
 
 /**
+ * Vitest sets the duration of a test once its last attempt and that attempt's hooks are over, and of a suite once its
+ * `afterAll` hooks are, whether they settled or timed out. Tests may run concurrently, so the start of one says nothing
+ * about another.
+ *
+ * @param _thisArg - unused
+ * @param args - arguments passed by vitest: the test context, or the suite for `beforeAll` and `afterAll`
+ * @returns whether the test or suite is over
+ */
+const trackRun = (_thisArg: unknown, [arg]: unknown[]): (() => boolean) => {
+    const owner = arg as vitest.RunnerTestSuite | vitest.TestContext;
+    const task = 'task' in owner ? owner.task : owner;
+    return () => task.result?.duration !== undefined;
+};
+
+/**
  * Build vitest-chain methods on top of the provided vitest methods.
  *
  * @param methods - Vitest's native methods
@@ -71,6 +86,7 @@ export const createVitestChain = (methods: VitestMethods): VitestChain => {
             afterEach: ['afterEach'],
             after: ['afterAll'],
         },
+        trackRun,
     });
 
     return {

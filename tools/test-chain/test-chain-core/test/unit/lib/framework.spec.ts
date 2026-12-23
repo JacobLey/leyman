@@ -1,4 +1,5 @@
 import type { ChainHook } from 'test-chain-core';
+import type { FakeKey } from '#test/fixtures/fake-framework.js';
 import { suite, test } from 'mocha';
 import { expect } from '@leyman/expect';
 import { createChain, HookOrderError } from 'test-chain-core';
@@ -92,6 +93,43 @@ suite('framework', () => {
             await expect(fake.run('test')).to.be.rejectedWith(Error, '<ERROR>');
 
             expect(() => chain.test('next', () => {})).to.not.throw();
+        });
+
+        for (const [kind, hanging] of [
+            ['promise', async (): Promise<void> => new Promise<void>(() => {})],
+            // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Declares (but never calls) done, so test is handled as done-style
+            ['done', (_done: () => void): void => {}],
+        ] as const) {
+            test(`Lock is released when the framework gives up on a ${kind} test`, () => {
+                const fake = createFakeFramework();
+                const chain = createChain(fake.framework);
+                const key: FakeKey = { name: 'hangs' };
+
+                chain.test('hangs', hanging);
+                void fake.run('hangs', key, () => {});
+                expect(() => chain.test('during', () => {})).to.throw(Error, lockMessage);
+                key.isAbandoned = true;
+
+                expect(() => chain.test('next', () => {})).to.not.throw();
+            });
+        }
+
+        test('A test given up on does not release the lock of the next', async () => {
+            const fake = createFakeFramework();
+            const chain = createChain(fake.framework);
+            const key: FakeKey = { name: 'late' };
+            const late = Promise.withResolvers<void>();
+
+            chain.test('late', async () => late.promise);
+            const run = fake.run('late', key);
+            key.isAbandoned = true;
+            chain.test('next', async () => {
+                late.resolve();
+                await run;
+                expect(() => chain.test('inner', () => {})).to.throw(Error, lockMessage);
+            });
+
+            await fake.run('next');
         });
     });
 

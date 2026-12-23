@@ -5,6 +5,10 @@ import type { ChainFramework, NativeMethod, NativeMethodWithModifiers } from 'te
  */
 export interface FakeKey {
     name: string;
+    /**
+     * Whether the framework gave up on the test, as when it times out.
+     */
+    isAbandoned?: boolean;
 }
 
 export interface Registration {
@@ -101,6 +105,8 @@ export const createFakeFramework = ({
                 inHook: thisArg => (thisArg as { currentTest: FakeKey }).currentTest,
                 inTest: thisArg => (thisArg as { test: FakeKey }).test,
             },
+            trackRun: thisArg => () =>
+                (thisArg as { currentTest: FakeKey }).currentTest.isAbandoned === true,
             names: {
                 before: ['before', 'beforeAll'],
                 beforeEach: ['beforeEach'],

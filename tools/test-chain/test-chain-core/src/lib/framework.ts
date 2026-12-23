@@ -59,6 +59,14 @@ export interface ChainFramework<Key extends object> {
         inTest: (thisArg: unknown, args: unknown[]) => Key;
     };
     /**
+     * Called as a native callback starts, with the `this` binding and arguments the framework passed to it. Returns
+     * a check for whether the framework has since moved on from that run.
+     *
+     * A framework stops waiting for a callback that times out, or that throws outside of its promise or `done`, and
+     * such a callback may never settle. The framework is the only one to know.
+     */
+    trackRun: (thisArg: unknown, args: unknown[]) => () => boolean;
+    /**
      * Whether callbacks that declare an extra parameter receive a `done` callback (e.g. Mocha).
      */
     supportsDone: boolean;
@@ -70,16 +78,25 @@ export interface ChainFramework<Key extends object> {
 }
 
 /**
- * Number of hooks/tests currently executing.
+ * Hooks/tests that haven't settled, each as a check for whether the framework has moved on from it.
  *
  * Hooks/tests/suites declared while one is executing are either silently ignored
  * or rejected by the framework, so reject them up front.
  */
-const executing = { count: 0 };
+const executing = new Set<() => boolean>();
 
+/**
+ * One process may load a file after it ran another, where a hook/test may have been left unsettled. Those don't count
+ * as executing.
+ *
+ * @throws {Error} When a hook/test is executing
+ */
 export const checkLock = (): void => {
-    if (executing.count > 0) {
-        throw new Error('Cannot create new hook/suite/test while executing a hook/test');
+    for (const isOver of executing) {
+        if (!isOver()) {
+            throw new Error('Cannot create new hook/suite/test while executing a hook/test');
+        }
+        executing.delete(isOver);
     }
 };
 
@@ -116,14 +133,10 @@ const toNativeCallback = <Key extends object>(
         type Done = (err?: unknown) => void;
 
         return function (this: unknown, done: Done): void {
-            ++executing.count;
-            let isFinished = false;
+            const isOver = framework.trackRun(this, [done]);
+            executing.add(isOver);
             const finish: Done = err => {
-                if (!isFinished) {
-                    isFinished = true;
-                    --executing.count;
-                }
-
+                executing.delete(isOver);
                 done(err);
             };
             let isCalled = false;
@@ -156,14 +169,15 @@ const toNativeCallback = <Key extends object>(
     return async function (this: unknown): Promise<void> {
         // eslint-disable-next-line prefer-rest-params -- Vitest parses a hook's source for its fixtures, and rejects any parameter that isn't a destructured object
         const args: unknown[] = [...arguments];
-        ++executing.count;
+        const isOver = framework.trackRun(this, args);
+        executing.add(isOver);
         try {
             await handler({
                 key: getKey(this, args),
                 call: async ctx => cb.call(this, ctx, ...args),
             });
         } finally {
-            --executing.count;
+            executing.delete(isOver);
         }
     };
 };

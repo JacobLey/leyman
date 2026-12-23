@@ -48,14 +48,15 @@ Return values are loosely typed; framework packages cast them to their own publi
 
 `ChainFramework<Key>` (`Key` must be an object):
 
-| Property             | Type                     | Description                                                                                                                                                                                          |
-| -------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `methods`            | `NativeMethods`          | The framework's native `suite`, `before`, `beforeEach`, `test`, `afterEach`, and `after` methods.                                                                                                    |
-| `currentTest.inHook` | `(thisArg, args) => Key` | Identify the executing test from a per-test hook's native `this`/arguments.                                                                                                                          |
-| `currentTest.inTest` | `(thisArg, args) => Key` | Identify the executing test from a test's native `this`/arguments.                                                                                                                                   |
-| `supportsDone`       | `boolean`                | Whether callbacks that declare an extra parameter receive a `done` callback.                                                                                                                         |
-| `allowAsyncSuites`   | `boolean`                | Whether suite callbacks may return a promise.                                                                                                                                                        |
-| `names`              | `ChainNames`             | Property names (aliases) each chained method is exposed under: `before`, `beforeEach`, `test`, `skipTest` (aliases of `test.skip`, e.g. `xit`), `afterEach` and `after`, each a `readonly string[]`. |
+| Property             | Type                               | Description                                                                                                                                                                                          |
+| -------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `methods`            | `NativeMethods`                    | The framework's native `suite`, `before`, `beforeEach`, `test`, `afterEach`, and `after` methods.                                                                                                    |
+| `currentTest.inHook` | `(thisArg, args) => Key`           | Identify the executing test from a per-test hook's native `this`/arguments.                                                                                                                          |
+| `currentTest.inTest` | `(thisArg, args) => Key`           | Identify the executing test from a test's native `this`/arguments.                                                                                                                                   |
+| `trackRun`           | `(thisArg, args) => () => boolean` | Called as a native callback starts. Returns a check for whether the framework has moved on from it, as it does when a test times out.                                                                |
+| `supportsDone`       | `boolean`                          | Whether callbacks that declare an extra parameter receive a `done` callback.                                                                                                                         |
+| `allowAsyncSuites`   | `boolean`                          | Whether suite callbacks may return a promise.                                                                                                                                                        |
+| `names`              | `ChainNames`                       | Property names (aliases) each chained method is exposed under: `before`, `beforeEach`, `test`, `skipTest` (aliases of `test.skip`, e.g. `xit`), `afterEach` and `after`, each a `readonly string[]`. |
 
 `Key` identifies the currently executing test (e.g. Mocha's `Test`, Vitest's `task`), used to propagate per-test context.
 
