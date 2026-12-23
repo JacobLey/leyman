@@ -190,6 +190,9 @@
     "samples/minPropertiesOfUnevaluatedMembers.json": {
       "hash": "v1:19ca14fb1379997d5ce700e3bf44282a"
     },
+    "samples/nullableNarrowed.json": {
+      "hash": "v1:4f230f9e81a40f97d638a7b9f55d0f62"
+    },
     "samples/nullableRecursive.json": {
       "hash": "v1:0ce24e92b5287851c463d2145202056f"
     },
@@ -205,8 +208,14 @@
     "samples/openReferenceBesideClosed.json": {
       "hash": "v1:76678615ecb3cdef1f8228e58d93b4a1"
     },
+    "samples/otherKeysBesidePattern.json": {
+      "hash": "v1:871ae325b3ab93e18242ecf07c5837b9"
+    },
     "samples/patternBesideClosedBranches.json": {
       "hash": "v1:01c5c2f9b84fada80548cf89ae865248"
+    },
+    "samples/patternOfEveryKey.json": {
+      "hash": "v1:739fc8f8e8129b439cb45eef76d3c969"
     },
     "samples/propertyNameOfAnyPattern.json": {
       "hash": "v1:7246d38578ebcd8bf23beb4971d6df80"

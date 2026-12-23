@@ -530,6 +530,34 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
         ],
         rejected: [{ value: { 'x-a': 1, b: 1 } }, { value: { 'x-a': 'a', b: 'b' } }],
     },
+    // TypeScript can only give this pattern an index signature of every key, which must leave `name` its own type
+    otherKeysBesidePattern: {
+        schema: {
+            type: 'object',
+            properties: { name: { type: 'string' } },
+            patternProperties: { '^[a-z]+_id$': { type: 'integer' } },
+            additionalProperties: false,
+        },
+        samples: [{ name: 'a' }, { name: 'a', user_id: 1 }],
+        rejected: [{ value: { name: 1 } }, { value: { user_id: true } }],
+    },
+    patternOfEveryKey: {
+        schema: {
+            type: 'object',
+            properties: { a: { type: 'string' } },
+            patternProperties: { '.*': { type: ['string', 'number'] } },
+        },
+        samples: [{}, { a: 'a' }, { a: 'a', b: 1, c: 'c' }],
+        rejected: [{ value: { a: 1 } }, { value: { b: true } }],
+    },
+    nullableNarrowed: {
+        schema: {
+            allOf: [{ $ref: '#/$defs/MaybeName' }, { minLength: 1 }],
+            $defs: { MaybeName: { type: ['string', 'null'] } },
+        },
+        samples: ['a', null],
+        rejected: [{ value: 1 }, { value: {} }],
+    },
     // Each level could be either branch until its own `y`. Only a few levels, as a validator that tries each branch in turn
     // takes twice as long for every one
     branchesOfRecursion: {

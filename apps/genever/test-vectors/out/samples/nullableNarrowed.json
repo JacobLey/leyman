@@ -1,0 +1,32 @@
+{
+  "schema": {
+    "allOf": [
+      {
+        "$ref": "#/$defs/MaybeName"
+      },
+      {
+        "minLength": 1
+      }
+    ],
+    "$defs": {
+      "MaybeName": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    }
+  },
+  "samples": [
+    "a",
+    null
+  ],
+  "rejected": [
+    {
+      "value": 1
+    },
+    {
+      "value": {}
+    }
+  ]
+}

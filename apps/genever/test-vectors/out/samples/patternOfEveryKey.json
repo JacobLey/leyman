@@ -1,0 +1,41 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "a": {
+        "type": "string"
+      }
+    },
+    "patternProperties": {
+      ".*": {
+        "type": [
+          "string",
+          "number"
+        ]
+      }
+    }
+  },
+  "samples": [
+    {},
+    {
+      "a": "a"
+    },
+    {
+      "a": "a",
+      "b": 1,
+      "c": "c"
+    }
+  ],
+  "rejected": [
+    {
+      "value": {
+        "a": 1
+      }
+    },
+    {
+      "value": {
+        "b": true
+      }
+    }
+  ]
+}
