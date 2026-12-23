@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- juniper`, never by hand.
-5ef215466ab4fee8e57e15b1ae7934574ebecdbc74ab1c47bf8a5c6e251f5f6f  apps/juniper/README.md
+1e51198dbb4ceae1bc0543ecb668113f62d1706ff3bc3a670b1b4248c0a1bf86  apps/juniper/README.md
 38d7796800bee830215710bdef8b3c7da0d5f0d9fc64cd2e120aeb4224f8234e  apps/juniper/WHY-JUNIPER.md
 80882cfbddf5c0d1a5f88cd8ff4b5c524167b356e79b24b0bf0f58e1bc5287c7  apps/juniper/dist/eslint/plugin.d.ts
 965119f87e67496c11ea079dfdcd517ff9d135005d202da19ba8037f5ca3f7c0  apps/juniper/dist/eslint/rules/top-level-schema.d.ts

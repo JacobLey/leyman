@@ -80,7 +80,7 @@ schema.toJSON();
 
 Juniper builds schemas; it does not validate data. Pass the output to any JSON Schema validator.
 
-Juniper writes the `format` keyword as given, and does not check it. If a schema uses `format`, use a validator that supports the formats you need. [juniper-validator](/packages/juniper-validator/) does, and Ajv needs [ajv-formats](https://www.npmjs.com/package/ajv-formats).
+Juniper writes the `format` keyword as given, and does not check it. If a schema uses `format`, use a validator that supports the formats you need. [juniper-validator](/packages/juniper-validator/) does, and Ajv needs [ajv-formats](https://www.npmjs.com/package/ajv-formats): without it, `strict: true` fails on `format: 'email'` with `unknown format "email" ignored`.
 
 ### With juniper-validator
 
@@ -157,6 +157,15 @@ objectSchema({
 });
 ```
 
+A property that is already set can't be set again to something else:
+
+```ts
+// @errors: 2345
+import { booleanSchema, objectSchema, stringSchema } from 'juniper';
+
+objectSchema({ properties: { foo: stringSchema() } }).properties({ foo: booleanSchema() });
+```
+
 And schemas that can never match, like an object that must also be a string, are rejected:
 
 ```ts
@@ -170,6 +179,64 @@ objectSchema().allOf(stringSchema());
 Most of these checks happen only in TypeScript. In JavaScript the same code may run, and emit a
 nonsensical schema.
 :::
+
+## Type traps
+
+TypeScript's errors for these don't say what to change.
+
+**Literals need `as const` when they are in a variable.** TypeScript widens `['a', 'b']` in a variable to `string[]`. An enum of it is typed `string`, and `required` doesn't accept it. Write the values in place, or declare the variable `as const`:
+
+```ts
+// @errors: 2322
+import { enumSchema, objectSchema, stringSchema, type SchemaType } from 'juniper';
+
+const wideSizes = ['s', 'm'];
+const wide = enumSchema({ enum: wideSizes });
+type Wide = SchemaType<typeof wide>;
+//   ^?
+
+const sizes = ['s', 'm'] as const;
+const literal = enumSchema({ enum: sizes });
+type Literal = SchemaType<typeof literal>;
+//   ^?
+
+const keys = ['id'];
+objectSchema({ properties: { id: stringSchema() }, required: keys });
+```
+
+**`Schema<T>` can't be nested.** It is for a function that accepts a schema and renders it. For a schema you'll put inside another, keep its inferred type, or annotate it as `NestableSchema<T>`:
+
+```ts
+// @errors: 2322 2769
+import {
+    arraySchema,
+    type NestableSchema,
+    objectSchema,
+    type Schema,
+    stringSchema,
+} from 'juniper';
+
+const nestable: NestableSchema<string> = stringSchema();
+arraySchema(nestable);
+
+const schema: Schema<string> = stringSchema();
+objectSchema({ properties: { schema } });
+arraySchema(schema);
+```
+
+**An enum has no `nullable()`.** It is typed `never`, so calling it isn't allowed. Put `null` in the enum, or merge the enum with a null schema:
+
+```ts
+// @errors: 2349
+import { enumSchema, mergeSchema, nullSchema } from 'juniper';
+
+enumSchema({ enum: ['s', 'm'] }).nullable();
+
+enumSchema({ enum: ['s', 'm', null] });
+mergeSchema().anyOf([enumSchema({ enum: ['s', 'm'] }), nullSchema()]);
+```
+
+**`SchemaType` is the shape of the JSON, not of your class.** A date is a string, since `stringSchema({ format: 'date-time' })` is typed `string`. With `exactOptionalPropertyTypes`, an optional property can't be `undefined`.
 
 ## Constructors and immutability
 

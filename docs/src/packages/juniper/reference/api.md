@@ -33,6 +33,7 @@ Some keywords can only be set with a method, because TypeScript can't infer them
 | `PatternProperties`   | ``PatternProperties<`abc${string}`>`` | A string pattern type, for [`patternProperties`](/packages/juniper/reference/schemas#objectschema).                                                                                          |
 | `ImportedSchema`      | `ImportedSchema<T>`                   | What [`standardSchema`](#standardschema-source-name-options) and [`importedSchema`](#importedschema-t-document-name) return.                                                                 |
 | `KnownFormat`         | `KnownFormat`                         | String formats defined by JSON Schema and OpenAPI 3.0, for [`format`](/packages/juniper/reference/schemas#stringschema).                                                                     |
+| `RecursiveSchema`     | `RecursiveSchema<T>`                  | What [`defineRecursive`](#definerecursive-t-name-build) returns, and its `self` argument.                                                                                                    |
 
 `Schema` lets functions accept any schema that describes a type:
 
@@ -45,6 +46,20 @@ describe(stringSchema());
 // @errors: 2345
 describe(numberSchema());
 ```
+
+`isSchema(value)` tells whether a value is a Juniper schema, and narrows its type:
+
+```ts
+import { isSchema } from 'juniper';
+
+const render = (value: unknown) => (isSchema(value) ? value.toJSON() : value);
+```
+
+`ComponentsParams`, `StandardSchemaOptions`, `ImportedSchemaParams`, `SerializedSpec`, `SerializedSpecValue`, `JsonSchemaType` and `EmptyIndex` are exported too, for typing the parameters and results of the functions below.
+
+## Errors
+
+Juniper throws a plain `Error` for every mistake it finds at runtime, except for the `RangeError` a [numeric keyword](/packages/juniper/reference/schemas) throws when it is out of range.
 
 ## `.toJSON(options?)`
 
@@ -198,7 +213,7 @@ Imports a schema from a library that implements [Standard JSON Schema](https://s
 
 The source is asked for `draft-2020-12` when this is called, and for `openapi-3.0` the first time the schema is serialized with `openApi30: true`, since a source may not serve that dialect. Each document is copied as soon as it is returned.
 
-**Throws** when called, if the source can't produce `draft-2020-12` (such as Zod for `z.date()`) or its document [can't be imported](/packages/juniper/guides/importing-schemas#what-is-rejected): among others, a reference that doesn't resolve, or a `$ref` inside a keyword whose schemas aren't followed, such as an extension keyword. The same holds for `openapi-3.0` when first serialized for OpenAPI 3.0.
+**Throws** when called, if `name` is empty, the source can't produce `draft-2020-12` (such as Zod for `z.date()`) or its document [can't be imported](/packages/juniper/guides/importing-schemas#what-is-rejected): among others, a reference that doesn't resolve, or a `$ref` inside a keyword whose schemas aren't followed, such as an extension keyword. The same holds for `openapi-3.0` when first serialized for OpenAPI 3.0.
 
 ## `importedSchema<T>(document, name)`
 
@@ -211,7 +226,7 @@ Imports a draft 2020-12 JSON Schema document, typed as `T`. See [Importing schem
 
 **Returns** `ImportedSchema<T>`. Neither the type nor the document is validated, besides its references.
 
-**Throws** when called, if the document isn't a plain object (pointing to `standardSchema` when it has `~standard`), or it [can't be imported](/packages/juniper/guides/importing-schemas#what-is-rejected): among others, a reference that doesn't resolve, or a `$ref` inside a keyword whose schemas aren't followed. Only `const`, `default`, `enum`, `example` and `examples` count as data, where a `$ref` key is kept. Also throws from `toJSON({ openApi30: true })`.
+**Throws** when called, if `name` is empty, the document isn't a plain object (pointing to `standardSchema` when it has `~standard`), or it [can't be imported](/packages/juniper/guides/importing-schemas#what-is-rejected): among others, a reference that doesn't resolve, or a `$ref` inside a keyword whose schemas aren't followed. Only `const`, `default`, `enum`, `example` and `examples` count as data, where a `$ref` key is kept. Also throws from `toJSON({ openApi30: true })`.
 
 ## `components(schemas, options?)`
 

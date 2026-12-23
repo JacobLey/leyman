@@ -203,4 +203,4 @@ The `discriminator` keyword is emitted in every output, for OpenAPI 3.0 and 3.1 
 
 To type the spec's schemas in another project, without depending on the code that built it, generate them with [genever](/packages/genever/guides/openapi), which gives the same types Juniper inferred.
 
-A complete users and posts API, built with [openapi3-ts](https://www.npmjs.com/package/openapi3-ts) and checked to be valid OpenAPI 3.0 and 3.1, is in [e2e/juniper-openapi](https://github.com/JacobLey/leyman/blob/main/e2e/juniper-openapi/test/data/api.ts).
+A complete users and posts API, built both with [openapi3-ts](https://www.npmjs.com/package/openapi3-ts) and with `serializeSpec()`, and checked to be valid OpenAPI 3.0 and 3.1, is in [e2e/juniper-openapi](https://github.com/JacobLey/leyman/blob/main/e2e/juniper-openapi/test/data/api.ts).

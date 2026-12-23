@@ -113,7 +113,7 @@ Represents `enum: []`. TypeScript type: union of provided literals.
 
 ## `NumberSchema`
 
-Represents `type: 'number'` or `type: 'integer'`. TypeScript type: `number`.
+Represents `type: 'number'` (the default) or `type: 'integer'`, set with `type`. TypeScript type: `number` for both.
 
 | Method                                                                                                    | Constructor Parameter | Can be Unset | Changes Types | OpenAPI 3.0 |
 | --------------------------------------------------------------------------------------------------------- | :-------------------: | :----------: | :-----------: | :---------: |
@@ -209,6 +209,19 @@ OpenAPI 3.0 has no `contentEncoding` or `contentMediaType`, so they are left out
 ## `TupleSchema`
 
 Represents `type: 'array'` with strict tuple semantics. TypeScript type: `[unknown]`. A convenience wrapper around `ArraySchema` that prevents editing `items` directly. Every `TupleSchema` is an `ArraySchema`.
+
+Items are added in order with `prefixItem`, or in front with `prependPrefixItem`. The constructor has no option for them, and `minItems`, `maxItems` and `items` are set for you, so the length is fixed:
+
+```ts
+import { numberSchema, stringSchema, tupleSchema, type SchemaType } from 'juniper';
+
+const pair = tupleSchema().prefixItem(stringSchema()).prefixItem(numberSchema());
+type Pair = SchemaType<typeof pair>;
+//   ^?
+
+pair.toJSON();
+// { type: 'array', minItems: 2, maxItems: 2, items: false, prefixItems: [{ type: 'string' }, { type: 'number' }] }
+```
 
 | Method                                                                                                           | Constructor Parameter | Can be Unset | Changes Types | OpenAPI 3.0 |
 | ---------------------------------------------------------------------------------------------------------------- | :-------------------: | :----------: | :-----------: | :---------: |
