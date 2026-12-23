@@ -515,6 +515,45 @@ suite('ObjectSchema', () => {
         });
     });
 
+    suite('dependentSchemas in OpenAPI 3.0', () => {
+        const card = objectSchema({
+            properties: { address: stringSchema() },
+            required: ['address'],
+        }).define('Card');
+        const order = objectSchema({ properties: { card: stringSchema() } }).dependentSchemas(
+            'card',
+            card
+        );
+        const dependent = { $ref: '#/components/schemas/Card' };
+
+        test('a nullable schema still accepts null', () => {
+            expect(order.nullable().toJSON({ openApi30: true })).to.deep.equal({
+                type: 'object',
+                nullable: true,
+                properties: { card: { type: 'string' } },
+                anyOf: [{ not: { type: 'object', required: ['card'] } }, dependent],
+            });
+            expect(
+                objectSchema().nullable().allOf(order.nullable()).toJSON({ openApi30: true }).allOf
+            ).to.deep.equal([
+                {
+                    properties: { card: { type: 'string' } },
+                    anyOf: [{ not: { type: 'object', required: ['card'] } }, dependent],
+                },
+            ]);
+        });
+
+        test('no type where null is rejected already', () => {
+            expect(order.toJSON({ openApi30: true }).anyOf).to.deep.equal([
+                { not: { required: ['card'] } },
+                dependent,
+            ]);
+            expect(
+                objectSchema().allOf(order.nullable()).toJSON({ openApi30: true }).allOf?.[0]?.anyOf
+            ).to.deep.equal([{ not: { required: ['card'] } }, dependent]);
+        });
+    });
+
     suite('patternProperties', () => {
         suite('OpenAPI 3.0, which lacks the keyword', () => {
             const pattern = '^x' as PatternProperties<`x${string}`>;
@@ -927,7 +966,7 @@ suite('ObjectSchema', () => {
                 },
                 required: ['c', 'd'],
                 anyOf: [
-                    { not: { required: ['a'] } },
+                    { not: { type: 'object', required: ['a'] } },
                     {
                         properties: {
                             b: { type: 'integer' },

@@ -1037,12 +1037,23 @@ export class ObjectSchema<
                 [key, (schema as ObjectSchema).getChildSchema(compositionParams)] as const
         );
         if (params.openApi30) {
+            // `required` holds for whatever isn't an object, so `null` needs its `type` checked to skip the dependents.
+            // A schema inside a composition leaves its `type` out when that has the same
+            const isNullable =
+                base.type === undefined ? params.composition!.nullable : base.nullable === true;
             const [anyOf, ...anyOfs] = [
                 ...dependentRequiredEntries.map(([key, dependent]) => ({
                     anyOf: [{ not: { required: [key] } }, { required: dependent }],
                 })),
                 ...dependentSchemasEntries.map(([key, dependent]) => ({
-                    anyOf: [{ not: { required: [key] } }, dependent],
+                    anyOf: [
+                        {
+                            not: isNullable
+                                ? { type: 'object', required: [key] }
+                                : { required: [key] },
+                        },
+                        dependent,
+                    ],
                 })),
             ];
             if (anyOf) {
