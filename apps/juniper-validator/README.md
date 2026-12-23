@@ -152,7 +152,7 @@ assertString(other);
 
 #### `.validate(value): StandardSchemaV1.Result<T>`
 
-Convenience shorthand for the StandardSchema `~standard.validate` method. Returns `{ value: T }` on success, or `{ issues: StandardSchemaV1.Issue[] }` on failure. Each issue is an [Ajv error object](https://ajv.js.org/api.html#error-objects) with a `message` string and a `path` to the invalid value (array indices as numbers, and missing or extra properties at that property).
+Convenience shorthand for the StandardSchema `~standard.validate` method. Returns `{ value: T }` on success, or `{ issues: StandardSchemaV1.Issue[] }` on failure. Each issue is an [Ajv error object](https://ajv.js.org/api.html#error-objects) with a `message` string and a `path` to the invalid value (array indices as numbers, and missing or extra properties at that property). With `coerceTypes: 'array'` or `removeAdditional`, an issue can be inside a value that another branch of the schema then replaced or removed. Its path still says where the value was.
 
 <!-- twoslash
 import type { JuniperValidator } from 'juniper-validator';

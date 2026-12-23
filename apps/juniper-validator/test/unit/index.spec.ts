@@ -15,6 +15,7 @@ import {
 } from 'juniper';
 import { makeValidator } from 'juniper-validator';
 import { suite, test } from 'mocha-chain';
+import { replacedValues } from '#test/helpers/replaced-values.js';
 
 // Schema itself is an abstract class, so use NumberSchema
 suite('juniper-validator', () => {
@@ -614,6 +615,13 @@ suite('juniper-validator', () => {
             expect(listed.is({ dependencies: {} })).to.equal(false);
         });
     });
+
+    for (const { title, schema: document, options, json, paths } of replacedValues) {
+        test(`Issue paths go on below a value ${title}`, () => {
+            const { issues } = makeValidator(document, options).validate(JSON.parse(json));
+            expect(issues!.map(issue => issue.path)).to.deep.equal(paths);
+        });
+    }
 
     suite('$async schemas', () => {
         const message =

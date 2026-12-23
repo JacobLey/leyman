@@ -58,10 +58,17 @@ export interface AjvValidate {
     readonly errors?: readonly AjvError[] | null;
 }
 
+const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+    typeof value === 'object' && value !== null;
+
 /**
  * Convert Ajv's `instancePath` (a JSON Pointer) to a Standard Schema path.
  * Array indices become numbers, and a missing or extra property is placed at that property
  * rather than the object that lacks (or has) it.
+ *
+ * The value may no longer hold what an error points to. With `removeAdditional`, one branch can fail inside a property
+ * that another then removes. With `coerceTypes: 'array'`, one can fail at an item of a one-item array that another then
+ * replaces with a scalar, so a `0` below a scalar was an index. Any other segment without a value is a key.
  *
  * @param error - Ajv error
  * @param value - validated value, used to tell array indices from object keys
@@ -73,14 +80,9 @@ const toPath = (error: AjvError, value: unknown): PropertyKey[] => {
         let current = value;
         for (const segment of error.instancePath.slice(1).split('/')) {
             const key = segment.replaceAll('~1', '/').replaceAll('~0', '~');
-            if (Array.isArray(current)) {
-                const index = Number(key);
-                path.push(index);
-                current = current[index];
-            } else {
-                path.push(key);
-                current = (current as Record<string, unknown>)[key];
-            }
+            const isIndex = Array.isArray(current) || (!isObject(current) && key === '0');
+            path.push(isIndex ? Number(key) : key);
+            current = isObject(current) ? current[key] : undefined;
         }
     }
     // Missing and extra properties are placed at that property

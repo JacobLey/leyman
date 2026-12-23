@@ -33,6 +33,7 @@ import { makeValidator, standaloneModule } from 'juniper-validator';
 import { idnFormats } from 'juniper-validator/idn';
 import { formats, fromStandalone } from 'juniper-validator/standalone';
 import { suite, test } from 'mocha-chain';
+import { replacedValues } from '#test/helpers/replaced-values.js';
 import { importStandalone } from '#test/helpers/standalone.js';
 
 const quote = defaultImport(quoteModule);
@@ -690,6 +691,17 @@ suite('standaloneModule', () => {
         }).to.throw(Error, 'Value only matches schema once coerced');
         expect(makeValidator(schemas.count, options).validate('10')).to.deep.equal({ value: 10 });
     });
+
+    for (const { title, schema, options, json, paths } of replacedValues) {
+        test(`Issue paths go on below a value ${title}`, async () => {
+            const { replaced } = await importStandalone({
+                schemas: { replaced: schema },
+                ajv: options,
+            });
+            const { issues } = replaced!.validate(JSON.parse(json));
+            expect(issues!.map(issue => issue.path)).to.deep.equal(paths);
+        });
+    }
 
     suite('Options', () => {
         for (const option of ['esm', 'formats', 'process', 'regExp', 'source'] as const) {
