@@ -74,10 +74,15 @@ const externalAttributes = (link: string) =>
 }
 
 .links {
-    margin: auto 0 0;
+    margin: 0;
     font-size: 14px;
     line-height: 22px;
     color: var(--vp-c-text-3);
+}
+
+/* Lines up the links of a row's cards, whose descriptions differ in length */
+.details + .links {
+    margin-top: auto;
 }
 
 .label {
