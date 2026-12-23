@@ -597,9 +597,10 @@ func isExact(value jsonv.Value, members []*model.Type) bool {
 			return false
 		}
 
-		family, ok := typeKeywords[keyword]
-		if ok && slices.ContainsFunc(members, func(member *model.Type) bool { return isConstrained(family, member) }) {
-			return false
+		for _, family := range typeKeywords[keyword] {
+			if slices.ContainsFunc(members, func(member *model.Type) bool { return isConstrained(family, member) }) {
+				return false
+			}
 		}
 	}
 

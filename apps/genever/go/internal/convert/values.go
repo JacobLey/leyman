@@ -333,7 +333,7 @@ func (c *converter) types(schema, known *jsonv.Object, pointer string, inherited
 // isn't ignored and applies to one of its types, and reports whether it is a type keyword the dialect reads.
 func (c *converter) checkKeyword(schema *jsonv.Object, keyword string, types []jsonType, pointer string) (bool, error) {
 	keywordPointer := childPointer(pointer, keyword)
-	family, isTyped := typeKeywords[keyword]
+	families, isTyped := typeKeywords[keyword]
 
 	switch {
 	case c.isBesideRef(schema, keyword, pointer):
@@ -343,7 +343,7 @@ func (c *converter) checkKeyword(schema *jsonv.Object, keyword string, types []j
 	case c.lacksNewer(keyword, pointer) || (!isTyped && !c.isKnownKeyword(keyword, pointer)):
 		return false, c.strictError("Unknown keyword "+quote(keyword), keywordPointer)
 	case isTyped:
-		return true, c.checkFamily(keyword, family, types, keywordPointer)
+		return true, c.checkFamilies(keyword, families, types, keywordPointer)
 	default:
 		return false, nil
 	}
@@ -432,23 +432,30 @@ func (c *converter) isKnownKeyword(keyword, pointer string) bool {
 		(dialect == OpenAPI30 && openAPI30Keywords[keyword])
 }
 
-// checkFamily checks, in strict mode, that a type keyword applies to one of the schema's types.
-func (c *converter) checkFamily(keyword string, family jsonType, types []jsonType, pointer string) error {
-	expected := quote(keyword) + " only applies to type " + quote(string(family))
+// checkFamilies checks, in strict mode, that a keyword of some types applies to one of the schema's types.
+func (c *converter) checkFamilies(keyword string, families, types []jsonType, pointer string) error {
+	expected := quote(keyword) + " only applies to type " + strings.Join(quoteTypes(families), " or ")
 	if types == nil {
 		return c.strictError(expected+", but the schema has no type", pointer)
 	}
 
-	if slices.ContainsFunc(types, func(valueType jsonType) bool { return isApplicable(family, valueType) }) {
+	if slices.ContainsFunc(families, func(family jsonType) bool {
+		return slices.ContainsFunc(types, func(valueType jsonType) bool { return isApplicable(family, valueType) })
+	}) {
 		return nil
 	}
 
-	actual := make([]string, len(types))
+	return c.strictError(expected+", not "+strings.Join(quoteTypes(types), ", "), pointer)
+}
+
+// quoteTypes quotes the names of types, for an error message.
+func quoteTypes(types []jsonType) []string {
+	quoted := make([]string, len(types))
 	for i, valueType := range types {
-		actual[i] = quote(string(valueType))
+		quoted[i] = quote(string(valueType))
 	}
 
-	return c.strictError(expected+", not "+strings.Join(actual, ", "), pointer)
+	return quoted
 }
 
 // checkValues checks, in strict mode, that every `enum` and `const` value is of the schema's types.

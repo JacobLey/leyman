@@ -14,6 +14,7 @@
 - A union that refers to itself, such as an expression tree, decodes in a time that no longer doubles with every level: a 247 byte value 20 levels deep took 19 seconds, and takes about a millisecond.
 - A nil slice or map of a type without `null` is written as `[]` or `{}`, where `encoding/json` writes a `null` the schema doesn't accept, such as for a list without rows. A union without a value fails to encode, instead of being `null`, and so does an additional property with the key of a field, which was written twice.
 - A body or response of a media type with the suffix `+json`, such as the `application/problem+json` of an error, or with parameters, such as `application/json; charset=utf-8`, has a type, as one of `application/json` does. `UnmarshalResponse` dropped it.
+- Strict mode allows OpenAPI's number formats: `int32`, `int64`, `float` and `double`. They don't change the type.
 - An `--output` that is the input, or a file it refers to, fails as the new `ErrOutput` instead of replacing the schema with Go code.
 - `--help` prints to stdout, so it can be piped.
 - An `enum` or `const` with a number too large for a `float64`, such as `1e400`, is a `float64` without a constant. The constant it had didn't compile.
