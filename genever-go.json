@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-22T17:42:28.457708196Z",
-  "commit": "f1183e0c1b79c31a483e2f9af0d45b5c86fc977e",
+  "generatedAt": "2026-12-23T17:34:01.80781167Z",
+  "commit": "950ceda7054bf85c8398c538d866cbb7d1bb5fd0",
   "suites": {
     "jsonSchema": [
       {
@@ -115,7 +115,7 @@
     {
       "name": "genever-go",
       "packageName": "github.com/JacobLey/leyman/apps/genever/go",
-      "version": "0.3.3",
+      "version": "0.4.0",
       "results": {
         "jsonSchema": {
           "typeErrors": [],
@@ -139,7 +139,7 @@
             true,
             true
           ],
-          "generateMs": 87.504367
+          "generateMs": 99.216912
         },
         "openApi": {
           "typeErrors": [],
@@ -152,7 +152,7 @@
             true,
             true
           ],
-          "generateMs": 178.894149
+          "generateMs": 188.281589
         }
       }
     },
@@ -183,7 +183,7 @@
             true,
             true
           ],
-          "generateMs": 816.903814
+          "generateMs": 729.10743
         }
       }
     },
@@ -203,7 +203,7 @@
             true,
             false
           ],
-          "generateMs": 94.883316
+          "generateMs": 86.47872
         }
       }
     }

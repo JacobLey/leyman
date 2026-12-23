@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-22T17:42:35.573Z",
-  "commit": "f1183e0c1b79c31a483e2f9af0d45b5c86fc977e",
+  "generatedAt": "2026-12-23T17:34:08.362Z",
+  "commit": "950ceda7054bf85c8398c538d866cbb7d1bb5fd0",
   "samples": [
     {
       "schema": "user",
@@ -313,8 +313,8 @@
           }
         },
         "bundle": {
-          "minified": 25539,
-          "gzip": 7966
+          "minified": 28856,
+          "gzip": 9034
         }
       },
       "name": "Juniper",
@@ -371,7 +371,7 @@
           "text": "Compile error"
         },
         {
-          "text": "8.0 kB (25.5 kB minified)"
+          "text": "9.0 kB (28.9 kB minified)"
         }
       ]
     },

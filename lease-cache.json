@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-22T17:42:39.243Z",
-  "commit": "f1183e0c1b79c31a483e2f9af0d45b5c86fc977e",
+  "generatedAt": "2026-12-23T17:34:11.436Z",
+  "commit": "950ceda7054bf85c8398c538d866cbb7d1bb5fd0",
   "settings": {
     "instances": 5,
     "readsPerInstance": 4,
@@ -68,13 +68,13 @@
           "text": "The new row"
         },
         {
-          "text": "Loads 509 ms after the crashed read began, and caches"
+          "text": "Loads 506 ms after the crashed read began, and caches"
         },
         {
           "text": "Loads, and returns the value"
         },
         {
-          "text": "Rejects (Stream isn't writeable and enableOfflineQueue options is false)"
+          "text": "Rejects (Valkey failed for key \"unavailable\")"
         },
         {
           "text": "7"
@@ -94,7 +94,7 @@
           "nextRead": "new"
         },
         "crash": {
-          "loadDelayMs": 509,
+          "loadDelayMs": 506,
           "cached": true
         },
         "unavailable": {
@@ -105,7 +105,7 @@
           "loads": 1,
           "invalidate": {
             "outcome": "rejected",
-            "error": "Stream isn't writeable and enableOfflineQueue options is false"
+            "error": "Valkey failed for key \"unavailable\""
           }
         },
         "commands": {

@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-22T17:42:47.758Z",
-  "commit": "f1183e0c1b79c31a483e2f9af0d45b5c86fc977e",
+  "generatedAt": "2026-12-23T17:34:19.227Z",
+  "commit": "950ceda7054bf85c8398c538d866cbb7d1bb5fd0",
   "settings": {
     "smallDocuments": 1542,
     "scaledDocuments": 250000,
@@ -72,7 +72,7 @@
       "ran": true,
       "cells": [
         {
-          "text": "Returns the row as stored (\"Workspace note 1\"): `fromKeys` reads only the key",
+          "text": "Returns the row as stored (\"Workspace note 1\"): `fromKeys` reads only the key. `filter`, which is for rows read whole and trusts the one it is handed, returns the hidden title",
           "ran": true
         },
         {
@@ -84,7 +84,7 @@
           "ran": true
         },
         {
-          "text": "2.6 ms median for the page, of which 1.2 ms is the search query with the scope's WHERE; every page matches the gate filtering every match",
+          "text": "2.5 ms median for the page, of which 1.2 ms is the search query with the scope's WHERE; every page matches the gate filtering every match",
           "ran": true
         },
         {
@@ -96,7 +96,7 @@
           "ran": true
         },
         {
-          "text": "249 µs: a new gate, then `filter`",
+          "text": "221 µs: a new gate, then `filter`",
           "ran": true
         }
       ],
@@ -104,6 +104,9 @@
         "raw-join": {
           "returned": [
             "Workspace note 1"
+          ],
+          "filterReturned": [
+            "Board minutes 1"
           ]
         },
         "deny-fact": {
@@ -136,8 +139,8 @@
         },
         "search": {
           "searches": 45,
-          "medianPageMs": 2.61,
-          "medianQueryMs": 1.2,
+          "medianPageMs": 2.48,
+          "medianQueryMs": 1.23,
           "mismatches": 0,
           "pages": [
             {
@@ -563,7 +566,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 249.3
+          "microseconds": 221.5
         }
       }
     },
@@ -581,7 +584,7 @@
           "ran": true
         },
         {
-          "text": "Allows: a missing `legalHold` doesn’t match `cannot(…, { legalHold: true })`",
+          "text": "Allows: a missing `legalHold` doesn’t match `cannot(…, { legalHold: true })`. With `legalHold: false` a condition of the `can` instead, which every `can` must then repeat, it denies",
           "ran": true
         },
         {
@@ -593,7 +596,7 @@
           "ran": false
         },
         {
-          "text": "Allows: it checks the row as it is. Whether the writer can read it after (no) is a second call the app makes, or doesn’t",
+          "text": "Allows: it checks the row as it is. Whether the writer can read it after (no) is a second call, on the row as it will be, which is the app’s to make",
           "ran": true
         },
         {
@@ -601,7 +604,7 @@
           "ran": false
         },
         {
-          "text": "47 µs: build the ability, then `can` per row",
+          "text": "37 µs: build the ability, then `can` per row",
           "ran": true
         }
       ],
@@ -613,7 +616,8 @@
         },
         "deny-fact": {
           "holdLoaded": false,
-          "holdMissing": true
+          "holdMissing": true,
+          "holdMissingRequired": false
         },
         "write-hides": {
           "fileAllowed": true,
@@ -621,7 +625,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 46.5
+          "microseconds": 37.4
         }
       }
     },
@@ -648,7 +652,7 @@
       "ran": true,
       "cells": [
         {
-          "text": "Refuses raw SQL through its policy client (“non-CRUD queries are not allowed”). The same join in its query builder: returns no row, as the policy holds for both tables",
+          "text": "Refuses raw SQL through its policy client (“non-CRUD queries are not allowed”). The same join in its query builder: returns no row, as the policy holds for both tables (joined to a title ada sees, it returns 1)",
           "ran": true
         },
         {
@@ -664,7 +668,7 @@
           "ran": false
         },
         {
-          "text": "`update()` throws (“result is not allowed to be read back”), and the document moved; `updateMany()` succeeds, and the document moved",
+          "text": "With a `post-update` rule on the model, which checks the row as written: `update()` throws (“some or all updated rows failed to pass post-update policy check”), and the document stayed; `updateMany()` throws (“some or all updated rows failed to pass post-update policy check”), and the document stayed",
           "ran": true
         },
         {
@@ -678,13 +682,14 @@
       ],
       "results": {
         "raw-join": {
-          "queryRaw": {
-            "error": "non-CRUD queries are not allowed"
-          },
-          "queryBuilder": []
+          "queryRawRefused": "non-CRUD queries are not allowed",
+          "queryBuilder": [],
+          "queryBuilderVisible": [
+            "Workspace note 2"
+          ]
         },
         "deny-fact": {
-          "error": "Failed to execute query: error: permission denied for table legal_holds"
+          "refused": "Failed to execute query: error: permission denied for table legal_holds"
         },
         "beyond-one-answer": {
           "reached": 1500,
@@ -693,14 +698,12 @@
         },
         "write-hides": {
           "update": {
-            "error": "result is not allowed to be read back",
-            "folderAfter": 21
+            "refused": "some or all updated rows failed to pass post-update policy check",
+            "folderAfter": 22
           },
           "updateMany": {
-            "value": {
-              "count": 1
-            },
-            "folderAfter": 21
+            "refused": "some or all updated rows failed to pass post-update policy check",
+            "folderAfter": 22
           }
         },
         "queries-per-page": {
@@ -723,7 +726,7 @@
       "ran": true,
       "cells": [
         {
-          "text": "Returns no row: the policy holds for both sides of the join (the table's owner, which skips it, gets the hidden title)",
+          "text": "Returns no row: the policy holds for both sides of the join, so one with a title ada sees returns 1 (the table's owner, which skips the policy, gets the hidden title)",
           "ran": true
         },
         {
@@ -735,7 +738,7 @@
           "ran": true
         },
         {
-          "text": "160.5 ms median (1.7 ms with the same predicate in the query instead); the same rows",
+          "text": "132.7 ms median (1.6 ms with the same predicate in the query instead); the same rows",
           "ran": true
         },
         {
@@ -754,6 +757,9 @@
       "results": {
         "raw-join": {
           "returned": [],
+          "returnedVisible": [
+            "Workspace note 2"
+          ],
           "asOwner": [
             "Board minutes 1"
           ]
@@ -768,8 +774,8 @@
         },
         "search": {
           "searches": 45,
-          "medianMs": 160.54,
-          "medianInQueryMs": 1.65,
+          "medianMs": 132.73,
+          "medianInQueryMs": 1.58,
           "mismatches": 0
         },
         "write-hides": {
@@ -807,7 +813,7 @@
           "ran": false
         },
         {
-          "text": "Allows: it decides on the entity as it is. Whether the writer can read it after (deny) is a second request the app makes, or doesn’t",
+          "text": "Allows: it decides on the entity as it is. Whether the writer can read it after (deny) is a second request, on the entity as it will be, or a rule on the new folder passed in the request’s context: either is the app’s to write",
           "ran": true
         },
         {
@@ -815,7 +821,7 @@
           "ran": false
         },
         {
-          "text": "4788 µs: a request per row, on policies and a schema parsed once",
+          "text": "3235 µs: a request per row, on policies and a schema parsed once",
           "ran": true
         }
       ],
@@ -836,7 +842,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 4788.1
+          "microseconds": 3234.7
         }
       }
     },
@@ -866,7 +872,7 @@
           "ran": false
         },
         {
-          "text": "Allows: it decides on the resource as it is. Whether the writer can read it after (no) is a second check the app makes, or doesn’t",
+          "text": "Allows: it decides on the resource as it is. Whether the writer can read it after (no) is a second check, on the resource as it will be, or a rule on the new folder passed as an attribute: either is the app’s to write",
           "ran": true
         },
         {
@@ -874,7 +880,7 @@
           "ran": false
         },
         {
-          "text": "4713 µs: one `CheckResources` call with the 50 rows, to a PDP on the same host",
+          "text": "3858 µs: one `CheckResources` call with the 50 rows, to a PDP on the same host",
           "ran": true
         }
       ],
@@ -900,7 +906,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 4713.1
+          "microseconds": 3858.4
         }
       }
     },
@@ -938,7 +944,7 @@
           "ran": false
         },
         {
-          "text": "14680 µs: one `BatchCheck` call with the 50 rows, to a server on the same host",
+          "text": "7787 µs: one `BatchCheck` call with the 50 rows, to a server on the same host",
           "ran": true
         }
       ],
@@ -966,7 +972,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 14679.8
+          "microseconds": 7787.1
         }
       }
     }
