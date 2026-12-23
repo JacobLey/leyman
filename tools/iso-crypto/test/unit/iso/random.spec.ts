@@ -7,10 +7,6 @@ import * as BrowserRandom from '#internal/iso/random/browser.js';
 import * as NodeRandom from '#internal/iso/random/node.js';
 
 suite('Random', () => {
-    test('coverage', async () => {
-        await import('#internal/iso/random/types.js');
-    });
-
     test('types', () => {
         expectTypeOf<typeof Random>().toEqualTypeOf(BrowserRandom);
         expectTypeOf<typeof Random>().toEqualTypeOf(NodeRandom);

@@ -19,10 +19,6 @@ interface EccContext extends EccSourceContext {
 }
 
 suite('Ecc', () => {
-    test('coverage', async () => {
-        await import('#internal/iso/ecc/types.js');
-    });
-
     test('Decompressing an invalid public key throws', () => {
         // No point on P-256 has x = 1
         const offCurve = new Uint8Array(33);

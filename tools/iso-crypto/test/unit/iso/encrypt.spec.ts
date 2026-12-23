@@ -8,10 +8,6 @@ import * as BrowserEncrypt from '#internal/iso/encrypt/browser.js';
 import * as NodeEncrypt from '#internal/iso/encrypt/node.js';
 
 suite('Encrypt', () => {
-    test('coverage', async () => {
-        await import('#internal/iso/encrypt/types.js');
-    });
-
     test('types', () => {
         expectTypeOf<typeof Encrypt>().toEqualTypeOf(BrowserEncrypt);
         expectTypeOf<typeof Encrypt>().toEqualTypeOf(NodeEncrypt);

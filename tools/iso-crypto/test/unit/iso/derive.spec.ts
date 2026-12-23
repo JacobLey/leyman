@@ -9,10 +9,6 @@ import * as NodeDerive from '#internal/iso/derive/node.js';
 const hex = (text: string) => ({ text, encoding: 'hex' }) as const;
 
 suite('Derive', () => {
-    test('coverage', async () => {
-        await import('#internal/iso/derive/types.js');
-    });
-
     test('types', () => {
         expectTypeOf<typeof Derive>().toEqualTypeOf(BrowserDerive);
         expectTypeOf<typeof Derive>().toEqualTypeOf(NodeDerive);

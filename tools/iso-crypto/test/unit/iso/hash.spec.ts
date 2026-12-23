@@ -7,10 +7,6 @@ import * as BrowserHash from '#internal/iso/hash/browser.js';
 import * as NodeHash from '#internal/iso/hash/node.js';
 
 suite('Hash', () => {
-    test('coverage', async () => {
-        await import('#internal/iso/hash/types.js');
-    });
-
     test('types', () => {
         expectTypeOf<typeof Hash>().toEqualTypeOf(BrowserHash);
         expectTypeOf<typeof Hash>().toEqualTypeOf(NodeHash);

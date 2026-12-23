@@ -69,10 +69,6 @@ const rfc4231 = [
 ] as const;
 
 suite('Hmac', () => {
-    test('coverage', async () => {
-        await import('#internal/iso/hmac/types.js');
-    });
-
     test('types', () => {
         expectTypeOf<typeof Hmac>().toEqualTypeOf(BrowserHmac);
         expectTypeOf<typeof Hmac>().toEqualTypeOf(NodeHmac);
