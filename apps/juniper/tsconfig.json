@@ -14,9 +14,6 @@
       "path": "../../tools/test-chain/mocha-chain"
     },
     {
-      "path": "../../tools/enum-to-array"
-    },
-    {
       "path": "../../leyman/expect"
     },
     {
