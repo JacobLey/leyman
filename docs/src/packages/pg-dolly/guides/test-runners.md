@@ -1,17 +1,17 @@
 ---
-description: Using pg-dolly with mocha-chain, Mocha and Vitest - connect once per run, clone per test, keep a failed test's database.
+description: Using pg-dolly with mocha-chain, Mocha and Vitest - connect once per suite, clone per test, keep a failed test's database.
 ---
 
 # Test runners
 
 pg-dolly works with any test runner. The pattern is the same in each:
 
-- Once per run (in a root hook, or once per file), call `connect()` and `template()`, and `close()` at the end. Calls in other processes or files reuse the template, so only the first builds it.
+- Once per suite or file, call `connect()` and `template()`, and `close()` at the end. Every call for the same schema finds the same template on the server, so only the first builds it.
 - For each test that needs a database, call `clone()` before it, and `keep()` after it if it failed.
 
 ## mocha-chain
 
-With [mocha-chain](/packages/mocha-chain/), the clone is a typed fixture. A helper connects once, and gives each suite that asks a database per test:
+With [mocha-chain](/packages/mocha-chain/), the clone is a typed fixture. A helper gives each test of the suites that call it a database:
 
 ```ts
 // @filename: node.d.ts
@@ -27,22 +27,18 @@ import { PgDolly } from 'pg-dolly';
 
 const schema = await readFile(new URL('../../schema.sql', import.meta.url), 'utf8');
 
-// At the top level of a module, a hook applies to every test: a root hook, run once per process
-const withDolly = before(async () => {
-    const dolly = await PgDolly.connect();
-    return { dolly, template: await dolly.template(schema) };
-});
-withDolly.after(async ({ dolly }) => {
-    await dolly.close();
-});
-
 /**
- * Called inside a suite, so only its tests get a database each.
+ * A database of its own for each test of the suite it's called in. A failed test's is kept.
  */
 export const withDatabase = () => {
-    const withClone = withDolly.beforeEach(async ({ template }) => ({
-        database: await template.clone(),
-    }));
+    const withDolly = before(async () => ({ dolly: await PgDolly.connect() }));
+    withDolly.after(async ({ dolly }) => {
+        await dolly.close();
+    });
+    const withClone = withDolly
+        // Built by the first suite to ask for it, and found on the server by every other
+        .before(async ({ dolly }) => ({ template: await dolly.template(schema) }))
+        .beforeEach(async ({ template }) => ({ database: await template.clone() }));
     withClone.afterEach(function ({ database }) {
         if (this.currentTest?.state === 'failed') {
             database.keep();
@@ -52,6 +48,8 @@ export const withDatabase = () => {
 };
 ```
 
+Every hook is inside `withDatabase()`, so it belongs to the suite that calls it. At the top level of the helper they would be root hooks of the first test file to import it: a process evaluates a module once, so with Mocha's `--parallel`, where a process runs several files, the other files' tests would have no database. A suite pays about 10 ms for a connection of its own, and the template is still built once: whichever process asks first builds it, and it stays on the server for the rest, and for later runs.
+
 Each suite then builds on the database. With a schema whose trigger announces every new item (`pg_notify('item_added', NEW.name)`):
 
 ```ts
@@ -59,12 +57,11 @@ Each suite then builds on the database. With a schema whose trigger announces ev
 import { before } from 'mocha-chain';
 import { PgDolly } from 'pg-dolly';
 
-const withDolly = before(async () => {
-    const dolly = await PgDolly.connect();
-    return { dolly, template: await dolly.template('') };
-});
 export const withDatabase = () =>
-    withDolly.beforeEach(async ({ template }) => ({ database: await template.clone() }));
+    before(async () => {
+        const dolly = await PgDolly.connect();
+        return { dolly, template: await dolly.template('') };
+    }).beforeEach(async ({ template }) => ({ database: await template.clone() }));
 // @filename: node.d.ts
 declare module 'node:events' {
     export function once(emitter: unknown, event: string): Promise<unknown[]>;
@@ -111,10 +108,6 @@ suite('Items', () => {
 
 The second test only works because the insert commits. In a transaction rolled back after the test, the notification would never be sent.
 
-::: warning
-Only `before` and `after` belong at the top level of the helper. A `beforeEach` there would also be a root hook, cloning a database for every test, whether it needs one or not.
-:::
-
 ## Mocha
 
 The same with Mocha's own hooks, sharing variables:
@@ -130,20 +123,17 @@ import { readFile } from 'node:fs/promises';
 import { after, afterEach, before, beforeEach, describe, it } from 'mocha';
 import { type DollyDatabase, type DollyTemplate, PgDolly } from 'pg-dolly';
 
-let dolly: PgDolly;
-let template: DollyTemplate;
-
-// At the top level of a spec file (or in a root hook plugin), so it runs once for every file
-before(async () => {
-    dolly = await PgDolly.connect();
-    template = await dolly.template(await readFile('schema.sql', 'utf8'));
-});
-after(async () => {
-    await dolly.close();
-});
-
 describe('Items', () => {
+    let dolly: PgDolly;
+    let template: DollyTemplate;
     let database: DollyDatabase;
+    before(async () => {
+        dolly = await PgDolly.connect();
+        template = await dolly.template(await readFile('schema.sql', 'utf8'));
+    });
+    after(async () => {
+        await dolly.close();
+    });
     beforeEach(async () => {
         database = await template.clone();
     });

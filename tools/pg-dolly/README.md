@@ -101,7 +101,7 @@ Don't write it by hand. [`pg-dolly-schema`](https://www.npmjs.com/package/pg-dol
 
 pg-dolly doesn't depend on a test runner. Whatever you use, the pattern is the same:
 
-- Once per run, call `connect()` and `template()` before the tests, and `close()` after them.
+- Once per suite or file, call `connect()` and `template()` before the tests, and `close()` after them. Only the first to ask for a template builds it.
 - For each test that needs a database, call `clone()` before it, and `keep()` after it if it failed.
 
 With [mocha-chain](https://www.npmjs.com/package/mocha-chain), all of that lives in one helper file, and the clone reaches each test as a typed fixture.
@@ -119,20 +119,18 @@ import { PgDolly } from 'pg-dolly';
 
 const schema = await readFile(new URL('../../schema.sql', import.meta.url), 'utf8');
 
-// At the top level of a module, a hook applies to every test in the run: a root hook, run once per process
-const withDolly = before(async () => {
-    const dolly = await PgDolly.connect();
-    return { dolly, template: await dolly.template(schema) };
-});
-withDolly.after(async ({ dolly }) => {
-    await dolly.close();
-});
-
 /**
  * A database of its own for each test of the suite it's called in. A failed test's is kept.
  */
 export const withDatabase = () => {
-    const withClone = withDolly.beforeEach(async ({ template }) => ({ database: await template.clone() }));
+    const withDolly = before(async () => ({ dolly: await PgDolly.connect() }));
+    withDolly.after(async ({ dolly }) => {
+        await dolly.close();
+    });
+    const withClone = withDolly
+        // Built by the first suite to ask for it, and found on the server by every other
+        .before(async ({ dolly }) => ({ template: await dolly.template(schema) }))
+        .beforeEach(async ({ template }) => ({ database: await template.clone() }));
     withClone.afterEach(function ({ database }) {
         if (this.currentTest?.state === 'failed') {
             database.keep();
@@ -142,7 +140,7 @@ export const withDatabase = () => {
 };
 ```
 
-The per-test hooks are inside `withDatabase()` rather than at the top level, where they would be root hooks too, and would clone a database for every test in the run, whether it needs one or not.
+Every hook is inside `withDatabase()`, so it belongs to the suite that calls it. At the top level of the helper they would be root hooks of the first test file to import it: a process evaluates a module once, so with Mocha's `--parallel`, where a process runs several files, the other files' tests would have no database. A suite pays about 10 ms for a connection of its own, and the template is still built once: whichever process asks first builds it, and it stays on the server for the rest, and for later runs.
 
 `test/items.spec.ts`:
 
@@ -155,20 +153,18 @@ import { PgDolly } from 'pg-dolly';
 
 const schema = await readFile(new URL('../../schema.sql', import.meta.url), 'utf8');
 
-// At the top level of a module, a hook applies to every test in the run: a root hook, run once per process
-const withDolly = before(async () => {
-    const dolly = await PgDolly.connect();
-    return { dolly, template: await dolly.template(schema) };
-});
-withDolly.after(async ({ dolly }) => {
-    await dolly.close();
-});
-
 /**
  * A database of its own for each test of the suite it's called in. A failed test's is kept.
  */
 export const withDatabase = () => {
-    const withClone = withDolly.beforeEach(async ({ template }) => ({ database: await template.clone() }));
+    const withDolly = before(async () => ({ dolly: await PgDolly.connect() }));
+    withDolly.after(async ({ dolly }) => {
+        await dolly.close();
+    });
+    const withClone = withDolly
+        // Built by the first suite to ask for it, and found on the server by every other
+        .before(async ({ dolly }) => ({ template: await dolly.template(schema) }))
+        .beforeEach(async ({ template }) => ({ database: await template.clone() }));
     withClone.afterEach(function ({ database }) {
         if (this.currentTest?.state === 'failed') {
             database.keep();

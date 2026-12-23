@@ -44,7 +44,7 @@ The schema is SQL, ideally a dump of what your migrations build, committed as `s
 
 ## Connect once, clone per test
 
-Once per test run, connect and get the template. The first run builds it, and later runs (and other processes) reuse it until the SQL changes:
+Before the tests of a suite or file, connect and get the template. The first to ask builds it, and later ones (in this process, others, and later runs) reuse it until the SQL changes:
 
 ```ts
 // @filename: node.d.ts
@@ -86,7 +86,7 @@ declare const database: DollyDatabase;
 database.keep();
 ```
 
-At the end of the run, close. Every clone not kept is dropped:
+After those tests, close. Every clone not kept is dropped:
 
 ```ts
 import type { PgDolly } from 'pg-dolly';

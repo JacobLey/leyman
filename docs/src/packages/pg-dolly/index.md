@@ -19,7 +19,7 @@ declare module 'node:fs/promises' {
 import { readFile } from 'node:fs/promises';
 import { PgDolly } from 'pg-dolly';
 
-// Once per test run
+// Once, before the tests
 const dolly = await PgDolly.connect();
 const template = await dolly.template(await readFile('schema.sql', 'utf8'));
 
