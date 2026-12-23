@@ -42,17 +42,18 @@ type FileOptions struct {
 	Cwd string
 	// Output is the Go file to write. Defaults to the input path, without a .json, .yaml or .yml extension, with .go.
 	Output string
-	// Manifest records the output, and hashes of its inputs, in this manifest (as populate-files writes it). A check
-	// then finds an output still matching it up to date without reading URLs.
+	// Manifest records the output, and hashes of its inputs, in this manifest (as populate-files writes it). A call without
+	// Write then finds an output still matching it up to date without reading URLs.
 	Manifest string
 	// FetchHosts are the only hosts URLs may be loaded from, e.g. example.com, localhost:8080, or *.example.com for its
 	// subdomains. Without any, every host is.
 	FetchHosts []string
 	// NoFetch loads only files, never URLs, whatever FetchHosts.
 	NoFetch bool
-	// Check fails with a populatefiles.CheckError, rather than writing, when the output is out of date.
-	Check bool
-	// DryRun doesn't write the output.
+	// Write writes the output. Without it, GenerateFile writes nothing, and fails with a populatefiles.CheckError when the
+	// output is out of date, unless DryRun.
+	Write bool
+	// DryRun reports whether the output would be written, without writing it or failing, even with Write.
 	DryRun bool
 	// Signed signs the output, and refuses to overwrite it if it was edited or isn't signed.
 	Signed bool
@@ -60,11 +61,16 @@ type FileOptions struct {
 	Force bool
 }
 
+// checks is whether an outdated output fails, rather than being written or reported.
+func (options FileOptions) checks() bool {
+	return !options.Write && !options.DryRun
+}
+
 // A FileResult is the output of GenerateFile, and whether it was (or would be) written.
 type FileResult struct {
 	// Output is its absolute path.
 	Output string
-	// Updated is whether it was (or, with DryRun, would be) written. With Check, an outdated output fails instead.
+	// Updated is whether it was (or, with DryRun, would be) written. Without either, an outdated output fails instead.
 	Updated bool
 }
 
@@ -229,9 +235,9 @@ func resolveFilePaths(input string, options FileOptions) (filePaths, error) {
 	return paths, nil
 }
 
-// GenerateFile generates Go types from a JSON Schema file, or OpenAPI document, and writes them unless the output is
-// up to date, as populate-files writes a file. The files and URLs the schema refers to are loaded, as JSON, or as YAML
-// for a .yaml or .yml path (or a URL served as YAML).
+// GenerateFile generates Go types from a JSON Schema file, or OpenAPI document, and fails unless the output holds them,
+// or with Write writes them, as populate-files checks and writes a file. The files and URLs the schema refers to are
+// loaded, as JSON, or as YAML for a .yaml or .yml path (or a URL served as YAML).
 //
 // An output with content genever didn't write fails with a populatefiles.OwnershipError, unless Force, and one that is
 // the input, or a file it refers to, always fails with ErrOutput.
@@ -246,7 +252,7 @@ func GenerateFile(ctx context.Context, input string, options FileOptions) (FileR
 	cwd, inputPath, output, manifestPath := paths.cwd, paths.input, paths.output, paths.manifest
 
 	generator := generatorIdentity(options)
-	if manifestPath != "" && options.Check && isUpToDate(manifestPath, output, fileURI(inputPath), generator) {
+	if manifestPath != "" && options.checks() && isUpToDate(manifestPath, output, fileURI(inputPath), generator) {
 		return FileResult{Output: output, Updated: false}, nil
 	}
 
@@ -270,8 +276,8 @@ func GenerateFile(ctx context.Context, input string, options FileOptions) (FileR
 			Cwd:                 cwd,
 			TargetDir:           "",
 			Manifest:            manifestPath,
-			Write:               !options.Check,
-			DryRun:              options.DryRun && !options.Check,
+			Write:               options.Write,
+			DryRun:              options.DryRun,
 			Force:               options.Force,
 			Clean:               false,
 			UnsafeCleanUnlisted: false,
@@ -285,7 +291,7 @@ func GenerateFile(ctx context.Context, input string, options FileOptions) (FileR
 }
 
 // GenerateFileSource generates the source GenerateFile would write, without writing it or reading an existing output. The
-// options about the output file aren't used: Output, Manifest, Check, DryRun, Signed and Force.
+// options about the output file aren't used: Output, Manifest, Write, DryRun, Signed and Force.
 func GenerateFileSource(ctx context.Context, input string, options FileOptions) (Source, error) {
 	paths, err := resolveFilePaths(input, options)
 	if err != nil {
@@ -318,7 +324,7 @@ func checkOutput(output string, sources map[string][]byte, options FileOptions) 
 	}
 
 	// With a signature or a manifest, populate-files decides, by the output's hash. A check never writes
-	if options.Manifest != "" || options.Check || options.Signed || options.Force {
+	if options.Manifest != "" || options.checks() || options.Signed || options.Force {
 		return nil
 	}
 

@@ -40,7 +40,7 @@ func TestGenerate(t *testing.T) {
 	dir := t.TempDir()
 	writeSchema(t, dir, "a.json", `{"type": "string"}`)
 
-	code, stdout, stderr := command(t, noEnv, "a.json", "--cwd", dir, "-o", "out/a.go", "--package", "api", "--signed")
+	code, stdout, stderr := command(t, noEnv, "a.json", "--cwd", dir, "-o", "out/a.go", "--write", "--package", "api", "--signed")
 	if code != 0 || strings.TrimSpace(stdout) != filepath.Join(dir, "out", "a.go") || stderr != "" {
 		t.Fatalf("got %d, %q, %q", code, stdout, stderr)
 	}
@@ -59,7 +59,7 @@ func TestPrint(t *testing.T) {
 	writeSchema(t, dir, "a.json", `{"type": "string"}`)
 
 	output := filepath.Join(t.TempDir(), "a.go")
-	if code, _, stderr := command(t, noEnv, "a.json", "--cwd", dir, "-o", output); code != 0 {
+	if code, _, stderr := command(t, noEnv, "a.json", "--cwd", dir, "-o", output, "--write"); code != 0 {
 		t.Fatalf("got %d, %q", code, stderr)
 	}
 
@@ -68,7 +68,6 @@ func TestPrint(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	inCI := func(name string) string { return map[string]string{"CI": "true"}[name] }
 	for _, args := range [][]string{{"-o", "-"}, {"--output", "-", "--ci=false", "--force=false"}} {
 		code, stdout, stderr := command(t, inCI, append(args, "a.json", "--cwd", dir)...)
 		if code != 0 || stdout != string(written) || stderr != "" {
@@ -86,7 +85,7 @@ func TestPrintOutputOptions(t *testing.T) {
 	t.Parallel()
 
 	for flag, args := range map[string][]string{
-		"--ci": {"--ci"}, "--dry-run": {"--dry-run"}, "--force": {"--force"}, "--manifest": {"--manifest", "m.json"},
+		"--write": {"--write"}, "--check": {"--ci"}, "--dry-run": {"--dry-run"}, "--force": {"--force"}, "--manifest": {"--manifest", "m.json"},
 		"--signed": {"--signed"},
 	} {
 		code, stdout, stderr := command(t, noEnv, append(args, "a.json", "-o", "-")...)
@@ -130,13 +129,13 @@ func TestForce(t *testing.T) {
 	writeSchema(t, dir, "a.json", `{"type": "string"}`)
 	writeSchema(t, dir, "a.go", "package hand\n")
 
-	code, stdout, stderr := command(t, noEnv, "a.json", "--cwd", dir)
+	code, stdout, stderr := command(t, noEnv, "a.json", "--cwd", dir, "--write")
 	if code != 1 || stdout != "" || !strings.Contains(stderr, "Pass --force") ||
 		!strings.Contains(stderr, filepath.Join(dir, "a.go")) {
 		t.Errorf("got %d, %q, %q", code, stdout, stderr)
 	}
 
-	if code, _, stderr := command(t, noEnv, "a.json", "--cwd", dir, "--force"); code != 0 {
+	if code, _, stderr := command(t, noEnv, "a.json", "--cwd", dir, "--write", "--force"); code != 0 {
 		t.Errorf("got %d, %q", code, stderr)
 	}
 }
@@ -165,7 +164,7 @@ func TestGoGeneratePackage(t *testing.T) {
 		{generating, "package api\n", nil},
 		{generating, "package other\n", []string{"--package", "other"}},
 	} {
-		code, _, stderr := command(t, item.getenv, append([]string{"a.json", "--cwd", dir}, item.args...)...)
+		code, _, stderr := command(t, item.getenv, append([]string{"a.json", "--cwd", dir, "--write"}, item.args...)...)
 		if code != 0 {
 			t.Fatalf("got %d, %q", code, stderr)
 		}
@@ -177,32 +176,90 @@ func TestGoGeneratePackage(t *testing.T) {
 	}
 }
 
-// In CI, an up to date output prints nothing, and an outdated one fails.
-func TestCI(t *testing.T) {
+// inCI is an environment that says it is CI.
+func inCI(name string) string {
+	return map[string]string{"CI": "true"}[name]
+}
+
+// Only --write, or a check turned off, writes, in CI and outside of it.
+func TestWrite(t *testing.T) {
+	t.Parallel()
+
+	for _, flag := range []string{"--write", "--write=true", "--check=false", "--ci=false"} {
+		for where, getenv := range map[string]func(string) string{"in CI": inCI, "outside of CI": noEnv} {
+			dir := t.TempDir()
+			output := filepath.Join(dir, "a.go")
+			writeSchema(t, dir, "a.json", `{"type": "string"}`)
+
+			code, stdout, stderr := command(t, getenv, flag, "a.json", "--cwd", dir)
+			if code != 0 || stdout != output+"\n" || stderr != "" {
+				t.Errorf("%s %s: got %d, %q, %q", flag, where, code, stdout, stderr)
+			}
+
+			if _, err := os.Stat(output); err != nil {
+				t.Errorf("%s %s: %v", flag, where, err)
+			}
+		}
+	}
+}
+
+// Anything else fails for an outdated output, ending with how to write it, in CI and outside of it.
+func TestCheck(t *testing.T) {
+	t.Parallel()
+
+	for _, args := range [][]string{nil, {"--check"}, {"--ci"}, {"--write=false"}, {"--dry-run", "--check"}} {
+		for where, getenv := range map[string]func(string) string{"in CI": inCI, "outside of CI": noEnv} {
+			dir := t.TempDir()
+			output := filepath.Join(dir, "a.go")
+			writeSchema(t, dir, "a.json", `{"type": "string"}`)
+
+			code, stdout, stderr := command(t, getenv, append(args, "a.json", "--cwd", dir)...)
+			if code != 1 || stdout != "" || stderr != "File "+output+" not up to date. Reason: file-not-exist\n"+
+				"To update it, run the same command with --write\n" {
+				t.Errorf("%v %s: got %d, %q, %q", args, where, code, stdout, stderr)
+			}
+
+			if _, err := os.Stat(output); !os.IsNotExist(err) {
+				t.Errorf("%v %s wrote the output: %v", args, where, err)
+			}
+		}
+	}
+}
+
+// An output that is up to date passes, and prints nothing.
+func TestUpToDate(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
 	writeSchema(t, dir, "a.json", `{"type": "string"}`)
 
-	if code, _, stderr := command(t, noEnv, "a.json", "--cwd", dir); code != 0 {
-		t.Fatalf("got %d, %q", code, stderr)
-	}
-
-	inCI := func(name string) string {
-		if name == "CI" {
-			return "true"
+	for index, flag := range []string{"--write", "--write", "--check", "--dry-run"} {
+		code, stdout, stderr := command(t, noEnv, "a.json", "--cwd", dir, flag)
+		if code != 0 || (stdout == "") != (index > 0) || stderr != "" {
+			t.Errorf("%s: got %d, %q, %q", flag, code, stdout, stderr)
 		}
-
-		return ""
 	}
+}
 
-	if code, stdout, stderr := command(t, inCI, "--cwd", dir, "a.json"); code != 0 || stdout != "" {
-		t.Errorf("got %d, %q, %q", code, stdout, stderr)
-	}
+// A dry run prints what would be written, and neither writes nor fails, in CI too.
+func TestDryRun(t *testing.T) {
+	t.Parallel()
 
-	code, _, stderr := command(t, inCI, "--cwd", dir, "--package=other", "a.json")
-	if code != 1 || !strings.Contains(stderr, "not up to date") {
-		t.Errorf("got %d, %q", code, stderr)
+	dir := t.TempDir()
+	output := filepath.Join(dir, "a.go")
+	writeSchema(t, dir, "a.json", `{"type": "string"}`)
+
+	for _, args := range [][]string{{"--dry-run"}, {"--dry-run", "--write"}} {
+		for _, getenv := range []func(string) string{inCI, noEnv} {
+			code, stdout, stderr := command(t, getenv, append(args, "a.json", "--cwd", dir)...)
+			if code != 0 || stdout != output+"\n" || stderr != "" {
+				t.Errorf("%v: got %d, %q, %q", args, code, stdout, stderr)
+			}
+
+			if _, err := os.Stat(output); !os.IsNotExist(err) {
+				t.Errorf("%v wrote the output: %v", args, err)
+			}
+		}
 	}
 }
 
@@ -238,7 +295,7 @@ func TestParameterDefaults(t *testing.T) {
 		"get": {"parameters": [{"name": "n", "in": "query", "schema": {"type": "integer", "default": 1}}]}
 	}}}`)
 
-	if code, _, stderr := command(t, noEnv, "--cwd", dir, "api.json", "--manifest", "manifest.json"); code != 0 {
+	if code, _, stderr := command(t, noEnv, "--cwd", dir, "api.json", "--manifest", "manifest.json", "--write"); code != 0 {
 		t.Fatalf("got %d, %q", code, stderr)
 	}
 
@@ -257,6 +314,10 @@ func TestUsageErrors(t *testing.T) {
 		{"a.json", "b.json"},
 		{"--unknown", "a.json"},
 		{"a.json", "--no-fetch", "--fetch-host", "example.com"},
+		{"a.json", "--write", "--check"},
+		{"a.json", "--write", "--ci"},
+		{"a.json", "--write", "--ci=false"},
+		{"a.json", "--write="},
 	} {
 		if code, stdout, stderr := command(t, noEnv, args...); code != 1 || stdout != "" || stderr == "" {
 			t.Errorf("%v: got %d, %q, %q", args, code, stdout, stderr)
@@ -274,25 +335,6 @@ func TestHelpAndVersion(t *testing.T) {
 
 	if code, stdout, _ := command(t, noEnv, "--version"); code != 0 || stdout != "genever-go "+genever.Version()+"\n" {
 		t.Errorf("got %d, %q", code, stdout)
-	}
-}
-
-func TestIsCI(t *testing.T) {
-	t.Parallel()
-
-	for env, expected := range map[string]bool{"": false, "CI=1": true, "BUILD_ID=7": true, "CI=false": false} {
-		name, value, _ := strings.Cut(env, "=")
-		getenv := func(key string) string {
-			if key == name {
-				return value
-			}
-
-			return ""
-		}
-
-		if isCI(getenv) != expected {
-			t.Errorf("%s: expected %t", env, expected)
-		}
 	}
 }
 

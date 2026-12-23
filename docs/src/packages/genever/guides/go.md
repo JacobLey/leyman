@@ -17,9 +17,11 @@ go get -tool github.com/JacobLey/leyman/apps/genever/go/cmd/genever@latest
 Then generate from a `go:generate` line:
 
 ```go
-//go:generate go tool genever openapi.yaml --signed
+//go:generate go tool genever openapi.yaml --signed --write
 package api
 ```
+
+Without `--write`, the command writes nothing, and fails when the output is out of date, which is what CI should run. For one line that does both, use `--write=$GENEVER_WRITE`, as `go generate` replaces variables in its lines, and run it with `GENEVER_WRITE=true` on your machine and `GENEVER_WRITE=false` in CI.
 
 `go install …@latest` doesn't work: the module's `go.mod` points its dependencies at their copies in genever's repository, which `go install` refuses and `go get -tool` ignores.
 

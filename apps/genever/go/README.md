@@ -27,7 +27,7 @@ It needs Go 1.24 or later, as does the code it generates. As a tool of your modu
 
 ```sh
 go get -tool github.com/JacobLey/leyman/apps/genever/go/cmd/genever@latest
-go tool genever api/openapi.yaml --package api --signed
+go tool genever api/openapi.yaml --package api --signed --write
 ```
 
 `go install …@latest` doesn't work, since this module's `go.mod` points its workspace dependencies at their copies in this repository. As a library:
@@ -41,31 +41,49 @@ Versions are listed in the [changelog](./CHANGELOG.md).
 ## Command line
 
 ```go
-//go:generate go tool genever openapi.yaml --signed
+//go:generate go tool genever openapi.yaml --signed --write
 ```
 
 Writes `openapi.go` beside the input, and prints its path when it changed. Flags may come before or after the input:
 
-| Flag                   | Default                | Description                                                                                                                                 |
-| ---------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `-o`, `--output`       | input path, with `.go` | Path of the Go file to write, or `-` to print it                                                                                            |
-| `--name`               | `Schema`               | Name of the root schema type. Not used for an OpenAPI document                                                                              |
-| `--package`            | the line's package     | Package of the Go file. Defaults to that of the file with the `go:generate` line (`$GOPACKAGE`), or else to `schema`                        |
-| `--no-strict`          |                        | Accept likely mistakes in the schema, such as unknown keywords                                                                              |
-| `--open-api-30`        |                        | Read the schema as an OpenAPI 3.0 schema. An OpenAPI document's own version is used instead                                                 |
-| `--parameter-defaults` |                        | With an OpenAPI document, also write each operation's [`<Id>Request`](#operations): what a handler gets once a validator fills in defaults  |
-| `--no-fetch`           |                        | Load only files the schema references, not URLs                                                                                             |
-| `--fetch-host`         | every host             | Load only URLs of this host, e.g. `example.com`, `localhost:8080` or `*.example.com`. Repeat for more                                       |
-| `--ci`                 | in CI                  | Fail if the output is not up to date, without writing                                                                                       |
-| `--dry-run`            |                        | Do not write the output                                                                                                                     |
-| `--signed`             |                        | Sign the output, and refuse to overwrite it if it was edited or is not signed                                                               |
-| `--force`              |                        | Overwrite the output even if genever didn't write it or, with `--signed` or `--manifest`, if it was edited                                  |
-| `--manifest`           |                        | Record the output, and hashes of its inputs, in this manifest. With `--ci`, an output still matching it is up to date without fetching URLs |
-| `--cwd`                | `.`                    | Directory the paths are relative to                                                                                                         |
+| Flag                   | Default                         | Description                                                                                                                                       |
+| ---------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-o`, `--output`       | input path, with `.go`          | Path of the Go file to write, or `-` to print it                                                                                                  |
+| `--name`               | `Schema`                        | Name of the root schema type. Not used for an OpenAPI document                                                                                    |
+| `--package`            | the line's package              | Package of the Go file. Defaults to that of the file with the `go:generate` line (`$GOPACKAGE`), or else to `schema`                              |
+| `--no-strict`          |                                 | Accept likely mistakes in the schema, such as unknown keywords                                                                                    |
+| `--open-api-30`        |                                 | Read the schema as an OpenAPI 3.0 schema. An OpenAPI document's own version is used instead                                                       |
+| `--parameter-defaults` |                                 | With an OpenAPI document, also write each operation's [`<Id>Request`](#operations): what a handler gets once a validator fills in defaults        |
+| `--no-fetch`           |                                 | Load only files the schema references, not URLs                                                                                                   |
+| `--fetch-host`         | every host                      | Load only URLs of this host, e.g. `example.com`, `localhost:8080` or `*.example.com`. Repeat for more                                             |
+| `--write`              |                                 | Write the output. Without it, nothing is written, and an output that is out of date fails                                                         |
+| `--check`, `--ci`      | unless `--write` or `--dry-run` | Write nothing, and fail if the output is out of date. `--check=false` and `--ci=false` are the same as `--write`. Fails together with `--write`   |
+| `--dry-run`            |                                 | Print the path of the output if it would change, without writing it or failing, unless `--check` is given                                         |
+| `--signed`             |                                 | Sign the output, and refuse to overwrite it if it was edited or is not signed                                                                     |
+| `--force`              |                                 | Overwrite the output even if genever didn't write it or, with `--signed` or `--manifest`, if it was edited                                        |
+| `--manifest`           |                                 | Record the output, and hashes of its inputs, in this manifest. Without `--write`, an output still matching it is up to date without fetching URLs |
+| `--cwd`                | `.`                             | Directory the paths are relative to                                                                                                               |
 
-It only overwrites its own files: an output with other content, such as a `config.go` written by hand beside `config.json`, is left as it is and fails, unless `--force`. The input, and the files it refers to, are never overwritten. `--ci` never writes. With `--output -`, the types are printed instead of written, and the options about the output file (`--ci`, `--dry-run`, `--force`, `--manifest` and `--signed`) are errors.
+It only overwrites its own files: an output with other content, such as a `config.go` written by hand beside `config.json`, is left as it is and fails, unless `--force`. The input, and the files it refers to, are never overwritten. With `--output -`, the types are printed instead of written, and the options about the output file (`--write`, `--check`, `--dry-run`, `--force`, `--manifest` and `--signed`) are errors.
 
 It exits with 1 on any error, printed to stderr.
+
+### Checking in CI
+
+Without `--write`, the command writes nothing, and fails when the output is out of date, wherever it runs. So CI can run the same command without the flag.
+
+`go generate` doesn't run its lines in a shell, but it replaces variables in them. So for one line that can do both, give the flag a value from a variable of your own:
+
+```go
+//go:generate go tool genever openapi.yaml --signed --write=$GENEVER_WRITE
+```
+
+```sh
+GENEVER_WRITE=true go generate ./...     # write
+GENEVER_WRITE=false go generate ./...    # fail if any output is out of date, e.g. in CI
+```
+
+Without the variable, the line fails, as `--write=` is neither true nor false.
 
 ## API
 
@@ -75,7 +93,7 @@ import genever "github.com/JacobLey/leyman/apps/genever/go"
 source, err := genever.Generate(schema, genever.Options{Name: "Pet", Package: "api"})
 ```
 
-`Generate(schema, options)` converts one JSON document, and loads nothing. `GenerateSource(schema, options)` returns the same source with where each name is: each type the document names (the root, its definitions and its operations' types) and each field of a property under `properties`, with its byte `Offset` and the JSON `Pointer` it is generated from (e.g. `#/$defs/Note/properties/body`), such as for an editor to go from a name to its schema. `GenerateFile(ctx, input, options)` is the command line as a function: it reads a file, loads what it references, and writes the output, returning its path and whether it changed. `GenerateFileSource(ctx, input, options)` returns that source, as `GenerateSource` does, without writing it. `Version()` is the module's version, as `--version` prints it.
+`Generate(schema, options)` converts one JSON document, and loads nothing. `GenerateSource(schema, options)` returns the same source with where each name is: each type the document names (the root, its definitions and its operations' types) and each field of a property under `properties`, with its byte `Offset` and the JSON `Pointer` it is generated from (e.g. `#/$defs/Note/properties/body`), such as for an editor to go from a name to its schema. `GenerateFile(ctx, input, options)` is the command line as a function: it reads a file, loads what it references, and fails when the output is out of date, or with `Write: true` writes it, returning its path and whether it changed. `GenerateFileSource(ctx, input, options)` returns that source, as `GenerateSource` does, without writing it. `Version()` is the module's version, as `--version` prints it.
 
 Errors match with `errors.Is`: `ErrInvalidSchema`, `ErrStrictMode`, `ErrUnsupported` and `ErrLoad`, each an `*Error` with the JSON Pointer of the problem, and `ErrSyntax` (input that isn't JSON) and `ErrYAML` (a `.yaml` or `.yml` input that isn't YAML JSON can hold), which have no pointer, `ErrPackage` for a `Package` that Go doesn't take as a name, and `ErrOutput` for an `Output` that is one of the schemas read. `GenerateFile` also fails with [populate-files'](../../populate-files/go/) `ErrCheck` and `ErrOwnership`.
 

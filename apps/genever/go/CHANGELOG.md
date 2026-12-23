@@ -1,5 +1,12 @@
 # genever-go
 
+## 0.5.0
+
+- **Breaking:** the output file is only written with the new `--write` flag. A command without it used to write on your machine. It now writes nothing there, and fails if the file is out of date, with a message that ends with how to write it. Add `--write` to your commands and `go:generate` lines: `//go:generate go tool genever openapi.yaml --signed --write`.
+- **Breaking:** the command no longer reads `CI`, where it checked by default and wrote anywhere else, so it did different things on different machines. In CI, a command without a flag still checks, and `--ci=false` still writes. A `go:generate` line with `--write` writes there too. To keep one line that writes on your machine and checks in CI, give the flag a value from a variable ([README](./README.md#checking-in-ci)). `--check` is another name for `--ci`, and `--write` fails together with either.
+- **Breaking:** `GenerateFile` only writes with `Write: true`, and otherwise fails with `populatefiles.ErrCheck` when the output is out of date. `Write` replaces `Check`: drop `Check: true`, and add `Write: true` where the output should be written.
+- **Breaking:** `--dry-run` and `DryRun` only preview: they report whether the output would change, neither writing nor failing, in CI too. `--dry-run --check` still fails.
+
 ## 0.4.0
 
 - **Breaking:** an `enum` or `const` of only integers, and a type narrowed from an `integer` (an `allOf` with one, or a `$ref` to one beside other keywords), is an `int64` instead of a `float64`, as an `integer` is. A `float64` rounded an ID beyond 2^53: `9007199254740993` was read as `9007199254740992`. Code that uses such a field as a `float64` needs a conversion, and `1.0` or `1e2` now fails to decode into one, as into any `integer`. An integer literal in a schema keeps its digits in constants and documentation too.

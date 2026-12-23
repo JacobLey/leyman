@@ -26,7 +26,7 @@ func fileOptions(cwd string) genever.FileOptions {
 		Manifest:   "",
 		FetchHosts: nil,
 		NoFetch:    false,
-		Check:      false,
+		Write:      true,
 		DryRun:     false,
 		Signed:     false,
 		Force:      false,
@@ -128,7 +128,7 @@ func TestGenerateFileErrors(t *testing.T) {
 	})
 
 	check := fileOptions(dir)
-	check.Check = true
+	check.Write = false
 
 	for input, kind := range map[string]error{
 		"syntax.json":  genever.ErrSyntax,
@@ -206,7 +206,7 @@ func TestGenerateFileOverOther(t *testing.T) {
 	}
 
 	check := fileOptions(dir)
-	check.Check = true
+	check.Write = false
 
 	if _, err := genever.GenerateFile(t.Context(), "a.json", check); !errors.Is(err, populatefiles.ErrCheck) {
 		t.Errorf("got %v", err)
@@ -344,7 +344,7 @@ func TestGenerateFileManifestInput(t *testing.T) {
 
 	generateFile(t, "a.json", options)
 
-	options.Check = true
+	options.Write = false
 
 	generateFile(t, "a.json", options)
 
@@ -390,7 +390,7 @@ func TestGenerateFileManifest(t *testing.T) {
 		t.Errorf("got inputs %v", inputs)
 	}
 
-	options.Check = true
+	options.Write = false
 
 	if result := generateFile(t, "schemas/a.json", options); result.Updated || requests != 1 {
 		t.Errorf("got %v after %d requests", result, requests)
@@ -424,7 +424,7 @@ func TestGenerateFileManifestEntry(t *testing.T) {
 
 	generateFile(t, "a.json", options)
 
-	options.Check = true
+	options.Write = false
 
 	stale := map[string]func(genever.FileOptions) genever.FileOptions{
 		"no manifest": func(o genever.FileOptions) genever.FileOptions {
@@ -455,11 +455,11 @@ func TestGenerateFileManifestEntry(t *testing.T) {
 		}
 	}
 
-	options.Check = false
+	options.Write = true
 	generateFile(t, "a.json", options)
 	writeFiles(t, dir, map[string]string{"a.go": "package edited\n"})
 
-	options.Check = true
+	options.Write = false
 	if _, err := genever.GenerateFile(t.Context(), "a.json", options); !errors.Is(err, populatefiles.ErrOwnership) {
 		t.Errorf("edited: got %v", err)
 	}

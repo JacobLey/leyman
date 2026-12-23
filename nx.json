@@ -812,7 +812,7 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "go generate -run '^//go:generate go tool genever ' ./..."
+          "GENEVER_WRITE=$(test -n \"$CI\" && echo false || echo true) go generate -run '^//go:generate go tool genever ' ./..."
         ],
         "color": true,
         "cwd": "{projectRoot}"

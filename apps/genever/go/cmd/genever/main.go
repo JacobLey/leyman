@@ -1,4 +1,4 @@
-// Command genever writes Go types for a JSON Schema file, or the schemas of an OpenAPI document.
+// Command genever generates Go types for a JSON Schema file, or the schemas of an OpenAPI document.
 //
 // Usage:
 //
@@ -15,11 +15,15 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 
 	genever "github.com/JacobLey/leyman/apps/genever/go"
 	populatefiles "github.com/JacobLey/leyman/apps/populate-files/go"
 )
+
+// errNotBool is a boolean flag with another value, such as --write=yes. The flag package adds the flag and its value.
+var errNotBool = errors.New("must be true or false")
 
 // exit ends the process, swapped by tests.
 //
@@ -28,30 +32,6 @@ var exit = os.Exit
 
 func main() {
 	exit(run(context.Background(), os.Args[1:], os.Stdout, os.Stderr, os.Getenv))
-}
-
-// ciVariables are the generic environment variables that the ci-info package (which the TypeScript CLI uses) reads as
-// running in CI.
-//
-//nolint:gochecknoglobals // Never changed
-var ciVariables = []string{
-	"BUILD_ID", "BUILD_NUMBER", "CI", "CI_APP_ID", "CI_BUILD_ID", "CI_BUILD_NUMBER", "CI_NAME",
-	"CONTINUOUS_INTEGRATION", "RUN_ID",
-}
-
-// isCI reports whether the environment is CI, unless CI is "false".
-func isCI(getenv func(string) string) bool {
-	if getenv("CI") == "false" {
-		return false
-	}
-
-	for _, name := range ciVariables {
-		if getenv(name) != "" {
-			return true
-		}
-	}
-
-	return false
 }
 
 // defaultPackage is the package of the file whose go:generate line runs the command, as `go generate` sets it
@@ -69,8 +49,14 @@ type flags struct {
 	options     genever.FileOptions
 	positionals []string
 	version     bool
-	// ci is whether --ci was given, rather than a default of the environment.
-	ci bool
+	// write is --write, and check --check or --ci. check is nil when neither was given.
+	write *bool
+	check *bool
+}
+
+// isGiven is whether a flag was given as true.
+func isGiven(value *bool) bool {
+	return value != nil && *value
 }
 
 // printed is the --output that prints the types rather than writing a file.
@@ -79,8 +65,10 @@ const printed = "-"
 // outputFlag is a given flag about the output file, or empty without one.
 func (parsed flags) outputFlag() string {
 	switch options := parsed.options; {
-	case parsed.ci && options.Check:
-		return "--ci"
+	case isGiven(parsed.write):
+		return "--write"
+	case isGiven(parsed.check):
+		return "--check"
 	case options.DryRun:
 		return "--dry-run"
 	case options.Force:
@@ -92,6 +80,20 @@ func (parsed flags) outputFlag() string {
 	default:
 		return ""
 	}
+}
+
+// optionalBool defines a boolean flag that says whether it was given.
+func optionalBool(set *flag.FlagSet, target **bool, name, usage string) {
+	set.BoolFunc(name, usage, func(text string) error {
+		value, err := strconv.ParseBool(text)
+		if err != nil {
+			return errNotBool
+		}
+
+		*target = &value
+
+		return nil
+	})
 }
 
 // newFlagSet defines the flags, filling in parsed.
@@ -123,15 +125,22 @@ func newFlagSet(parsed *flags, stderr io.Writer, getenv func(string) string) *fl
 
 		return nil
 	})
-	set.BoolVar(&options.Check, "ci", isCI(getenv), "Fail if the output file is not up to date. Implies --dry-run. "+
-		"Defaults to whether it runs in CI")
-	set.BoolVar(&options.DryRun, "dry-run", false, "Do not write the output file")
+	optionalBool(set, &parsed.write, "write", "Write the output file. Without it, nothing is written, and an output file "+
+		"that is out of date fails")
+
+	for _, name := range []string{"check", "ci"} {
+		optionalBool(set, &parsed.check, name, "Fail if the output file is out of date, as without --write. "+
+			"--"+name+"=false is the same as --write")
+	}
+
+	set.BoolVar(&options.DryRun, "dry-run", false, "Print the path of the output file if it would change, without "+
+		"writing it or failing, unless --check is given")
 	set.BoolVar(&options.Signed, "signed", false,
 		"Sign the output file, and refuse to overwrite it if it was edited or is not signed")
 	set.BoolVar(&options.Force, "force", false, "Overwrite the output file even if genever didn't write it or, "+
 		"with --signed or --manifest, if it was edited")
 	set.StringVar(&options.Manifest, "manifest", "", "Record the output, and hashes of its inputs, in this manifest. "+
-		"With --ci, an output still matching it is up to date without fetching URLs")
+		"Without --write, an output still matching it is up to date without fetching URLs")
 	set.StringVar(&options.Cwd, "cwd", ".", "Directory the paths are relative to")
 	set.BoolVar(&parsed.version, "version", false, "Print the version")
 
@@ -141,8 +150,8 @@ func newFlagSet(parsed *flags, stderr io.Writer, getenv func(string) string) *fl
 // printUsage writes how to use the command.
 func printUsage(output io.Writer, getenv func(string) string) {
 	_, _ = fmt.Fprintln(output, "Usage: genever [flags] <input>\n\n"+
-		"Write Go types for a JSON Schema file, or the schemas of an OpenAPI document. A .yaml or .yml file is read "+
-		"as YAML.\n\nFlags:")
+		"Check the Go types generated from a JSON Schema file, or the schemas of an OpenAPI document, or write them "+
+		"with --write. A .yaml or .yml file is read as YAML.\n\nFlags:")
 
 	newFlagSet(new(flags), output, getenv).PrintDefaults()
 }
@@ -159,7 +168,9 @@ func parse(args []string, stderr io.Writer, getenv func(string) string) (flags, 
 		}
 
 		if set.NArg() == 0 {
-			set.Visit(func(given *flag.Flag) { parsed.ci = parsed.ci || given.Name == "ci" })
+			// A dry run writes nothing either way, so it only checks when asked to
+			parsed.options.Write = isGiven(parsed.write) || (parsed.check != nil && !*parsed.check)
+			parsed.options.DryRun = parsed.options.DryRun && !isGiven(parsed.check)
 
 			return parsed, nil
 		}
@@ -174,6 +185,8 @@ func usageProblem(parsed flags) string {
 	switch {
 	case len(parsed.positionals) != 1:
 		return fmt.Sprintf("Expected one input, got %d: %s", len(parsed.positionals), strings.Join(parsed.positionals, " "))
+	case parsed.write != nil && parsed.check != nil:
+		return "--write and --check (or --ci) are mutually exclusive"
 	case parsed.options.NoFetch && parsed.options.FetchHosts != nil:
 		return "--fetch-host loads URLs, which --no-fetch disables"
 	case parsed.options.Output == printed && parsed.outputFlag() != "":
@@ -209,6 +222,17 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	}
 
 	if err := generate(ctx, parsed, stdout); err != nil {
+		var outdated *populatefiles.CheckError
+		if errors.As(err, &outdated) {
+			for _, file := range outdated.Files {
+				_, _ = fmt.Fprintln(stderr, file)
+			}
+
+			_, _ = fmt.Fprintln(stderr, "To update it, run the same command with --write")
+
+			return 1
+		}
+
 		if errors.Is(err, populatefiles.ErrOwnership) {
 			_, _ = fmt.Fprintln(stderr, "The output file may hold edits, so it was not overwritten. Pass --force to "+
 				"overwrite it, or --output to write another")
@@ -222,7 +246,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	return 0
 }
 
-// generate writes the output and prints its path if it changed, or, with --output -, prints its source.
+// generate checks or writes the output and prints its path if it changed, or, with --output -, prints its source.
 func generate(ctx context.Context, parsed flags, stdout io.Writer) error {
 	input := parsed.positionals[0]
 
