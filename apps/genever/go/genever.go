@@ -78,6 +78,8 @@ var (
 	ErrYAML = convert.ErrYAML
 	// ErrPackage is an Options.Package that Go doesn't take as a package's name, such as a keyword or one with a hyphen.
 	ErrPackage = errors.New("invalid package name")
+	// ErrOutput is a FileOptions.Output that is a schema the types are generated from, which they would replace.
+	ErrOutput = errors.New("the output is a schema it is generated from")
 )
 
 // Generate generates Go types from a JSON Schema, and returns the source of a Go file, formatted as gofmt does. It

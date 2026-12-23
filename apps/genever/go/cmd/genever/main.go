@@ -74,13 +74,8 @@ type flags struct {
 func newFlagSet(parsed *flags, stderr io.Writer, getenv func(string) string) *flag.FlagSet {
 	set := flag.NewFlagSet("genever", flag.ContinueOnError)
 	set.SetOutput(stderr)
-	set.Usage = func() {
-		_, _ = fmt.Fprintln(stderr, "Usage: genever [flags] <input>\n\n"+
-			"Write Go types for a JSON Schema file, or the schemas of an OpenAPI document. A .yaml or .yml file is read "+
-			"as YAML.\n\nFlags:")
-
-		set.PrintDefaults()
-	}
+	// Written by run, to stdout when asked for
+	set.Usage = func() {}
 
 	options := &parsed.options
 
@@ -118,6 +113,15 @@ func newFlagSet(parsed *flags, stderr io.Writer, getenv func(string) string) *fl
 	return set
 }
 
+// printUsage writes how to use the command.
+func printUsage(output io.Writer, getenv func(string) string) {
+	_, _ = fmt.Fprintln(output, "Usage: genever [flags] <input>\n\n"+
+		"Write Go types for a JSON Schema file, or the schemas of an OpenAPI document. A .yaml or .yml file is read "+
+		"as YAML.\n\nFlags:")
+
+	newFlagSet(new(flags), output, getenv).PrintDefaults()
+}
+
 // parse reads the command line, with flags before or after the input.
 func parse(args []string, stderr io.Writer, getenv func(string) string) (flags, error) {
 	var parsed flags
@@ -144,8 +148,12 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 
 	switch {
 	case errors.Is(err, flag.ErrHelp):
+		printUsage(stdout, getenv)
+
 		return 0
 	case err != nil:
+		printUsage(stderr, getenv)
+
 		return 1
 	case parsed.version:
 		_, _ = fmt.Fprintln(stdout, "genever-go", genever.Version())

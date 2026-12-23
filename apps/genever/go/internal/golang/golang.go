@@ -963,20 +963,27 @@ func (g *generator) objectMethods(name, extraType string, fields []field, closed
 			"\tvalue.AdditionalProperties = extra\n", g.use(helperExtra), extraType, joinPrefixed(known))
 	}
 
-	methods := g.marshalMethod(name, fillNil(fields), marshal, written)
+	methods := g.marshalMethod(name, fillNil(fields), marshal, written, extraType != "")
 	if extraType == "" && !closed && isTagged {
 		return methods
 	}
 
-	comment := "// UnmarshalJSON reads the fields, then any of keys a struct tag can't name, then any other properties as " +
-		"additional\n// properties."
+	comment := "// UnmarshalJSON reads the fields"
+	if !isTagged {
+		comment += ", then those of keys a struct tag can't name"
+	}
+
+	if extraType != "" {
+		comment += ", then any other properties as additional properties"
+	}
+
 	if closed {
-		comment = "// UnmarshalJSON reads the fields, then any of keys a struct tag can't name, and fails on a key none of them has."
+		comment += ", and fails on any other key"
 	}
 
 	return methods + fmt.Sprintf(`
 
-%[4]s
+%[4]s.
 func (s *%[1]s) UnmarshalJSON(data []byte) error {
 	type plain %[1]s
 	var value plain
@@ -990,17 +997,30 @@ func (s *%[1]s) UnmarshalJSON(data []byte) error {
 
 // marshalMethod writes a struct's MarshalJSON, or nothing when encoding/json writes the same. It fills in nil fields,
 // then writes the tagged ones, runs marshal, and returns the expression written.
-func (g *generator) marshalMethod(name, fill, marshal, written string) string {
+func (g *generator) marshalMethod(name, fill, marshal, written string, hasExtra bool) string {
 	if fill == "" && written == plainJSON {
 		return ""
 	}
 
+	comment := "// MarshalJSON writes the fields"
+	if fill != "" {
+		comment += ", a nil slice or map as an empty one"
+	}
+
+	if marshal != "" {
+		comment += ", then those of keys a struct tag can't name"
+	}
+
+	if hasExtra {
+		comment += ", then any additional properties"
+	}
+
 	method := fmt.Sprintf(`
 
-// MarshalJSON writes the fields, then any of keys a struct tag can't name, then any additional properties.
+%[3]s.
 func (s %[1]s) MarshalJSON() ([]byte, error) {
 %[2]s	type plain %[1]s
-`, name, fill)
+`, name, fill, comment)
 
 	if written == plainJSON {
 		return method + fmt.Sprintf("\treturn %s.Marshal(plain(s))\n}", g.json())

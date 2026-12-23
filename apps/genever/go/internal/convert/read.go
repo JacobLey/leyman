@@ -256,6 +256,11 @@ func jsonLiteral(value jsonv.Value) *model.Type {
 
 		return model.Closed(properties, nil, model.ClosureOwn)
 	default:
+		// A number too large for a float64 has no literal
+		if number, _ := jsonv.Float(value); math.IsInf(number, 0) {
+			return model.NumberType
+		}
+
 		return model.Literal(value)
 	}
 }

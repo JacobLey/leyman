@@ -86,6 +86,7 @@ func TestPrimitives(t *testing.T) {
 		"const and enum":  {model.Literal("a"), `{ "const": "a", "enum": ["a", "b"] }`},
 		"integer const":   {model.Literal(2.0), `{ "type": "integer", "const": 2 }`},
 		"infinite const":  {model.Literal(1.0), `{ "type": "number", "enum": [1, 1e400], "const": 1 }`},
+		"infinite enum":   {model.Union(model.NumberType, model.Literal("a")), `{ "enum": [1e400, "a"] }`},
 		"string integer":  {model.Literal("a"), `{ "type": ["string", "integer"], "const": "a" }`},
 		"negative zero":   {model.NumberType, `{ "type": "number", "minimum": -0, "maximum": 0 }`},
 		"exclusive lower": {model.NumberType, `{ "type": "number", "exclusiveMinimum": 1, "maximum": 2 }`},

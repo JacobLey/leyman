@@ -177,9 +177,9 @@ func TestUsageErrors(t *testing.T) {
 func TestHelpAndVersion(t *testing.T) {
 	t.Parallel()
 
-	if code, _, stderr := command(t, noEnv, "--help"); code != 0 || !strings.Contains(stderr, "Usage: genever") ||
-		!strings.Contains(stderr, "-fetch-host") {
-		t.Errorf("got %d, %q", code, stderr)
+	if code, stdout, stderr := command(t, noEnv, "--help"); code != 0 || !strings.Contains(stdout, "Usage: genever") || stderr != "" ||
+		!strings.Contains(stdout, "-fetch-host") {
+		t.Errorf("got %d, %q, %q", code, stdout, stderr)
 	}
 
 	if code, stdout, _ := command(t, noEnv, "--version"); code != 0 || stdout != "genever-go "+genever.Version()+"\n" {

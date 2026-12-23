@@ -64,6 +64,9 @@ type FileResult struct {
 	Updated bool
 }
 
+// fileScheme is the scheme of the URI of a file.
+const fileScheme = "file"
+
 // schemaExtension is the extension of a schema file, which the output's replaces.
 var schemaExtension = regexp.MustCompile(`(?i)\.(?:json|ya?ml)$`)
 
@@ -107,7 +110,7 @@ func generatorIdentity(options FileOptions) identity {
 // inputKey is how an input is recorded: a file relative to the manifest (starting with "."), or else its URI.
 func inputKey(manifestDir, uri string) string {
 	parsed, err := url.Parse(uri)
-	if err == nil && parsed.Scheme == "file" {
+	if err == nil && parsed.Scheme == fileScheme {
 		// Only fails for a path on another Windows volume, kept as its URI
 		if relative, err := filepath.Rel(manifestDir, filepath.FromSlash(parsed.Path)); err == nil {
 			relative = filepath.ToSlash(relative)
@@ -238,6 +241,10 @@ func GenerateFile(ctx context.Context, input string, options FileOptions) (FileR
 		return FileResult{}, err
 	}
 
+	if isSource(output, sources) {
+		return FileResult{}, fmt.Errorf("%w: %s", ErrOutput, output)
+	}
+
 	var inputs map[string]string
 
 	if manifestPath != "" {
@@ -267,6 +274,28 @@ func GenerateFile(ctx context.Context, input string, options FileOptions) (FileR
 	return FileResult{Output: output, Updated: result.Updated}, nil
 }
 
+// isSource reports whether a path is of one of the files read, by URI.
+func isSource(path string, sources map[string][]byte) bool {
+	info, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+
+	for uri := range sources {
+		// Each was read, so is a valid URI
+		parsed, _ := url.Parse(uri)
+		if parsed.Scheme != fileScheme {
+			continue
+		}
+
+		if source, err := os.Stat(filepath.FromSlash(parsed.Path)); err == nil && os.SameFile(info, source) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // generateFromFile reads, loads and generates a schema file, and returns the source with the text of each file and URL
 // read, by URI.
 func generateFromFile(ctx context.Context, inputPath string, options FileOptions) ([]byte, map[string][]byte, error) {
@@ -275,7 +304,7 @@ func generateFromFile(ctx context.Context, inputPath string, options FileOptions
 		return nil, nil, fmt.Errorf("reading %s: %w", inputPath, err)
 	}
 
-	baseURI := (&url.URL{Scheme: "file", Path: filepath.ToSlash(inputPath)}).String() //nolint:exhaustruct_v5 // A file URL
+	baseURI := (&url.URL{Scheme: fileScheme, Path: filepath.ToSlash(inputPath)}).String() //nolint:exhaustruct_v5 // A file URL
 	sources := map[string][]byte{baseURI: text}
 
 	root, err := parseInput(inputPath, text)

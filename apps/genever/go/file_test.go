@@ -146,6 +146,34 @@ func TestGenerateFileErrors(t *testing.T) {
 	}
 }
 
+// The output never replaces a schema it is generated from, under any name of the file.
+func TestGenerateFileOverSchema(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	schemas := map[string]string{"a.json": `{"$ref": "b.json"}`, "b.json": `{"type": "string"}`}
+	writeFiles(t, dir, schemas)
+
+	if err := os.Symlink("a.json", filepath.Join(dir, "link.go")); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, output := range []string{"a.json", "./b.json", "link.go"} {
+		options := fileOptions(dir)
+		options.Output = output
+
+		if _, err := genever.GenerateFile(t.Context(), "a.json", options); !errors.Is(err, genever.ErrOutput) {
+			t.Errorf("%s: got %v", output, err)
+		}
+	}
+
+	for name, content := range schemas {
+		if got := string(readFile(t, filepath.Join(dir, name))); got != content {
+			t.Errorf("%s is %s", name, got)
+		}
+	}
+}
+
 func TestGenerateFileSigned(t *testing.T) {
 	t.Parallel()
 
