@@ -17,10 +17,15 @@ const checkAndDryRunSchema = objectSchema({
         ),
         check: booleanSchema({
             description:
-                'Fails if references are not already updated, will not overwrite. Defaults to true during CI, false otherwise.',
+                'Writes nothing, and fails if any file is out of date. Files are only written with false. Defaults to true, or false with dryRun.',
+        }),
+        unsafeCheckInCi: booleanSchema({
+            description:
+                'Checks in CI and writes anywhere else, so what a run does depends on where it runs. Fails together with check.',
         }),
         dryRun: booleanSchema({
-            description: 'Load files and content, but do not write anything.',
+            description:
+                'Load files and content, but do not write anything. Only fails on files that are out of date if check is true.',
         }),
     },
 });

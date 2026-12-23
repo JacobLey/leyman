@@ -9,7 +9,7 @@ import { formatFiles } from 'format-file';
 import { getErrorMessage, hasCode } from 'unknown-error';
 import { assertNxJson, assertProjectJson } from '#schemas';
 import { NOOP_EXECUTOR } from './constants.js';
-import { NxLifecycleError } from './errors.js';
+import { NxLifecycleCheckError, NxLifecycleError } from './errors.js';
 import { normalizeOptions } from './normalizer.js';
 import { planLifecycle, processNxAndProjectJsons } from './processor.js';
 import { findUndefinedTargets } from './typos.js';
@@ -142,11 +142,11 @@ const saveJsonConfigs = async ({
         }
     }
     if (options.check && filesToUpdate.length > 0) {
-        throw new NxLifecycleError(
-            [
-                'These files are out of date with the lifecycle config. Run nx-lifecycle without --check to update them:',
-                ...filesToUpdate.map(({ path }) => `  ${path}`),
-            ].join('\n')
+        throw new NxLifecycleCheckError(
+            filesToUpdate.map(({ path }) => path),
+            options.unsafeCheckInCi
+                ? 'To update them, run the same target outside of CI'
+                : 'To update them, run the same target with --no-check'
         );
     }
 
@@ -174,7 +174,7 @@ const saveJsonConfigs = async ({
  *
  * Loads the `nx.json` + `project.json`s for all projects,
  * calculates the new targets and dependencies,
- * and re-writes files as appropriate.
+ * and fails if any file is out of date, or with `check: false` writes them.
  *
  * @param options - options provided directly, or where to load them from
  * @param context - workspace root and projects

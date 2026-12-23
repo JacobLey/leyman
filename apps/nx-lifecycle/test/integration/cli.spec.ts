@@ -43,6 +43,22 @@ suite('cli', () => {
                     .to.have.property('stderr')
                     .that.includes('Unknown arguments: unknown, option');
             });
+
+            for (const flags of [
+                '--write --check',
+                '--write --ci',
+                '--unsafe-check-in-ci --write',
+                '--unsafe-check-in-ci --check',
+                '--unsafe-check-in-ci --ci',
+                '--unsafe-check-in-ci --no-check',
+                '--unsafe-check-in-ci --no-ci',
+            ]) {
+                test(`Refuses ${flags}`, async () => {
+                    await expect(execAsync(`./bin.mjs ${flags}`)).to.be.rejectedWith(
+                        /mutually exclusive/v
+                    );
+                });
+            }
         });
     });
 });

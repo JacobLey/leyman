@@ -6,7 +6,7 @@ import { stub, verifyAndRestore } from 'sinon';
 import { expect } from '@leyman/expect';
 import { afterEach, beforeEach, suite } from 'mocha-chain';
 import lifecycle from '#internal/executors/lifecycle/index.js';
-import { NxLifecycleError } from '#internal/lifecycle/errors.js';
+import { NxLifecycleCheckError, NxLifecycleError } from '#internal/lifecycle/errors.js';
 
 const stages = {
     build: {
@@ -127,7 +127,6 @@ suite('lifecycle executor', () => {
 
                 await lifecycle({ stages, bindings, check: false }, ctx.context);
 
-                // Check defaults to CI, which only fails if files are out of date
                 expect(await lifecycle({ stages, bindings }, ctx.context)).to.deep.equal({
                     success: true,
                 });
@@ -142,22 +141,58 @@ suite('lifecycle executor', () => {
             expect(await readFile(ctx.projectJsonPath, 'utf8')).to.equal(before);
         });
 
-        withWorkspace.test('Check fails when files are out of date', async ctx => {
-            const before = await readFile(ctx.projectJsonPath, 'utf8');
-
-            await expect(
-                lifecycle({ stages, bindings, check: true }, ctx.context)
-            ).to.be.rejectedWith(
-                NxLifecycleError,
-                [
-                    'These files are out of date with the lifecycle config. Run nx-lifecycle without --check to update them:',
-                    `  ${ctx.nxJsonPath}`,
-                    `  ${ctx.projectJsonPath}`,
-                ].join('\n')
-            );
-
-            expect(await readFile(ctx.projectJsonPath, 'utf8')).to.equal(before);
+        withWorkspace.test('Previews a dry run by default, without failing', async ctx => {
+            expect(await lifecycle({ stages, bindings, dryRun: true }, ctx.context)).to.deep.equal({
+                success: true,
+            });
+            expect(ctx.info.calledWith(`Updating ${ctx.projectJsonPath}`)).to.equal(true);
         });
+
+        withWorkspace.test('Fails a dry run that is asked to check', async ctx => {
+            await expect(
+                lifecycle({ stages, bindings, check: true, dryRun: true }, ctx.context)
+            ).to.be.rejectedWith(NxLifecycleCheckError);
+        });
+
+        for (const options of [{}, { check: true }]) {
+            withWorkspace.test(
+                `Fails with ${JSON.stringify(options)} when files are out of date`,
+                async ctx => {
+                    const before = await readFile(ctx.projectJsonPath, 'utf8');
+
+                    await expect(
+                        lifecycle({ stages, bindings, ...options }, ctx.context)
+                    ).to.be.rejectedWith(
+                        NxLifecycleCheckError,
+                        [
+                            'These files are out of date with the lifecycle config:',
+                            `  ${ctx.nxJsonPath}`,
+                            `  ${ctx.projectJsonPath}`,
+                            'To update them, run the same target with --no-check',
+                        ].join('\n')
+                    );
+
+                    expect(await readFile(ctx.projectJsonPath, 'utf8')).to.equal(before);
+                }
+            );
+        }
+
+        for (const options of [{ check: true }, { check: false }]) {
+            withWorkspace.test(
+                `Refuses unsafeCheckInCi with ${JSON.stringify(options)}`,
+                async ctx => {
+                    await expect(
+                        lifecycle(
+                            { stages, bindings, ...options, unsafeCheckInCi: true },
+                            ctx.context
+                        )
+                    ).to.be.rejectedWith(
+                        NxLifecycleError,
+                        'unsafeCheckInCi does not apply with check'
+                    );
+                }
+            );
+        }
 
         withWorkspace.test('Warns about bindings no project declares', async ctx => {
             await lifecycle(
@@ -330,6 +365,44 @@ suite('lifecycle executor', () => {
             await lifecycle(
                 { cwd: ctx.root, configFile: 'custom.json', check: false, dryRun: true },
                 ctx.context
+            );
+        });
+
+        for (const [file, options] of [
+            [{ check: false }, { check: true }],
+            [{ unsafeCheckInCi: true }, { check: true }],
+            [{ unsafeCheckInCi: true }, { unsafeCheckInCi: false }],
+        ] as const) {
+            withWorkspace.test(
+                `Checks with ${JSON.stringify(options)} over ${JSON.stringify(file)} in the file`,
+                async ctx => {
+                    const config = { stages, bindings, ...file };
+                    await writeJson(Path.join(ctx.root, 'lifecycle.json'), config);
+
+                    await expect(
+                        lifecycle({ cwd: ctx.root, ...options }, ctx.context)
+                    ).to.be.rejectedWith(NxLifecycleCheckError);
+                }
+            );
+        }
+
+        withWorkspace.test('Takes check: false from the file', async function (this: Context, ctx) {
+            this.timeout(10_000);
+            const config = { stages, bindings, check: false };
+            await writeJson(Path.join(ctx.root, 'lifecycle.json'), config);
+
+            await lifecycle({ cwd: ctx.root }, ctx.context);
+
+            expect(await readFile(ctx.nxJsonPath, 'utf8')).to.include('build:run');
+        });
+
+        withWorkspace.test('Refuses unsafeCheckInCi with check in the file', async ctx => {
+            const config = { stages, bindings, check: false, unsafeCheckInCi: true };
+            await writeJson(Path.join(ctx.root, 'lifecycle.json'), config);
+
+            await expect(lifecycle({ cwd: ctx.root }, ctx.context)).to.be.rejectedWith(
+                NxLifecycleError,
+                'lifecycle.json is not a valid lifecycle config: unsafeCheckInCi does not apply with check'
             );
         });
 

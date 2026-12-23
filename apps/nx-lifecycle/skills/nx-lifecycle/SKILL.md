@@ -10,7 +10,7 @@ description: How a workspace using nx-lifecycle orders its Nx targets (stages, h
 ## Where the configuration is
 
 - **Plugin** (the usual setup): the `nx-lifecycle/plugin` entry in `nx.json` `plugins`, with `stages` and `bindings` as its options. Targets are inferred when Nx builds the project graph; nothing is written to files.
-- **Executor**: a `lifecycle` target running `nx-lifecycle:lifecycle`, with the stages and bindings inline or in a `lifecycle.json`. It writes the stage targets and their `dependsOn` into `nx.json` and each `project.json`, which are committed and fail CI when stale.
+- **Executor**: a `lifecycle` target running `nx-lifecycle:lifecycle`, with the stages and bindings inline or in a `lifecycle.json`. It writes the stage targets and their `dependsOn` into `nx.json` and each `project.json`, which are committed. By default it only checks them, and fails when they are stale. `nx run <project>:lifecycle --no-check` writes them, unless the target sets `unsafeCheckInCi`, which writes outside of CI.
 
 ## Seeing what runs
 
@@ -25,7 +25,7 @@ nx show project <project>               # every target, inferred ones included
 1. Define it, usually in `nx.json` `targetDefaults` (its command, inputs and outputs).
 2. Bind it to a hook in `bindings` (plugin options or `lifecycle.json`). Prefer an existing hook; add a hook to a stage when a target must run between two others.
 3. Declare it in the `project.json` of each project that runs it, as `"<target>": {}` at least. A project only runs the bound targets it declares, so this is never automatic.
-4. With the executor, run the `lifecycle` target to regenerate the `dependsOn`.
+4. With the executor, write the `dependsOn` again with the `lifecycle` target, as [above](#where-the-configuration-is).
 
 ## Rules
 

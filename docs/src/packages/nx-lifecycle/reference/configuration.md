@@ -58,21 +58,27 @@ Logs a warning for each binding whose target no project defines, since it is usu
 
 ## `check`
 
-Executor only. `boolean`, `true` in CI and `false` otherwise.
+Executor only. `boolean`, `true` by default, or `false` with `dryRun`.
 
-Writes nothing, and fails if `nx.json` or any `project.json` is out of date.
+Writes nothing, and fails if `nx.json` or any `project.json` is out of date. Only `false` (`--no-check` on the command line) writes them.
+
+## `unsafeCheckInCi`
+
+Executor only. `boolean`, `false` by default.
+
+Checks in CI, as [ci-info](https://www.npmjs.com/package/ci-info) detects it, and writes anywhere else, so what the target does depends on where it runs. Fails together with `check`. See [Check in CI](/packages/nx-lifecycle/guides/executor#check-in-ci).
 
 ## `dryRun`
 
 Executor only. `boolean`, `false` by default.
 
-Computes everything, but writes nothing. Still fails when `check` is `true`.
+Lists the files that would be written, but writes nothing. Only fails on them when `check` is `true`.
 
 ## Executor options
 
-| Option               | Type      | Default                                              | Description                                                                                           |
-| -------------------- | --------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `configFile`         | `string`  | `lifecycle.json`                                     | Config file with `stages` and `bindings`, resolved from `cwd`. Used when they aren't passed directly. |
-| `cwd`                | `string`  | the current directory (the workspace root, under Nx) | Directory `configFile` is resolved from.                                                              |
-| `stages`, `bindings` |           |                                                      | Passed directly, instead of `configFile`.                                                             |
-| `check`, `dryRun`    | `boolean` |                                                      | As above. Can also be set in the config file.                                                         |
+| Option                               | Type      | Default                                              | Description                                                                                           |
+| ------------------------------------ | --------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `configFile`                         | `string`  | `lifecycle.json`                                     | Config file with `stages` and `bindings`, resolved from `cwd`. Used when they aren't passed directly. |
+| `cwd`                                | `string`  | the current directory (the workspace root, under Nx) | Directory `configFile` is resolved from.                                                              |
+| `stages`, `bindings`                 |           |                                                      | Passed directly, instead of `configFile`.                                                             |
+| `check`, `unsafeCheckInCi`, `dryRun` | `boolean` |                                                      | As above. Can also be set in the config file, where the options win over them.                        |

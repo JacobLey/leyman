@@ -9,7 +9,7 @@ export type SimpleExecutorContext = Pick<ExecutorContext, 'projectsConfiguration
  *
  * Loads the `nx.json` + `project.json`s for all projects,
  * calculates the new targets and dependencies,
- * and re-writes files as appropriate.
+ * and fails if any file is out of date, or with `check: false` writes them.
  *
  * @param options - options provided directly, or where to load them from
  * @param context - Nx executor context

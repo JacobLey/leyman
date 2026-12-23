@@ -8,3 +8,27 @@ export class NxLifecycleError extends Error {
         this.name = 'NxLifecycleError';
     }
 }
+
+/**
+ * Files are out of date, and `check` is on.
+ */
+export class NxLifecycleCheckError extends NxLifecycleError {
+    /**
+     * The message without how to update the files, which the command says in its own words.
+     */
+    public readonly summary: string;
+
+    /**
+     * @param files - paths of every file that is out of date
+     * @param howToUpdate - last line of the message, for whoever runs the executor
+     */
+    public constructor(files: readonly string[], howToUpdate: string) {
+        const summary = [
+            'These files are out of date with the lifecycle config:',
+            ...files.map(file => `  ${file}`),
+        ].join('\n');
+        super(`${summary}\n${howToUpdate}`);
+        this.name = 'NxLifecycleCheckError';
+        this.summary = summary;
+    }
+}

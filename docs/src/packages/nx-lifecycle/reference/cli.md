@@ -10,19 +10,28 @@ Every command takes `--cwd`, the directory other paths are resolved from (defaul
 
 ## `nx-lifecycle`
 
-The default command. Writes lifecycle targets into `nx.json` and every `project.json`, like the [executor](/packages/nx-lifecycle/guides/executor). Configuration comes from a config file; it can't be passed inline.
+The default command. Checks the lifecycle targets in `nx.json` and every `project.json`, or with `--write` writes them, like the [executor](/packages/nx-lifecycle/guides/executor). Configuration comes from a config file; it can't be passed inline.
 
 ```sh
-npx nx-lifecycle --config-file ./my-lifecycle.json --dry-run
+npx nx-lifecycle --config-file ./my-lifecycle.json --write   # write the files
+npx nx-lifecycle --config-file ./my-lifecycle.json           # fail if any is out of date
 ```
 
-| Flag              | Type      | Default          | Description                                         |
-| ----------------- | --------- | ---------------- | --------------------------------------------------- |
-| `--config-file`   | `string`  | `lifecycle.json` | Config file with `stages` and `bindings`.           |
-| `--check`, `--ci` | `boolean` | `true` in CI     | Write nothing, and fail if any file is out of date. |
-| `--dry-run`       | `boolean` | `false`          | Write nothing.                                      |
+| Flag                   | Type      | Default                                 | Description                                                                                                                                       |
+| ---------------------- | --------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--config-file`        | `string`  | `lifecycle.json`                        | Config file with `stages` and `bindings`.                                                                                                         |
+| `--write`              | `boolean` | `false`                                 | Write the files. Without it, nothing is written, and the command fails if any file is out of date.                                                |
+| `--check`, `--ci`      | `boolean` | `true`, unless `--write` or `--dry-run` | Write nothing, and fail if any file is out of date. `--no-check` and `--no-ci` are the same as `--write`. Fails together with `--write`.          |
+| `--unsafe-check-in-ci` | `boolean` | `false`                                 | Check in CI, as [ci-info](https://www.npmjs.com/package/ci-info) detects it, and write anywhere else. Fails together with any of the flags above. |
+| `--dry-run`            | `boolean` | `false`                                 | List the files that would be written, without writing them or failing, unless `--check` is given.                                                 |
 
-`check` and `dryRun` in the config file are the defaults of these flags, and the flags win: `--no-check` writes whatever the file says.
+`check`, `unsafeCheckInCi` and `dryRun` in the config file are the defaults of these flags, and the flags win: `--write` writes even if the file has `check: true`.
+
+For one command that writes on your machine and checks in CI, add `--write` only when `CI` is empty. In a POSIX shell:
+
+```sh
+nx-lifecycle --config-file ./my-lifecycle.json $(test -n "$CI" || echo --write)
+```
 
 ## `explain`
 
@@ -72,12 +81,13 @@ The CLI exits with code 1, and prints a message naming the file and what to chan
 - `--cwd` doesn't exist;
 - `nx.json` or a `project.json` isn't valid, or can't be read.
 
-With `--check`, files out of date are an error too, and the message lists each one:
+Without `--write`, files out of date are an error too. The message lists each one, and ends with how to update them:
 
 ```
-These files are out of date with the lifecycle config. Run nx-lifecycle without --check to update them:
+These files are out of date with the lifecycle config:
   /workspace/nx.json
   /workspace/packages/my-lib/project.json
+To update them, run the same command with --write
 ```
 
-The executor fails with the same messages.
+The executor fails with the same messages, except that files are updated with `--no-check`.

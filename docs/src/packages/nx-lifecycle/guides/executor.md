@@ -50,10 +50,10 @@ Register the executor as a target. It rewrites the configuration of every other 
 Run it, and commit the result:
 
 ```sh
-nx run workspace:lifecycle
+nx run workspace:lifecycle --no-check
 ```
 
-Rerun it whenever stages or bindings change, or a project adds or removes a bound target.
+Without `--no-check`, nothing is written, and it fails if any file is out of date. Rerun it whenever stages or bindings change, or a project adds or removes a bound target.
 
 ## What it writes
 
@@ -76,9 +76,41 @@ Don't edit generated targets by hand, because the next run replaces them. A targ
 
 ## Check in CI
 
-With `check`, the executor writes nothing, and fails if any file is out of date. It is on by default in CI (detected with [ci-info](https://www.npmjs.com/package/ci-info)), so running the same target in CI verifies the committed files.
+By default the executor writes nothing, and fails if any file is out of date, so running the target in CI verifies the committed files:
 
-`dryRun` computes everything without writing, but doesn't fail.
+```sh
+nx run workspace:lifecycle
+```
+
+The error lists the files, and ends with how to update them: run the same target with `--no-check`.
+
+A target that writes on your machine and checks in CI can run the [command](/packages/nx-lifecycle/reference/cli) instead, which reads the same config file:
+
+```json
+// tools/workspace/project.json
+{
+    "targets": {
+        "lifecycle": {
+            "command": "nx-lifecycle --cwd {projectRoot} $(test -n \"$CI\" || echo --write)"
+        }
+    }
+}
+```
+
+`$(test -n "$CI" || echo --write)` adds `--write` only when `CI` is empty, in a POSIX shell. An executor's options can't depend on the environment that way, so the executor has `"unsafeCheckInCi": true`, which checks in CI (detected with [ci-info](https://www.npmjs.com/package/ci-info)) and writes anywhere else. It is `unsafe` because what the target does then depends on where it runs.
+
+`dryRun` lists the files that would be written, without writing them or failing.
+
+## Upgrade to 2.0
+
+Before nx-lifecycle 2.0, the executor and the command checked in CI and wrote anywhere else. They now check everywhere, so a target that writes files on your machine fails there until it says to write:
+
+- Run the executor with `--no-check`, or keep the old default with `"unsafeCheckInCi": true` in its options or the config file.
+- Add `--write` to the command, only outside of CI as above, or keep the old default with `--unsafe-check-in-ci`.
+
+In CI, a run that doesn't say keeps checking, and one with `check: false`, `--no-check` or `--no-ci` keeps writing. The exception is `dryRun: true` (`--dry-run`) without `check`, which used to check in CI. It now passes, so add `check: true` (`--check`) if CI relied on it.
+
+The plugin is unaffected, since it writes no files.
 
 ## Migrate to the plugin
 

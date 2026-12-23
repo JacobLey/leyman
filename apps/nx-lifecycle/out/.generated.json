@@ -2,10 +2,10 @@
   "version": 1,
   "files": {
     "nx-executor/schema.json": {
-      "hash": "v1:c78e26833057abcc3d06fea8917d6ae1"
+      "hash": "v1:6747a3c9c67af10af25d8439854c6b85"
     },
     "schema.json": {
-      "hash": "v1:d4858def9bad1a3be243fe969e654eb1"
+      "hash": "v1:aacd35937de457af51a6349e7b0409ca"
     }
   }
 }

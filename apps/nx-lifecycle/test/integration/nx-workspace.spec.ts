@@ -42,6 +42,11 @@ const envFor = ({ ci = false }: { ci?: boolean } = {}): Record<string, string | 
     CI: String(ci),
 });
 
+const runs = [
+    ['in CI', { ci: true }],
+    ['outside of CI', { ci: false }],
+] as const;
+
 const stages = {
     build: {
         hooks: ['run'],
@@ -240,11 +245,11 @@ suite('Nx workspace', () => {
         });
 
         withExecutor.test(
-            'Writes lifecycle targets outside CI',
+            'Writes lifecycle targets with --no-check',
             async function (this: Context, { root, nx }) {
                 this.timeout(60_000);
 
-                await nx(['run', 'workspace:lifecycle']);
+                await nx(['run', 'workspace:lifecycle', '--no-check']);
 
                 const nxJson = JSON.parse(await readFile(Path.join(root, 'nx.json'), 'utf8')) as {
                     targetDefaults: Record<string, { dependsOn?: unknown[] }>;
@@ -267,22 +272,60 @@ suite('Nx workspace', () => {
             }
         );
 
-        withExecutor.test(
-            'Checks instead of writing in CI',
-            async function (this: Context, { root, nx }) {
+        for (const [where, options] of runs) {
+            withExecutor.test(
+                `Checks by default ${where}`,
+                async function (this: Context, { root, nx }) {
+                    this.timeout(60_000);
+
+                    const thrown = (await expect(
+                        // Other output styles may only print a path to the task's log
+                        nx(['run', 'workspace:lifecycle', '--output-style=static'], options)
+                    ).to.be.rejectedWith(Error)) as { stdout: string; stderr: string };
+
+                    expect(thrown.stdout + thrown.stderr)
+                        .to.include('These files are out of date with the lifecycle config:')
+                        .and.include(Path.join(root, 'nx.json'))
+                        .and.include('To update them, run the same target with --no-check');
+                    expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.equal('{}');
+                }
+            );
+        }
+
+        suite('unsafeCheckInCi', () => {
+            const withOptIn = withExecutor.beforeEach(async ({ root }) => {
+                await writeJson(Path.join(root, 'project.json'), {
+                    name: 'workspace',
+                    targets: {
+                        lifecycle: {
+                            executor: 'nx-lifecycle:lifecycle',
+                            options: { stages, bindings, unsafeCheckInCi: true },
+                        },
+                    },
+                });
+            });
+
+            withOptIn.test('Checks in CI', async function (this: Context, { root, nx }) {
                 this.timeout(60_000);
 
                 const thrown = (await expect(
-                    // Other output styles may only print a path to the task's log
                     nx(['run', 'workspace:lifecycle', '--output-style=static'], { ci: true })
                 ).to.be.rejectedWith(Error)) as { stdout: string; stderr: string };
 
-                expect(thrown.stdout + thrown.stderr)
-                    .to.include('These files are out of date with the lifecycle config.')
-                    .and.include(Path.join(root, 'nx.json'));
+                expect(thrown.stdout + thrown.stderr).to.include(
+                    'To update them, run the same target outside of CI'
+                );
                 expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.equal('{}');
-            }
-        );
+            });
+
+            withOptIn.test('Writes outside of CI', async function (this: Context, { root, nx }) {
+                this.timeout(60_000);
+
+                await nx(['run', 'workspace:lifecycle']);
+
+                expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.include('build:run');
+            });
+        });
     });
 
     suite('cli', () => {
@@ -292,11 +335,11 @@ suite('Nx workspace', () => {
         });
 
         withConfig.test(
-            'Writes lifecycle targets for the project graph outside CI',
+            'Writes lifecycle targets for the project graph with --write',
             async function (this: Context, { root, lifecycle }) {
                 this.timeout(60_000);
 
-                await lifecycle([]);
+                await lifecycle(['--write']);
 
                 const projectJson = JSON.parse(
                     await readFile(Path.join(root, 'packages/b/project.json'), 'utf8')
@@ -310,41 +353,96 @@ suite('Nx workspace', () => {
             }
         );
 
-        withConfig.test(
-            'Checks instead of writing in CI',
-            async function (this: Context, { root, lifecycle }) {
-                this.timeout(60_000);
+        for (const [where, options] of runs) {
+            for (const flags of [[], ['--check'], ['--ci']]) {
+                withConfig.test(
+                    `Checks with ${flags.join(' ') || 'no flag'} ${where}, and ends with how to write`,
+                    async function (this: Context, { root, lifecycle }) {
+                        this.timeout(60_000);
 
-                const thrown: unknown = await expect(
-                    lifecycle([], { ci: true })
-                ).to.be.rejectedWith(Error);
+                        const thrown: unknown = await expect(
+                            lifecycle(flags, options)
+                        ).to.be.rejectedWith(Error);
 
-                expect(thrown)
-                    .to.have.property('stderr')
-                    .that.includes('These files are out of date with the lifecycle config.');
-                expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.equal('{}');
+                        // Every stale file, and no stack trace
+                        expect(thrown).to.have.property(
+                            'stderr',
+                            [
+                                'These files are out of date with the lifecycle config:',
+                                `  ${Path.join(root, 'nx.json')}`,
+                                `  ${Path.join(root, 'packages/a/project.json')}`,
+                                `  ${Path.join(root, 'packages/b/project.json')}`,
+                                'To update them, run the same command with --write',
+                                '',
+                            ].join('\n')
+                        );
+                        expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.equal('{}');
+                    }
+                );
             }
-        );
+
+            for (const flag of ['--write', '--no-check', '--no-ci']) {
+                withConfig.test(
+                    `Writes with ${flag} ${where}`,
+                    async function (this: Context, { root, lifecycle }) {
+                        this.timeout(60_000);
+
+                        await lifecycle([flag], options);
+
+                        expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.include(
+                            'build:run'
+                        );
+                    }
+                );
+            }
+        }
+
+        for (const [from, config, flags] of [
+            ['--unsafe-check-in-ci', {}, ['--unsafe-check-in-ci']],
+            ['unsafeCheckInCi in the config file', { unsafeCheckInCi: true }, []],
+        ] as const) {
+            withConfig.test(
+                `Checks in CI and writes outside of it with ${from}`,
+                async function (this: Context, { root, lifecycle }) {
+                    this.timeout(60_000);
+                    await writeJson(Path.join(root, 'lifecycle.json'), {
+                        ...config,
+                        stages,
+                        bindings,
+                    });
+
+                    await expect(lifecycle([...flags], { ci: true })).to.be.rejectedWith(
+                        'These files are out of date with the lifecycle config:'
+                    );
+                    expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.equal('{}');
+
+                    await lifecycle([...flags]);
+                    expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.include(
+                        'build:run'
+                    );
+                }
+            );
+        }
 
         withConfig.test(
             'Takes check from the config file, unless a flag says otherwise',
             async function (this: Context, { root, lifecycle }) {
                 this.timeout(60_000);
                 await writeJson(Path.join(root, 'lifecycle.json'), {
-                    check: true,
+                    check: false,
+                    dryRun: true,
                     stages,
                     bindings,
                 });
 
-                const thrown: unknown = await expect(lifecycle([])).to.be.rejectedWith(Error);
-                expect(thrown)
-                    .to.have.property('stderr')
-                    .that.includes('These files are out of date with the lifecycle config.');
+                await expect(lifecycle(['--check'])).to.be.rejectedWith(
+                    'These files are out of date with the lifecycle config:'
+                );
 
-                await lifecycle(['--no-check', '--dry-run']);
+                await lifecycle([]);
                 expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.equal('{}');
 
-                await lifecycle(['--no-check']);
+                await lifecycle(['--no-dry-run']);
                 expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.include('build:run');
             }
         );
@@ -363,7 +461,7 @@ suite('Nx workspace', () => {
                     bindings: { ...bindings, unit: 'test', lnit: 'test' },
                 });
 
-                const { stderr } = await lifecycle([]);
+                const { stderr } = await lifecycle(['--write']);
 
                 expect(stderr.trim().split('\n')).to.deep.equal([
                     'Bound target lnit is not defined in any project. Is it a typo?',
@@ -397,7 +495,9 @@ suite('Nx workspace', () => {
                 // root, which a read-only project.json wouldn't stop)
                 await writeFile(Path.join(root, 'biome.json'), '{ "formatter": ');
 
-                const thrown: unknown = await expect(lifecycle([])).to.be.rejectedWith(Error);
+                const thrown: unknown = await expect(lifecycle(['--write'])).to.be.rejectedWith(
+                    Error
+                );
 
                 // As Node.js prints an error nobody caught, with its stack, rather than a message of the CLI's
                 expect(thrown)
@@ -455,29 +555,6 @@ suite('Nx workspace', () => {
                 ).to.be.rejectedWith(Error);
 
                 expect(thrown).to.have.property('stderr', 'Project unknown not found\n');
-            }
-        );
-
-        withConfig.test(
-            '--check fails when files are out of date',
-            async function (this: Context, { root, lifecycle }) {
-                this.timeout(60_000);
-
-                const thrown: unknown = await expect(lifecycle(['--check'])).to.be.rejectedWith(
-                    Error
-                );
-
-                // Every stale file, and no stack trace
-                expect(thrown).to.have.property(
-                    'stderr',
-                    [
-                        'These files are out of date with the lifecycle config. Run nx-lifecycle without --check to update them:',
-                        `  ${Path.join(root, 'nx.json')}`,
-                        `  ${Path.join(root, 'packages/a/project.json')}`,
-                        `  ${Path.join(root, 'packages/b/project.json')}`,
-                        '',
-                    ].join('\n')
-                );
             }
         );
     });

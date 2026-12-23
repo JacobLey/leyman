@@ -19,11 +19,15 @@
         },
         "check": {
           "type": "boolean",
-          "description": "Fails if references are not already updated, will not overwrite. Defaults to true during CI, false otherwise."
+          "description": "Writes nothing, and fails if any file is out of date. Files are only written with false. Defaults to true, or false with dryRun."
+        },
+        "unsafeCheckInCi": {
+          "type": "boolean",
+          "description": "Checks in CI and writes anywhere else, so what a run does depends on where it runs. Fails together with check."
         },
         "dryRun": {
           "type": "boolean",
-          "description": "Load files and content, but do not write anything."
+          "description": "Load files and content, but do not write anything. Only fails on files that are out of date if check is true."
         },
         "stages": {
           "type": "object",
@@ -138,11 +142,15 @@
         },
         "check": {
           "type": "boolean",
-          "description": "Fails if references are not already updated, will not overwrite. Defaults to true during CI, false otherwise."
+          "description": "Writes nothing, and fails if any file is out of date. Files are only written with false. Defaults to true, or false with dryRun."
+        },
+        "unsafeCheckInCi": {
+          "type": "boolean",
+          "description": "Checks in CI and writes anywhere else, so what a run does depends on where it runs. Fails together with check."
         },
         "dryRun": {
           "type": "boolean",
-          "description": "Load files and content, but do not write anything."
+          "description": "Load files and content, but do not write anything. Only fails on files that are out of date if check is true."
         },
         "configFile": {
           "type": "string"

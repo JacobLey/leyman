@@ -31,10 +31,12 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
   - [stages](#stages)
   - [bindings](#bindings)
   - [check](#check)
+  - [unsafeCheckInCi](#unsafecheckinci)
   - [dryRun](#dryrun)
 - [CLI](#cli)
   - [explain](#explain)
   - [Errors](#errors)
+- [Upgrading to 2.0](#upgrading-to-20)
 - [Compared to alternatives](#compared-to-alternatives)
 
 ## Install
@@ -141,13 +143,22 @@ Register it as a target in a `project.json`. Because `lifecycle` manages depende
 }
 ```
 
-`nx-lifecycle` reads your stage and binding configuration, then writes `dependsOn` entries into `nx.json` and all relevant `project.json` files. The generated targets use the [noop](https://nx.dev/nx-api/nx/executors/noop) executor and should never be invoked directly or have their configuration edited by hand. Commit the generated output to version control, and rerun the executor whenever you add, remove, or rename targets.
+`nx-lifecycle` reads your stage and binding configuration, and works out the `dependsOn` entries of `nx.json` and all relevant `project.json` files. By default it writes nothing, and fails if any of them is out of date. `--no-check` writes them:
+
+```sh
+nx run workspace:lifecycle --no-check   # write the files
+nx run workspace:lifecycle              # fail if any is out of date, e.g. in CI
+```
+
+For a target that writes on your machine and checks in CI, see [`check`](#check).
+
+The generated targets use the [noop](https://nx.dev/nx-api/nx/executors/noop) executor and should never be invoked directly or have their configuration edited by hand. Commit the generated output to version control, and rerun the executor with `--no-check` whenever you add, remove, or rename targets.
 
 A target of your own with the name of a stage or hook fails the run, rather than being replaced: rename it, and bind it to a hook. A `package.json` script with that name is a warning, since Nx runs the script instead of the stage.
 
 Your own targets can depend on lifecycle-managed targets, and that is how it is meant to be used. Your targets depend on the abstract stages, and `nx-lifecycle` wires each stage to the concrete targets bound to it.
 
-You can pass `stages` and `bindings` inline in the executor's `options` in `project.json`, or point the executor at a separate JSON file. `configFile` (default `lifecycle.json`) is resolved from `cwd`, which defaults to the workspace root, so set `cwd` to `{projectRoot}` for a file beside `project.json`. The file can also set `check` and `dryRun`, and its JSON Schema ships as `out/schema.json` (`"$schema": "./node_modules/nx-lifecycle/out/schema.json"`).
+You can pass `stages` and `bindings` inline in the executor's `options` in `project.json`, or point the executor at a separate JSON file. `configFile` (default `lifecycle.json`) is resolved from `cwd`, which defaults to the workspace root, so set `cwd` to `{projectRoot}` for a file beside `project.json`. The file can also set `check`, `unsafeCheckInCi` and `dryRun`, and its JSON Schema ships as `out/schema.json` (`"$schema": "./node_modules/nx-lifecycle/out/schema.json"`).
 
 ```json
 // project.json — inline config
@@ -320,11 +331,33 @@ Use this sparingly. If many projects need the same dependency, it belongs in the
 
 Executor only.
 
-| Type      | Default                         |
-| --------- | ------------------------------- |
-| `boolean` | `true` in CI, `false` otherwise |
+| Type      | Default                          |
+| --------- | -------------------------------- |
+| `boolean` | `true`, or `false` with `dryRun` |
 
-When `true`, the executor writes nothing and fails if `nx.json` or any `project.json` is out of sync with what `nx-lifecycle` would generate. Use this in CI to verify that generated configs are committed and up to date before deployment proceeds.
+When `true`, the executor writes nothing and fails if `nx.json` or any `project.json` is out of sync with what `nx-lifecycle` would generate, so CI verifies that generated configs are committed and up to date. Only `false` (`--no-check` on the command line) writes files.
+
+The default is the same everywhere. A target that writes on your machine and checks in CI can run the [command](#cli) instead, and add `--write` only when `CI` is empty, which a POSIX shell can do:
+
+```json
+{
+    "targets": {
+        "lifecycle": {
+            "command": "nx-lifecycle --cwd {projectRoot} $(test -n \"$CI\" || echo --write)"
+        }
+    }
+}
+```
+
+### `unsafeCheckInCi`
+
+Executor only.
+
+| Type      | Default |
+| --------- | ------- |
+| `boolean` | `false` |
+
+When `true`, checks in CI, as [`ci-info`](https://www.npmjs.com/package/ci-info) detects it, and writes anywhere else. An executor's options can't depend on the environment, so this is how one target does both. It is `unsafe` because what the target does then depends on where it runs. It fails together with `check`. In the config file it is overridden by a `check` in the executor's options, and the other way around.
 
 ### `dryRun`
 
@@ -334,7 +367,7 @@ Executor only.
 | --------- | ------- |
 | `boolean` | `false` |
 
-When `true`, performs all computation but skips writing any files. Can still fail when `check` is `true`.
+When `true`, performs all computation but skips writing any files, and doesn't fail on files that are out of date. With `check: true` it still fails.
 
 ## CLI
 
@@ -342,17 +375,20 @@ When `true`, performs all computation but skips writing any files. Can still fai
 
 ```sh
 pnpx nx-lifecycle --help
-pnpx nx-lifecycle --config-file ./my-lifecycle.json --dry-run
+pnpx nx-lifecycle --config-file ./my-lifecycle.json --write   # write the files
+pnpx nx-lifecycle --config-file ./my-lifecycle.json           # fail if any is out of date, e.g. in CI
 ```
 
-| Flag              | Type      | Default          | Description                              |
-| ----------------- | --------- | ---------------- | ---------------------------------------- |
-| `--config-file`   | `string`  | `lifecycle.json` | Path to the lifecycle config file.       |
-| `--dry-run`       | `boolean` | `false`          | Compute changes without writing files.   |
-| `--check`, `--ci` | `boolean` | `true` in CI     | Fail if any file is out of sync.         |
-| `--cwd`           | `string`  | `.`              | Directory other paths are resolved from. |
+| Flag                   | Type      | Default                                 | Description                                                                                                                            |
+| ---------------------- | --------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `--config-file`        | `string`  | `lifecycle.json`                        | Path to the lifecycle config file.                                                                                                     |
+| `--write`              | `boolean` | `false`                                 | Write the files. Without it, nothing is written, and the command fails if any file is out of sync.                                     |
+| `--check`, `--ci`      | `boolean` | `true`, unless `--write` or `--dry-run` | Don't write, and fail if any file is out of sync. `--no-check` and `--no-ci` are the same as `--write`. Fails together with `--write`. |
+| `--unsafe-check-in-ci` | `boolean` | `false`                                 | Check in CI and write anywhere else, as [`unsafeCheckInCi`](#unsafecheckinci). Fails together with any of the flags above.             |
+| `--dry-run`            | `boolean` | `false`                                 | Compute changes without writing files, and without failing on them unless `--check` is given.                                          |
+| `--cwd`                | `string`  | `.`                                     | Directory other paths are resolved from.                                                                                               |
 
-`check` and `dryRun` in the config file are the defaults of `--check` and `--dry-run`, and the flags win (`--no-check` writes whatever the file says).
+`check`, `unsafeCheckInCi` and `dryRun` in the config file are the defaults of the flags, and the flags win (`--write` writes even if the file has `check: true`).
 
 ### `explain`
 
@@ -392,15 +428,25 @@ The CLI exits with code 1, and prints a message naming the file and what to chan
 - `--cwd` doesn't exist;
 - `nx.json` or a `project.json` isn't valid, or can't be read.
 
-With `--check`, files out of date are an error too, and the message lists each one:
+Without `--write`, files out of date are an error too. The message lists each one, and ends with how to update them:
 
 ```
-These files are out of date with the lifecycle config. Run nx-lifecycle without --check to update them:
+These files are out of date with the lifecycle config:
   /workspace/nx.json
   /workspace/packages/my-lib/project.json
+To update them, run the same command with --write
 ```
 
-The executor fails with the same messages.
+The executor fails with the same messages, except that files are updated with `--no-check`.
+
+## Upgrading to 2.0
+
+The executor and the command only write files when asked to. Checking used to be the default only in CI, and is now the default everywhere, so a target or command that writes files on your machine fails there until it says to write. The plugin is unaffected, since it writes no files.
+
+- With the executor, run it with `--no-check`, or set `"check": false`. `"unsafeCheckInCi": true` in its options, or in the config file, keeps the old default.
+- With the command, add `--write`. For one command that writes on your machine and checks in CI, end it with `$(test -n "$CI" || echo --write)` in a POSIX shell. `--unsafe-check-in-ci` keeps the old default.
+
+In CI, a run that doesn't say keeps checking, and one with `check: false`, `--no-check` or `--no-ci` keeps writing. The exception is `dryRun: true` (`--dry-run`) without `check`, which used to check in CI. It now lists the files it would write, and passes, so add `check: true` (`--check`) if CI relied on it.
 
 ## Compared to alternatives
 
