@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import Path from 'node:path';
 import { promisify } from 'node:util';
+import { Redis } from 'ioredis';
 import {
     alternativeLibraries,
     assertReachable,
@@ -189,6 +190,38 @@ suite('createReport', () => {
             invalidate: { outcome: 'stalled', afterMs: 20 },
         });
         expect(commands).to.deep.equal({ error: 'Stalled for more than 20 ms' });
+    });
+
+    test('a library that caches nothing is a result', async () => {
+        const { libraries } = await createReport({
+            ...options,
+            libraries: [
+                fake(async ({ url, name }) => {
+                    // Named, so its commands can be counted
+                    const connection = new Redis(url, {
+                        connectionName: name,
+                        lazyConnect: true,
+                        retryStrategy: () => null,
+                    });
+                    connection.on('error', () => {});
+                    // Fails in the scenario without Valkey, which a library may leave to its first command
+                    await Promise.allSettled([connection.connect()]);
+                    return {
+                        get: async (_key, load) => load(),
+                        invalidate: async () => {},
+                        close: async () => {
+                            connection.disconnect();
+                        },
+                    };
+                }),
+            ],
+            stallMs: 1000,
+        });
+        const { stampede, crash, commands } = libraries[0]!.results;
+
+        expect(stampede).to.deep.equal({ loads: 20, reads: 20, returned: 20 });
+        expect(crash).to.have.property('cached', false);
+        expect(commands).to.deep.equal({ error: 'Loaded a value it had just cached' });
     });
 
     test('a library that uses no named connection has no command count', async () => {

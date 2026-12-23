@@ -400,6 +400,7 @@ export interface CommandsResult {
  * @param library - what to run
  * @param context - where it runs
  * @returns commands for the miss and the hit
+ * @rejects {Error} When the second read loads again
  */
 export const commands = async (
     library: Library,
@@ -421,7 +422,10 @@ export const commands = async (
             );
             const afterMiss = await counter.count(name);
             await within(
-                instance!.get('commands', async () => 'loaded'),
+                instance!.get('commands', async () => {
+                    // Its commands would be reported as a hit's
+                    throw new Error('Loaded a value it had just cached');
+                }),
                 context.stallMs
             );
             const afterHit = await counter.count(name);
