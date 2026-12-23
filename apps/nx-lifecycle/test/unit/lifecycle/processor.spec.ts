@@ -691,6 +691,52 @@ suite('Processor', () => {
                     'Target serve of web depends on build:run, which is internal to stage build'
                 );
             });
+
+            test('Refuses those on a stage or hook that is gone', () => {
+                const [web] = projectJsons;
+                expect(() =>
+                    processJsons({
+                        options: {
+                            stages: { make: stages.build, test: { hooks: ['run'] } },
+                            bindings: { compile: 'make:post', unit: 'test:run' },
+                        },
+                        // `lint` is in the `dependsOn` of a stage, after `build`, and isn't bound to anything
+                        nxJson: processJsons({
+                            options: {
+                                stages: {
+                                    ...stages,
+                                    test: { ...stages.test, dependsOn: ['build', 'lint'] },
+                                },
+                                bindings: { compile: 'build:post', unit: 'test:run' },
+                            },
+                            nxJson,
+                            projectJsons,
+                        }).processedNxJson,
+                        projectJsons: [
+                            {
+                                ...web,
+                                targets: {
+                                    ...web!.targets,
+                                    serve: { dependsOn: ['build', '^build', 'test'] },
+                                    preview: {
+                                        dependsOn: [{ target: 'build', projects: ['api'] }],
+                                    },
+                                    lint: { dependsOn: ['build'] },
+                                    publish: { dependsOn: ['test:report'] },
+                                },
+                            },
+                        ],
+                    })
+                ).to.throw(
+                    [
+                        'Target serve of web depends on build, but build is no longer a stage or hook. Depend on a stage there is now, or remove the entry',
+                        'Target serve of web depends on ^build, but build is no longer a stage or hook. Depend on a stage there is now, or remove the entry',
+                        'Target preview of web depends on build, but build is no longer a stage or hook. Depend on a stage there is now, or remove the entry',
+                        'Target lint of web depends on build, but build is no longer a stage or hook. Depend on a stage there is now, or remove the entry',
+                        'Target publish of web depends on test:report, but test:report is no longer a stage or hook. Depend on a stage there is now, or remove the entry',
+                    ].join('\n')
+                );
+            });
         });
 
         suite('failure', () => {

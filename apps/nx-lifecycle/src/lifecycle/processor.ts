@@ -57,7 +57,8 @@ const findWrittenTargets = ({ targetDefaults = {} }: NxJson): Set<string> =>
 
 /**
  * The hook that each target an earlier configuration bound was given to depend on, read back from `nx.json`: a written
- * hook depends on the hook before it, and then on the targets bound to it.
+ * hook depends on the hook before it, and then on the targets bound to it. An anchor depends on what its stage does, and
+ * nothing is bound to one.
  *
  * @param nxJson - current `nx.json`
  * @param writtenTargets - targets written to it
@@ -69,6 +70,9 @@ const findWrittenDependencies = (
 ): Map<string, Dependency> => {
     const dependencies = new Map<string, Dependency>();
     for (const targetName of writtenTargets) {
+        if (targetName.endsWith(':_')) {
+            continue;
+        }
         const [previousHook, ...boundTargets] = targetDefaults[targetName]!.dependsOn ?? [];
         for (const boundTarget of boundTargets) {
             dependencies.set(getLabel(boundTarget), previousHook!);
@@ -78,24 +82,27 @@ const findWrittenDependencies = (
 };
 
 /**
- * Refuses dependencies on an anchor or hook that nx-lifecycle didn't write. Rewriting `dependsOn` drops every dependency
- * on one, so the target would run without what it was told to wait for.
+ * Refuses dependencies that nx-lifecycle didn't write on an anchor or hook, or on a stage or hook that is gone. Rewriting
+ * `dependsOn` drops every one of those, so the target would run without what it was told to wait for.
  *
  * @param params - required
  * @param params.targets - every place with targets of the user's, and how to name it in the error
  * @param params.plan - lifecycle targets and bindings
+ * @param params.staleTargets - targets nx-lifecycle wrote before, and no longer generates
  * @param params.writtenTargets - targets nx-lifecycle wrote before, which it replaces or removes whole
  * @param params.writtenDependencies - hook that nx-lifecycle made each target depend on before
  * @throws {Error} naming each such dependency, its target and project
  */
-const assertNoHookDependencies = ({
+const assertNoDroppedDependencies = ({
     targets,
     plan: { boundTargets, lifecycleTargets },
+    staleTargets,
     writtenTargets,
     writtenDependencies,
 }: {
     targets: readonly { of: string; targets: AllTargets }[];
     plan: LifecyclePlan;
+    staleTargets: ReadonlySet<string>;
     writtenTargets: ReadonlySet<string>;
     writtenDependencies: ReadonlyMap<string, Dependency>;
 }): void => {
@@ -104,21 +111,34 @@ const assertNoHookDependencies = ({
         dependency === boundTargets.get(targetName)?.previousHook ||
         dependency === writtenDependencies.get(targetName);
 
+    // Why writing would drop a dependency, and what to do about it
+    const findProblem = (dependency: Dependency): string | null => {
+        const taskName = nxDependencyFormat.getTaskName(dependency);
+        if (staleTargets.has(taskName)) {
+            return `but ${taskName} is no longer a stage or hook. Depend on a stage there is now`;
+        }
+        const target = lifecycleTargets.get(taskName);
+        if (!target || target.kind === 'base') {
+            return null;
+        }
+        const stage = getLabel(dependency).startsWith('^') ? `^${target.stage}` : target.stage;
+        return `which is internal to stage ${target.stage}. Depend on ${stage} instead`;
+    };
+
     for (const { of, targets: allTargets } of targets) {
         for (const [targetName, { dependsOn = [] }] of Object.entries(allTargets)) {
             if (lifecycleTargets.has(targetName) || writtenTargets.has(targetName)) {
                 continue;
             }
             for (const dependency of dependsOn) {
-                const target = lifecycleTargets.get(nxDependencyFormat.getTaskName(dependency));
-                if (!target || target.kind === 'base' || isGenerated(targetName, dependency)) {
-                    continue;
+                const problem = isGenerated(targetName, dependency)
+                    ? null
+                    : findProblem(dependency);
+                if (problem !== null) {
+                    errors.push(
+                        `Target ${targetName} of ${of} depends on ${getLabel(dependency)}, ${problem}, or remove the entry`
+                    );
                 }
-                const label = getLabel(dependency);
-                const stage = label.startsWith('^') ? `^${target.stage}` : target.stage;
-                errors.push(
-                    `Target ${targetName} of ${of} depends on ${label}, which is internal to stage ${target.stage}. Depend on ${stage} instead, or remove the entry`
-                );
             }
         }
     }
@@ -299,8 +319,9 @@ export const processNxAndProjectJsons = ({
         nxDependencyFormat
     );
 
-    assertNoHookDependencies({
+    assertNoDroppedDependencies({
         plan,
+        staleTargets,
         writtenTargets,
         targets: [
             { of: 'nx.json targetDefaults', targets: nxJson.targetDefaults ?? {} },
