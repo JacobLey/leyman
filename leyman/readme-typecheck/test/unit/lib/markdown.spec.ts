@@ -44,6 +44,14 @@ suite('parseMarkdown', () => {
         );
     });
 
+    test('Leaves blocks of other languages as they are labelled', () => {
+        expect(
+            parse('```tsx', '```', '```ts-node', '```', '> ```sh', '> ```').map(
+                ({ language }) => language
+            )
+        ).to.deep.equal(['tsx', 'ts-node']);
+    });
+
     test('Attaches a twoslash comment to the block under it', () => {
         expect(
             parse(
@@ -82,6 +90,27 @@ suite('parseMarkdown', () => {
     });
 
     suite('Fails', () => {
+        for (const label of ['TypeScript', 'mts', 'cts', 'ts{1}', 'ts:index.ts']) {
+            test(`On a TypeScript block labelled ${label}`, () => {
+                failure(
+                    `README.md:1: a TypeScript block is labelled ts or typescript to be checked, not ${label}`,
+                    `\`\`\`${label}`,
+                    '```'
+                );
+            });
+        }
+
+        test('On a TypeScript block in a blockquote', () => {
+            failure(
+                'README.md:3: a TypeScript block in a blockquote is not checked: move it out',
+                '> [!NOTE]',
+                '> For example:',
+                '> ```ts',
+                '> const a = 1;',
+                '> ```'
+            );
+        });
+
         test('On a comment that opens with more', () => {
             failure(
                 'README.md:1: a twoslash comment opens with a line that is exactly "<!-- twoslash"',

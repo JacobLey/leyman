@@ -16,7 +16,8 @@ export const compilerOptions: Readonly<ts.CompilerOptions> = {
     moduleResolution: ts.ModuleResolutionKind.NodeNext,
     noEmit: true,
     noUncheckedIndexedAccess: true,
-    skipLibCheck: true,
+    // Only an example's own files are checked, and this would skip the `.d.ts` files among them
+    skipLibCheck: false,
     strict: true,
     target: ts.ScriptTarget.ESNext,
     types: [],

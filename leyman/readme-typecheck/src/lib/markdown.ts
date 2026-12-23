@@ -3,6 +3,18 @@
  */
 export const typescriptLanguages: ReadonlySet<string> = new Set(['ts', 'typescript']);
 
+// Any other label of TypeScript, such as `TypeScript`, `mts`, `ts{1}` or `ts:index.ts`, but not `tsx`
+const otherTypescript = /^(?:[cm]?ts|typescript)(?![\w\-])/iv;
+const quotedFence = /^\s*(?:>\s*)+(?:`{3,}|~{3,})(?<language>[^\s`]*)/v;
+
+/**
+ * Whether a fence's label says TypeScript, however it is spelled.
+ *
+ * @param language - the first word of the fence's info string
+ * @returns `true` for TypeScript
+ */
+const isTypescript = (language: string): boolean => otherTypescript.test(language);
+
 /**
  * A twoslash comment: lines compiled above a code block but not shown, since GitHub and npm hide HTML comments.
  */
@@ -127,9 +139,18 @@ const readBlock = (
     const fence = lines[start]!;
     const opening = openingFence.exec(fence.trim())?.groups;
     if (!opening) {
+        if (isTypescript(quotedFence.exec(fence)?.groups?.language ?? '')) {
+            fail(start, 'a TypeScript block in a blockquote is not checked: move it out');
+        }
         return undefined;
     }
     const { marker, language = '' } = opening;
+    if (isTypescript(language) && !typescriptLanguages.has(language)) {
+        fail(
+            start,
+            `a TypeScript block is labelled ts or typescript to be checked, not ${language}`
+        );
+    }
     const end = lines.findIndex((line, index) => index > start && line.trim() === marker);
     if (end === -1) {
         fail(start, 'a code block is never closed');
@@ -174,8 +195,8 @@ const readBlock = (
  * @param markdown - the file's content
  * @param fileName - the file, for errors
  * @returns each code block, in order
- * @throws {MarkdownError} on a malformed twoslash comment, a twoslash directive in a TypeScript block, or a code block
- * never closed
+ * @throws {MarkdownError} on a malformed twoslash comment, a twoslash directive in a TypeScript block, a TypeScript block
+ * labelled another way or in a blockquote, or a code block never closed
  */
 export const parseMarkdown = (markdown: string, fileName: string): CodeBlock[] => {
     const lines = markdown.split('\n');

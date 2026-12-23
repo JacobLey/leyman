@@ -64,3 +64,15 @@ import { add, Operands } from 'fixture-package';
 const operands: Operands = [1, 2];
 add(...operands);
 ```
+
+<!-- twoslash
+// @filename: numbers.d.ts
+declare module 'numbers' {
+    export const two: Missing;
+}
+// @filename: index.ts
+-->
+
+```ts
+import { two } from 'numbers';
+```

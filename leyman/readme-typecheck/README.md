@@ -64,8 +64,8 @@ Each block compiles as a program of its own, so one block's setup, globals inclu
 
 ## What it checks with
 
-[`compilerOptions`](./src/lib/check.ts): strict, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `NodeNext` modules, the `ESNext` and `DOM` libraries, `skipLibCheck`, no `types`, and `verbatimModuleSyntax`, so an example imports a type with `type` and also runs in Node.js, which strips types without telling which imports are types.
+[`compilerOptions`](./src/lib/check.ts): strict, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `NodeNext` modules, the `ESNext` and `DOM` libraries, no `types`, and `verbatimModuleSyntax`, so an example imports a type with `type` and also runs in Node.js, which strips types without telling which imports are types.
 
-Only `ts` and `typescript` blocks are compiled. A `js` block is a file some tool loads (an `eslint.config.js`), a `tsx` block would need a JSX runtime and its types chosen per package, and neither has a consumer compiling it as TypeScript; label a block by what it is, and it is checked when that is TypeScript.
+Only `ts` and `typescript` blocks are compiled. TypeScript labelled another way (`mts`, `TypeScript`, `ts{1}`), or in a blockquote, fails rather than goes unchecked. A `js` block is a file some tool loads (an `eslint.config.js`), a `tsx` block would need a JSX runtime and its types chosen per package, and neither has a consumer compiling it as TypeScript; label a block by what it is, and it is checked when that is TypeScript.
 
 A README with no TypeScript block fails, so a package doesn't keep a target that checks nothing.
