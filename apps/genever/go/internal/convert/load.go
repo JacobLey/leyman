@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -60,6 +61,8 @@ type loadFailure struct {
 	uri            string
 	pointer        string
 	referencedFrom string
+	// isRefused is whether it fails even if another loaded schema declares its URI.
+	isRefused bool
 }
 
 // A pendingReference is a `$ref` to load, in the file or URL at referencedFrom.
@@ -140,9 +143,10 @@ type Bundle struct {
 // Another OpenAPI document isn't a schema, so isn't embedded: it's returned beside the input, with the schemas of it
 // that are used, which are its components' and those referenced in it.
 //
-// A file or URL that can't be loaded fails with ErrLoad, unless another loaded schema declares its URI with `$id`. A
-// loaded schema that isn't valid fails as the input would, with a pointer into that schema. An allowed host that is
-// not a host fails with ErrHost.
+// A file or URL that can't be loaded fails with ErrLoad, unless another loaded schema declares its URI with `$id`. So
+// does a URL's schema that refers to a file, or identifies as one, whatever other schemas declare. A loaded schema that
+// isn't valid fails as the input would, with a pointer into that schema. An allowed host that is not a host fails with
+// ErrHost.
 func Load(ctx context.Context, input jsonv.Value, options LoadOptions) (Bundle, error) {
 	none := Bundle{Input: nil, Files: nil, Aliases: nil}
 
@@ -178,7 +182,7 @@ func Load(ctx context.Context, input jsonv.Value, options LoadOptions) (Bundle, 
 		return none, err
 	}
 
-	load.queue(index, references, options.BaseURI, options.BaseURI)
+	load.queue(index, references, options.BaseURI, options.BaseURI, nil)
 
 	if err := load.run(); err != nil { //nolint:contextcheck // The loader holds ctx, for this one call
 		return none, err
@@ -234,9 +238,15 @@ func indexInput(input jsonv.Value, isDocument bool, baseURI string) (documentInd
 
 // queue adds the references of a file's schemas, then of its reference objects, to load. A reference object's `$ref`
 // resolves against the file's URI, referencedFrom, and one that is invalid is reported where it's used. readFrom is the
-// URI the file was read from, after redirects.
-func (l *loader) queue(index documentIndex, objects []objectReference, referencedFrom, readFrom string) {
-	for uri := range index.resources {
+// URI the file was read from, after redirects, and loadedFor the reference it was loaded for, or nil for the input.
+func (l *loader) queue(
+	index documentIndex, objects []objectReference, referencedFrom, readFrom string, loadedFor *pendingReference,
+) {
+	for _, uri := range slices.Sorted(maps.Keys(index.resources)) {
+		if loadedFor != nil && isFile(uri) && !isFile(readFrom) {
+			l.refuse(*loadedFor, "it identifies as "+quote(uri)+", which only a file can")
+		}
+
 		l.known[uri] = readFrom
 	}
 
@@ -266,38 +276,64 @@ func (l *loader) queue(index documentIndex, objects []objectReference, reference
 	}
 }
 
+func isFile(uri string) bool {
+	return strings.HasPrefix(uri, "file:")
+}
+
+// fail records that a reference's resource can't be loaded, which only matters if no other schema declares its URI.
+func (l *loader) fail(reference pendingReference, why unloadable) {
+	l.failures = append(l.failures, loadFailure{
+		unloadable: why, uri: reference.uri, pointer: reference.pointer, referencedFrom: reference.referencedFrom,
+		isRefused: false,
+	})
+}
+
+// refuse records that a reference isn't allowed, whatever other schemas declare.
+func (l *loader) refuse(reference pendingReference, reason string) {
+	l.fail(reference, unloadable{cause: nil, reason: reason})
+	l.failures[len(l.failures)-1].isRefused = true
+}
+
 func (l *loader) run() error {
 	for len(l.pending) > 0 {
 		reference := l.pending[len(l.pending)-1]
 		l.pending = l.pending[:len(l.pending)-1]
 
-		if file, ok := l.files[reference.uri]; ok {
-			if err := l.walk(file, reference); err != nil {
-				return err
-			}
-
-			continue
-		}
-
-		if _, isKnown := l.known[reference.uri]; isKnown || l.attempted[reference.uri] {
-			continue
-		}
-
-		l.attempted[reference.uri] = true
-
-		if err := l.load(reference); err != nil {
+		if err := l.follow(reference); err != nil {
 			return err
 		}
 	}
 
 	// A resource may fail to load from its URI, but be declared by `$id` in another loaded schema
 	for _, failure := range l.failures {
-		if _, isKnown := l.known[failure.uri]; !isKnown {
+		if _, isKnown := l.known[failure.uri]; !isKnown || failure.isRefused {
 			return failure.error(l.options.BaseURI)
 		}
 	}
 
 	return nil
+}
+
+// follow loads what a reference refers to, unless it is loaded already.
+func (l *loader) follow(reference pendingReference) error {
+	if isFile(reference.uri) && !isFile(reference.referencedFrom) {
+		// Whoever serves the URL would otherwise choose files of this machine to write into the types
+		l.refuse(reference, "a URL can't refer to files")
+
+		return nil
+	}
+
+	if file, ok := l.files[reference.uri]; ok {
+		return l.walk(file, reference)
+	}
+
+	if _, isKnown := l.known[reference.uri]; isKnown || l.attempted[reference.uri] {
+		return nil
+	}
+
+	l.attempted[reference.uri] = true
+
+	return l.load(reference)
 }
 
 func (f loadFailure) error(baseURI string) error {
@@ -317,22 +353,16 @@ func (f loadFailure) error(baseURI string) error {
 }
 
 func (l *loader) load(reference pendingReference) error {
-	fail := func(why unloadable) {
-		l.failures = append(l.failures, loadFailure{
-			unloadable: why, uri: reference.uri, pointer: reference.pointer, referencedFrom: reference.referencedFrom,
-		})
-	}
-
 	parsed, readURI, why := l.readResource(reference.uri)
 	if why != nil {
-		fail(*why)
+		l.fail(reference, *why)
 
 		return nil
 	}
 
 	dialect, isDocument, err := DocumentDialect(parsed)
 	if err != nil {
-		fail(unloadable{cause: err, reason: err.Error()})
+		l.fail(reference, unloadable{cause: err, reason: err.Error()})
 
 		return nil //nolint:nilerr // A failure, only reported if no other schema declares the URI
 	}
@@ -343,7 +373,7 @@ func (l *loader) load(reference pendingReference) error {
 
 	resource, why := schemaResource(parsed, readURI, l.isInputDraft04)
 	if why != nil {
-		fail(*why)
+		l.fail(reference, *why)
 
 		return nil
 	}
@@ -368,7 +398,7 @@ func (l *loader) load(reference pendingReference) error {
 
 	// Referred to by its URL, even if its `$id` is another
 	l.known[reference.uri] = readURI
-	l.queue(index, nil, reference.uri, readURI)
+	l.queue(index, nil, reference.uri, readURI, &reference)
 
 	return nil
 }
@@ -385,12 +415,9 @@ func (l *loader) loaded(reference pendingReference, resourceURI, readURI string)
 	if declaredIn != readURI {
 		// "When multiple schemas try to identify as the same URI, validators SHOULD raise an error condition"
 		// (https://json-schema.org/draft/2020-12/json-schema-core#section-9.1.2)
-		l.failures = append(l.failures, loadFailure{
-			unloadable: unloadable{
-				cause:  nil,
-				reason: "it identifies as " + quote(resourceURI) + ", as a schema in " + quote(declaredIn) + " does",
-			},
-			uri: reference.uri, pointer: reference.pointer, referencedFrom: reference.referencedFrom,
+		l.fail(reference, unloadable{
+			cause:  nil,
+			reason: "it identifies as " + quote(resourceURI) + ", as a schema in " + quote(declaredIn) + " does",
 		})
 
 		return true
@@ -422,7 +449,7 @@ func (l *loader) loadDocument(reference pendingReference, document jsonv.Value, 
 	l.known[reference.uri] = reference.uri
 
 	if isDocument {
-		if err := l.addParts(reference.uri, file, documentParts(document, false)); err != nil {
+		if err := l.addParts(reference, file, documentParts(document, false)); err != nil {
 			return err
 		}
 	}
@@ -446,12 +473,12 @@ func (l *loader) walk(file *loadingFile, reference pendingReference) error {
 
 	file.walked[walked] = true
 
-	return l.addParts(reference.uri, file, objectParts(found, reference.kind))
+	return l.addParts(reference, file, objectParts(found, reference.kind))
 }
 
-// addParts adds schemas found in an OpenAPI file, and queues their references, and those of the reference objects
+// addParts adds schemas found in an OpenAPI file by the reference that leads to them, and queues their references, and those of the reference objects
 // found. A schema inside one already found is indexed with it, under the right base URI.
-func (l *loader) addParts(uri string, file *loadingFile, parts openAPIParts) error {
+func (l *loader) addParts(reference pendingReference, file *loadingFile, parts openAPIParts) error {
 	added := slices.DeleteFunc(parts.schemas, func(schema target) bool {
 		return slices.ContainsFunc(file.schemas, func(found target) bool {
 			return schema.pointer == found.pointer || strings.HasPrefix(schema.pointer, found.pointer+"/")
@@ -459,12 +486,12 @@ func (l *loader) addParts(uri string, file *loadingFile, parts openAPIParts) err
 	})
 	file.schemas = append(file.schemas, added...)
 
-	index, err := indexSchemas(file.document, added, uri, false)
+	index, err := indexSchemas(file.document, added, reference.uri, false)
 	if err != nil {
 		return err
 	}
 
-	l.queue(index, parts.references, uri, uri)
+	l.queue(index, parts.references, reference.uri, reference.uri, &reference)
 
 	return nil
 }

@@ -541,6 +541,42 @@ func TestLoadRedirects(t *testing.T) {
 	}
 }
 
+// Whoever serves a URL would otherwise choose files of the machine genever runs on to write into the types.
+func TestLoadNoFilesFromURL(t *testing.T) {
+	t.Parallel()
+
+	const url = "https://example.com/a.json"
+
+	base := writeFiles(t, map[string]string{"local.json": `{"enum": ["private"]}`})
+	local := base + "local.json"
+
+	const refused = "a URL can't refer to files"
+
+	identified := `it identifies as "` + local + `", which only a file can`
+
+	for _, testCase := range []struct{ served, others, from, reason string }{
+		{`{"$ref": "` + local + `"}`, "", url, refused},
+		// Whether or not the input reads it too
+		{`{"$ref": "` + local + `"}`, `"a": {"$ref": "local.json"}, `, url, refused},
+		{`{"$ref": "` + base + `root.json#/$defs/a"}`, "", url, refused},
+		// A schema in an OpenAPI document
+		{`{"openapi": "3.1.0", "components": {"schemas": {"A": {"$ref": "` + local + `"}}}}`, "", url, refused},
+		// It can't stand in for a file either
+		{`{"$id": "` + local + `", "type": "string"}`, "", base + "root.json", identified},
+		{`{"$defs": {"a": {"$id": "` + local + `"}}}`, `"a": {"$ref": "local.json"}, `, base + "root.json", identified},
+		{`{"openapi": "3.1.0", "components": {"schemas": {"A": {"$id": "` + local + `"}}}}`, "", base + "root.json", identified},
+	} {
+		client := schemaServer(t, map[string]string{"example.com/a.json": testCase.served}, nil)
+		_, err := load(t, `{"properties": {`+testCase.others+`"b": {"$ref": "`+url+`"}}}`, base+"root.json", fetching(client))
+
+		var loadError *gerr.Error
+		if !errors.As(err, &loadError) || !errors.Is(err, gerr.ErrLoad) || loadError.ReferencedFrom != testCase.from ||
+			!strings.HasSuffix(loadError.Message, ": "+testCase.reason) {
+			t.Errorf("%s: got %v", testCase.served, err)
+		}
+	}
+}
+
 func TestLoadServer(t *testing.T) {
 	t.Parallel()
 

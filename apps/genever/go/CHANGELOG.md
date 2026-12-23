@@ -19,6 +19,7 @@
 - Strict mode allows a `required` key that any schema of the same value declares: a `$ref`, a member of `allOf`, `anyOf` or `oneOf`, a pattern of `patternProperties`, or an `additionalProperties` schema. So `{ "allOf": [{ "$ref": "#/$defs/User" }, { "required": ["id"] }] }` passes, if `User` has an `id`. A keyword without a `type` beside it, as that `required`, has the type the `$ref` or `allOf` says.
 - A key required beside an `additionalProperties` schema, or a pattern matching it, has the type those give it. It was a `json.RawMessage`.
 - OpenAPI 3.0's `nullable: true` allows null in an `enum`, or in a schema of `allOf`, as `{ "type": "string", "nullable": true, "enum": ["a", null] }` does, which failed. An `enum` or `const` without null has none, as it lists every value, and is an error in strict mode.
+- **Security:** a schema loaded from a URL can't refer to files, by a `file:` `$ref` or `$id`. Whoever served it could have the contents of a local JSON or YAML file, such as an `enum`, written into the generated types.
 - An `--output` that is the input, or a file it refers to, fails as the new `ErrOutput` instead of replacing the schema with Go code.
 - `--help` prints to stdout, so it can be piped.
 - An `enum` or `const` with a number too large for a `float64`, such as `1e400`, is a `float64` without a constant. The constant it had didn't compile.
