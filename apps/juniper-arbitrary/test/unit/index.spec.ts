@@ -397,6 +397,11 @@ suite('makeArbitrary', () => {
                 propertyNames: false,
             }),
             ...idRefs,
+            'two contains that compete for a tuple item': tupleSchema()
+                .prefixItem(mergeSchema().anyOf([stringSchema(), numberSchema()]))
+                .prefixItem(stringSchema())
+                .allOf(arraySchema().contains(stringSchema()))
+                .allOf(arraySchema().contains(numberSchema())),
             'both set minContains': customSchema({
                 type: 'array',
                 allOf: [
@@ -809,6 +814,42 @@ suite('makeArbitrary', () => {
                 .uniqueItems(true)
                 .minItems(2),
             contains: arraySchema(numberSchema()).contains(numberSchema().minimum(1000)),
+            'contains only a prefix item can match': arraySchema(numberSchema())
+                .prefixItem(numberSchema())
+                .prefixItem(stringSchema())
+                .contains(stringSchema()),
+            'contains in a closed tuple': tupleSchema()
+                .prefixItem(mergeSchema().anyOf([stringSchema(), numberSchema()]))
+                .contains(stringSchema()),
+            'contains matched within the prefix and after': arraySchema(stringSchema())
+                .prefixItem(mergeSchema().anyOf([stringSchema(), numberSchema()]))
+                .contains(stringSchema())
+                .minContains(3)
+                .maxItems(3),
+            'prefix item recursing beside contains': defineRecursive<unknown[]>('Held', self =>
+                arraySchema(numberSchema())
+                    .prefixItem(mergeSchema().anyOf([nullSchema(), self]))
+                    .contains(numberSchema())
+            ),
+            'two contains no item can match both of': arraySchema()
+                .contains(numberSchema())
+                .allOf(arraySchema().contains(stringSchema()))
+                .maxItems(2),
+            'three contains with room for two items': customSchema({
+                type: 'array',
+                maxItems: 2,
+                allOf: [
+                    { contains: { type: 'number' } },
+                    { contains: { type: 'string' } },
+                    { contains: { minimum: 3 } },
+                ],
+            }),
+            'minContains without its contains': customSchema({
+                type: 'array',
+                items: { type: 'number' },
+                allOf: [{ contains: { minimum: 5 } }, { minContains: 3 }],
+                maxItems: 1,
+            }),
             tuple: tupleSchema().prefixItem(numberSchema()).prefixItem(stringSchema()),
             object: objectSchema({
                 properties: { a: numberSchema(), b: stringSchema() },
@@ -829,6 +870,22 @@ suite('makeArbitrary', () => {
                 patternProperties: { '^x': { type: 'number' } },
                 additionalProperties: false,
             }),
+            'patterns making up minProperties': customSchema({
+                type: 'object',
+                properties: { x1: { type: 'number' } },
+                patternProperties: { '^x[0-9]$': { type: 'number' }, '^y$': { type: 'string' } },
+                additionalProperties: false,
+                minProperties: 9,
+                maxProperties: 10,
+            }),
+            'patterns making up minProperties, in a recursive schema': defineRecursive<object>(
+                'Keyed',
+                self =>
+                    objectSchema()
+                        .patternProperties('^x', mergeSchema().anyOf([numberSchema(), self]))
+                        .additionalProperties(false)
+                        .minProperties(4)
+            ),
             'patterns covering a declared key': customSchema({
                 type: 'object',
                 properties: { xa: { minimum: 0 } },
@@ -1899,7 +1956,7 @@ suite('makeArbitrary', () => {
             });
             const values = sample(schema);
 
-            expect(values.some(value => value.length === 3)).to.be.true;
+            expect(values.some(value => value.length === 3)).to.equal(true);
             for (const value of values) {
                 expect(new Set(value.map(item => canonicalJson(item)))).to.have.property(
                     'size',
@@ -2180,6 +2237,22 @@ suite('makeArbitrary', () => {
             'a pattern whose matches are never that short': stringSchema()
                 .pattern('^a{20}$')
                 .maxLength(10),
+            'two contains with room for one item': arraySchema()
+                .contains(numberSchema())
+                .allOf(arraySchema().contains(stringSchema()))
+                .maxItems(1),
+            // Where fast-check's `dictionary` retries forever, as it can't reach `minKeys`
+            'more properties than names allowed': customSchema({
+                type: 'object',
+                propertyNames: { enum: ['a', 'b'] },
+                minProperties: 3,
+            }),
+            'more properties than names a pattern matches': customSchema({
+                type: 'object',
+                patternProperties: { '^[ab]$': { type: 'number' } },
+                additionalProperties: false,
+                minProperties: 3,
+            }),
             'recursion with no way out': defineRecursive<object>('Forever', self =>
                 objectSchema({ properties: { next: self }, required: ['next'] })
             ),
@@ -2282,6 +2355,26 @@ suite('makeArbitrary', () => {
                 '#/prefixItems/1',
             ],
             contains: [customSchema({ type: 'array', contains: false }), '#/contains'],
+            'contains that no item can match': [
+                customSchema({
+                    type: 'array',
+                    items: { type: 'number' },
+                    contains: { type: 'string' },
+                }),
+                '#/contains',
+            ],
+            'contains with neither a tuple item to match nor any after': [
+                customSchema({
+                    type: 'array',
+                    prefixItems: [{ type: 'number' }, false],
+                    contains: { type: 'string' },
+                }),
+                '#/prefixItems/1',
+            ],
+            'more contained items than there are places': [
+                tupleSchema().prefixItem(stringSchema()).contains(stringSchema()).minContains(2),
+                '#',
+            ],
             'an enum of the wrong type in a property': [
                 objectSchema({
                     properties: { a: customSchema({ enum: ['a'], type: 'number' }) },
@@ -2523,10 +2616,12 @@ suite('makeArbitrary', () => {
 
     suite('JSON equality', () => {
         test('compares by value, whatever the order of keys', () => {
-            expect(isJsonEqual({ a: [1, { b: null }], c: 'x' }, { c: 'x', a: [1, { b: null }] })).to
-                .be.true;
-            expect(isJsonEqual({ valueOf: 1, toString: {} }, { toString: {}, valueOf: 1 })).to.be
-                .true;
+            expect(
+                isJsonEqual({ a: [1, { b: null }], c: 'x' }, { c: 'x', a: [1, { b: null }] })
+            ).to.equal(true);
+            expect(
+                isJsonEqual({ valueOf: 1, toString: {} }, { toString: {}, valueOf: 1 })
+            ).to.equal(true);
         });
 
         const different: Readonly<Record<string, readonly [unknown, unknown]>> = {
@@ -2546,7 +2641,7 @@ suite('makeArbitrary', () => {
         };
         for (const [name, [a, b]] of Object.entries(different)) {
             test(`tells apart ${name}`, () => {
-                expect(isJsonEqual(a, b)).to.be.false;
+                expect(isJsonEqual(a, b)).to.equal(false);
             });
         }
     });

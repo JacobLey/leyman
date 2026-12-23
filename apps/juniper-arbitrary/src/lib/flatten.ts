@@ -57,12 +57,24 @@ export interface SchemaObject {
 }
 
 /**
+ * A `contains`, with the fewest items it must match: only the `minContains` next to it applies to it
+ * (https://json-schema.org/draft/2020-12/json-schema-core#section-10.3.1.3).
+ */
+export interface Contains {
+    readonly minimum: number;
+    readonly node: SchemaNode;
+}
+
+/**
  * One way of satisfying a schema: its composition (`allOf`, `anyOf`, `$ref`, ...) resolved away,
  * leaving the constraints a generator can aim at directly.
  */
 export interface Branch {
     readonly additionalProperties: readonly SchemaNode[];
-    readonly contains: readonly SchemaNode[];
+    /**
+     * Without those that need no match.
+     */
+    readonly contains: readonly Contains[];
     readonly enum: readonly unknown[] | null;
     readonly exclusiveMaximum: number;
     readonly exclusiveMinimum: number;
@@ -73,10 +85,6 @@ export interface Branch {
     readonly maxItems: number;
     readonly maxLength: number;
     readonly maxProperties: number;
-    /**
-     * Null if unset, as the default of 1 must not outweigh a schema that set 0.
-     */
-    readonly minContains: number | null;
     readonly minimum: number;
     readonly minItems: number;
     readonly minLength: number;
@@ -119,7 +127,6 @@ const emptyBranch: Branch = {
     maxItems: Number.POSITIVE_INFINITY,
     maxLength: Number.POSITIVE_INFINITY,
     maxProperties: Number.POSITIVE_INFINITY,
-    minContains: null,
     minimum: Number.NEGATIVE_INFINITY,
     minItems: 0,
     minLength: 0,
@@ -238,10 +245,6 @@ const mergeBranches = (left: Branch, right: Branch): Branch => ({
     maxItems: Math.min(left.maxItems, right.maxItems),
     maxLength: Math.min(left.maxLength, right.maxLength),
     maxProperties: Math.min(left.maxProperties, right.maxProperties),
-    minContains:
-        left.minContains === null || right.minContains === null
-            ? (left.minContains ?? right.minContains)
-            : Math.max(left.minContains, right.minContains),
     minimum: Math.max(left.minimum, right.minimum),
     minItems: Math.max(left.minItems, right.minItems),
     minLength: Math.max(left.minLength, right.minLength),
@@ -268,6 +271,9 @@ const toList = <T>(value: T | undefined): readonly T[] => (value === undefined ?
 const ownEnum = (node: SchemaObject): readonly unknown[] | null =>
     'const' in node ? [node.const] : (node.enum ?? null);
 
+const ownContains = ({ contains, minContains = 1 }: SchemaObject): readonly Contains[] =>
+    contains === undefined || minContains === 0 ? [] : [{ minimum: minContains, node: contains }];
+
 const ownTypes = ({ type }: SchemaObject): ReadonlySet<TypeName> => {
     if (type === undefined) {
         return emptyBranch.types;
@@ -277,7 +283,7 @@ const ownTypes = ({ type }: SchemaObject): ReadonlySet<TypeName> => {
 
 const ownBranch = (node: SchemaObject): Branch => ({
     additionalProperties: toList(node.additionalProperties),
-    contains: toList(node.contains),
+    contains: ownContains(node),
     enum: ownEnum(node),
     exclusiveMaximum: node.exclusiveMaximum ?? emptyBranch.exclusiveMaximum,
     exclusiveMinimum: node.exclusiveMinimum ?? emptyBranch.exclusiveMinimum,
@@ -288,7 +294,6 @@ const ownBranch = (node: SchemaObject): Branch => ({
     maxItems: node.maxItems ?? emptyBranch.maxItems,
     maxLength: node.maxLength ?? emptyBranch.maxLength,
     maxProperties: node.maxProperties ?? emptyBranch.maxProperties,
-    minContains: node.minContains ?? emptyBranch.minContains,
     minimum: node.minimum ?? emptyBranch.minimum,
     minItems: node.minItems ?? emptyBranch.minItems,
     minLength: node.minLength ?? emptyBranch.minLength,

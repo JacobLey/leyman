@@ -1,4 +1,4 @@
-import type { Branch, SchemaNode, TypeName } from './flatten.js';
+import type { Branch, Contains, SchemaNode, TypeName } from './flatten.js';
 import * as fc from 'fast-check';
 import { UnsatisfiableSchemaError } from './errors.js';
 import { filtered, LazyArbitrary, uniqueArray } from './filtered-arbitrary.js';
@@ -99,6 +99,11 @@ const countDistinct = (values: readonly unknown[]): number => {
     return distinct.size;
 };
 
+/**
+ * A property of a generated object.
+ */
+type Entry = readonly [string, unknown];
+
 interface BuiltType extends Built {
     /**
      * Whether every value is valid, so no validator is needed for this part of the schema.
@@ -141,6 +146,29 @@ const unmatchedBy = (failures: readonly Unmatched[], path: string): Unmatched =>
         ? first
         : { unmatchedAt: path };
 };
+
+/**
+ * Items generated because a `contains` needs them, rather than by chance.
+ */
+interface HeldItems {
+    readonly built: Built;
+    readonly count: number;
+}
+
+/**
+ * One way to lay out an array so that it satisfies every `contains`.
+ */
+interface ArrayPlan {
+    /**
+     * Items after the prefix, among the others there.
+     */
+    readonly held: readonly HeldItems[];
+    /**
+     * Fewest prefix items an array has, to keep those a `contains` needs.
+     */
+    readonly leastPrefix: number;
+    readonly prefix: readonly Built[];
+}
 
 /**
  * Whether `patternProperties` covers a key, leaving it out of what `additionalProperties` applies to.
@@ -397,13 +425,12 @@ export class Builder {
     }
 
     #buildArray(branch: Branch, path: string): BuiltType | Unmatched {
-        const { contains, maxContains, maxItems, minContains, minItems, prefixItems, uniqueItems } =
-            branch;
+        const { contains, maxContains, maxItems, minItems, uniqueItems } = branch;
         if (minItems > maxItems) {
             return { unmatchedAt: path };
         }
         // Past the first item that can't exist, no array can be longer
-        const prefixNodes = mergePrefixes(prefixItems);
+        const prefixNodes = mergePrefixes(branch.prefixItems);
         const prefix: Built[] = [];
         let blocked: Unmatched | null = null;
         for (const [index, nodes] of prefixNodes.entries()) {
@@ -417,40 +444,208 @@ export class Builder {
         const itemsOutcome = blocked ?? this.#combined(branch.items, `${path}/items`);
         const items = isUnmatched(itemsOutcome) ? null : itemsOutcome;
 
-        const required = contains.length > 0 ? (minContains ?? 1) : 0;
-        const contained =
-            required > 0
-                ? this.#combined([...contains, ...branch.items], `${path}/contains`)
-                : null;
-        if (contained && isUnmatched(contained)) {
-            return contained;
+        const unmatched = this.#unmatchedContains(branch, prefixNodes.slice(0, prefix.length), {
+            blocked,
+            path,
+        });
+        if (unmatched) {
+            return unmatched;
         }
-
-        const restMin = Math.max(0, minItems - prefix.length - required);
-        const restMax = maxItems - prefix.length - required;
-        const minimumLength = prefix.length + required + restMin;
-        if (isUnmatched(itemsOutcome) && minimumLength > prefix.length + required) {
+        if (isUnmatched(itemsOutcome) && minItems > prefix.length) {
             return itemsOutcome;
         }
-        if (restMax < 0 && required > 0) {
-            return { unmatchedAt: path };
-        }
-        checkSize(minimumLength, 'An array', path);
+        checkSize(Math.max(minItems, ...contains.map(({ minimum }) => minimum)), 'An array', path);
         // Items without enough different values for `minItems`, which `uniqueArray` would only
         // find out by generating
-        if (uniqueItems && items?.distinct !== undefined && restMin > items.distinct) {
+        if (
+            uniqueItems &&
+            items?.distinct !== undefined &&
+            minItems - prefix.length > items.distinct
+        ) {
             return { unmatchedAt: `${path}/uniqueItems` };
         }
 
+        const plain: ArrayPlan = { held: [], leastPrefix: 0, prefix };
+        const plans =
+            contains.length === 0
+                ? [plain]
+                : this.#planContains(branch, prefixNodes, plain, blocked !== null, path);
+        // Without a plan the validator finds the arrays that happen to fit: not every way to share
+        // items between several `contains` is tried, so there may be some
+        const chosen = this.#choose(
+            (plans.length > 0 ? plans : [plain]).map(plan =>
+                this.#buildArrayPlan(branch, plan, items, path)
+            )
+        )!;
+        return {
+            ...chosen,
+            exact:
+                plans.length > 0 &&
+                maxContains === Number.POSITIVE_INFINITY &&
+                contains.length <= 1 &&
+                (!uniqueItems || (contains.length === 0 && prefix.length === 0)),
+        };
+    }
+
+    /**
+     * Why an array can't satisfy one of its `contains`: too few places for an item it matches.
+     *
+     * @param branch - constraints
+     * @param prefixNodes - `prefixItems` schemas, up to the first item that can't exist
+     * @param options - where the array stops
+     * @param options.blocked - why no item can follow the prefix, if none can
+     * @param options.path - path of the array schema
+     * @returns why the schema matches nothing, or null when each `contains` alone can be satisfied
+     */
+    #unmatchedContains(
+        { contains, items, maxItems }: Branch,
+        prefixNodes: readonly (readonly SchemaNode[])[],
+        { blocked, path }: { readonly blocked: Unmatched | null; readonly path: string }
+    ): Unmatched | null {
+        const containsPath = `${path}/contains`;
+        for (const { minimum, node } of contains) {
+            const own = this.#combined([node], containsPath);
+            if (isUnmatched(own)) {
+                return own;
+            }
+            const inPrefix = prefixNodes
+                .slice(0, maxItems)
+                .filter(nodes => !isUnmatched(this.#combined([node, ...nodes], containsPath)));
+            const after = blocked ?? this.#combined([node, ...items], containsPath);
+            const room = Math.max(0, maxItems - prefixNodes.length);
+            if (inPrefix.length + (isUnmatched(after) ? 0 : room) < minimum) {
+                return isUnmatched(after) && inPrefix.length === 0 && room > 0
+                    ? after
+                    : { unmatchedAt: path };
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Ways to satisfy every `contains`, by items generated for it. Several share an item where one
+     * can match them all, and don't where that leaves room. Both are after the prefix, and then
+     * within it as far as it has places.
+     *
+     * @param branch - constraints
+     * @param prefixNodes - `prefixItems` schemas
+     * @param plain - the plan of an array without `contains`
+     * @param isBlocked - whether no item can follow the prefix
+     * @param path - path of the array schema
+     * @returns plans that fit, which may be none
+     */
+    #planContains(
+        { contains, items, maxItems }: Branch,
+        prefixNodes: readonly (readonly SchemaNode[])[],
+        plain: ArrayPlan,
+        isBlocked: boolean,
+        path: string
+    ): readonly ArrayPlan[] {
+        const containsPath = `${path}/contains`;
+        const { length } = plain.prefix;
+
+        const planAfter = (
+            groups: readonly (readonly Contains[])[],
+            plan: ArrayPlan
+        ): readonly ArrayPlan[] => {
+            const held: HeldItems[] = [];
+            let total = length;
+            for (const group of groups) {
+                const built = this.#combined(
+                    [...group.map(({ node }) => node), ...items],
+                    containsPath
+                );
+                if (isUnmatched(built)) {
+                    return [];
+                }
+                const count = Math.max(...group.map(({ minimum }) => minimum));
+                held.push({ built, count });
+                total += count;
+            }
+            if (held.length === 0) {
+                return [plan];
+            }
+            return isBlocked || total > maxItems ? [] : [{ ...plan, held, leastPrefix: length }];
+        };
+
+        // Each with the first of those before it that one item can match as well
+        const shared: Contains[][] = [];
+        for (const each of contains) {
+            const group = shared.find(
+                others =>
+                    !isUnmatched(
+                        this.#combined(
+                            [...others.map(({ node }) => node), each.node, ...items],
+                            containsPath
+                        )
+                    )
+            );
+            if (group) {
+                group.push(each);
+            } else {
+                shared.push([each]);
+            }
+        }
+
+        // Prefix items, each also held to every `contains` it is taken for
+        const places = prefixNodes.slice(0, Math.min(length, maxItems)).map(nodes => [...nodes]);
+        const taken = new Map<number, Built>();
+        const remaining: Contains[] = [];
+        for (const { minimum, node } of contains) {
+            let missing = minimum;
+            for (const [index, nodes] of places.entries()) {
+                const built = missing > 0 ? this.#combined([node, ...nodes], containsPath) : null;
+                if (built === null || isUnmatched(built)) {
+                    continue;
+                }
+                nodes.push(node);
+                taken.set(index, built);
+                missing--;
+            }
+            if (missing > 0) {
+                remaining.push({ minimum: missing, node });
+            }
+        }
+
+        return [
+            ...planAfter(shared, plain),
+            ...(shared.length < contains.length
+                ? planAfter(
+                      contains.map(each => [each]),
+                      plain
+                  )
+                : []),
+            ...(taken.size > 0
+                ? planAfter(
+                      remaining.map(each => [each]),
+                      {
+                          held: [],
+                          leastPrefix: Math.max(...taken.keys()) + 1,
+                          prefix: plain.prefix.map((built, index) => taken.get(index) ?? built),
+                      }
+                  )
+                : []),
+        ];
+    }
+
+    #buildArrayPlan(
+        { maxItems, minItems, uniqueItems }: Branch,
+        { held, leastPrefix, prefix }: ArrayPlan,
+        items: Built | null,
+        path: string
+    ): Built {
+        const heldCount = held.reduce((sum, { count }) => sum + count, 0);
+        const restMin = Math.max(0, minItems - prefix.length - heldCount);
+        const restMax = Math.max(0, maxItems - prefix.length - heldCount);
         const arrayConstraints = {
             depthIdentifier: this.#depthIdentifier,
             minLength: restMin,
-            ...(restMax < Number.POSITIVE_INFINITY && { maxLength: Math.max(restMax, 0) }),
+            ...(restMax < Number.POSITIVE_INFINITY && { maxLength: restMax }),
         };
         let restArbitrary: fc.Arbitrary<unknown[]> = fc.constant([]);
         if (items) {
             const anyLength =
-                uniqueItems && !contained && prefix.length === 0
+                uniqueItems && heldCount === 0 && prefix.length === 0
                     ? uniqueArray(
                           items.arbitrary,
                           { ...arrayConstraints, selector: canonicalJson },
@@ -465,53 +660,51 @@ export class Builder {
                 : anyLength;
         }
 
+        const shortest = Math.max(leastPrefix, minItems);
         const prefixArbitraries = prefix.map(built => built.arbitrary);
         // A tuple counts no depth, so recursion through a prefix item only stops where the prefix
         // is offered at its shortest first
         const prefixArbitrary = prefix.some(built => built.recursive)
             ? this.#limitDepth(
-                  fc.tuple(...prefixArbitraries.slice(0, minItems)),
+                  fc.tuple(...prefixArbitraries.slice(0, shortest)),
                   fc.tuple(...prefixArbitraries)
               )
             : fc.tuple(...prefixArbitraries);
-        const containedArbitrary: fc.Arbitrary<unknown[]> = contained
-            ? fc.array(contained.arbitrary, {
-                  minLength: required,
-                  maxLength: required,
-                  depthIdentifier: this.#depthIdentifier,
-              })
-            : fc.constant([]);
-
-        const arbitrary = fc
-            .tuple(
-                prefixArbitrary,
-                restArbitrary,
-                containedArbitrary,
-                fc.nat({ max: prefix.length }),
-                fc.nat()
+        const heldArbitrary = fc.tuple(
+            ...held.map(({ built, count }) =>
+                fc.array(built.arbitrary, {
+                    minLength: count,
+                    maxLength: count,
+                    depthIdentifier: this.#depthIdentifier,
+                })
             )
-            .map(([first, rest, held, cut, rotation]) => {
-                // Nothing follows a prefix stopped short at the depth limit
-                const tail = first.length < prefix.length ? [] : [...rest, ...held];
-                // Prefix items may stop short, down to `minItems`, but not with anything after them
-                const head = tail.length > 0 ? first : first.slice(0, Math.max(cut, minItems));
-                const offset = tail.length > 0 ? rotation % tail.length : 0;
-                return [...head, ...tail.slice(offset), ...tail.slice(0, offset)].slice(
-                    0,
-                    maxItems
-                );
-            });
+        );
 
         return {
-            arbitrary,
-            exact:
-                maxContains === Number.POSITIVE_INFINITY &&
-                contains.length <= 1 &&
-                (!uniqueItems || (!contained && prefix.length === 0)),
+            arbitrary: fc
+                .tuple(
+                    prefixArbitrary,
+                    restArbitrary,
+                    heldArbitrary,
+                    fc.nat({ max: prefix.length }),
+                    fc.nat()
+                )
+                .map(([first, rest, kept, cut, rotation]) => {
+                    // Nothing follows a prefix stopped short at the depth limit
+                    const tail = first.length < prefix.length ? [] : [...rest, ...kept.flat()];
+                    // Prefix items may stop short, down to the fewest needed, but not with anything
+                    // after them
+                    const head = tail.length > 0 ? first : first.slice(0, Math.max(cut, shortest));
+                    const offset = tail.length > 0 ? rotation % tail.length : 0;
+                    return [...head, ...tail.slice(offset), ...tail.slice(0, offset)].slice(
+                        0,
+                        maxItems
+                    );
+                }),
             recursive:
                 prefix.some(built => built.recursive) ||
                 (items?.recursive ?? false) ||
-                (contained?.recursive ?? false),
+                held.some(({ built }) => built.recursive),
         };
     }
 
@@ -558,6 +751,45 @@ export class Builder {
             .map(([always, chosen]) => [...always, ...chosen]);
     }
 
+    /**
+     * Properties under keys the schema doesn't declare, each a different one.
+     *
+     * @param entry - source of properties
+     * @param options - how many
+     * @param options.least - fewest properties
+     * @param options.most - most properties
+     * @param options.isRecursive - whether a property may not bottom out
+     * @param options.path - path of what limits the keys, for the error when there are too few
+     * @returns arbitrary of the properties
+     */
+    #undeclaredEntries(
+        entry: fc.Arbitrary<Entry>,
+        {
+            least,
+            most,
+            isRecursive,
+            path,
+        }: {
+            readonly least: number;
+            readonly most: number;
+            readonly isRecursive: boolean;
+            readonly path: string;
+        }
+    ): fc.Arbitrary<readonly Entry[]> {
+        const some = (limit: number): fc.Arbitrary<readonly Entry[]> =>
+            uniqueArray(
+                entry,
+                {
+                    depthIdentifier: this.#depthIdentifier,
+                    minLength: least,
+                    ...(limit < Number.POSITIVE_INFINITY && { maxLength: limit }),
+                    selector: ([key]) => key,
+                },
+                path
+            );
+        return isRecursive ? this.#limitDepth(some(least), some(most)) : some(most);
+    }
+
     #buildObject(branch: Branch, path: string): BuiltType | Unmatched {
         const { maxProperties, minProperties, patternProperties, propertyNames, required } = branch;
         // Every required key is a different one, so they alone can be too many
@@ -571,10 +803,6 @@ export class Builder {
             .map(([pattern, nodes]) => ({ regExp: new RegExp(pattern, 'u'), nodes }))
             .toArray();
         const patterns = compiledPatterns.map(({ regExp }) => regExp);
-
-        type Entry = readonly [string, unknown];
-        const toEntries = (dictionary: Record<string, unknown>): readonly Entry[] =>
-            Object.entries(dictionary);
 
         const declaredEntries: {
             arbitrary: fc.Arbitrary<Entry>;
@@ -621,7 +849,7 @@ export class Builder {
         const isOpen = additional.length === 0;
         const additionalOutcome = this.#combined(additional, `${path}/additionalProperties`);
         const additionalBuilt = isUnmatched(additionalOutcome) ? null : additionalOutcome;
-        const dictionaries: fc.Arbitrary<readonly Entry[]>[] = [];
+        const extras: fc.Arbitrary<readonly Entry[]>[] = [];
         const roomForExtras = maxProperties - required.size;
         const neededOptional = Math.max(0, minProperties - required.size);
         const neededExtras = Math.max(0, neededOptional - optionalEntries.length);
@@ -647,23 +875,18 @@ export class Builder {
                     isOpen ? Math.max(maxOpenProperties, neededExtras) : Number.POSITIVE_INFINITY
                 )
             );
-            const dictionary = (limit: number): fc.Arbitrary<readonly Entry[]> =>
-                fc
-                    .dictionary(dictionaryKey, additionalBuilt.arbitrary, {
-                        depthIdentifier: this.#depthIdentifier,
-                        minKeys: neededExtras,
-                        noNullPrototype: true,
-                        ...(limit < Number.POSITIVE_INFINITY && { maxKeys: limit }),
-                    })
-                    .map(toEntries);
-            dictionaries.push(
-                additionalBuilt.recursive
-                    ? this.#limitDepth(dictionary(neededExtras), dictionary(maxKeys))
-                    : dictionary(maxKeys)
+            extras.push(
+                this.#undeclaredEntries(fc.tuple(dictionaryKey, additionalBuilt.arbitrary), {
+                    least: neededExtras,
+                    most: maxKeys,
+                    isRecursive: additionalBuilt.recursive,
+                    path: `${path}/propertyNames`,
+                })
             );
         }
 
         const maxPatternKeys = Math.max(0, Math.min(maxOpenProperties, roomForExtras));
+        const matching: { arbitrary: fc.Arbitrary<Entry>; recursive: boolean }[] = [];
         for (const [pattern, nodes] of patternProperties) {
             const built = this.#combined(nodes, `${path}/patternProperties/${pattern}`);
             const patternKeys = stringsMatching(pattern);
@@ -671,18 +894,37 @@ export class Builder {
                 continue;
             }
             isRecursive ||= built.recursive;
-            const dictionary = (limit: number): fc.Arbitrary<readonly Entry[]> =>
-                fc
-                    .dictionary(patternKeys, built.arbitrary, {
-                        depthIdentifier: this.#depthIdentifier,
-                        maxKeys: limit,
-                        noNullPrototype: true,
+            matching.push({
+                arbitrary: fc.tuple(patternKeys, built.arbitrary),
+                recursive: built.recursive,
+            });
+        }
+        const patternPath = `${path}/patternProperties`;
+        if (hasAdditional || neededExtras === 0) {
+            for (const { arbitrary, recursive } of matching) {
+                extras.push(
+                    this.#undeclaredEntries(arbitrary, {
+                        least: 0,
+                        most: maxPatternKeys,
+                        isRecursive: recursive,
+                        path: patternPath,
                     })
-                    .map(toEntries);
-            dictionaries.push(
-                built.recursive
-                    ? this.#limitDepth(dictionary(0), dictionary(maxPatternKeys))
-                    : dictionary(maxPatternKeys)
+                );
+            }
+        } else if (matching.length > 0) {
+            // Nothing else can make up `minProperties`, so all the patterns together do
+            const entry = filtered(
+                fc.oneof(...matching.map(({ arbitrary }) => arbitrary)),
+                ([key]) => !known.has(key) && isAllowedName(key),
+                patternPath
+            );
+            extras.push(
+                this.#undeclaredEntries(entry, {
+                    least: neededExtras,
+                    most: Math.max(neededExtras, maxPatternKeys),
+                    isRecursive: matching.some(({ recursive }) => recursive),
+                    path: patternPath,
+                })
             );
         }
 
@@ -723,13 +965,13 @@ export class Builder {
             arbitrary: fc
                 .tuple(
                     declared,
-                    fc.tuple(...dictionaries),
+                    fc.tuple(...extras),
                     maxProperties < Number.POSITIVE_INFINITY ? fc.nat() : fc.constant(0)
                 )
-                .map(([present, extras, rotation]) => {
+                .map(([present, others, rotation]) => {
                     // A declared property wins over a pattern matching its key
                     const presentKeys = new Set(present.map(([key]) => key));
-                    const undeclared = new Map(extras.flat());
+                    const undeclared = new Map(others.flat());
                     let kept = undeclared
                         .entries()
                         .filter(([key]) => !presentKeys.has(key))
