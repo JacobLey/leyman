@@ -26,16 +26,14 @@ export const encrypt: typeof IsoCrypto.encrypt = async (params, options) => {
     return { encrypted, iv: toBufferOutput(iv) };
 };
 /**
- * In iso-crypto 4, a key that starts with a zero byte was a plain `Uint8Array`: about half of p521's, and one in 256 of
- * the others.
+ * Every key is a `Buffer` on Node.js. In iso-crypto 4, one that starts with a zero byte wasn't: about half of p521's,
+ * and one in 256 of the others.
  *
  * @param [curve] - curve algorithm, defaults to p256
  * @returns random private key
  */
-export const generateEccPrivateKey: typeof IsoCrypto.generateEccPrivateKey = async curve => {
-    const key = await IsoCrypto.generateEccPrivateKey(curve);
-    return key[0] === 0 ? key : toBufferOutput(key);
-};
+export const generateEccPrivateKey: typeof IsoCrypto.generateEccPrivateKey = async curve =>
+    toBufferOutput(await IsoCrypto.generateEccPrivateKey(curve));
 export const generateEccPublicKey: typeof IsoCrypto.generateEccPublicKey = (privateKey, curve) =>
     toBufferOutput(IsoCrypto.generateEccPublicKey(privateKey, curve));
 export const generateEd25519PrivateKey: typeof IsoCrypto.generateEd25519PrivateKey = async () =>

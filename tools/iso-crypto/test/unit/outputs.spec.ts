@@ -129,7 +129,7 @@ suite('Outputs', () => {
         ).to.eventually.have.property('byteLength', 64);
     });
 
-    test('A private key of unsafe-buffer-outputs is a Buffer unless it starts with a zero byte, as in 4.1.0', async () => {
+    test('A private key of unsafe-buffer-outputs is a Buffer, whatever it starts with', async () => {
         // Half of p521's keys start with one
         const keys = await Promise.all(
             Array.from({ length: 64 }, async () => BufferOutputs.generateEccPrivateKey('p521'))
@@ -137,7 +137,7 @@ suite('Outputs', () => {
         expect(new Set(keys.map(key => key[0]))).to.deep.equal(new Set([0, 1]));
         for (const key of keys) {
             expect(key).to.have.property('byteLength', 66);
-            expect(Buffer.isBuffer(key)).to.equal(key[0] !== 0);
+            expect(Buffer.isBuffer(key)).to.equal(true);
         }
     });
 

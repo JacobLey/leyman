@@ -45,7 +45,7 @@ To keep the `Buffer`s while you migrate, import from `iso-crypto/unsafe-buffer-o
 import { hash } from 'iso-crypto/unsafe-buffer-outputs';
 ```
 
-It returns a `Buffer` on Node.js for each output that was one in iso-crypto 4, and is the same as `iso-crypto` in the browser. That is why it is `unsafe`: code that relies on it only works on Node.js. For one result, `Buffer.from(result.buffer)` makes a `Buffer` on the same memory.
+It returns a `Buffer` on Node.js for each output that was one in iso-crypto 4, and is the same as `iso-crypto` in the browser. A key of `generateEccPrivateKey` is always a `Buffer` from there, where iso-crypto 4 left out those that start with a zero byte, about 1 in 256. That is why it is `unsafe`: code that relies on it only works on Node.js. For one result, `Buffer.from(result.buffer)` makes a `Buffer` on the same memory.
 
 ### A wrong message or signature isn't an input error
 
