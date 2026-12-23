@@ -155,3 +155,43 @@ Each link finds its user cached and fresh, so nothing is fetched. Every fetch of
 - **Set the users' `staleTime`.** TanStack's default of `0` makes cached data stale at once, so a `.query()` of the list, or a component that mounts, would refetch every user it just populated. `setQueryDefaults` on the users' key covers every path at once. A `staleTime` on the link only covers its background refetch.
 - **The last write wins.** A user's own fetch that resolves after the list replaces the list's copy. The list's response replaces anything written to a user while the list was in flight, such as a mutation's result.
 - **Populated queries are garbage-collected on their own.** Like any unused query, a user that nothing reads is removed after its `gcTime`, while the list may stay cached. A link then fetches that user by its own `queryFn`, so it still needs a working one.
+
+### Update it everywhere at once
+
+With each user stored once, an optimistic update is one write to that user's query. The list, the user's own page and anything else that reads the user show the new name, and there is no copy inside the list to find and change too:
+
+```ts
+interface User {
+    id: number;
+    name: string;
+}
+declare const getUser: (id: number) => Promise<User>;
+declare const renameUser: (change: { id: number; name: string }) => Promise<User>;
+import { resource } from 'normalized-react-query';
+const users = resource({
+    key: ({ id }: { id: number }) => ['users', id],
+    queryFn: ({ params }) => getUser(params.id),
+});
+// ---cut---
+import { useMutation } from '@tanstack/react-query';
+
+export const useRenameUser = () =>
+    useMutation({
+        mutationFn: renameUser,
+        onMutate: async ({ id, name }, { client }) => {
+            // A response already on its way holds the old name, and would replace the new one
+            await users.cancelQuery(client, { id });
+            const previous = users.getQueryData(client, { id });
+            users.setQueryData(client, { id }, user => user && { ...user, name });
+            return previous;
+        },
+        onError: (_error, { id }, previous, { client }) => {
+            users.setQueryData(client, { id }, previous);
+        },
+        // Whichever way it went, the server has the last word
+        onSettled: async (_user, _error, { id }, _previous, { client }) =>
+            users.invalidateQuery(client, { id }),
+    });
+```
+
+The steps are [TanStack's own](https://tanstack.com/query/latest/docs/framework/react/guides/optimistic-updates), with the key and the user's type taken from the resource. If the list may be refetching at that moment, cancel it the same way, since its response writes its users as well.
