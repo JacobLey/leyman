@@ -483,8 +483,15 @@ const failures: readonly Failure[] = [
     {
         name: 'A negative number of random bytes',
         error: IsoCryptoInputError,
-        message: 'Random byte count must be from 0 to 2147483647, got -1',
+        message: 'Random byte count must be a whole number from 0 to 2147483647, got -1',
         run: async build => build.random.randomBytes(-1),
+        outcomes: both(own(RangeError, {})),
+    },
+    {
+        name: 'A fraction of a random byte',
+        error: IsoCryptoInputError,
+        message: 'Random byte count must be a whole number from 0 to 2147483647, got 4.5',
+        run: async build => build.random.randomBytes(4.5),
         outcomes: both(own(RangeError, {})),
     },
     {
@@ -882,7 +889,8 @@ const failures: readonly Failure[] = [
     {
         name: 'A number of random bytes that is not a number',
         error: IsoCryptoInputError,
-        message: 'Random byte count must be from 0 to 2147483647, got a value of type string',
+        message:
+            'Random byte count must be a whole number from 0 to 2147483647, got a value of type string',
         run: async build => build.random.randomBytes('16' as never),
         outcomes: both(own(RangeError, {})),
     },

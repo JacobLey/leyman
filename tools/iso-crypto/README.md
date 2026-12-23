@@ -492,6 +492,7 @@ Everything iso-crypto 4 encrypted, hashed, signed or encoded can still be read. 
 | [Hex needs an even number of characters](#hex-needs-an-even-number-of-characters)            | Hex that was cut short, and `number.toString(16)`                                                           | The encoding `unsafe-loose-hex`                |
 | [An empty secret is refused](#an-empty-secret-is-refused)                                    | `secret: process.env.KEY ?? ''` where `KEY` isn't set                                                       | The option `unsafeEmptySecret: true`           |
 | [AES-CBC and AES-CTR need a key that fits](#aes-cbc-and-aes-ctr-need-a-key-that-fits)        | Keys passed with `hash: 'raw'` that aren't the key's size, and SHA1 with a larger key, both with CBC or CTR | The option `unsafeFitKey: true`                |
+| [`randomBytes` needs a whole number](#randombytes-needs-a-whole-number)                      | `randomBytes(length / 2)` where `length` is odd                                                             | `Math.floor`                                   |
 
 ### Outputs are plain `Uint8Array`s
 
@@ -627,25 +628,15 @@ await decrypt(
 );
 ```
 
+### `randomBytes` needs a whole number
+
+`randomBytes(4.5)` used to round down and give 4 bytes. A fraction there is nearly always a mistake in a calculation, and rounding hid that the result is shorter than was asked for. It now rejects with an `IsoCryptoInputError`. To round down as before, write `randomBytes(Math.floor(size))`.
+
 ## Upgrading to 4.0
 
-- **Errors are iso-crypto's own classes** (see [Errors](#errors)). They used to be whatever Node.js or Web Crypto threw, which differed between the two, so code that checks an error's class or message needs updating. The platform's error, where there was one, is now the `cause`:
+- **Errors are iso-crypto's own classes** (see [Errors](#errors)). They used to be whatever Node.js or Web Crypto threw, which differed between the two, so code that checks an error's class or message needs updating. The platform's error, where there was one, is now the `cause`. The [changelog](https://github.com/JacobLey/leyman/blob/main/tools/iso-crypto/CHANGELOG.md#400) lists what each failure used to throw.
 
-  | Failure                                                                | iso-crypto 3                                                                                      | iso-crypto 4               |
-  | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------- |
-  | Invalid hex, additional data outside GCM                               | `TypeError`                                                                                       | `IsoCryptoInputError`      |
-  | Invalid base64                                                         | `DOMException` `InvalidCharacterError`                                                            | `IsoCryptoInputError`      |
-  | Key size, iterations, HKDF size or `randomBytes` size out of range     | `RangeError`                                                                                      | `IsoCryptoInputError`      |
-  | A hash shorter than a GCM key                                          | `RangeError`                                                                                      | `IsoCryptoInputError`      |
-  | An IV of the wrong size                                                | Node.js `TypeError`, Web Crypto `OperationError`                                                  | `IsoCryptoInputError`      |
-  | AES-192 in Chromium                                                    | Chromium's `DOMException`                                                                         | `IsoCryptoInputError`      |
-  | Raw key of the wrong size, empty HMAC secret, private key out of range | `RangeError`                                                                                      | `IsoCryptoInputError`      |
-  | Public key off the curve                                               | `Error`, Node.js `Error`, or Web Crypto `DataError`                                               | `IsoCryptoInputError`      |
-  | GCM content that fails authentication                                  | Node.js `Error` ("Unsupported state or unable to authenticate data"), Web Crypto `OperationError` | `IsoCryptoDecryptionError` |
-  | GCM content shorter than its tag                                       | `DOMException` `OperationError`                                                                   | `IsoCryptoDecryptionError` |
-  | CBC content that isn't whole blocks, or has invalid padding            | Node.js `Error` (`ERR_OSSL_*`), Web Crypto `OperationError`                                       | `IsoCryptoDecryptionError` |
-
-  To keep iso-crypto 3's errors while you migrate, import from `iso-crypto/unsafe-legacy-errors` instead of `iso-crypto`. It has the same exports, and its functions throw iso-crypto 3's errors. Where its two builds differed, they throw what Node.js threw, so a `RangeError` for input iso-crypto 3 accepted in the browser. An option outside its type, which iso-crypto 3 didn't check, throws a `TypeError`. For what [iso-crypto 5 refuses](#upgrading-to-50), they throw a `RangeError` for a key or secret, and a `TypeError` for text and bytes. Functions iso-crypto 3 didn't have (`seal`, `open` and those for Ed25519) throw an `IsoCryptoError` from there too. Its outputs are plain `Uint8Array`s:
+  To keep iso-crypto 3's errors while you migrate, import from `iso-crypto/unsafe-legacy-errors` instead of `iso-crypto`. It has the same exports, and its functions throw iso-crypto 3's errors. Where its two builds differed, they throw what Node.js threw, so a `RangeError` for input iso-crypto 3 accepted in the browser. An option outside its type, which iso-crypto 3 didn't check, throws a `TypeError`. For what [iso-crypto 5 refuses](#upgrading-to-50), they throw a `RangeError` for a key, secret or number, and a `TypeError` for text and bytes. Functions iso-crypto 3 didn't have (`seal`, `open` and those for Ed25519) throw an `IsoCryptoError` from there too. Its outputs are plain `Uint8Array`s:
 
   ```ts
   import { decrypt, encrypt } from 'iso-crypto/unsafe-legacy-errors';
@@ -721,7 +712,7 @@ Any public keys returned by this module will use the compressed form of a public
 
 Produces a promise of Uint8Array of length `size` filled with random bytes.
 
-`size` is from 0 to 2,147,483,647 (the most `node:crypto` returns), and a fraction is rounded down. Anything else, such as `NaN`, rejects with an `IsoCryptoInputError`.
+`size` is a whole number from 0 to 2,147,483,647 (the most `node:crypto` returns). Anything else, such as a fraction or `NaN`, rejects with an `IsoCryptoInputError`.
 
 ### decode(input: InputText)
 
@@ -836,13 +827,11 @@ Asynchronously derives a key of a fixed size from a secret. Use the result as th
 
 `salt` is a random value (e.g. `randomBytes(16)`) stored alongside whatever the key protects, so equal secrets derive different keys.
 
-| Option       | Type                 | Default    | Description                                                                                                                                                                                                                                             |
-| ------------ | -------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `algorithm`  | `'PBKDF2' \| 'HKDF'` | `'PBKDF2'` | PBKDF2 is deliberately slow, for passwords. HKDF is fast, for secrets that are already random, such as an ECDH shared secret.                                                                                                                           |
-| `hash`       | `HashAlgorithm`      | SHA256     | Hash the derivation is built on: `{ algorithm: 'SHA1' }` or `{ algorithm: 'SHA2', size: 256 \| 384 \| 512 }`. Unlike `Hash`, `'raw'` is not accepted.                                                                                                   |
-| `size`       | `number`             | `256`      | Size of the key in bits, a positive multiple of 8.                                                                                                                                                                                                      |
-| `iterations` | `number`             | `600_000`  | PBKDF2 only. The default is [OWASP's recommendation](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2) with SHA256, and doesn't change with the `hash`. OWASP's is 220,000 with SHA512, and 1,400,000 with SHA1. |
-| `info`       | `InputText`          | `''`       | HKDF only. Context for the key, so one secret can derive several unrelated keys.                                                                                                                                                                        |
+- `algorithm` (`'PBKDF2' | 'HKDF'`, default `'PBKDF2'`): PBKDF2 is deliberately slow, for passwords. HKDF is fast, for secrets that are already random, such as an ECDH shared secret.
+- `hash` (`HashAlgorithm`, default SHA256): Hash the derivation is built on: `{ algorithm: 'SHA1' }` or `{ algorithm: 'SHA2', size: 256 | 384 | 512 }`. Unlike `Hash`, `'raw'` is not accepted.
+- `size` (`number`, default `256`): Size of the key in bits, a positive multiple of 8.
+- `iterations` (`number`, default `600_000`): PBKDF2 only. The default is [OWASP's recommendation](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2) with SHA256, and doesn't change with the `hash`. OWASP's is 220,000 with SHA512, and 1,400,000 with SHA1.
+- `info` (`InputText`, default `''`): HKDF only. Context for the key, so one secret can derive several unrelated keys.
 
 Throws an `IsoCryptoInputError` for a `size` that isn't a positive multiple of 8, or `iterations` that aren't a positive integer up to 2,147,483,647 (the most `node:crypto` runs). Every option is checked against its type whatever the algorithm, so `iterations` under HKDF, or `info` under PBKDF2, still throws for `null` or a value of the wrong type, though the algorithm doesn't use it. As for every option, the default is for `undefined` (or leaving the option out) alone. HKDF derives at most 255 blocks of its hash, e.g. 65,280 bits with SHA256, and throws an `IsoCryptoInputError` for a larger `size`.
 

@@ -32,15 +32,19 @@ suite('Random', () => {
             }
         };
 
-        const fractionTest = async ({ random }: { random: typeof NodeRandom }) => {
-            expect(await random.randomBytes(1.5)).to.have.length(1);
-        };
-
         const outOfRangeTest = async ({ random }: { random: typeof NodeRandom }) => {
-            for (const size of [-1, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 31]) {
+            for (const size of [
+                -1,
+                0.5,
+                1.5,
+                16.000001,
+                Number.NaN,
+                Number.POSITIVE_INFINITY,
+                2 ** 31,
+            ]) {
                 await expect(random.randomBytes(size)).to.be.rejectedWith(
                     IsoCrypto.IsoCryptoInputError,
-                    `Random byte count must be from 0 to 2147483647, got ${size}`
+                    `Random byte count must be a whole number from 0 to 2147483647, got ${size}`
                 );
             }
         };
@@ -54,8 +58,7 @@ suite('Random', () => {
                 'fills every byte, past the limit of one getRandomValues call',
                 fillTest
             );
-            withRandom.test('rounds a fraction down', fractionTest);
-            withRandom.test('rejects a size out of range', outOfRangeTest);
+            withRandom.test('rejects a size that is out of range or a fraction', outOfRangeTest);
         });
 
         suite('node', () => {
@@ -67,8 +70,7 @@ suite('Random', () => {
                 'fills every byte, past the limit of one getRandomValues call',
                 fillTest
             );
-            withRandom.test('rounds a fraction down', fractionTest);
-            withRandom.test('rejects a size out of range', outOfRangeTest);
+            withRandom.test('rejects a size that is out of range or a fraction', outOfRangeTest);
         });
     });
 });

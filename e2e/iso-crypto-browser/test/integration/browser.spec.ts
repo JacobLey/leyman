@@ -298,6 +298,13 @@ const failures: readonly Failure[] = [
         run: async iso => iso.randomBytes(-1),
     },
     {
+        name: 'A fraction of a random byte',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'RangeError',
+        run: async iso => iso.randomBytes(4.5),
+    },
+    {
         name: 'A CBC IV of the wrong size',
         error: 'IsoCryptoInputError',
         cause: 'OperationError',
