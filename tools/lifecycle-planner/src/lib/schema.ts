@@ -112,6 +112,8 @@ const stagesJsonSchema = (dependsOn: Record<string, unknown>): Record<string, un
             dependsOn,
             hooks: hooksJsonSchema(),
         },
+        // Otherwise a misspelled `dependsOn` is a stage that waits for nothing
+        additionalProperties: false,
     },
 });
 

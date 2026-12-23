@@ -80,6 +80,7 @@ suite('Schemas', () => {
                             dependsOn: { type: 'array', items: { type: 'string', minLength: 1 } },
                             hooks: hooksJson,
                         },
+                        additionalProperties: false,
                     },
                 };
                 expect(render(makeStagesSchema(dependsOnSchema), target)).to.deep.equal({

@@ -101,7 +101,8 @@
               "minLength": 1
             }
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     "bindings": {
