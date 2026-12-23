@@ -15,6 +15,7 @@ import type {
 } from '#creation';
 import type { SingletonInstance } from '#dispose';
 import type {
+    ClassToConstructable,
     GenericBaseHaywireId,
     GenericHaywireId,
     GenericOutputHaywireId,
@@ -148,7 +149,15 @@ type RequestedOutput<IdOrClass> = IdOrClass extends GenericHaywireId
           IdOrClass['annotations']['undefinable']
       >
     : IdOrClass extends IsClass
-      ? NonExtendable<InstanceOfClass<IdOrClass>, IdOrClass, null, false, false, false>
+      ? // The id's class, which isn't `IdOrClass` when that is abstract or has a private constructor
+        NonExtendable<
+            InstanceOfClass<IdOrClass>,
+            ClassToConstructable<IdOrClass>['construct'],
+            null,
+            false,
+            false,
+            false
+        >
       : never;
 
 /**

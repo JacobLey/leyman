@@ -225,6 +225,60 @@ suite('bind', () => {
         });
     });
 
+    suite('Dependencies are accepted alike before and after the provider', () => {
+        const id = identifier<number>();
+        const dependencyIds = [
+            id.list(),
+            id.supplier(),
+            id.supplier('async'),
+            id.deferred(),
+            id.supplier().deferred(),
+        ] as const;
+
+        test('By a constructor', () => {
+            class Service {
+                public readonly count: number;
+
+                public constructor(
+                    list: readonly number[],
+                    supply: () => number,
+                    supplyAsync: () => Promise<number>,
+                    deferred: Promise<number>,
+                    deferredSupplier: Promise<() => number>
+                ) {
+                    this.count = [list, supply, supplyAsync, deferred, deferredSupplier].length;
+                }
+            }
+
+            const providerFirst = bind(Service)
+                .withConstructorProvider()
+                .withDependencies(dependencyIds);
+            const dependenciesFirst = bind(Service)
+                .withDependencies(dependencyIds)
+                .withConstructorProvider();
+
+            expectTypeOf(providerFirst).toEqualTypeOf(dependenciesFirst);
+            expect(providerFirst.dependencyIds).to.deep.equal(dependenciesFirst.dependencyIds);
+        });
+
+        test('By an async provider', () => {
+            const builder = bind(id).withAsyncProvider(
+                async (
+                    list: number[],
+                    supply: () => number,
+                    supplyAsync: () => Promise<number>
+                ): Promise<number> => list.length + supply() + (await supplyAsync())
+            );
+            const [list, supplier, asyncSupplier] = dependencyIds;
+
+            const binding = builder.withDependencies([list, supplier, asyncSupplier]);
+            expect(binding.dependencyIds).to.deep.equal([list, supplier, asyncSupplier]);
+
+            // @ts-expect-error
+            builder.withDependencies([list, asyncSupplier, supplier]);
+        });
+    });
+
     suite('constructor provider', () => {
         test('list(false)', () => {
             // @ts-expect-error
@@ -515,16 +569,23 @@ suite('bind', () => {
                 (makeNumber: () => number) => makeNumber()
             );
             bindingDependsOnNumberMaker.withDependencies([identifier<() => number>()]);
-            // @ts-expect-error
             bindingDependsOnNumberMaker.withDependencies([identifier<number>().supplier()]);
+            // @ts-expect-error
+            bindingDependsOnNumberMaker.withDependencies([identifier<string>().supplier()]);
+            // @ts-expect-error
+            bindingDependsOnNumberMaker.withDependencies([identifier<number>().supplier('async')]);
 
             const extendsBarProvider = extendsBarBind.withProvider(
                 (val: (string | null)[]) => new ExtendsBar((val[0] ?? 'abc').length)
             );
-            // @ts-expect-error
             extendsBarProvider.withDependencies([identifier<string>().list('multi')]);
+            extendsBarProvider.withDependencies([identifier<string>().nullable().list()]);
             // @ts-expect-error
-            extendsBarProvider.withDependencies([identifier<string>().list()]);
+            extendsBarProvider.withDependencies([identifier<number>().list()]);
+            // @ts-expect-error
+            extendsBarProvider.withDependencies([identifier<string>().undefinable().list()]);
+            // @ts-expect-error
+            extendsBarProvider.withDependencies([identifier<string>()]);
             extendsBarProvider.withDependencies([identifier<string[]>()]);
             expectTypeOf(
                 extendsBarProvider.withDependencies([identifier<string[]>()])

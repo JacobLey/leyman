@@ -8,23 +8,17 @@ import type {
     HaywireIdType,
     OutputHaywireId,
     RawType,
-    StripAnnotations,
 } from '#identifier';
 import type { Scopes } from '#scopes';
 import type {
-    AsyncSupplier,
-    Deferred,
     DepsClass,
     ExpandOutput,
     ExtendsType,
-    GenericClass,
     Invalid,
     InvalidInput,
     IsClass,
     LiteralStringType,
-    MultiList,
     Names,
-    Supplier,
 } from '#types';
 import { HaywireProviderMissingError } from '#errors';
 import { unsafeIdentifier } from '#identifier';
@@ -650,34 +644,11 @@ export class DepsBindingBuilder<
     }
 }
 
-type DependenciesToIds<Dependencies extends readonly unknown[]> = {
-    [Index in keyof Dependencies]: HaywireId<
-        StripAnnotations<Dependencies[Index]>,
-        GenericClass<StripAnnotations<Dependencies[Index]>> | null,
-        string | symbol | null,
-        StripAnnotations<Dependencies[Index], 'deferred' | 'supplier'> extends MultiList<unknown>
-            ? 'multi' | true
-            : false,
-        null extends StripAnnotations<Dependencies[Index], 'deferred' | 'list' | 'supplier'>
-            ? boolean
-            : false,
-        undefined extends StripAnnotations<Dependencies[Index], 'deferred' | 'list' | 'supplier'>
-            ? boolean
-            : false,
-        StripAnnotations<Dependencies[Index], 'deferred'> extends Supplier<unknown>
-            ? true
-            : StripAnnotations<Dependencies[Index], 'deferred'> extends AsyncSupplier<unknown>
-              ? 'async'
-              : false,
-        Dependencies[Index] extends Deferred<unknown> ? true : false
-    >;
-};
-
 type DependenciesMismatch<
     DependencyIds extends readonly (GenericHaywireId | IsClass)[],
     Dependencies extends readonly unknown[],
 > =
-    IdOrClassToIds<DependencyIds> extends DependenciesToIds<Dependencies>
+    DependencyIdTypes<IdOrClassToIds<DependencyIds>> extends Readonly<Dependencies>
         ? []
         : [InvalidInput<'DependenciesMismatch'>];
 

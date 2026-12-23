@@ -264,6 +264,48 @@ suite('container', () => {
             );
         });
 
+        test('A class that can only be created by its binding can be requested', async () => {
+            abstract class Shape {
+                public abstract readonly sides: number;
+            }
+            class Square extends Shape {
+                public readonly sides = 4;
+            }
+            class Registry {
+                readonly #names: readonly string[];
+
+                private constructor(names: readonly string[]) {
+                    this.#names = names;
+                }
+
+                public static create(): Registry {
+                    return new Registry(['<name>']);
+                }
+
+                public get size(): number {
+                    return this.#names.length;
+                }
+            }
+            abstract class Unbound {
+                public abstract readonly unbound: true;
+            }
+            const container = createContainer(
+                createModule(bind(Shape).withFactory(() => new Square())).addBinding(
+                    bind(Registry).withFactory(() => Registry.create())
+                )
+            );
+
+            const shape = container.get(Shape);
+            expectTypeOf(shape).toEqualTypeOf<Shape>();
+            expect(shape.sides).to.equal(4);
+            const registry = await container.getAsync(Registry);
+            expectTypeOf(registry).toEqualTypeOf<Registry>();
+            expect(registry.size).to.equal(1);
+
+            // @ts-expect-error
+            expect(() => container.get(Unbound)).to.throw(HaywireProviderMissingError);
+        });
+
         suite('Non-existent output is requested', () => {
             const aId = identifier<A>();
             const module = createModule(bind(aId).withFactory(() => new A())).addBinding(
