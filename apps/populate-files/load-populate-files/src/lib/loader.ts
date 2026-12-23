@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { defaultImport } from 'default-import';
 import { hasCode } from 'unknown-error';
 import { LoadPopulateFilesError } from './errors.js';
-import { populateFileParamValidator } from './lib/populate-files-validator.js';
+import { entryFields, populateFileParamValidator } from './lib/populate-files-validator.js';
 
 /**
  * One line of the error message, e.g. `- [1].filePath: must be string`.
@@ -60,9 +60,13 @@ const validateParams = (params: unknown, filePath: string): PopulateFileParams[]
     for (const [index, entry] of entries.entries()) {
         const result = populateFileParamValidator.validate(entry);
         if (result.issues) {
-            for (const { message, path = [] } of result.issues) {
+            for (const issue of result.issues) {
                 // Always keys, as set by juniper-validator
-                const keys = path as readonly PropertyKey[];
+                const keys = issue.path as readonly PropertyKey[];
+                const message =
+                    'keyword' in issue && issue.keyword === 'additionalProperties'
+                        ? `is not a field of an entry. Those are ${entryFields.join(', ')}`
+                        : issue.message;
                 problems.push(formatIssue(isArray ? [index, ...keys] : keys, message));
             }
         } else {

@@ -43,7 +43,7 @@ export default [
 
 The module is loaded with `import()`, so it must be a module Node can run. Node 24 runs a `.ts` file directly by [stripping its types](https://nodejs.org/api/typescript.html#type-stripping), as long as it only uses TypeScript syntax that can be erased (no `enum`, for example), imports other TypeScript files by their `.ts` path, and isn't inside `node_modules`. Otherwise, point the CLI at the compiled file. Anything the module imports runs as usual, so it can build content from your own code. For example, [nx-lifecycle](/packages/nx-lifecycle/) writes its JSON Schemas from the [Juniper](/packages/juniper/) schemas it validates with, so the published schema can't drift from the code.
 
-A module that has no default export, or whose default export isn't a valid config, fails with a `LoadPopulateFilesError` saying so, with a line for each problem at its entry, such as `- [1].filePath: must have required property 'filePath'`. The CLI prints it without a stack trace, and exits with code 1.
+A module that has no default export, or whose default export isn't a valid config, fails with a `LoadPopulateFilesError` saying so, with a line for each problem at its entry, such as `- [1].filePath: must have required property 'filePath'`. A field that isn't one of the [params](/packages/populate-files/reference/api#params) is a problem too, so a misspelled `signed` can't write an unsigned file. The CLI prints it without a stack trace, and exits with code 1.
 
 ## Run the CLI
 

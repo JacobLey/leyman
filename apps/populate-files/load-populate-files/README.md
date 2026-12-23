@@ -91,7 +91,7 @@ Loads the config exported at `params.filePath` and passes it to [`populateFiles(
 
 **Returns** `Promise<PopulationResponse[]>`, from `populateFiles()`.
 
-**Throws** (rejects) `LoadPopulateFilesError` (exported, with the module's absolute `filePath`) if the module doesn't exist (`Config file not found: <path>`), has no default export, its default export is a function, or it isn't a valid config. Then the message has a line per problem, each at its entry, such as `- [1].filePath: must have required property 'filePath'`. An error the module throws while loading passes through as it is, as does Node's own `ERR_MODULE_NOT_FOUND` error for a module it imports that can't be found. Errors from `populateFiles()` (such as a `PopulateFilesCheckError` with `check`) pass through too.
+**Throws** (rejects) `LoadPopulateFilesError` (exported, with the module's absolute `filePath`) if the module doesn't exist (`Config file not found: <path>`), has no default export, its default export is a function, or it isn't a valid config. Then the message has a line per problem, each at its entry, such as `- [1].filePath: must have required property 'filePath'`. A field that [`PopulateFileParams`](#populatefileparams) doesn't have is a problem too, so a misspelled `signed` can't write an unsigned file. An error the module throws while loading passes through as it is, as does Node's own `ERR_MODULE_NOT_FOUND` error for a module it imports that can't be found. Errors from `populateFiles()` (such as a `PopulateFilesCheckError` with `check`) pass through too.
 
 The CLI prints a `LoadPopulateFilesError`, or a file it won't overwrite without `--force`, as what to do and the error behind it, without a stack trace, and exits with code 1. A failed check lists the files that are out of date, and ends with how to write them. Any other error, including one the config module throws, prints its stack trace.
 
@@ -137,6 +137,8 @@ Files are only written with `--write`, or `check: false` from code. Checking use
 In CI, a command without a flag keeps checking, and one with `--no-ci` or `--no-check` keeps writing, as those flags still work. The exception is `--dry-run` without `--check`, which used to check in CI. It now writes nothing and passes, so add `--check` if CI relied on it.
 
 For one command that does both, see [Usage](#usage). `--unsafe-check-in-ci` (`unsafeCheckInCi: true`) brings back the old default. It is meant for migrating, and is `unsafe` because what the same command does then depends on where it runs.
+
+The other changes in 3.0 are in [UPGRADING.md](https://github.com/JacobLey/leyman/blob/main/apps/populate-files/load-populate-files/UPGRADING.md).
 
 ## Migrating from `--clean` without `--manifest`
 

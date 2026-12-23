@@ -1,8 +1,8 @@
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { dir } from 'tmp-promise';
 import { expect } from '@leyman/expect';
-import { loadAndPopulateFiles } from 'load-populate-files';
+import { loadAndPopulateFiles, LoadPopulateFilesError } from 'load-populate-files';
 import { beforeEach, suite } from 'mocha-chain';
 
 suite('Loader', () => {
@@ -35,6 +35,25 @@ suite('Loader', () => {
                 updated: true,
             },
         ]);
+    });
+
+    withDir.test('Refuses an unknown field, and writes nothing', async ctx => {
+        const filePath = Path.join(ctx.tmpDir.path, 'config.mjs');
+        const entry = { filePath: 'out.ts', content: 'export {};\n' };
+        await writeFile(
+            filePath,
+            `export default ${JSON.stringify([entry, { ...entry, sign: true }])};`
+        );
+
+        const thrown: unknown = await expect(
+            loadAndPopulateFiles({ filePath }, { check: false, targetDir: ctx.tmpDir.path })
+        ).to.be.rejectedWith(LoadPopulateFilesError);
+        expect(thrown)
+            .to.have.property('message')
+            .that.contains(
+                '\n- [1].sign: is not a field of an entry. Those are filePath, content, signed, manifestInputs'
+            );
+        await expect(readFile(Path.join(ctx.tmpDir.path, 'out.ts'))).to.be.rejectedWith('ENOENT');
     });
 
     withDir.test('Reports a missing import of an existing file as itself', async ctx => {
