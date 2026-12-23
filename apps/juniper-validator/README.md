@@ -83,6 +83,8 @@ Ajv is used internally to compile and run validation. The `strict` option is alw
 
 Give strings from outside a `maxLength`. Checking a `pattern` or `format` on a string of megabytes can take long, or overflow the regular expression engine's stack, and a string over its `maxLength` never gets that far, unless `allErrors` is on, which checks every keyword regardless. The schemas themselves must be your own: Ajv compiles a schema to code, and a schema from someone else can hold a `pattern` that takes exponential time. With Ajv's `code.source` or `code.process` option, an `$id` holding `*/` throws, since it would end the comment Ajv writes it into and run as code.
 
+`const`, `enum` and `uniqueItems` compare objects by their own properties, whatever those are named. That is a comparison of this package's own, as Ajv's throws for a value with a property named `valueOf` or `toString` ([ajv#2624](https://github.com/ajv-validator/ajv/issues/2624)), which any JSON body may hold.
+
 Ajv stops at the first failure within a schema, so `validate` reports one issue for an object missing two properties unless you pass `allErrors: true`.
 
 Ajv's `coerceTypes`, `useDefaults` and `removeAdditional` options change the value passed in, and `validate` returns it. They change an object or array in place, but `coerceTypes` replaces a string, number, boolean or `null` (`'10'` becomes `10`), so only `validate` can return it. `is` and `assert` can't replace the value they're given, so for a value that only matches once coerced, `is` returns `false` and `assert` throws, pointing to `validate`.

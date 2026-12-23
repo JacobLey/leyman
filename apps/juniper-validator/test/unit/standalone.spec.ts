@@ -1031,9 +1031,9 @@ suite('standaloneModule', () => {
             );
             // Not vacuous: the graph is collected
             expect(modules).to.include(import.meta.resolve('juniper-validator/standalone'));
-            expect(modules.some(module => module.endsWith('ajv/dist/runtime/equal.js'))).to.equal(
-                true
-            );
+            expect(
+                modules.some(module => module.endsWith('ajv/dist/runtime/ucs2length.js'))
+            ).to.equal(true);
             expect(
                 modules.filter(module =>
                     /\/node_modules\/juniper\/|ajv\/dist\/(?:2020|ajv|compile|core)\b/v.test(module)

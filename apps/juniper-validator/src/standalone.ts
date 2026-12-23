@@ -10,12 +10,12 @@
  */
 import type { JsonSchema, Schema } from 'juniper';
 import type { AjvValidate, JuniperValidator } from './lib/validator.js';
-import equalModule from 'ajv/dist/runtime/equal.js';
 import ucs2lengthModule from 'ajv/dist/runtime/ucs2length.js';
 import { fullFormats } from 'ajv-formats/dist/formats.js';
 import { defaultImport } from 'default-import';
 import { draft2020Converter, toJuniperValidator } from './lib/validator.js';
 
+export { isDeepEqual } from './lib/deep-equal.js';
 export type { AjvDataContext, AjvError, AjvValidate, JuniperValidator } from './lib/validator.js';
 
 /**
@@ -38,11 +38,6 @@ export type StandaloneType<S> = [1] extends [0 & S]
     : S extends JsonSchema<infer T> | Schema<infer T>
       ? T
       : unknown;
-
-/**
- * Ajv's deep equality, for `const`, `enum` and `uniqueItems`.
- */
-export const isDeepEqual: (a: unknown, b: unknown) => boolean = defaultImport(equalModule);
 
 /**
  * Ajv's string length in code points, for `minLength` and `maxLength`.

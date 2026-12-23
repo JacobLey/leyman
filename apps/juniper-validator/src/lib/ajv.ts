@@ -3,12 +3,15 @@
  * same way.
  */
 import type { Options as AjvOptions, AnySchema, CodeOptions } from 'ajv/dist/2020.js';
-import { Ajv2020 } from 'ajv/dist/2020.js';
+import { _, Ajv2020 } from 'ajv/dist/2020.js';
+import ajvEqualModule from 'ajv/dist/runtime/equal.js';
 import ajvFormats from 'ajv-formats';
 import { defaultImport } from 'default-import';
 import { iriPattern, iriReferencePattern } from '#internal/iri.js';
+import { isDeepEqual } from './deep-equal.js';
 
 const addFormats = defaultImport(ajvFormats);
+const isAjvEqual = defaultImport(ajvEqualModule);
 
 /**
  * Ajv's options, as `makeValidator` and `standaloneModule` take them.
@@ -100,6 +103,15 @@ export const createAjv = (options: ValidatorOptions | undefined, code?: CodeOpti
         ...ajvOptions,
         ...(code && { code: { ...ajvOptions.code, ...code } }),
         strict: true,
+    });
+    // Ajv's keywords for equality, `const`, `enum` and `uniqueItems`, look up the function they call by
+    // Ajv's own, so the one registered under it is called instead. Standalone code still requires it by Ajv's code for
+    // it, which `standaloneModule` replaces.
+    // https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/compile/util.ts#L173-L178
+    ajv.scope.value('func', {
+        key: isAjvEqual,
+        ref: isDeepEqual,
+        code: _`require("ajv/dist/runtime/equal").default`,
     });
     // Standard formats (`email`, `uuid`, `date-time`, ...), which strict mode otherwise rejects as unknown.
     // Both add to `ajv` in place and return it typed as Ajv's base class, so `ajv` is kept rather than their result.

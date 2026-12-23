@@ -2,10 +2,11 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- juniper-validator`, never by hand.
-e6bb317c07da47b7e4cfc9e8b1b8f6af6c964377648c566acfdeebbef9aa2a23  apps/juniper-validator/README.md
+e0d1636254e618b01bf7fac585515245a646d3f66ca9b31e2d5f820ea2e9fd4f  apps/juniper-validator/README.md
 953319de2bbe6063e4e9dfbcfe458c9da007b9503cbb8eebd3f6120d6ad32de6  apps/juniper-validator/dist/idn.d.ts
 768decd78f2e09a34368c1ee76e6f28ff4f1b7569077ac464f3033c04e80334f  apps/juniper-validator/dist/index.d.ts
 2c99a574e21c80773500720b57c682f4eb74af5dc5cecceb392ca198f3ef6c96  apps/juniper-validator/dist/lib/ajv.d.ts
+d5071c1e575f2dae90ff3843123357754e5be6a1e18cce623e1e61821d785372  apps/juniper-validator/dist/lib/deep-equal.d.ts
 9d8b721971f9263e50fd9dccd241e059c6e693cf6eb0e9734740551b8638462d  apps/juniper-validator/dist/lib/validator.d.ts
 151daa08ab39abfeb94930f40e1e735d7872340903954c5658f7b6ac212887b6  apps/juniper-validator/dist/standalone-module.d.ts
-c3176db98cb77b9a5012e4fd2c39fb1fcc72df3e80c8870c77ea5be9454f53d5  apps/juniper-validator/dist/standalone.d.ts
+40c3ccafc9895ed1c734f6a14ba2cdb5efde2eba0e8338af73f021bf0205b28c  apps/juniper-validator/dist/standalone.d.ts

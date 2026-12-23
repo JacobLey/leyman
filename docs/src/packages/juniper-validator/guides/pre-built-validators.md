@@ -62,7 +62,7 @@ The output is deterministic. The keys are sorted, and each schema's code is gene
 
 The generated module imports only `juniper-validator/standalone`, and `juniper-validator/idn` when `idnFormats` is passed. It never loads Ajv's compiler or Juniper, and it never imports `ajv` itself, so it works under pnpm's strict layout, where a project can't import a package it doesn't depend on.
 
-`juniper-validator/standalone` is what generated code runs on: `fromStandalone`, which wraps one of Ajv's standalone functions and its JSON Schema as a `JuniperValidator`, Ajv's runtime helpers (deep equality and string length), and the formats of ajv-formats. Only generated code should need to import it. Its exports are still covered by semver, because generated modules depend on their names.
+`juniper-validator/standalone` is what generated code runs on: `fromStandalone`, which wraps one of Ajv's standalone functions and its JSON Schema as a `JuniperValidator`, the helpers that code calls (deep equality and string length), and the formats of ajv-formats. Only generated code should need to import it. Its exports are still covered by semver, because generated modules depend on their names.
 
 ## Options and formats
 
