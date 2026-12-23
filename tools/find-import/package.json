@@ -18,9 +18,12 @@
     "url": "https://github.com/JacobLey/leyman/issues"
   },
   "keywords": [
-    "first",
-    "parent",
-    "load"
+    "find file",
+    "config loader",
+    "parent directory",
+    "dynamic import",
+    "json",
+    "esm"
   ],
   "sideEffects": false,
   "types": "./dist/find-import.d.ts",

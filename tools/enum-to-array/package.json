@@ -20,7 +20,9 @@
   "keywords": [
     "typescript",
     "enum",
-    "array"
+    "array",
+    "enum values",
+    "type-safe"
   ],
   "sideEffects": false,
   "types": "./dist/enum-to-array.d.ts",

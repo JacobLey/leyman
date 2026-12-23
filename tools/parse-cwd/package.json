@@ -19,8 +19,11 @@
   },
   "keywords": [
     "cwd",
+    "working directory",
+    "absolute path",
     "resolve",
-    "file path"
+    "file path",
+    "file url"
   ],
   "sideEffects": false,
   "types": "./dist/parse-cwd.d.ts",

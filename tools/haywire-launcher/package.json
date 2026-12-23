@@ -19,9 +19,11 @@
   },
   "keywords": [
     "dependency injection",
+    "haywire",
+    "entry point",
     "main",
-    "initialize",
-    "script"
+    "cli",
+    "typescript"
   ],
   "sideEffects": false,
   "types": "./dist/launch.d.ts",
