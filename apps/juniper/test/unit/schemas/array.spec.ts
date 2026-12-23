@@ -4,6 +4,7 @@ import { expect } from '@leyman/expect';
 import {
     ArraySchema,
     arraySchema,
+    mergeSchema,
     neverSchema,
     numberSchema,
     stringSchema,
@@ -371,6 +372,20 @@ suite('ArraySchema', () => {
             const notNullableSchema = stillNullableSchema.not(arraySchema().nullable());
             expectTypeOf<SchemaType<typeof notNullableSchema>>().toEqualTypeOf<[]>();
         });
+    });
+
+    test('Keeps the type of composed schemas', () => {
+        const numbers = arraySchema(numberSchema()).nullable();
+        const base = arraySchema(mergeSchema()).allOf(numbers);
+        const nullable = base.nullable();
+        const notNull = nullable.not(arraySchema().nullable());
+        const items = arraySchema().allOf(numbers).items(mergeSchema());
+
+        expectTypeOf<SchemaType<typeof nullable>>().toEqualTypeOf<(number[] & unknown[]) | null>();
+        expectTypeOf<SchemaType<typeof notNull>>().toEqualTypeOf<number[] & unknown[]>();
+        expectTypeOf<SchemaType<typeof items>>().toEqualTypeOf<number[] & unknown[]>();
+        expect(items.toJSON()).to.deep.equal(base.toJSON());
+        expect(notNull.toJSON()).to.include({ type: 'array' });
     });
 
     test('A nullable schema with only a then, or an else, still accepts null', () => {

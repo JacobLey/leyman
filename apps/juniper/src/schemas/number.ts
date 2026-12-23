@@ -134,7 +134,7 @@ export class NumberSchema<
         (<NotN extends boolean>(
             this: AnyNumberSchema,
             schema: NumberSchema<number, NotN>
-        ) => NotN extends true ? NumberSchema<T, boolean> : this);
+        ) => [NotN] extends [true] ? NumberSchema<T, boolean> : this);
 
     declare public nullable: (
         this: AnyNumberSchema

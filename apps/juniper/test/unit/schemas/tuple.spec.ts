@@ -4,6 +4,7 @@ import { expect } from '@leyman/expect';
 import {
     ArraySchema,
     arraySchema,
+    mergeSchema,
     numberSchema,
     stringSchema,
     TupleSchema,
@@ -303,6 +304,17 @@ suite('TupleSchema', () => {
             minItems: 1,
             maxItems: 1,
         });
+    });
+
+    test('Excluding null keeps the type of composed schemas', () => {
+        const schema = tupleSchema()
+            .prefixItem(mergeSchema())
+            .allOf(arraySchema(numberSchema()).nullable())
+            .nullable()
+            .not(tupleSchema().nullable());
+
+        expectTypeOf<SchemaType<typeof schema>>().toEqualTypeOf<number[] & [unknown]>();
+        expect(schema.toJSON()).to.include({ type: 'array' });
     });
 
     test('A condition with only a then, or an else, leaves the other branch as it was', () => {

@@ -252,15 +252,15 @@ export class ArraySchema<
     declare public not: ((
         this: AnyArraySchema,
         schema: NotNullParameter<N> & NullSchema
-    ) => ArraySchema<T, P, C, unknown, boolean, I>) &
+    ) => ArraySchema<T, P, C, M, boolean, I>) &
         (<NotN extends boolean>(
             this: AnyArraySchema,
             schema: ArraySchema<any, any[], any, unknown, NotN, any>
-        ) => NotN extends true ? ArraySchema<T, P, C, unknown, boolean, I> : this);
+        ) => [NotN] extends [true] ? ArraySchema<T, P, C, M, boolean, I> : this);
 
     declare public nullable: (
         this: AnyArraySchema
-    ) => ArraySchema<T, P, C, unknown, boolean extends N ? boolean : true, I>;
+    ) => ArraySchema<T, P, C, M, boolean extends N ? boolean : true, I>;
 
     declare public oneOf: <S extends ArraySchema<any, any[], any, unknown, boolean, any>>(
         this: AnyArraySchema,
@@ -377,15 +377,15 @@ export class ArraySchema<
         this: this,
         items: AbstractSchema<SchemaGenerics<T2>> &
             (IsAny<T> extends true ? unknown : { error: 'Error: items is already set.' })
-    ): ArraySchema<T2, P, C, unknown, N, I>;
+    ): ArraySchema<T2, P, C, M, N, I>;
     /**
      * @inheritdoc
      */
     public items<T2>(
         this: this,
         items: AbstractSchema<SchemaGenerics<T2>>
-    ): ArraySchema<T2, P, C, unknown, N, I> {
-        return (this as unknown as ArraySchema<T2, P, C, unknown, N, I>).clone({
+    ): ArraySchema<T2, P, C, M, N, I> {
+        return (this as unknown as ArraySchema<T2, P, C, M, N, I>).clone({
             items,
         });
     }

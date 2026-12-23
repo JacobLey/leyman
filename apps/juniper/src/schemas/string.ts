@@ -134,7 +134,7 @@ export class StringSchema<
         (<NotN extends boolean>(
             this: AnyStringSchema,
             schema: StringSchema<string, NotN>
-        ) => NotN extends true ? StringSchema<T, boolean> : this);
+        ) => [NotN] extends [true] ? StringSchema<T, boolean> : this);
 
     declare public nullable: (
         this: AnyStringSchema

@@ -118,13 +118,13 @@ export class TupleSchema<
     declare public not: ((
         this: AnyTupleSchema,
         schema: NotNullParameter<N> & NullSchema
-    ) => TupleSchema<T, P, C, unknown, boolean>) &
+    ) => TupleSchema<T, P, C, M, boolean>) &
         (<NotN extends boolean>(
             this: AnyTupleSchema,
             schema:
                 | ArraySchema<any, any[], any, unknown, NotN, any>
                 | TupleSchema<any, any[], any, unknown, NotN>
-        ) => NotN extends true ? TupleSchema<T, P, C, unknown, boolean> : this);
+        ) => [NotN] extends [true] ? TupleSchema<T, P, C, M, boolean> : this);
 
     declare public nullable: (
         this: AnyTupleSchema

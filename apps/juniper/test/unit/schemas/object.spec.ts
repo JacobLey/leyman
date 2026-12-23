@@ -509,6 +509,20 @@ suite('ObjectSchema', () => {
         });
     });
 
+    test('Can be built on after excluding a schema that had null excluded', () => {
+        const excluded = objectSchema({ properties: { b: numberSchema() } })
+            .nullable()
+            .not(nullSchema());
+        const schema = objectSchema({ properties: { a: stringSchema() } })
+            .nullable()
+            .not(excluded)
+            .required(['a']);
+
+        // Only `null` that surely was excluded is left out of the type
+        expectTypeOf<SchemaType<typeof schema>>().toEqualTypeOf<{ a: string } | null>();
+        expect(schema.toJSON()).to.have.deep.property('required', ['a']);
+    });
+
     test('A nullable schema with only a then, or an else, still accepts null', () => {
         const base = objectSchema({ properties: { a: stringSchema() } }).nullable();
         const required = objectSchema({ required: [] }).minProperties(1);

@@ -362,7 +362,7 @@ export class ObjectSchema<
         >(
             this: AnyObjectSchema,
             schema: ObjectSchema<NotP, NotR, any, any, any, NotN>
-        ) => NotN extends true ? ObjectSchema<P, R, A, X, M, boolean> : this);
+        ) => [NotN] extends [true] ? ObjectSchema<P, R, A, X, M, boolean> : this);
 
     declare public nullable: (
         this: AnyObjectSchema
