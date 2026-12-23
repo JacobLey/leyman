@@ -12,6 +12,7 @@ import type {
 import { openApi30Null } from './constants.js';
 import { toDraft07 } from './draft-07.js';
 import { reservedWords } from './types.js';
+import { openApiName } from './hoist-references.js';
 import { copyJson, definitionRef, mergeAllOf, mergeRef } from './utils.js';
 
 const allOfSym = Symbol('allOf');
@@ -637,7 +638,8 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
      * or make it nullable. Any other change (e.g. `omit`, extra constraints) is emitted inline instead,
      * as it is no longer the same schema.
      *
-     * Two different schemas defined with the same name fail to serialize.
+     * Two different schemas defined with the same name fail to serialize, as does a name OpenAPI 3.0 doesn't allow for a
+     * component (anything but letters, digits, `.`, `-` and `_`) when serializing for it.
      *
      * @see {@link https://json-schema.org/understanding-json-schema/structuring#defs}
      *
@@ -703,7 +705,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
      * @param name - name to define it under
      * @param schema - schema emitted under that name
      * @param params - serialization params
-     * @throws {Error} when a different schema is already defined with `name`
+     * @throws {Error} when a different schema is already defined with `name`, or OpenAPI 3.0 doesn't allow the name
      */
     protected static registerDefinition(
         definitions: Definitions,
@@ -1362,7 +1364,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
      * @param name - key it is stored under, and referenced by after `definitions.path`
      * @param schema - schema serialized as the definition's JSON
      * @param params - serialization params
-     * @throws {Error} when a different schema is already defined with `name`
+     * @throws {Error} when a different schema is already defined with `name`, or OpenAPI 3.0 doesn't allow the name
      */
     static #registerDefinition(
         definitions: Definitions,
@@ -1373,6 +1375,11 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
         definitions.uses.at(-1)?.set(name, schema);
         const existing = definitions.schemas.get(name);
         if (!existing) {
+            if (params.openApi30 && !openApiName.test(name)) {
+                throw new Error(
+                    `The definition name "${name}" is not allowed by OpenAPI 3.0, which takes letters, digits, ".", "-" and "_"`
+                );
+            }
             const definition: {
                 schema: AbstractSchema<SchemaGenerics<unknown>>;
                 json: JsonSchema<unknown> | null;

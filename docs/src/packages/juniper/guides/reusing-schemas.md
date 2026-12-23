@@ -62,6 +62,8 @@ const newUser = user.omit(['id']).define('NewUser');
 ::: warning Names are unique
 Two different schemas defined with the same name throw when serialized. The same schema can be
 used any number of times.
+
+OpenAPI 3.0 only allows letters, digits, `.`, `-` and `_` in a name, so serializing for it throws for any other.
 :::
 
 For schemas Juniper doesn't own, use [`.ref(path)`](/packages/juniper/reference/api#ref-path), where the path is up to you.

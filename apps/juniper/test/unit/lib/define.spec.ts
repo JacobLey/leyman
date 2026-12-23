@@ -394,6 +394,18 @@ suite('define', () => {
         });
     });
 
+    test('A name OpenAPI 3.0 does not allow fails for it alone', () => {
+        const schema = objectSchema({ properties: { a: stringSchema().define('A b') } });
+
+        expect(() => schema.toJSON({ openApi30: true })).to.throw(
+            'The definition name "A b" is not allowed by OpenAPI 3.0'
+        );
+        expect(schema.toJSON()).to.have.nested.property('properties.a.$ref', '#/$defs/A%20b');
+        expect(stringSchema().define('a-Z_0.9').toJSON({ openApi30: true })).to.deep.equal({
+            $ref: '#/components/schemas/a-Z_0.9',
+        });
+    });
+
     test('Different schemas with the same name fail', () => {
         const other = objectSchema().define('User');
         expect(() => objectSchema({ properties: { a: user, b: other } }).toJSON()).to.throw(

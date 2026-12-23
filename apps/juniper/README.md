@@ -249,7 +249,7 @@ type User = SchemaType<typeof user>;
 ```
 
 - A schema derived from a definition keeps the `$ref` when it only adds annotations (`description`, `title`, `examples`, ...) or is made `nullable()`. Any other change, such as `omit()` or an extra constraint, makes it a different schema, so it is emitted inline. Define it under its own name to share it too: `user.omit(['id']).define('NewUser')`.
-- Definition names are unique. Two different schemas defined with the same name throw when serialized. The same schema can be used any number of times.
+- Definition names are unique. Two different schemas defined with the same name throw when serialized. The same schema can be used any number of times. For OpenAPI 3.0, a name may only hold letters, digits, `.`, `-` and `_`, and any other throws.
 - `.ref(path)` is still there for schemas Juniper doesn't own, where the path is up to you.
 
 ### Recursive schemas
