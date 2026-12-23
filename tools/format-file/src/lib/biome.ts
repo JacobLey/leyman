@@ -30,6 +30,36 @@ const existingFiles = async (files: readonly string[], cwd: string): Promise<rea
 };
 
 /**
+ * The most characters of file names to pass to one process. Windows has the lowest limit, 32,767 for the whole command
+ * line. The same limit is used everywhere, so files are formatted in the same batches on every platform.
+ *
+ * @see https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw
+ */
+const maxBatchLength = 24_000;
+
+/**
+ * Split files into batches that each fit on a command line.
+ *
+ * @param files - files, at least one
+ * @returns batches, in order
+ */
+const batchFiles = (files: readonly string[]): readonly (readonly string[])[] => {
+    const batches: string[][] = [];
+    let length = Number.POSITIVE_INFINITY;
+    for (const file of files) {
+        // Quoted, with a space after it
+        const fileLength = file.length + '"" '.length;
+        if (length + fileLength > maxBatchLength) {
+            batches.push([]);
+            length = 0;
+        }
+        batches.at(-1)!.push(file);
+        length += fileLength;
+    }
+    return batches;
+};
+
+/**
  * What Biome prints first to stderr when it doesn't format text from stdin because formatting is turned off for it
  * (such as `json.formatter.enabled: false`).
  *
@@ -103,7 +133,9 @@ export class Biome {
             return 0;
         }
 
-        const file = await findUp(['biome.json', 'biome.jsonc'], { cwd });
+        const file = await findUp(['biome.json', 'biome.jsonc', '.biome.json', '.biome.jsonc'], {
+            cwd,
+        });
         return file === undefined ? 1 : 2;
     }
 
@@ -117,17 +149,21 @@ export class Biome {
             return;
         }
         // Biome finds its config from its working directory, and resolves relative paths from it
-        await execFileAsync(
-            this.#getBiomePath(),
-            [
-                'format',
-                '--vcs-enabled=false',
-                ...(skipUnmatched ? ['--no-errors-on-unmatched'] : []),
-                '--write',
-                ...formattable,
-            ],
-            { cwd }
-        );
+        for (const batch of batchFiles(formattable)) {
+            await execFileAsync(
+                this.#getBiomePath(),
+                [
+                    'format',
+                    '--vcs-enabled=false',
+                    ...(skipUnmatched ? ['--no-errors-on-unmatched'] : []),
+                    '--write',
+                    // What follows is a file, even if it starts with a `-`
+                    '--',
+                    ...batch,
+                ],
+                { cwd }
+            );
+        }
     }
 
     async #formatBiomeText(text: string, filePath: string, cwd: string): Promise<string> {

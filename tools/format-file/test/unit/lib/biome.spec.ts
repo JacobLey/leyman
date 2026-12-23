@@ -8,6 +8,7 @@ import {
     unformatted,
     writeBiomeFailingOnMissingFiles,
     writeFakeBiome,
+    writeRecordingBiome,
 } from '#test/unit/helpers.js';
 
 suite('Biome', function (this: Suite) {
@@ -30,7 +31,7 @@ suite('Biome', function (this: Suite) {
             expect(await createFormatters().biome.canUseBiome(process.cwd())).to.equal(1);
         });
 
-        for (const config of ['biome.json', 'biome.jsonc']) {
+        for (const config of ['biome.json', 'biome.jsonc', '.biome.json', '.biome.jsonc']) {
             withTmpCwd.test(`Configured with ${config}`, async ctx => {
                 await ctx.write(config, '{}');
 
@@ -154,6 +155,33 @@ suite('Biome', function (this: Suite) {
     });
 
     suite('formatBiomeFiles', () => {
+        withTmpCwd.test('Takes a name that starts with a dash as a file', async ctx => {
+            await ctx.write('--config-path=x.js', unformatted.js);
+
+            await createFormatters().biome.formatBiomeFiles(['--config-path=x.js'], {
+                skipUnmatched: true,
+                cwd: ctx.tmpDir.path,
+            });
+            expect(await ctx.read('--config-path=x.js')).to.equal(formatted.biome);
+        });
+
+        withTmpCwd.test('Splits files over command lines that fit', async ctx => {
+            const { path, calls } = await writeRecordingBiome(ctx.tmpDir.path);
+            const files = Array.from({ length: 500 }, (_, i) => `${'long'.repeat(25)}/${i}.js`);
+
+            await createFormatters({ biome: path }).biome.formatBiomeFiles(files, {
+                skipUnmatched: false,
+                cwd: ctx.tmpDir.path,
+            });
+
+            const batches = await calls();
+            expect(batches.flat()).to.deep.equal(files);
+            // The limit on Windows
+            expect(
+                Math.max(...batches.map(batch => batch.join('"" ').length + path.length))
+            ).to.be.lessThan(32_000);
+        });
+
         const withIgnored = withTmpCwd.beforeEach(async ctx => {
             await ctx.write(
                 'biome.json',

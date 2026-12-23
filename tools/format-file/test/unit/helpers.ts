@@ -105,7 +105,7 @@ export const writeBiomeFailingOnMissingFiles = async (directory: string): Promis
             "import { execFileSync } from 'node:child_process';",
             "import { existsSync } from 'node:fs';",
             'const args = process.argv.slice(2);',
-            "const files = args.slice(1).filter(arg => !arg.startsWith('-'));",
+            "const files = args.slice(args.indexOf('--') + 1);",
             'if (files.some(file => !existsSync(file))) {',
             "    console.error('fs/cantRead');",
             '    process.exit(1);',
@@ -166,6 +166,40 @@ export const writeFakeBiome = async (
     );
     await chmod(path, 0o755);
     return path;
+};
+
+/**
+ * Write an executable to run in place of Biome, which only records the files it is given.
+ *
+ * @param directory - where to write it
+ * @returns its path, and the files of each time it ran
+ */
+export const writeRecordingBiome = async (
+    directory: string
+): Promise<{ path: string; calls: () => Promise<string[][]> }> => {
+    const path = Path.join(directory, 'recording-biome.mjs');
+    const log = Path.join(directory, 'calls.jsonl');
+    await writeFile(
+        path,
+        [
+            '#!/usr/bin/env node',
+            "import { appendFileSync } from 'node:fs';",
+            "const files = process.argv.slice(process.argv.indexOf('--') + 1);",
+            String.raw`appendFileSync(${JSON.stringify(log)}, JSON.stringify(files) + '\n');`,
+            '',
+        ].join('\n')
+    );
+    await chmod(path, 0o755);
+    return {
+        path,
+        calls: async () => {
+            const lines = await readFile(log, 'utf8');
+            return lines
+                .trimEnd()
+                .split('\n')
+                .map(line => JSON.parse(line) as string[]);
+        },
+    };
 };
 
 export interface TmpCwd {
