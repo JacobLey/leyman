@@ -109,10 +109,11 @@ func run(cwd string, call step) ([]populatefiles.Result, error) {
 		Cwd:       cwd,
 		TargetDir: call.Options.TargetDir,
 		Manifest:  call.Options.Manifest,
-		Check:     call.Options.Check,
-		DryRun:    call.Options.DryRun,
-		Force:     call.Options.Force,
-		Clean:     call.Options.Clean,
+		// A check that is also a dry run still fails
+		Write:  !call.Options.Check,
+		DryRun: call.Options.DryRun && !call.Options.Check,
+		Force:  call.Options.Force,
+		Clean:  call.Options.Clean,
 
 		UnsafeCleanUnlisted: call.Options.UnsafeCleanUnlisted,
 	}

@@ -15,17 +15,19 @@ import populatefiles "github.com/JacobLey/leyman/apps/populate-files/go"
 
 results, err := populatefiles.PopulateFiles([]populatefiles.File{
     {Path: "types.go", Content: []byte(source), Signed: true},
-}, populatefiles.Options{TargetDir: "gen", Manifest: "gen/manifest.json", Clean: true})
+}, populatefiles.Options{TargetDir: "gen", Manifest: "gen/manifest.json", Clean: true, Write: true})
 ```
 
-`PopulateFile` writes one file, keeping the manifest's other entries. `PopulateFiles` writes a set of files, and its manifest lists exactly those. Each call reads the manifest and writes it back whole, so two calls (or processes) that write the same manifest at once lose each other's entries: write those files in one `PopulateFiles` call, or one after another. Errors match with `errors.Is`: `ErrCheck` (a `*CheckError` listing the outdated files), `ErrOwnership` (an `*OwnershipError` with its `Reason`), `ErrDuplicateFile` and `ErrInvalidOptions` (such as `Clean` without a `Manifest`), plus generatedsignature's errors for malformed content or manifests.
+Files are only written with `Write: true`. Without it, a call writes nothing, and fails when a file is out of date, wherever it runs. So a generator's command takes a flag to write, and CI runs it without the flag. `DryRun: true` neither writes nor fails, even with `Write`: its results say what would be written.
+
+`PopulateFile` checks or writes one file, keeping the manifest's other entries. `PopulateFiles` checks or writes a set of files, and its manifest lists exactly those. Each call reads the manifest and writes it back whole, so two calls (or processes) that write the same manifest at once lose each other's entries: write those files in one `PopulateFiles` call, or one after another. Errors match with `errors.Is`: `ErrCheck` (a `*CheckError` listing the outdated files), `ErrOwnership` (an `*OwnershipError` with its `Reason`), `ErrDuplicateFile` and `ErrInvalidOptions` (such as `Clean` without a `Manifest`), plus generatedsignature's errors for malformed content or manifests.
 
 Every file is decided before any is written or removed, so a failed check or a refused edit changes nothing. New content is then written to temporary files beside the files it is for, which are renamed into place, so a full disk leaves every file as it was, and a file holds either its old content or its new content at any time. The manifest is written last, so running a call that stopped halfway again finishes it. A file keeps its mode, a symbolic link stays a link, and a file that can't be replaced, such as one a container mounts by itself, is written in place.
 
 Compared to the TypeScript package:
 
 - Content is bytes, and nothing is formatted. An existing file that has CRLF line breaks where the content has LF is up to date, as in TypeScript, when the content is valid UTF-8. The caller writes JSON content as it should appear, and manifests are written as `generatedsignature.SerializeManifest` writes them, so a project that formats its manifest with Biome or Prettier sees a different layout (the same entries).
-- Files are written unless `Check` is set, where the TypeScript package checks them unless told to write.
+- `Write: true` is TypeScript's `check: false`, and a call that sets neither `Write` nor `DryRun` checks, as TypeScript's default does. There is no `unsafeCheckInCi`.
 
 `Clean` needs a `Manifest`, so it only removes files that an earlier run wrote. Before 0.2.0 it removed every other file in the target directory without one; `UnsafeCleanUnlisted: true` still does that, for a directory that holds nothing but generated files. A listed file to remove that is outside of both the manifest's directory and `TargetDir`, or that a link leads out to, fails with `ErrManifest`, naming the entry, and nothing is removed, even with `Force`: a merge or a pull request can change a manifest, so it can't point anywhere.
 

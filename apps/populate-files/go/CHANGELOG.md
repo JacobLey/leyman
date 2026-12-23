@@ -1,5 +1,11 @@
 # populate-files-go
 
+## 0.4.0
+
+- **Breaking:** files are only written with `Write: true`. A call without it writes nothing, and fails with a `*CheckError` when a file is out of date, as the TypeScript package now does. Add `Write: true` to a call that should write. `Write` replaces `Check`: drop `Check: true`, and turn `Check: isCI` into `Write: !isCI`.
+- **Breaking:** `DryRun` only previews: it reports what would be written, neither writing nor failing. For a call that had both `Check` and `DryRun`, which failed on a file out of date, drop both.
+- The error of a check ends with how to write the files. An `Outdated` file prints as its own message, without that.
+
 ## 0.3.0
 
 - Files are replaced rather than written over: new content goes to a temporary file beside each file, which is then renamed into place. A full disk or a file that can't be written leaves every file as it was, and a killed process can't leave half of one, which the next run refused as edited. A file keeps its mode, and a symbolic link stays a link.

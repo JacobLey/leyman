@@ -46,9 +46,10 @@ type Options struct {
 	// Manifest is the path of a manifest listing the generated files, or none when empty. An existing file must then be
 	// listed, and unchanged since, to be overwritten.
 	Manifest string
-	// Check fails with a *CheckError instead of writing, when any file is out of date.
-	Check bool
-	// DryRun reports what would be written, without writing.
+	// Write writes and removes files. Without it, a call writes nothing, and fails with a *CheckError when any file is out
+	// of date, unless DryRun.
+	Write bool
+	// DryRun reports what would be written, without writing or failing, even with Write.
 	DryRun bool
 	// Force overwrites and removes files that aren't owned.
 	Force bool
@@ -60,13 +61,13 @@ type Options struct {
 	UnsafeCleanUnlisted bool
 }
 
-// A Result is a file that was (or would be) written or removed, or was already up to date.
+// A Result is a file that was (or, with DryRun, would be) written or removed, or was already up to date.
 type Result struct {
 	// Path is absolute.
 	Path string
 	// Reason is set when Updated.
 	Reason Reason
-	// Updated is whether it was (or, with Check or DryRun, would be) written or removed.
+	// Updated is whether it was (or, with DryRun, would be) written or removed.
 	Updated bool
 }
 
@@ -181,10 +182,14 @@ func prepare(file normalized, force bool, manifest *lookup) (plan, error) {
 	return plan{content: content, result: Result{Path: file.path, Reason: ReasonContentChanged, Updated: true}}, nil
 }
 
-// finish fails with a *CheckError when checking and any plan writes or removes a file (only the first, when
-// firstOnly), or else applies the plans unless it is a dry run.
+// finish applies the plans with Write, and otherwise fails with a *CheckError when any plan writes or removes a file (only
+// the first, when firstOnly). A dry run does neither.
 func finish(plans []plan, options Options, manifestPath string, firstOnly bool) error {
-	if options.Check {
+	if options.DryRun {
+		return nil
+	}
+
+	if !options.Write {
 		var outdated []Outdated
 
 		for _, planned := range plans {
@@ -197,10 +202,6 @@ func finish(plans []plan, options Options, manifestPath string, firstOnly bool) 
 			return &CheckError{Files: outdated}
 		}
 
-		return nil
-	}
-
-	if options.DryRun {
 		return nil
 	}
 
@@ -219,8 +220,8 @@ func start(options Options) (paths, *lookup, error) {
 	return resolved, manifest, err
 }
 
-// PopulateFile writes a file when its content changed, unless it is up to date. With a manifest, only this file's
-// entry changes, so other files written to the same manifest are kept. A check reports the file before its manifest.
+// PopulateFile checks a file is up to date, or with Write writes it when its content changed. With a manifest, only this
+// file's entry changes, so other files written to the same manifest are kept. A check reports the file before its manifest.
 func PopulateFile(file File, options Options) (Result, error) {
 	resolved, manifest, err := start(options)
 	if err != nil {
@@ -251,8 +252,9 @@ func PopulateFile(file File, options Options) (Result, error) {
 	return planned.result, nil
 }
 
-// PopulateFiles writes each file whose content changed, then the manifest, which lists exactly these files, and
-// removes stale files when cleaning. Results are in that order: files, the manifest, then stale files.
+// PopulateFiles checks a set of files is up to date, or with Write writes each file whose content changed, then the
+// manifest, which lists exactly these files, and removes stale files when cleaning. Results are in that order: files, the
+// manifest, then stale files.
 func PopulateFiles(files []File, options Options) ([]Result, error) {
 	if err := checkClean(options); err != nil {
 		return nil, err

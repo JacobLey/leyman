@@ -72,7 +72,7 @@ func textFile(path, content string) File {
 
 func optionsIn(cwd, manifest string) Options {
 	return Options{
-		Cwd: cwd, TargetDir: "", Manifest: manifest, Check: false, DryRun: false, Force: false, Clean: manifest != "",
+		Cwd: cwd, TargetDir: "", Manifest: manifest, Write: true, DryRun: false, Force: false, Clean: manifest != "",
 		UnsafeCleanUnlisted: false,
 	}
 }

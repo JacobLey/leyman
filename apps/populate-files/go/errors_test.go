@@ -21,7 +21,7 @@ func newFile(path, content string, signed bool) populatefiles.File {
 
 func newOptions(cwd, manifest string) populatefiles.Options {
 	return populatefiles.Options{
-		Cwd: cwd, TargetDir: "", Manifest: manifest, Check: false, DryRun: false, Force: false, Clean: false,
+		Cwd: cwd, TargetDir: "", Manifest: manifest, Write: true, DryRun: false, Force: false, Clean: false,
 		UnsafeCleanUnlisted: false,
 	}
 }
@@ -50,7 +50,8 @@ func TestErrorMessages(t *testing.T) {
 		{Path: "a", Reason: populatefiles.ReasonContentChanged},
 		{Path: "b", Reason: populatefiles.ReasonStaleFile},
 	}}
-	if checkError.Error() != "File a not up to date. Reason: content-changed, File b not up to date. Reason: stale-file" ||
+	if checkError.Error() != "File a not up to date. Reason: content-changed, File b not up to date. Reason: stale-file. "+
+		"Set `Write` to write the changes." ||
 		!errors.Is(checkError, populatefiles.ErrCheck) {
 		t.Error(checkError)
 	}
@@ -68,6 +69,47 @@ func TestErrorMessages(t *testing.T) {
 	ownershipError.Detail = ""
 	if !strings.HasSuffix(ownershipError.Error(), "generated. Pass `force` to overwrite it.") {
 		t.Error(ownershipError)
+	}
+}
+
+// Only Write writes. Without it a call fails, and a dry run does neither, even with Write.
+func TestModes(t *testing.T) {
+	t.Parallel()
+
+	for _, mode := range []struct {
+		err           error
+		write, dryRun bool
+	}{
+		{err: populatefiles.ErrCheck, write: false, dryRun: false},
+		{err: nil, write: true, dryRun: false},
+		{err: nil, write: false, dryRun: true},
+		{err: nil, write: true, dryRun: true},
+	} {
+		for index := range 2 {
+			options := newOptions(t.TempDir(), "manifest.json")
+			options.Write, options.DryRun = mode.write, mode.dryRun
+
+			// Each call in a directory of its own, as the first would write for the second
+			file := newFile("a.txt", "a\n", false)
+
+			var err error
+			if index == 0 {
+				_, err = populatefiles.PopulateFile(file, options)
+			} else {
+				_, err = populatefiles.PopulateFiles([]populatefiles.File{file}, options)
+			}
+
+			if !errors.Is(err, mode.err) {
+				t.Errorf("%+v: got %v", mode, err)
+			}
+
+			for _, name := range []string{"a.txt", "manifest.json"} {
+				_, statErr := os.Stat(filepath.Join(options.Cwd, name))
+				if written := statErr == nil; written != (mode.write && !mode.dryRun) {
+					t.Errorf("%+v: wrote %s: %t", mode, name, written)
+				}
+			}
+		}
 	}
 }
 

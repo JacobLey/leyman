@@ -8,7 +8,7 @@ import (
 
 // Errors, each matched with errors.Is.
 var (
-	// ErrCheck is a check that found files out of date, as a *CheckError.
+	// ErrCheck is a call without Write that found files out of date, as a *CheckError.
 	ErrCheck = errors.New("files not up to date")
 	// ErrOwnership is an existing file that may not be overwritten or removed without Force, as an *OwnershipError.
 	ErrOwnership = errors.New("file not owned")
@@ -52,7 +52,11 @@ type Outdated struct {
 	Reason Reason
 }
 
-// A CheckError lists the files that a check found out of date.
+func (o Outdated) String() string {
+	return fmt.Sprintf("File %s not up to date. Reason: %s", o.Path, o.Reason)
+}
+
+// A CheckError lists the files that a call without Write found out of date.
 type CheckError struct {
 	Files []Outdated
 }
@@ -60,10 +64,10 @@ type CheckError struct {
 func (e *CheckError) Error() string {
 	messages := make([]string, len(e.Files))
 	for i, file := range e.Files {
-		messages[i] = fmt.Sprintf("File %s not up to date. Reason: %s", file.Path, file.Reason)
+		messages[i] = file.String()
 	}
 
-	return strings.Join(messages, ", ")
+	return strings.Join(messages, ", ") + ". Set `Write` to write the changes."
 }
 
 // Is matches ErrCheck.

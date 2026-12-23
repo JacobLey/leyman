@@ -38,7 +38,7 @@ func TestRemoveError(t *testing.T) {
 	removeFile = func(string) error { return errRemove }
 
 	_, err := PopulateFiles(nil, Options{
-		Cwd: dir, TargetDir: "", Manifest: "", Check: false, DryRun: false, Force: false, Clean: true,
+		Cwd: dir, TargetDir: "", Manifest: "", Write: true, DryRun: false, Force: false, Clean: true,
 		UnsafeCleanUnlisted: true,
 	})
 	if !errors.Is(err, errRemove) {
@@ -79,7 +79,7 @@ func cleanListed(t *testing.T, dir, listed string) error {
 	))
 
 	_, err := PopulateFiles(nil, Options{
-		Cwd: project, TargetDir: "out", Manifest: manifestName, Check: false, DryRun: false, Force: true, Clean: true,
+		Cwd: project, TargetDir: "out", Manifest: manifestName, Write: true, DryRun: false, Force: true, Clean: true,
 		UnsafeCleanUnlisted: false,
 	})
 

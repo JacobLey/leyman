@@ -15,13 +15,15 @@ import populatefiles "github.com/JacobLey/leyman/apps/populate-files/go"
 
 results, err := populatefiles.PopulateFiles([]populatefiles.File{
     {Path: "types.go", Content: []byte(source), Signed: true},
-}, populatefiles.Options{TargetDir: "gen", Manifest: "gen/manifest.json", Clean: true})
+}, populatefiles.Options{TargetDir: "gen", Manifest: "gen/manifest.json", Clean: true, Write: true})
 ```
 
-`PopulateFile` writes one file, keeping the manifest's other entries, and `PopulateFiles` writes a set whose manifest lists exactly those files. As in TypeScript, calls that write the same manifest must not run at the same time, since each writes it back whole. Compared to the TypeScript package:
+Files are only written with `Write: true`. Without it, a call writes nothing, and fails when a file is out of date.
+
+`PopulateFile` checks or writes one file, keeping the manifest's other entries, and `PopulateFiles` a set whose manifest lists exactly those files. As in TypeScript, calls that write the same manifest must not run at the same time, since each writes it back whole. Compared to the TypeScript package:
 
 - Content is bytes. Nothing is formatted, including manifests, so a project that formats its manifest with Biome or Prettier sees a different layout (the same entries).
-- `Check` is off unless you set it, so a call writes files, where the TypeScript package checks unless you pass `check: false`. There is no `unsafeCheckInCi`.
+- `Write: true` is TypeScript's `check: false`. With neither `Write` nor `DryRun`, a call checks, as in TypeScript. There is no `unsafeCheckInCi`.
 - There is no config module or CLI. [genever's Go implementation](/packages/genever/guides/go) writes through it.
 
 The full API is in the [README](https://github.com/JacobLey/leyman/tree/main/apps/populate-files/go), and versions are in its [changelog](https://github.com/JacobLey/leyman/blob/main/apps/populate-files/go/CHANGELOG.md).
