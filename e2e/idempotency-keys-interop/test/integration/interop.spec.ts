@@ -10,7 +10,7 @@ import testVectors from '@leyman/idempotency-keys-test-vectors/test-vectors.json
     type: 'json',
 };
 import { suite } from 'mocha-chain';
-import { withDynamoDb } from '#test/helpers/dynamodb.js';
+import { withStores } from '#test/helpers/dynamodb.js';
 import { send } from '#test/helpers/http.js';
 import { startServer } from '#test/helpers/servers.js';
 
@@ -240,7 +240,7 @@ const startServers = async (
         waitMs,
         valkeyUrl,
         dynamoDb,
-        // The pair's own database, or the run's DynamoDB table
+        // The pair's own database, or the DynamoDB table every pair shares
         table: options.store === 'dynamodb' ? dynamoDb.table : 'idempotency_keys',
         prefix: `idempotency-keys-interop:${id}`,
         channel: `idempotency_keys_${id}`,
@@ -269,190 +269,199 @@ const keepFailed = ({ database }: Pair, test: Context['currentTest']): void => {
     }
 };
 
-for (const { store, notifier } of combinations as readonly Pick<
-    ServerConfig,
-    'notifier' | 'store'
->[]) {
-    suite(`${store} store, ${notifier === 'none' ? 'no' : notifier} notifier`, () => {
-        for (const [firstLanguage, secondLanguage] of directions) {
-            suite(`${firstLanguage} first, then ${secondLanguage}`, () => {
-                const languages = [firstLanguage, secondLanguage] as const;
-                const withShared = withDynamoDb.before(async ({ template, dynamoDb }) =>
-                    startServers(languages, {
-                        store,
-                        notifier,
-                        leaseMs,
-                        template,
-                        dynamoDb,
-                    })
-                );
-                withShared.after(stopServers);
-                withShared.afterEach(function (this: Context, pair) {
-                    keepFailed(pair, this.currentTest);
-                });
-                // Both servers count their runs by scope, and every record is under a scope, so tests stay apart
-                const withServers = withShared.beforeEach(() => ({
-                    scope: randomUUID(),
-                    key: randomUUID(),
-                }));
+suite('Servers of both languages', () => {
+    // One emulator and table for every combination
+    const withAll = withStores();
 
-                withServers.test(
-                    'Replays a response from the other server',
-                    async ({ first, second, scope, key }) => {
-                        const original = await send(first.port, { scope, key });
-                        expectFirstRun(original, first);
-
-                        expectReplayOf(await send(second.port, { scope, key }), original);
-                        expect(await runs(first, scope)).to.equal(1);
-                        expect(await runs(second, scope)).to.equal(0);
-                    }
-                );
-
-                if (notifier === 'none') {
-                    withServers.test(
-                        'Waits on a running request on the other server, and polls for its response',
-                        async context => {
-                            await waitOnTheOther(context);
-                        }
-                    );
-                } else {
-                    withServers.test(
-                        'Waits on a running request on the other server, and is woken by its notification',
-                        async context => {
-                            expect(await waitOnTheOther(context)).to.be.below(wokenWithinMs);
-                        }
-                    );
-                }
-
-                withServers.test(
-                    'Answers 409 once its wait runs out while the other server holds the lease',
-                    async ({ first, second, scope, key }) => {
-                        const started = first.started(scope);
-                        const running = send(first.port, { scope, key, delayMs: conflictDelayMs });
-                        await started;
-
-                        expectProblem(await send(second.port, { scope, key }), 409);
-                        const original = await running;
-                        expectFirstRun(original, first);
-                        expectReplayOf(await send(second.port, { scope, key }), original);
-                        expect(await runs(second, scope)).to.equal(0);
-                    }
-                );
-
-                withServers.test(
-                    'Answers 422 to the key with another body on the other server',
-                    async ({ first, second, scope, key }) => {
-                        expectFirstRun(
-                            await send(first.port, { scope, key, body: '{"n":1}' }),
-                            first
-                        );
-                        expectProblem(
-                            await send(second.port, { scope, key, body: '{"n":2}' }),
-                            422
-                        );
-                        expect(await runs(second, scope)).to.equal(0);
-                    }
-                );
-
-                withServers.test(
-                    'Runs a retry on the other server after a response the policy releases',
-                    async ({ first, second, scope, key }) => {
-                        expectFirstRun(
-                            await send(first.port, { scope, key, status: 429 }),
-                            first,
-                            429
-                        );
-
-                        const retried = await send(second.port, { scope, key });
-                        expectFirstRun(retried, second);
-                        expectReplayOf(await send(first.port, { scope, key }), retried);
-                    }
-                );
-
-                withServers.test(
-                    'Normalizes request targets as the other server does',
-                    async ({ first, second, scope }) => {
-                        for (const { raw, target } of asciiTargets) {
-                            await expectSameTarget(
-                                scope,
-                                raw,
-                                { server: first, target: raw },
-                                { server: second, target }
-                            );
-                        }
-                        // Only Go accepts the raw form
-                        for (const { raw, target } of nonAsciiTargets) {
-                            const forms = { go: raw, ts: target };
-                            await expectSameTarget(
-                                scope,
-                                raw,
-                                { server: first, target: forms[first.language] },
-                                { server: second, target: forms[second.language] }
-                            );
-                        }
-
-                        // A percent-encoding stays as it is: these are two targets
-                        const key = randomUUID();
-                        const encoded = await send(first.port, {
-                            scope,
-                            key,
-                            target: '/notes/%61',
-                        });
-                        expect(encoded.status).to.equal(201);
-                        expectProblem(
-                            await send(second.port, { scope, key, target: '/notes/a' }),
-                            422
-                        );
-
-                        const ts = [first, second].find(server => server.language === 'ts')!;
-                        const rawNonAscii = await send(ts.port, {
-                            scope,
-                            key: randomUUID(),
-                            target: '/café',
-                        });
-                        expect(rawNonAscii.status).to.equal(400);
-                    }
-                );
-
-                suite('With servers of its own', () => {
-                    const withOwn = withDynamoDb.beforeEach(async ({ template, dynamoDb }) =>
+    for (const { store, notifier } of combinations as readonly Pick<
+        ServerConfig,
+        'notifier' | 'store'
+    >[]) {
+        suite(`${store} store, ${notifier === 'none' ? 'no' : notifier} notifier`, () => {
+            for (const [firstLanguage, secondLanguage] of directions) {
+                suite(`${firstLanguage} first, then ${secondLanguage}`, () => {
+                    const languages = [firstLanguage, secondLanguage] as const;
+                    const withShared = withAll.before(async ({ template, dynamoDb }) =>
                         startServers(languages, {
                             store,
                             notifier,
+                            leaseMs,
                             template,
                             dynamoDb,
-                            leaseMs: takeoverLeaseMs,
                         })
                     );
-                    withOwn.afterEach(function (this: Context, pair) {
+                    withShared.after(stopServers);
+                    withShared.afterEach(function (this: Context, pair) {
                         keepFailed(pair, this.currentTest);
                     });
-                    withOwn.afterEach(stopServers);
+                    // Both servers count their runs by scope, and every record is under a scope, so tests stay apart
+                    const withServers = withShared.beforeEach(() => ({
+                        scope: randomUUID(),
+                        key: randomUUID(),
+                    }));
 
-                    withOwn.test(
-                        'Takes over a request whose server was killed, once its lease runs out',
-                        async ({ first, second }) => {
-                            const scope = randomUUID();
-                            const key = randomUUID();
-                            const started = first.started(scope);
-                            // Rejects once the server is killed: no response comes
-                            const running = expect(
-                                send(first.port, { scope, key, delayMs: 60_000 })
-                            ).to.be.rejected;
-                            await started;
-                            // The claim came before the handler started, so its lease ends by then
-                            const leaseEnds = performance.now() + takeoverLeaseMs;
-                            await first.kill('SIGKILL');
-                            await running;
+                    withServers.test(
+                        'Replays a response from the other server',
+                        async ({ first, second, scope, key }) => {
+                            const original = await send(first.port, { scope, key });
+                            expectFirstRun(original, first);
 
-                            await setTimeout(leaseEnds + 100 - performance.now());
-                            const takenOver = await send(second.port, { scope, key });
-                            expectFirstRun(takenOver, second);
-                            expectReplayOf(await send(second.port, { scope, key }), takenOver);
+                            expectReplayOf(await send(second.port, { scope, key }), original);
+                            expect(await runs(first, scope)).to.equal(1);
+                            expect(await runs(second, scope)).to.equal(0);
                         }
                     );
+
+                    if (notifier === 'none') {
+                        withServers.test(
+                            'Waits on a running request on the other server, and polls for its response',
+                            async context => {
+                                await waitOnTheOther(context);
+                            }
+                        );
+                    } else {
+                        withServers.test(
+                            'Waits on a running request on the other server, and is woken by its notification',
+                            async context => {
+                                expect(await waitOnTheOther(context)).to.be.below(wokenWithinMs);
+                            }
+                        );
+                    }
+
+                    withServers.test(
+                        'Answers 409 once its wait runs out while the other server holds the lease',
+                        async ({ first, second, scope, key }) => {
+                            const started = first.started(scope);
+                            const running = send(first.port, {
+                                scope,
+                                key,
+                                delayMs: conflictDelayMs,
+                            });
+                            await started;
+
+                            expectProblem(await send(second.port, { scope, key }), 409);
+                            const original = await running;
+                            expectFirstRun(original, first);
+                            expectReplayOf(await send(second.port, { scope, key }), original);
+                            expect(await runs(second, scope)).to.equal(0);
+                        }
+                    );
+
+                    withServers.test(
+                        'Answers 422 to the key with another body on the other server',
+                        async ({ first, second, scope, key }) => {
+                            expectFirstRun(
+                                await send(first.port, { scope, key, body: '{"n":1}' }),
+                                first
+                            );
+                            expectProblem(
+                                await send(second.port, { scope, key, body: '{"n":2}' }),
+                                422
+                            );
+                            expect(await runs(second, scope)).to.equal(0);
+                        }
+                    );
+
+                    withServers.test(
+                        'Runs a retry on the other server after a response the policy releases',
+                        async ({ first, second, scope, key }) => {
+                            expectFirstRun(
+                                await send(first.port, { scope, key, status: 429 }),
+                                first,
+                                429
+                            );
+
+                            const retried = await send(second.port, { scope, key });
+                            expectFirstRun(retried, second);
+                            expectReplayOf(await send(first.port, { scope, key }), retried);
+                        }
+                    );
+
+                    withServers.test(
+                        'Normalizes request targets as the other server does',
+                        async ({ first, second, scope }) => {
+                            for (const { raw, target } of asciiTargets) {
+                                await expectSameTarget(
+                                    scope,
+                                    raw,
+                                    { server: first, target: raw },
+                                    { server: second, target }
+                                );
+                            }
+                            // Only Go accepts the raw form
+                            for (const { raw, target } of nonAsciiTargets) {
+                                const forms = { go: raw, ts: target };
+                                await expectSameTarget(
+                                    scope,
+                                    raw,
+                                    { server: first, target: forms[first.language] },
+                                    { server: second, target: forms[second.language] }
+                                );
+                            }
+
+                            // A percent-encoding stays as it is: these are two targets
+                            const key = randomUUID();
+                            const encoded = await send(first.port, {
+                                scope,
+                                key,
+                                target: '/notes/%61',
+                            });
+                            expect(encoded.status).to.equal(201);
+                            expectProblem(
+                                await send(second.port, { scope, key, target: '/notes/a' }),
+                                422
+                            );
+
+                            const ts = [first, second].find(server => server.language === 'ts')!;
+                            const rawNonAscii = await send(ts.port, {
+                                scope,
+                                key: randomUUID(),
+                                target: '/café',
+                            });
+                            expect(rawNonAscii.status).to.equal(400);
+                        }
+                    );
+
+                    suite('With servers of its own', () => {
+                        const withOwn = withAll.beforeEach(async ({ template, dynamoDb }) =>
+                            startServers(languages, {
+                                store,
+                                notifier,
+                                template,
+                                dynamoDb,
+                                leaseMs: takeoverLeaseMs,
+                            })
+                        );
+                        withOwn.afterEach(function (this: Context, pair) {
+                            keepFailed(pair, this.currentTest);
+                        });
+                        withOwn.afterEach(stopServers);
+
+                        withOwn.test(
+                            'Takes over a request whose server was killed, once its lease runs out',
+                            async ({ first, second }) => {
+                                const scope = randomUUID();
+                                const key = randomUUID();
+                                const started = first.started(scope);
+                                // Rejects once the server is killed: no response comes
+                                const running = expect(
+                                    send(first.port, { scope, key, delayMs: 60_000 })
+                                ).to.be.rejected;
+                                await started;
+                                // The claim came before the handler started, so its lease ends by then
+                                const leaseEnds = performance.now() + takeoverLeaseMs;
+                                await first.kill('SIGKILL');
+                                await running;
+
+                                await setTimeout(leaseEnds + 100 - performance.now());
+                                const takenOver = await send(second.port, { scope, key });
+                                expectFirstRun(takenOver, second);
+                                expectReplayOf(await send(second.port, { scope, key }), takenOver);
+                            }
+                        );
+                    });
                 });
-            });
-        }
-    });
-}
+            }
+        });
+    }
+});

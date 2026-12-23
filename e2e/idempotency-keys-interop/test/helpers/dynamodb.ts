@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { DynamoDB, waitUntilTableExists } from '@aws-sdk/client-dynamodb';
 import { awsClientConfig, AwsEmulatorNotRunError, launchAwsEmulator } from 'aws-emulator-launch';
 import { createTableInput } from 'idempotency-keys/dynamodb';
-import { withDolly } from '#test/helpers/database.js';
+import { withTemplate } from '#test/helpers/database.js';
 
 /**
  * How the SDK's waiter polls a new table, in seconds: often, as the emulator makes one active within seconds (the
@@ -13,7 +13,7 @@ import { withDolly } from '#test/helpers/database.js';
 const tableWaiter = { minDelay: 0.1, maxDelay: 0.5, maxWaitTime: 30 };
 
 /**
- * Where both servers reach the emulator, and the run's table.
+ * Where both servers reach the emulator, and the table.
  */
 export interface DynamoDbConfig {
     readonly endpoint: string;
@@ -56,27 +56,37 @@ const createTable = async (dynamodb: DynamoDB, table: string): Promise<void> => 
 };
 
 /**
- * One emulator and one table for the run, which every DynamoDB case shares: a table takes a few seconds to be ready,
- * as on AWS, and each test already claims keys of its own (a new scope and key). Chained from the database's hook,
- * at the top level of a module, so a root hook too, run once per process.
+ * An emulator and a table for the suite it's called in, on top of the database's template. Its tests share the table,
+ * which takes a few seconds to be ready, as on AWS: each claims keys of its own (a new scope and key).
+ *
+ * @returns Fixture, with `template` and `dynamoDb`, where the servers reach the emulator
  */
-export const withDynamoDb = withDolly.before(async function (this: Context) {
-    this.timeout(60_000);
-    const emulator = await startEmulator();
-    const dynamoDbConfig: DynamoDbConfig = {
-        endpoint: emulator.endpoint,
-        caFile: emulator.caFile,
-        region: emulator.region,
-        accessKeyId: emulator.credentials.accessKeyId,
-        secretAccessKey: emulator.credentials.secretAccessKey,
-        table: `idempotency_keys_${randomUUID()}`,
-    };
-    // Authentication stays on, as on AWS: requests are signed with this run's keys
-    const client = new DynamoDB(awsClientConfig(emulator));
-    await createTable(client, dynamoDbConfig.table);
-    return { emulator, client, dynamoDb: dynamoDbConfig };
-});
-withDynamoDb.after(async ({ emulator, client }) => {
-    client.destroy();
-    await emulator.stop();
-});
+// eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types -- mocha-chain's fixture type is inferred
+export const withStores = () => {
+    const withEmulator = withTemplate().before(async function (this: Context) {
+        this.timeout(60_000);
+        return { emulator: await startEmulator() };
+    });
+    withEmulator.after(async ({ emulator }) => {
+        await emulator.stop();
+    });
+    return withEmulator.before(async function (this: Context, { emulator }) {
+        this.timeout(60_000);
+        const dynamoDb: DynamoDbConfig = {
+            endpoint: emulator.endpoint,
+            caFile: emulator.caFile,
+            region: emulator.region,
+            accessKeyId: emulator.credentials.accessKeyId,
+            secretAccessKey: emulator.credentials.secretAccessKey,
+            table: `idempotency_keys_${randomUUID()}`,
+        };
+        // Authentication stays on, as on AWS: requests are signed with this emulator's keys
+        const client = new DynamoDB(awsClientConfig(emulator));
+        try {
+            await createTable(client, dynamoDb.table);
+        } finally {
+            client.destroy();
+        }
+        return { dynamoDb };
+    });
+};
