@@ -6,8 +6,6 @@ description: An authorization gate that checks every row before your app sees it
 
 <ProjectHeader />
 
-An authorization gate that checks every row before your app sees it, with rules written as data, facts loaded in batches, a Postgres filter derived from the same rules, and verdicts that explain themselves.
-
 Authorization decides what a signed-in caller may see or change (a user reading their workspace's documents, an agent acting for that user, a job sending them a digest). Most apps check it in the handler: load the document, then ask whether this user may see it. Each new endpoint, export or background job has to remember to ask, and the rules live in code that nothing else can read, so a page of fifty documents often costs fifty permission lookups.
 
 Ideally every row would pass the same check on its way into the app, whatever query loaded it. The rules would be data, so a tool could list the facts they read, load those facts for a whole page at once, write the rules as SQL to find candidate rows, and say why a row was hidden.

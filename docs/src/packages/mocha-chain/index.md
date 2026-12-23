@@ -6,7 +6,9 @@ description: Chain Mocha hooks so each one passes typed context to the next, ins
 
 <ProjectHeader />
 
-Chain Mocha hooks so each one passes typed context to the next, instead of sharing nullable variables between them.
+A `beforeEach` hook is the usual place to create what each test needs, such as a database connection. The hook can't hand it to the test, so it goes in a `let` variable. You either type that variable as possibly missing and check it in every test, or type it as always set, which nothing checks.
+
+Ideally the hook would just return it. With `mocha-chain` it does, and the tests chained from that hook receive it as their first parameter, fully typed.
 
 ```ts
 class Counter {
@@ -44,7 +46,7 @@ suite('Counter', () => {
 
 ## Compared to
 
-- Plain Mocha: a `let` variable assigned in `beforeEach` must be typed `T | undefined`, and asserted non-null in every test. See [Why mocha-chain](/packages/mocha-chain/why).
+- Plain Mocha: a `let` variable assigned in `beforeEach` is typed `T | undefined` and asserted non-null in every test, or typed `T` though nothing checks that it's set. See [Why mocha-chain](/packages/mocha-chain/why).
 - [mocha-typescript](https://www.npmjs.com/package/mocha-typescript) and similar class-based wrappers give tests typed fields through decorators and class instances. mocha-chain keeps Mocha's functional style, and needs no decorators.
 - Vitest's [test context](https://vitest.dev/guide/test-context) (`test.extend`) types fixtures for Vitest. [vitest-chain](/packages/vitest-chain/) brings the hook-based style to Vitest instead.
 

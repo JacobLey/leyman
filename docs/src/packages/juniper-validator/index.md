@@ -6,7 +6,9 @@ description: Standard Schema compliant validators for Juniper schemas, with type
 
 <ProjectHeader />
 
-Validate data against a [Juniper](/packages/juniper/) schema, and narrow it to the schema's type.
+A JSON Schema says what valid data looks like, but something still has to check a request body against it. After that check, TypeScript still sees `unknown`.
+
+Ideally one call would do both. `juniper-validator` turns a [Juniper](/packages/juniper/) schema into a validator, and data that passes has the schema's type.
 
 ```ts
 declare const input: unknown;

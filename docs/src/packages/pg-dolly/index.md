@@ -6,7 +6,9 @@ description: A fresh Postgres database for every test, cloned from a template bu
 
 <ProjectHeader />
 
-A fresh Postgres database for every test, cloned from a template built once from your schema's SQL.
+Tests that use Postgres should each start from the same state. The usual shortcuts each give something up. Rolling back a transaction after each test means nothing is ever committed, so a test can't check what a second connection sees. Clearing one shared database between tests means they can't run in parallel.
+
+`pg-dolly` gives each test a database of its own. It builds a template from your schema's SQL once, and each test gets a copy (`CREATE DATABASE … TEMPLATE`), which takes [about 20 ms](/packages/pg-dolly/guides/how-it-works#speed) for a schema of 100 tables.
 
 ```ts
 // @filename: node.d.ts
@@ -38,8 +40,6 @@ await dolly.close();
 **[Get started →](/packages/pg-dolly/getting-started)**
 
 ## Features
-
-pg-dolly gives each test its own Postgres database, copied from a template it builds once from your schema (`CREATE DATABASE … TEMPLATE`). A copy takes a few milliseconds.
 
 - Each test has a real database to itself, so it can commit, `LISTEN`, take locks and open several connections, none of which work inside a transaction that's rolled back after the test.
 - Templates are kept between runs under a hash of the SQL, and only built again when the schema changes. See [Speed](/packages/pg-dolly/guides/how-it-works#speed).

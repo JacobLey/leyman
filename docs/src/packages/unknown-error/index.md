@@ -6,7 +6,9 @@ description: Turn any caught unknown into a real Error without throwing, even fo
 
 <ProjectHeader />
 
-Turn whatever a `catch` receives into a real Error, and print its whole cause chain, without ever throwing.
+JavaScript can throw anything, so a `catch` variable is `unknown`. Most code converts it with `value instanceof Error ? value : new Error(String(value))`. That loses the name and stack of an Error from another realm (an iframe, a worker or a `vm` context), turns an error object from JSON into `[object Object]`, and can itself throw.
+
+`unknown-error` turns any caught value into a real Error without throwing. It can also print the whole chain of causes.
 
 ```ts
 declare function readConfig(): Promise<string>;

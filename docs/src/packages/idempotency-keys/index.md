@@ -6,8 +6,6 @@ description: Server-side support for the Idempotency-Key header, so clients can 
 
 <ProjectHeader />
 
-Server-side support for the Idempotency-Key header, so clients can safely retry a POST. Works across instances on a shared store, with Postgres, DynamoDB and Valkey built in, in TypeScript and Go.
-
 A client whose connection drops while it sends a `POST` can't tell whether the server got the request, and a retry might do the work twice. The `Idempotency-Key` header, popularized by Stripe and now an [IETF draft](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-09), lets the client send the same unique key with every attempt, so the server can answer a retry with the response it already gave.
 
 idempotency-keys handles the header on the server. `handle()` runs the first request with a key and stores its response in a store every instance shares: Postgres, DynamoDB or Valkey, or one you write. Later requests with that key get the stored response instead of running the handler again, whichever instance they reach.

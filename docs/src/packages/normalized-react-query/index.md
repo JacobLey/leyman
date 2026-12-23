@@ -6,7 +6,9 @@ description: Type-safe TanStack Query definitions that pair each key with its fe
 
 <ProjectHeader />
 
-Type-safe [TanStack Query](https://tanstack.com/query/latest) definitions that pair each key with its fetcher, and link related queries so they prefetch together.
+[TanStack Query](https://tanstack.com/query/latest) caches each API call under a key that you pair with the function that fetches it. Nothing checks that pairing, though. Two calls can share a key but expect different data, and the second silently gets the first one's result, with the wrong type.
+
+`normalized-react-query` has you define each query once, with its key and fetcher together, and use that definition everywhere. It can also link related queries, so a book's author starts loading as soon as the book has, instead of when a component that shows the author renders.
 
 ```ts
 interface Author {

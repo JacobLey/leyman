@@ -6,7 +6,11 @@ description: Chain Vitest hooks so each one passes typed context to the next. Th
 
 <ProjectHeader />
 
-Chain Vitest hooks so each one passes typed context to the next. It chains hooks like [mocha-chain](/packages/mocha-chain/), with functions that follow Vitest's: `beforeAll`/`afterAll`, no hook titles, no `done`, and Vitest's arguments after the context. It requires Vitest's `sequence.hooks: 'list'`.
+A `beforeEach` hook is the usual place to create what each test needs, such as a database connection. The hook can't hand it to the test, so it goes in a `let` variable. You either type that variable as possibly missing and check it in every test, or type it as always set, which nothing checks.
+
+Ideally the hook would just return it. With `vitest-chain` it does, and the tests chained from that hook receive it as their first parameter, fully typed.
+
+It needs Vitest's [`sequence.hooks: 'list'`](/packages/vitest-chain/getting-started#run-hooks-in-order), so that hooks run in the order they are chained.
 
 ```ts
 class Counter {
@@ -37,6 +41,15 @@ describe('Counter', () => {
 - Hooks, tests and suites take Vitest's options, such as a longer timeout for the hook that starts a database.
 - Every function calls Vitest's own, and you can mix in native Vitest calls.
 - A hook that runs before one it's chained to, or a handle used outside the suite that declares its hook, fails with `HookOrderError` instead of waiting for the context or getting another suite's.
+
+## Coming from mocha-chain
+
+vitest-chain chains hooks the same way as [mocha-chain](/packages/mocha-chain/), but its functions follow Vitest's, so tests don't move from one to the other unchanged:
+
+- `beforeAll` and `afterAll` replace Mocha's `before` and `after`. Only Vitest's names exist, `describe` or `suite` and `test` or `it`, and none of Mocha's aliases.
+- Hooks take a callback and a timeout, with no title.
+- There is no `done` callback and no Mocha `this`. Callbacks receive Vitest's arguments, such as the test context, after the chain's context.
+- A `describe` callback may be async, as in Vitest.
 
 [Why mocha-chain](/packages/mocha-chain/why) explains the problem both solve, and [Chaining hooks](/packages/mocha-chain/guides/chaining) how chains work. Both apply to vitest-chain, with `beforeAll` and `afterAll` for Mocha's `before` and `after`.
 

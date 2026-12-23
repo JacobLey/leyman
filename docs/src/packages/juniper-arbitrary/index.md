@@ -6,7 +6,9 @@ description: fast-check arbitraries from Juniper schemas, for property-based tes
 
 <ProjectHeader />
 
-Make a fast-check arbitrary from a [Juniper](/packages/juniper/) schema, for property-based tests. The values are typed by the schema, and each one is checked against it before your test sees it.
+A property-based test runs your code on many generated values instead of a few you picked. The generator has to match your schema, so you end up describing the same data twice, and the two can disagree.
+
+`juniper-arbitrary` makes the generator (a [fast-check](https://fast-check.dev/) arbitrary) from the [Juniper](/packages/juniper/) schema itself. Its values have the schema's type, and each one is checked against the schema before your test sees it.
 
 ```ts
 import * as fc from 'fast-check';
