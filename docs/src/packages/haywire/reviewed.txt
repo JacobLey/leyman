@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- haywire`, never by hand.
-3ea3e68e52644f532746a8a45d3efb384daa797a2e8cc67363ee293716d93def  tools/haywire/README.md
+42f44704f2dab5bd978181dee0f6ff1a2bb395635d40eacb85dfb6bbeb8386c6  tools/haywire/README.md
 eb916fad66d91460e9f622b51639309db92406702f4958249ceec4c38178ed39  tools/haywire/WHY-HAYWIRE.md
 c7ab332f76945deb51a8356da3d7b974904a1cc9603527dcc5cc5161391b1304  tools/haywire/constructable.d.ts
 c50004e1dbe02e39c73540094ae34866a9a5808ad55f62297dff398e73dcbe77  tools/haywire/dist/binding.d.ts
@@ -14,11 +14,11 @@ cacfa7214cc65476939ed94aaa28919ea364bded1fbcbb6903b3ee5c35433b33  tools/haywire/
 c746488f2d43888876de10563f923c4186594487f203d6665b45a1641cd7133b  tools/haywire/dist/lib/binding.d.ts
 8ab2d03879aa4bf4a912c2beaec1f585bcf8840197a4c47fac6d5b277b1e06ad  tools/haywire/dist/lib/container-factory.d.ts
 35a6039ede471dbf7b4a7ac86dcba44d80c7e5596eb0effbeaaae114d3ea5076  tools/haywire/dist/lib/container.d.ts
-c2e6a689b9f7f98a992581728368146bf70ed41089ef8d130fd2b4df73d0ce21  tools/haywire/dist/lib/creation.d.ts
-a9125596fd66a9601bfd578d024fbd37b5596fff59a34cac5f8178084edf7b3f  tools/haywire/dist/lib/errors.d.ts
+dca787e5f07a5d105ef94b93a4c3cebb2add23771c40fc476be483e620821120  tools/haywire/dist/lib/creation.d.ts
+71d7f01bc16f607fdf4f9d73eb687bf627931c3743952bf0964c6c1bdd87b2cc  tools/haywire/dist/lib/errors.d.ts
 2de3a435b637b58c4826ff9745eb31eb1ca5455c93793c0566431ecb3981d70a  tools/haywire/dist/lib/identifier.d.ts
 cbcaba7e10bbda3431c85012ec853aa5bb4227c37cffd336ba655771d31ad48e  tools/haywire/dist/lib/module.d.ts
-888168d3eef3364001f071f3d756a5f181e8cf8334a4703c2f9901cf20067bc1  tools/haywire/dist/lib/scopes.d.ts
+96446dd5bc5093865905b90947b75442b97e2cdf6bc7986f98f1746c4bf56ef6  tools/haywire/dist/lib/scopes.d.ts
 3cc7464b8f4a87557bed2d9d32a577f8cb786a2ef30c3c74d4a927f9aa55c405  tools/haywire/dist/lib/types.d.ts
 7154e6850a43538bc53b929aa0eeb2516ea8a80ebebc5b0cf78c3d26ea561868  tools/haywire/dist/module.d.ts
 124ba01d43104d11b74f107e95ea72a8abf11e459c21e5fc36a5e1424e0d6616  tools/haywire/dist/scopes.d.ts

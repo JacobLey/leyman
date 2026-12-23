@@ -477,7 +477,7 @@ A request scope means a single value is created and shared for all values instan
 Scope options are:
 
 - `transientScope`
-  - This is the simplest, and the default. If X is transient and a binding declares it as a dependency, it will create a new X. If there is more than one dependent, both will receive unique instances. There is no "eager" version.
+  - This is the simplest, and the default. If X is transient and a binding declares it as a dependency, it will create a new X. If there is more than one dependent, both will receive unique instances. The exception is a [cycle](#circular-dependencies): what X leads to is given that same X, which is how the cycle ends. There is no "eager" version.
 - `singletonScope`
   - A single value is created the first time it is requested. All future requests and dependencies will receive this same value.
 - `eagerSingletonScope`
@@ -485,7 +485,7 @@ Scope options are:
 - `requestScope`
   - A single value is created the first time it is requested for a single call to `container.get()`. All future dependencies will share this same value. Future requests will reinstantiate a new value.
 - `eagerRequestScope`
-  - Similar behavior as `requestScope`, except this value is instantiated at the very beginning of a request before any other values.
+  - Similar behavior as `requestScope`, except this value is instantiated at the very beginning of a request before any other values. The request of a sync supplier can't wait for an async one, so it leaves that for an async supplier to create when it is called.
 - `isolatedRequestScope`
   - Similar to `requestScope`, but every call to a supplier that propagates the request creates a value of its own, shared only within that call. Only this value is isolated: its request-scoped dependencies still come from the request being continued. To create those again too, use a supplier that doesn't propagate scope.
 
@@ -616,6 +616,8 @@ Deferred dependencies can be mixed with suppliers, and enjoy the benefits of bot
 `container.check()` only accepts a cycle with at least one `.deferred()` dependency: a supplier alone doesn't break a cycle. A cycle that also closes through a supplier must reuse a value the request already built: a singleton on the cycle, or a request-scoped binding with every supplier on the cycle propagating scope.
 
 A value is handed out as soon as its provider has returned, which can be before its deferred dependencies are built. A second dependent, a concurrent request for the same singleton, or a supplier called at that moment may all get it then. `getAsync()` waits before it returns for every deferred dependency its value relies on, including one that another request is building, so it rejects rather than return a value whose deferred dependency fails. A supplier doesn't wait, since it may be called while building the very thing it would wait for: the deferred promise in what it returns can still reject. When a deferred dependency fails, the value it was for isn't kept, nor is anything built from it, and the next request builds them again.
+
+A provider can keep a supplier that leads back to its own value, and call it later. Calling it while the provider runs asks for the value it is still creating. A sync supplier then throws a `HaywireNotCreatedYetError`. An async one starts once a sync provider has returned and gets its value, or fails if the provider does. An async provider that awaits it never finishes. An `eagerRequestScope` value, or one it depends on, shouldn't call such a supplier at all: every request starts by creating the eager value, which starts another request, without end.
 
 ** **NOTE!!** ** The promise passed to provider _will not_ resolve before the provider returns. You should _never_ block the provider on the result of a deferred promise. This will end up blocking the promise resolution infinitely. Since this issue is in provider implementation, it is not possible for Haywire to detect these kinds of issues at either build or execution time.
 
@@ -1601,7 +1603,7 @@ Every specific error is exported too, with the details of the failure as propert
 | `HaywireUndefinedResponseError`  | `HaywireInstanceValidationError`  | `undefined` for an id that isn't `.undefinable()`                                       | `outputId`, `requestPath`                                                                                                                                      |
 | `HaywireInstanceOfResponseError` | `HaywireInstanceValidationError`  | A value that isn't an instance of the id's class                                        | `outputId`, `value`, `requestPath`                                                                                                                             |
 | `HaywireListResponseError`       | `HaywireInstanceValidationError`  | A `list('multi')` provider that doesn't return an array                                 | `outputId`, `value`, `requestPath`                                                                                                                             |
-| `HaywireNotCreatedYetError`      | `HaywireInstanceValidationError`  | A sync supplier called before the eager value it needs is created                       | `outputId`, `requestPath`                                                                                                                                      |
+| `HaywireNotCreatedYetError`      | `HaywireInstanceValidationError`  | A sync supplier called before a value it needs is created                               | `outputId`, `requestPath`                                                                                                                                      |
 | `HaywireProviderError`           | `HaywireInstanceValidationError`  | A provider throwing, unless the container has `unsafeRawProviderErrors`                 | `cause` (the thrown value), `outputId`, `requestPath`                                                                                                          |
 | `HaywireMultiError`              | `HaywireInstanceValidationError`  | Several dependencies failing at once                                                    | `causes`                                                                                                                                                       |
 

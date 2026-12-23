@@ -25,6 +25,8 @@ const loggerBinding = bind(Logger).withConstructorFactory().scoped(singletonScop
 
 Singletons are only shared within one container. Two containers built from the same module have their own.
 
+A transient value on a [cycle](/packages/haywire/guides/circular-dependencies) is the exception to one for every dependent: what it leads to is given that same value, which is how the cycle ends.
+
 ## Requests
 
 Every call to `container.get()` or `getAsync()` is a request. A request-scoped value is shared by everything built for that call, and built again for the next:
@@ -71,7 +73,7 @@ and use `singletonScope`.
 An eager value is built before it is needed:
 
 - `eagerSingletonScope` values are built when the container is preloaded, with `container.preloadAsync()` (or `preload()` on a sync container). A request preloads the container first if it hasn't been.
-- `eagerRequestScope` values are built at the start of each request, before anything else.
+- `eagerRequestScope` values are built at the start of each request, before anything else. The request of a sync supplier can't wait for an async one, so it leaves that for an async supplier to build when it is called.
 
 Building early moves slow work, like opening a connection, to startup. It also lets an async value be used by a synchronous [supplier](/packages/haywire/guides/suppliers): by the time the supplier is called, the value already exists.
 

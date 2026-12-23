@@ -89,6 +89,16 @@ const parent = await container.getAsync(Parent);
 
 `getParent()` is called here while the parent's deferred dependency is still being built, and gets the parent anyway: a supplier doesn't wait for deferred dependencies.
 
+### Calling the supplier in the provider
+
+A provider that keeps such a supplier, and leaves calling it for later, has nothing to watch for. One that calls it while it runs asks for the very value it is building:
+
+- A sync supplier has nothing to return, and throws a `HaywireNotCreatedYetError` that names the path back to the value.
+- An async supplier starts once a sync provider has returned, and gets its value. If the provider fails, so does the supplier.
+- An async provider that awaits the supplier never finishes, as the two wait for each other.
+
+An `eagerRequestScope` value, or one it depends on, shouldn't call a supplier that leads back to it at all. Every request starts by building the eager value, which starts another request, without end.
+
 ## When a deferred dependency fails
 
 A value is handed out as soon as its provider has returned, which can be before its deferred dependencies are built. A second dependent, a concurrent request for the same singleton, or a supplier called at that moment may all get it then.
@@ -100,7 +110,8 @@ When a deferred dependency fails, the value it was for isn't kept, nor is anythi
 
 ::: danger Never wait for a deferred dependency in its provider
 The promise resolves only after the provider returns, so a provider that awaits it never
-finishes. Haywire can't detect this.
+finishes. Nor does one that awaits an async supplier [that leads back to it](#calling-the-supplier-in-the-provider).
+Haywire can't detect this.
 
 ```ts
 import { bind, identifier } from 'haywire';

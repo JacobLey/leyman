@@ -456,8 +456,9 @@ export class HaywireProviderError extends HaywireInstanceValidationError {
 }
 
 /**
- * Thrown when a sync supplier is called before an async value it takes is there: an eager value that is itself still being
- * created, e.g. by an eager singleton's provider that calls the supplier while the container preloads.
+ * Thrown when a sync supplier is called before a value it takes is there. Either an async eager value is still being
+ * created, e.g. when an eager singleton's provider calls the supplier while the container preloads. Or the supplier leads
+ * back to the value whose provider calls it, through a deferred dependency.
  *
  * Call the supplier after the provider has returned, or make it an async supplier, which waits for the value.
  */
@@ -473,7 +474,7 @@ export class HaywireNotCreatedYetError extends HaywireInstanceValidationError {
         requestPath: HaywireNotCreatedYetError['requestPath'] = []
     ) {
         super(
-            `Sync supplier called before the async value it needs was created: ${outputId.toString()}${requestedVia(requestPath)}`
+            `Sync supplier called before the value it needs was created: ${outputId.toString()}${requestedVia(requestPath)}`
         );
         this.name = 'HaywireNotCreatedYetError';
         this.outputId = outputId;

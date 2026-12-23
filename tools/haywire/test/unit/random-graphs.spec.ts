@@ -2,6 +2,7 @@ import { expect } from '@leyman/expect';
 import { HaywireError } from 'haywire';
 import { suite, test } from 'mocha-chain';
 import {
+    brokenSharing,
     disposedTooEarly,
     forEachGraph,
     GraphModel,
@@ -14,14 +15,14 @@ suite('Random graphs', () => {
     for (const { name, isSync, refused } of [
         { name: 'A sync container', isSync: true, refused: 0 },
         // A sync supplier of an async value
-        { name: 'An async container', isSync: false, refused: 30 },
+        { name: 'An async container', isSync: false, refused: 19 },
     ]) {
         test(`${name} creates what the model does`, async () => {
-            const seeds = 150;
+            const seeds = 100;
             const accepted = await forEachGraph(
-                { seeds, isSync, isCyclic: false, canFail: false },
+                { seeds, isSync, isCyclic: false, canFail: false, canSupply: false },
                 async (graph, built) => {
-                    const model = new GraphModel(graph);
+                    const model = new GraphModel(graph, { isSync });
                     const actual = new ValueDescriber(graph, 6);
                     const expected = new ValueDescriber(graph, 6);
                     for (const node of [0, 1, 0]) {
@@ -36,22 +37,30 @@ suite('Random graphs', () => {
         });
     }
 
-    test('Concurrent requests through cycles all finish, and share each singleton', async () => {
-        const accepted = await forEachGraph(
-            { seeds: 400, isSync: false, isCyclic: true, canFail: false },
-            async (graph, built) => {
-                const { values } = await built.getAllWithRetries();
-                const describer = new ValueDescriber(graph, 0);
-                for (const [node, value] of values.entries()) {
-                    await describer.describe(value, node);
-                }
+    for (const { name, isSync, canSupply } of [
+        { name: 'sync', isSync: true, canSupply: false },
+        { name: 'async', isSync: false, canSupply: false },
+        { name: 'sync, with providers that call suppliers', isSync: true, canSupply: true },
+        { name: 'async, with providers that call suppliers', isSync: false, canSupply: true },
+    ]) {
+        test(`Concurrent requests through cycles share what their scopes say: ${name}`, async () => {
+            const accepted = await forEachGraph(
+                { seeds: 400, isCyclic: true, canFail: false, isSync, canSupply },
+                async (graph, built) => {
+                    const { values, errors } = await built.getAllWithRetries();
+                    errors.push(...(await built.finishSupplying()));
+                    expect(errors).to.deep.equal([]);
+                    for (const [node, value] of values.entries()) {
+                        expect(await brokenSharing(graph, value, node)).to.deep.equal([]);
+                    }
 
-                const bindings = built.singletons.map(({ binding }) => binding);
-                expect(new Set(bindings)).to.have.length(bindings.length);
-            }
-        );
-        expect(accepted).to.be.greaterThan(30);
-    });
+                    const bindings = built.singletons.map(({ binding }) => binding);
+                    expect(new Set(bindings)).to.have.length(bindings.length);
+                }
+            );
+            expect(accepted).to.be.greaterThan(30);
+        });
+    }
 
     for (const { name, isSync, isCyclic, seeds } of [
         { name: 'sync, without cycles', isSync: true, isCyclic: false, seeds: 100 },
@@ -61,15 +70,19 @@ suite('Random graphs', () => {
     ]) {
         test(`Failed providers leave nothing broken behind: ${name}`, async () => {
             const accepted = await forEachGraph(
-                { seeds, isSync, isCyclic, canFail: true },
+                { seeds, isSync, isCyclic, canFail: true, canSupply: true },
                 async (graph, built) => {
                     const { values, errors } = await built.getAllWithRetries();
+                    errors.push(...(await built.finishSupplying()));
                     for (const error of errors) {
                         expect(error).to.be.an.instanceOf(HaywireError);
                     }
                     const describer = new ValueDescriber(graph, 0);
                     for (const [node, value] of values.entries()) {
                         await describer.describe(value, node);
+                    }
+                    for (const [node, value] of values.entries()) {
+                        expect(await brokenSharing(graph, value, node)).to.deep.equal([]);
                     }
 
                     await built.dispose();

@@ -41,7 +41,8 @@ export const requestPathIds = (path: RequestPath): GenericHaywireId[] => {
  */
 export interface Creation {
     /**
-     * The value once its provider has returned, a promise of it until then. `null` while a sync provider runs.
+     * The value once its provider has returned, a promise of it until then. `null` while a sync provider runs, or is
+     * given its dependencies, which only a sync supplier can come across.
      */
     output: Output | Promise<Output> | null;
     /**
@@ -57,6 +58,16 @@ export interface Creation {
      * Told when nothing is pending anymore, or something failed. Only set by {@link settled}.
      */
     waiting: DeferredPromise<void> | null;
+}
+
+/**
+ * A value being created, with those that wait for it. Its provider may call a supplier, on behalf of all of them.
+ * A linked list, as {@link RequestPath} is.
+ */
+export interface Caller {
+    readonly binding: GenericBinding;
+    readonly creation: Creation;
+    readonly parent: Caller | null;
 }
 
 /**
@@ -87,6 +98,12 @@ export interface RequestChain {
      */
     readonly deferred: DeferredRequest | null;
     /**
+     * Value whose provider called the supplier that started this request, `null` if none did. If it fails, or one that
+     * waits for it does, this request fails too when it needs that value. Creating it again would call the supplier
+     * again, and so on without end.
+     */
+    readonly caller: Caller | null;
+    /**
      * Deferred dependencies declared in this chain, to create next.
      */
     readonly deferredRequests: DeferredRequest[];
@@ -97,6 +114,10 @@ export interface RequestChain {
  */
 export interface CreationFrame {
     readonly creation: Creation;
+    /**
+     * The value as a caller of the suppliers it is given. For a list or a whole request, the value that waits for it.
+     */
+    readonly caller: Caller | null;
     /**
      * Id the value can be reused as (see {@link RequestChain.reusable}). `null` for one binding of a list, which is only
      * part of the value of its id.
@@ -141,6 +162,9 @@ export const createCreation = (): Creation => ({
 
 /**
  * Keep a value for later requests of its scope, until it fails.
+ *
+ * Done before anything is created for the value. A provider can call a sync supplier that leads back to it, which would
+ * create the value again, and so on without end.
  *
  * @param cache - cache of the binding's scope
  * @param binding - binding the value is for
@@ -190,6 +214,21 @@ const addPending = (frame: CreationFrame, request: DeferredRequest): void => {
             add(dependent);
         }
     }
+};
+
+/**
+ * Whether a supplier is called while a value it was created for still is, rather than by something that kept it.
+ *
+ * @param caller - value whose provider was given the supplier
+ * @returns whether its provider, or that of a value waiting for it, is still to return
+ */
+export const isCalledByProvider = (caller: Caller | null): boolean => {
+    for (let current = caller; current; current = current.parent) {
+        if (!isCreated(current.creation) && !current.creation.failure) {
+            return true;
+        }
+    }
+    return false;
 };
 
 /**

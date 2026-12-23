@@ -55,6 +55,10 @@ interface NodeBinding {
      * Which call of the provider throws, `0` for none.
      */
     readonly failsOnCall: number;
+    /**
+     * Whether the provider calls the async suppliers it is given.
+     */
+    readonly callsSuppliers: boolean;
     readonly edges: readonly Edge[];
 }
 
@@ -85,6 +89,10 @@ export interface GraphOptions {
      * Whether some providers throw once.
      */
     readonly canFail: boolean;
+    /**
+     * Whether some providers call the async suppliers they are given, rather than only keep them.
+     */
+    readonly canSupply: boolean;
 }
 
 /**
@@ -107,11 +115,15 @@ const createRandom = (seed: number): ((limit: number) => number) => {
     return limit => Math.floor((advance() / modulus) * limit);
 };
 
-const randomGraph = (seed: number, { isCyclic, canFail }: GraphOptions): Graph => {
+const randomGraph = (seed: number, { isCyclic, canFail, canSupply }: GraphOptions): Graph => {
     const random = createRandom(seed);
     const pick = <T>(values: readonly T[]): T => values[random(values.length)]!;
-    const nodeCount = 2 + random(5);
+    // Few when providers call suppliers, so that a supplier often leads back to the provider that calls it
+    const nodeCount = 2 + random(canSupply ? 2 : 5);
     const asyncOutOfTen = pick([0, 3, 6]);
+    // A request starts with its eager values. If creating one calls a supplier that starts another request for it, that never
+    // ends, whatever the container does.
+    const names = canSupply ? scopeNames.filter(name => name !== 'eager-request') : scopeNames;
 
     const randomEdge = (from: number): Edge => {
         const to = isCyclic ? random(nodeCount) : from + 1 + random(nodeCount - from - 1);
@@ -129,10 +141,11 @@ const randomGraph = (seed: number, { isCyclic, canFail }: GraphOptions): Graph =
         const bindings = Array.from({ length: isList ? 1 + random(3) : 1 }, (_binding, index) => ({
             node,
             name: isList ? `${node}[${index}]` : String(node),
-            scope: pick(scopeNames),
+            scope: pick(names),
             isAsync: random(10) < asyncOutOfTen,
             turns: random(3),
             failsOnCall: canFail && random(4) === 0 ? 1 + random(2) : 0,
+            callsSuppliers: canSupply && random(2) === 0,
             edges: Array.from({ length: isLeaf ? 0 : random(4) }, () => randomEdge(node)),
         }));
         return { isList, bindings };
@@ -178,6 +191,10 @@ export class BuiltGraph {
     readonly #container: Container<never>;
     readonly #ids: readonly GenericHaywireId[];
     readonly #created: Instance[] = [];
+    /**
+     * What came of the async suppliers that providers called.
+     */
+    readonly #supplied: Promise<PromiseSettledResult<unknown>[]>[] = [];
     /**
      * Singletons in the order they were disposed.
      */
@@ -241,8 +258,36 @@ export class BuiltGraph {
         }
     }
 
+    /**
+     * Wait for every async supplier that a provider called.
+     *
+     * @returns errors of those that failed
+     */
+    public async finishSupplying(): Promise<unknown[]> {
+        const results = await settle(Promise.all(this.#supplied));
+        return results
+            .flat()
+            .filter(result => result.status === 'rejected')
+            .map(({ reason }): unknown => reason);
+    }
+
     public async dispose(): Promise<void> {
         await settle(this.#container.disposeAsync());
+    }
+
+    /**
+     * Call the async suppliers a provider was given. Not the sync ones, which refuse when they lead back to a value that
+     * is still being created, and fail what they created on the way there.
+     *
+     * @param binding - binding of the provider
+     * @param parameters - what the provider was given
+     */
+    #callSuppliers(binding: NodeBinding, parameters: readonly unknown[]): void {
+        const calls = parameters.filter((_parameter, index) => {
+            const { isDeferred, supplier } = binding.edges[index]!;
+            return !isDeferred && supplier?.sync === false;
+        }) as (() => Promise<unknown>)[];
+        this.#supplied.push(Promise.allSettled(calls.map(async supply => supply())));
     }
 
     #bind(binding: NodeBinding, isAsync: boolean): GraphBinding {
@@ -251,6 +296,9 @@ export class BuiltGraph {
             ++calls;
             if (calls === binding.failsOnCall) {
                 throw new Error(`${binding.name} failed`);
+            }
+            if (binding.callsSuppliers) {
+                this.#callSuppliers(binding, parameters);
             }
             const instance = {
                 binding,
@@ -334,24 +382,56 @@ type Cache = Map<NodeBinding, Instance>;
  */
 export class GraphModel {
     readonly #graph: Graph;
+    readonly #isSync: boolean;
     readonly #singletons: Cache = new Map();
 
-    public constructor(graph: Graph) {
+    public constructor(graph: Graph, { isSync }: { readonly isSync: boolean }) {
         this.#graph = graph;
+        this.#isSync = isSync;
         const request: Cache = new Map();
         const eagerSingletons = graph
             .flatMap(({ bindings }) => bindings)
             .filter(({ scope }) => scope === 'eager-singleton');
         for (const binding of eagerSingletons) {
-            this.#createEager([binding], request);
+            this.#createEager([binding], request, true);
             this.#create(binding, request, request);
         }
     }
 
     public get(node: number): unknown {
+        return this.#request(node, true);
+    }
+
+    /**
+     * Start a new request.
+     *
+     * @param node - index of the requested node
+     * @param canWait - whether it can wait for async eager values, which a sync supplier can't
+     * @returns the node's value
+     */
+    #request(node: number, canWait: boolean): unknown {
         const request: Cache = new Map();
-        this.#createEager(this.#graph[node]!.bindings, request);
+        this.#createEager(this.#graph[node]!.bindings, request, canWait);
         return this.#createNode(node, request, request);
+    }
+
+    /**
+     * Whether creating a value takes an async provider. A singleton that already exists doesn't.
+     *
+     * @param binding - binding to create
+     * @returns whether a sync supplier can't create it
+     */
+    #needsAsync(binding: NodeBinding): boolean {
+        if (this.#isSync || this.#singletons.has(binding)) {
+            return false;
+        }
+        return (
+            binding.isAsync ||
+            binding.edges.some(
+                ({ to, supplier }) =>
+                    !supplier && this.#graph[to]!.bindings.some(other => this.#needsAsync(other))
+            )
+        );
     }
 
     #create(binding: NodeBinding, request: Cache, isolated: Cache): Instance {
@@ -377,7 +457,7 @@ export class GraphModel {
                 const shared = binding.scope === 'isolated' ? isolated : request;
                 return supplier.propagateScope
                     ? () => this.#createNode(to, shared, new Map())
-                    : () => this.get(to);
+                    : () => this.#request(to, !supplier.sync);
             }),
         };
         cache.set(binding, instance);
@@ -395,8 +475,10 @@ export class GraphModel {
      *
      * @param bindings - requested bindings
      * @param request - values of the request, added to
+     * @param canWait - whether to create those that take an async provider too. Otherwise an async supplier creates them when
+     * it is called.
      */
-    #createEager(bindings: readonly NodeBinding[], request: Cache): void {
+    #createEager(bindings: readonly NodeBinding[], request: Cache, canWait: boolean): void {
         const eager = new Set<NodeBinding>();
         const collect = (binding: NodeBinding): void => {
             const shared = binding.edges.filter(
@@ -412,7 +494,7 @@ export class GraphModel {
             collect(binding);
         }
         for (const binding of eager) {
-            if (binding.scope === 'eager-request') {
+            if (binding.scope === 'eager-request' && (canWait || !this.#needsAsync(binding))) {
                 this.#create(binding, request, request);
             }
         }
@@ -478,8 +560,128 @@ export class ValueDescriber {
     }
 }
 
-const describeBinding = ({ name, scope, isAsync, failsOnCall, edges }: NodeBinding): string => {
-    const details = [scope, isAsync && 'async', failsOnCall > 0 && `fails on call ${failsOnCall}`];
+/**
+ * Find values shared where their scope says they aren't, or created again where it says they are shared, without calling
+ * suppliers:
+ *
+ * - A singleton is one instance.
+ * - A request-scoped value is one instance in a request. Those a singleton holds may be of the request that created it. An
+ *   isolated one isn't checked, as a request-scoped value created in a supplier's call brings that call's instance along.
+ * - A transient value is a new instance for every dependent, except on a cycle. What it leads to is given that same instance.
+ *
+ * @param graph - graph the value was created from
+ * @param value - value of one request
+ * @param node - index of the requested node
+ * @returns description of each value that breaks a rule
+ */
+export const brokenSharing = async (
+    graph: Graph,
+    value: unknown,
+    node: number
+): Promise<string[]> => {
+    interface Held {
+        readonly value: unknown;
+        readonly node: number;
+    }
+    // What each instance or list holds
+    const contents = new Map<unknown, readonly Held[]>();
+    const instances: Instance[] = [];
+    const visit = async (held: Held): Promise<void> => {
+        if (contents.has(held.value)) {
+            return;
+        }
+        const { isList } = graph[held.node]!;
+        if (isList && Array.isArray(held.value)) {
+            contents.set(
+                held.value,
+                held.value.map((element: unknown) => ({ value: element, node: held.node }))
+            );
+        } else {
+            const instance = held.value as Instance;
+            instances.push(instance);
+            const { edges } = instance.binding;
+            const parameters = await Promise.all(
+                instance.parameters.map(async parameter => settle(Promise.resolve(parameter)))
+            );
+            contents.set(
+                instance,
+                edges
+                    .map(({ to, supplier }, index) => ({
+                        supplier,
+                        node: to,
+                        value: parameters[index],
+                    }))
+                    .filter(({ supplier }) => !supplier)
+            );
+        }
+        for (const next of contents.get(held.value)!) {
+            await visit(next);
+        }
+    };
+    await visit({ value, node });
+
+    const reachableFrom = (
+        start: unknown,
+        isFollowed: (from: unknown) => boolean
+    ): Set<unknown> => {
+        const reached = new Set<unknown>();
+        const pending = [start];
+        while (pending.length > 0) {
+            const from = pending.pop();
+            const held = isFollowed(from) ? contents.get(from)! : [];
+            const added = held.map(({ value: next }) => next).filter(next => !reached.has(next));
+            for (const next of added) {
+                reached.add(next);
+                pending.push(next);
+            }
+        }
+        return reached;
+    };
+    const isSingleton = (from: unknown): boolean =>
+        !Array.isArray(from) && (from as Instance).binding.scope.endsWith('singleton');
+    const createdAgain = (found: readonly Instance[]): Instance[] =>
+        found.filter((instance, index) =>
+            found.slice(0, index).some(({ binding }) => binding === instance.binding)
+        );
+
+    const inRequest = reachableFrom(value, from => !isSingleton(from)).add(value);
+    const sharedTransients = instances
+        .filter(({ binding }) => binding.scope === 'transient')
+        .filter(instance => {
+            const reached = reachableFrom(instance, () => true);
+            const holders = [...contents].flatMap(([holder, held]) =>
+                held.filter(({ value: other }) => other === instance).map(() => holder)
+            );
+            // A cycle through a list is given the whole list again, which stays its one holder
+            return holders.filter(holder => !reached.has(holder)).length > 1;
+        });
+    return [
+        ...createdAgain(instances.filter(instance => isSingleton(instance))).map(
+            ({ binding }) => `${binding.name} is created again`
+        ),
+        ...createdAgain(
+            instances.filter(
+                instance => inRequest.has(instance) && instance.binding.scope.endsWith('request')
+            )
+        ).map(({ binding }) => `${binding.name} is created again in the request`),
+        ...sharedTransients.map(({ binding }) => `${binding.name} is shared`),
+    ];
+};
+
+const describeBinding = ({
+    name,
+    scope,
+    isAsync,
+    failsOnCall,
+    callsSuppliers,
+    edges,
+}: NodeBinding): string => {
+    const details = [
+        scope,
+        isAsync && 'async',
+        failsOnCall > 0 && `fails on call ${failsOnCall}`,
+        callsSuppliers && 'calls suppliers',
+    ];
     const dependencies = edges.map(({ to, isDeferred, supplier }) =>
         [to, isDeferred && 'deferred', supplier && `supplier ${JSON.stringify(supplier)}`]
             .filter(part => part !== false && part !== null)

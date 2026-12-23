@@ -107,6 +107,9 @@ export const requestScope = Symbol('request');
  * Both `B` and `D` are `eager-request`.
  *
  * A request for `A` will only instantiate `B`, not `D`.
+ *
+ * The request of a sync supplier leaves out a value that takes an async provider, as it can't wait for it. An async
+ * supplier that continues the request creates it when called.
  */
 export const eagerRequestScope = Symbol('eager-request');
 /**

@@ -5,6 +5,7 @@ import type {
     InstanceBinding,
 } from '#binding';
 import type {
+    Caller,
     Creation,
     CreationFrame,
     DeferredRequest,
@@ -41,6 +42,7 @@ import {
     createCreation,
     deferDependency,
     failCreation,
+    isCalledByProvider,
     isCreated,
     rejectDeferred,
     relyOn,
@@ -105,6 +107,10 @@ interface ContainerRequest {
      * Eager request bindings already being created earlier in this request.
      */
     readonly creatingEager?: ReadonlySet<GenericBinding>;
+    /**
+     * See {@link RequestChain.caller}.
+     */
+    readonly caller: Caller | null;
 }
 
 export type MaybeSyncContainer<
@@ -212,6 +218,7 @@ const isBindingList = (
  */
 const requestFrame = (request: ContainerRequest): CreationFrame => ({
     creation: request.creation ?? createCreation(),
+    caller: request.caller,
     baseId: null,
     path: request.path,
     owner: null,
@@ -220,6 +227,7 @@ const requestFrame = (request: ContainerRequest): CreationFrame => ({
         supplierCache: request.supplierCache,
         reusable: new Map(),
         deferred: null,
+        caller: request.caller,
         deferredRequests: [],
     },
 });
@@ -235,6 +243,7 @@ const deferredFrame = (deferredRequest: DeferredRequest): CreationFrame => {
     return {
         path,
         creation: createCreation(),
+        caller: chain.caller,
         baseId: null,
         owner: null,
         chain: {
@@ -242,6 +251,7 @@ const deferredFrame = (deferredRequest: DeferredRequest): CreationFrame => {
             supplierCache: chain.supplierCache,
             reusable: reusableCreations(deferredRequest),
             deferred: deferredRequest,
+            caller: chain.caller,
             deferredRequests: [],
         },
     };
@@ -251,13 +261,32 @@ const bindingFrame = (
     binding: GenericBinding,
     path: RequestPath,
     owner: CreationFrame
-): CreationFrame => ({
-    path,
-    owner,
-    creation: createCreation(),
-    baseId: isListId(binding.outputId) ? null : binding.outputId.baseId(),
-    chain: owner.chain,
-});
+): CreationFrame => {
+    const creation = createCreation();
+    return {
+        path,
+        owner,
+        creation,
+        caller: { binding, creation, parent: owner.caller },
+        baseId: isListId(binding.outputId) ? null : binding.outputId.baseId(),
+        chain: owner.chain,
+    };
+};
+
+/**
+ * Refuse to create a value again for a request that its own provider made, once that provider has failed.
+ *
+ * @param binding - binding to create
+ * @param chain - chain that needs it
+ * @throws {unknown} what the value failed with
+ */
+const assertCallerSucceeds = (binding: GenericBinding, chain: RequestChain): void => {
+    for (let { caller } = chain; caller; caller = caller.parent) {
+        if (caller.binding === binding && caller.creation.failure) {
+            throw caller.creation.failure.error;
+        }
+    }
+};
 
 const listFrame = (
     bindings: readonly GenericBinding[],
@@ -267,6 +296,7 @@ const listFrame = (
     path,
     owner,
     creation: createCreation(),
+    caller: owner.caller,
     // A list always has a binding, and they all share its id
     baseId: bindings[0]!.outputId.baseId(),
     chain: owner.chain,
@@ -990,6 +1020,7 @@ export class Container<Outputs extends [Extendable]> {
                         await this.#getMaybeSync({
                             bindings: binding,
                             path: { id: binding.outputId, parent: null },
+                            caller: null,
                             requestCache: reqScope,
                             supplierCache: reqScope,
                         });
@@ -1798,8 +1829,7 @@ export class Container<Outputs extends [Extendable]> {
         path: RequestPath,
         owner: CreationFrame
     ): Promise<Output> {
-        // **NOTE** It is very important that any code that exists between here and the "write to cache" later down
-        // is _synchronous_ to prevent any possible race condition between requests and their scoping.
+        // Synchronous up to where the value is cached, so no other request creates it in between
         const cache = this.#cacheOf(binding, owner.chain);
         const cached = cache?.get(binding);
         if (cached) {
@@ -1808,17 +1838,18 @@ export class Container<Outputs extends [Extendable]> {
             return output;
         }
 
+        assertCallerSucceeds(binding, owner.chain);
+
         const frame = bindingFrame(binding, path, owner);
-        const { creation } = frame;
-        const output = this.#callProvider(binding, frame);
-        creation.output = output;
         if (cache) {
-            cacheCreation(cache, binding, creation);
+            cacheCreation(cache, binding, frame.creation);
         }
+        const output = this.#callProvider(binding, frame);
+        frame.creation.output = output;
         try {
             return await output;
         } catch (err) {
-            failCreation(creation, err);
+            failCreation(frame.creation, err);
             throw err;
         }
     }
@@ -1867,11 +1898,26 @@ export class Container<Outputs extends [Extendable]> {
             return cached.output;
         }
         if (cached || binding.isAsync) {
-            // `check()` accepts a sync supplier of an eager value, which a provider can call before that value exists
+            // `check()` accepts a sync supplier of an eager value, and one that leads back to the binding whose provider
+            // was given it. A provider can call either before that value exists.
             throw new HaywireNotCreatedYetError(binding.outputId, requestPathIds(path));
         }
 
+        assertCallerSucceeds(binding, owner.chain);
+
         const frame = bindingFrame(binding, path, owner);
+        if (cache) {
+            cacheCreation(cache, binding, frame.creation);
+        }
+        try {
+            return this.#callProviderSync(binding, frame);
+        } catch (err) {
+            failCreation(frame.creation, err);
+            throw err;
+        }
+    }
+
+    #callProviderSync(binding: GenericBinding, frame: CreationFrame): Output {
         const parameters = binding.dependencyIds.map(dependencyId => {
             if (dependencyId.annotations.deferred) {
                 return deferDependency(binding, dependencyId, frame).promise;
@@ -1883,13 +1929,9 @@ export class Container<Outputs extends [Extendable]> {
         try {
             value = binding.provider(...parameters);
         } catch (err) {
-            throw this.#providerError(binding, err, path);
+            throw this.#providerError(binding, err, frame.path);
         }
-        const output = this.#completeBinding(binding, frame, value);
-        if (cache) {
-            cacheCreation(cache, binding, frame.creation);
-        }
-        return output;
+        return this.#completeBinding(binding, frame, value);
     }
 
     /**
@@ -1984,6 +2026,7 @@ export class Container<Outputs extends [Extendable]> {
                     path,
                     isSync: supplier.sync,
                     propagatedCache: supplier.propagateScope ? bindingCache : null,
+                    caller: owner.caller,
                 }),
             ];
         }
@@ -2003,6 +2046,7 @@ export class Container<Outputs extends [Extendable]> {
      * @param params.path - request path to the dependency
      * @param params.isSync - whether it returns the value itself, rather than a promise
      * @param params.propagatedCache - request scoped values its requests share, `null` to start new ones
+     * @param params.caller - value whose provider is given the supplier
      * @returns function that supplies the value
      */
     #supplier({
@@ -2010,31 +2054,37 @@ export class Container<Outputs extends [Extendable]> {
         path,
         isSync,
         propagatedCache,
+        caller,
     }: {
         dependencyId: GenericHaywireId;
         path: RequestPath;
         isSync: boolean;
         propagatedCache: ScopeCache | null;
+        caller: Caller | null;
     }): () => unknown {
+        // Forgotten once created, so a supplier kept for long doesn't keep the values that waited for it
+        let runningCaller = caller;
+        const findCaller = (): Caller | null => {
+            if (!isCalledByProvider(runningCaller)) {
+                runningCaller = null;
+            }
+            return runningCaller;
+        };
         if (isSync) {
             return () => {
                 const scopeCache: ScopeCache = new Map();
-                return this.#getSyncId(
-                    dependencyId,
-                    propagatedCache ?? scopeCache,
-                    scopeCache,
-                    path
-                );
+                return this.#getSyncId(dependencyId, propagatedCache ?? scopeCache, scopeCache, {
+                    path,
+                    caller: findCaller(),
+                });
             };
         }
         return async () => {
             const scopeCache: ScopeCache = new Map();
-            return this.#getMaybeSyncId(
-                dependencyId,
-                propagatedCache ?? scopeCache,
-                scopeCache,
-                path
-            );
+            return this.#getMaybeSyncId(dependencyId, propagatedCache ?? scopeCache, scopeCache, {
+                path,
+                caller: findCaller(),
+            });
         };
     }
 
@@ -2062,6 +2112,7 @@ export class Container<Outputs extends [Extendable]> {
             this.#getSync({
                 bindings: binding,
                 path: { id: binding.outputId, parent: null },
+                caller: null,
                 requestCache: reqScope,
                 supplierCache: reqScope,
             });
@@ -2124,12 +2175,17 @@ export class Container<Outputs extends [Extendable]> {
                             // Eager bindings are not dependencies of the requested binding, so start their own path
                             path: { id: eagerBinding.outputId, parent: null },
                             creatingEager: creating,
+                            caller: request.caller,
                             requestCache,
                             supplierCache,
                         })
                     )
                 )
             );
+        } else {
+            // A supplier that continues a request. Starts once the provider that calls it has returned, if it is sync, as one
+            // with a request of its own does by the wait above. So it finds that provider's value rather than create another.
+            await Promise.resolve();
         }
 
         // Checked after the eager values are created, which may leave nothing async
@@ -2189,21 +2245,23 @@ export class Container<Outputs extends [Extendable]> {
         id: GenericHaywireId,
         requestCache: ScopeCache,
         supplierCache: ScopeCache,
-        path: RequestPath | null = null
+        supplier: Pick<ContainerRequest, 'caller' | 'path'> | null = null
     ): Promise<unknown> {
         this.#assertNotDisposed();
         const creation = createCreation();
         const request = this.#getMaybeSync({
             bindings: this.#requestOf(id),
-            path: path ?? { id, parent: null },
+            path: { id, parent: null },
+            caller: null,
             requestCache,
             supplierCache,
             creation,
+            ...supplier,
         });
         this.#activeRequests.add(request);
         try {
             const value = await request;
-            if (!path) {
+            if (!supplier) {
                 // Not for a supplier, which may be called while creating what this would wait for
                 await settled(creation);
             }
@@ -2237,6 +2295,7 @@ export class Container<Outputs extends [Extendable]> {
                         // Eager bindings are not dependencies of the requested binding, so start their own path
                         path: { id: eagerBinding.outputId, parent: null },
                         creatingEager: creating,
+                        caller: request.caller,
                         requestCache,
                         supplierCache,
                     });
@@ -2289,14 +2348,16 @@ export class Container<Outputs extends [Extendable]> {
         id: GenericHaywireId,
         requestCache: ScopeCache,
         supplierCache: ScopeCache,
-        path: RequestPath | null = null
+        supplier: Pick<ContainerRequest, 'caller' | 'path'> | null = null
     ): unknown {
         this.#assertNotDisposed();
         return this.#getSync({
             bindings: this.#requestOf(id),
-            path: path ?? { id, parent: null },
+            path: { id, parent: null },
+            caller: null,
             requestCache,
             supplierCache,
+            ...supplier,
         });
     }
 

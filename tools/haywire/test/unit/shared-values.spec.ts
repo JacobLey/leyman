@@ -7,6 +7,7 @@ import {
     eagerRequestScope,
     eagerSingletonScope,
     HaywireNotCreatedYetError,
+    HaywireProviderError,
     identifier,
     isolatedRequestScope,
     requestScope,
@@ -449,6 +450,56 @@ suite('An async eager value taken before it is created', () => {
         expect(await supplyPage()).to.deep.equal({ session: { user: '<user>' } });
     });
 
+    test('Late in the request of a sync supplier, once, with isolated values of its own', async () => {
+        interface Stamp {
+            readonly name: 'stamp';
+        }
+        interface Stamped {
+            readonly stamp: Stamp;
+        }
+        const stampId = identifier<Stamp>().named('stamp');
+        const lateId = identifier<Stamped>().named('late');
+        interface Report {
+            readonly getLate: () => Promise<Stamped>;
+            readonly stamp: Stamp;
+        }
+        const reportId = identifier<Report>().named('report');
+        const rootId = identifier<() => Report>().named('root');
+        const container = createContainer(
+            createModule(
+                bind(rootId)
+                    .withDependencies([reportId.supplier()])
+                    .withProvider(createReport => createReport)
+            )
+                .addBinding(
+                    bind(reportId)
+                        .withDependencies([
+                            stampId,
+                            lateId.supplier({ sync: false, propagateScope: true }),
+                        ])
+                        .withProvider((stamp, getLate) => ({ stamp, getLate }))
+                )
+                .addBinding(
+                    bind(lateId)
+                        .withDependencies([stampId])
+                        .withAsyncProvider(async stamp => ({ stamp }))
+                        .scoped(eagerRequestScope)
+                )
+                .addBinding(
+                    bind(stampId)
+                        .withFactory(() => ({ name: 'stamp' }))
+                        .scoped(isolatedRequestScope)
+                )
+        );
+        container.check();
+
+        const createReport = await container.getAsync(rootId);
+        const { stamp, getLate } = createReport();
+        const late = await getLate();
+        expect(await getLate()).to.equal(late);
+        expect(late.stamp).to.not.equal(stamp);
+    });
+
     suite('By a sync supplier called in a provider', () => {
         test('That creates the value first', async () => {
             const container = createContainer(
@@ -471,7 +522,7 @@ suite('An async eager value taken before it is created', () => {
             // Here it is the page that is created first
             await expect(container.getAsync(sessionId)).to.be.rejectedWith(
                 HaywireNotCreatedYetError,
-                'Sync supplier called before the async value it needs was created: haywire-id(named: session) (requested via haywire-id(named: page) -> haywire-id(named: session, supplier(sync, propagating)))'
+                'Sync supplier called before the value it needs was created: haywire-id(named: session) (requested via haywire-id(named: page) -> haywire-id(named: session, supplier(sync, propagating)))'
             );
         });
 
@@ -502,5 +553,225 @@ suite('An async eager value taken before it is created', () => {
             session.resolve({ user: '<user>' });
             await expect(preloading).to.be.rejectedWith(HaywireNotCreatedYetError);
         });
+    });
+});
+
+// Created again, it would call the supplier again, and so on without end
+suite('A value whose provider calls a supplier that leads back to it', () => {
+    interface Plugin {
+        readonly host: Promise<Host>;
+    }
+    interface Host {
+        readonly plugin: Plugin | Promise<Plugin>;
+    }
+    const pluginId = identifier<Plugin>().named('plugin');
+    const hostId = identifier<Host>().named('host');
+
+    // Starts at once, while a supplier with a request of its own first waits for that request's eager values
+    const continued = { sync: false, propagateScope: true } as const;
+
+    for (const scope of [
+        singletonScope,
+        eagerSingletonScope,
+        requestScope,
+        eagerRequestScope,
+    ] as const) {
+        suite(scope.description!, () => {
+            const pluginBinding = bind(pluginId)
+                .withDependencies([hostId.deferred()])
+                .withProvider(host => ({ host }));
+
+            test('Fails for a sync supplier, which has nothing to return', () => {
+                const container = createContainer(
+                    createModule(pluginBinding).addBinding(
+                        bind(hostId)
+                            .withDependencies([
+                                pluginId.supplier({ sync: true, propagateScope: true }),
+                            ])
+                            .withProvider(getPlugin => ({ plugin: getPlugin() }))
+                            .scoped(scope)
+                    )
+                );
+                container.check();
+
+                expect(() => container.get(hostId)).to.throw(
+                    HaywireNotCreatedYetError,
+                    'Sync supplier called before the value it needs was created: haywire-id(named: host)'
+                );
+            });
+
+            test('Is given to an async supplier once its provider returns', async () => {
+                const container = createContainer(
+                    createModule(pluginBinding).addBinding(
+                        bind(hostId)
+                            .withDependencies([pluginId.supplier(continued)])
+                            .withProvider(getPlugin => ({ plugin: getPlugin() }))
+                            .scoped(scope)
+                    )
+                );
+                container.check();
+
+                const host = container.get(hostId);
+                const plugin = await host.plugin;
+                expect((await plugin.host) === host).to.equal(true);
+            });
+        });
+    }
+
+    test('Is given to what the supplied value defers', async () => {
+        interface Extension {
+            readonly menu: Promise<Menu>;
+        }
+        interface Menu {
+            readonly root: Root;
+        }
+        interface Root {
+            readonly extension: Promise<Extension>;
+        }
+        const extensionId = identifier<Extension>().named('extension');
+        const menuId = identifier<Menu>().named('menu');
+        const rootId = identifier<Root>().named('root');
+        const container = createContainer(
+            createModule(
+                bind(rootId)
+                    .withDependencies([extensionId.supplier(continued)])
+                    .withProvider(getExtension => ({ extension: getExtension() }))
+                    .scoped(singletonScope)
+            )
+                .addBinding(
+                    bind(extensionId)
+                        .withDependencies([menuId.deferred()])
+                        .withProvider(menu => ({ menu }))
+                )
+                .addBinding(
+                    bind(menuId)
+                        .withDependencies([rootId])
+                        .withProvider(root => ({ root }))
+                )
+        );
+        container.check();
+
+        const root = container.get(rootId);
+        const extension = await root.extension;
+        const menu = await extension.menu;
+        expect(menu.root === root).to.equal(true);
+    });
+
+    test('Is created once, when the provider of its dependency makes that call', async () => {
+        const settingsId = identifier<{ readonly plugin: Promise<Plugin> }>().named('settings');
+        const container = createContainer(
+            createModule(
+                bind(hostId)
+                    .withDependencies([settingsId])
+                    .withProvider(({ plugin }) => ({ plugin }))
+                    .scoped(singletonScope)
+            )
+                .addBinding(
+                    bind(settingsId)
+                        .withDependencies([pluginId.supplier(continued)])
+                        .withProvider(getPlugin => ({ plugin: getPlugin() }))
+                )
+                .addBinding(
+                    bind(pluginId)
+                        .withDependencies([hostId.deferred()])
+                        .withProvider(host => ({ host }))
+                )
+        );
+        container.check();
+
+        const host = container.get(hostId);
+        const { host: found } = await host.plugin;
+        expect((await found) === host).to.equal(true);
+    });
+
+    // Created again for the supplier, it would call the supplier and fail again, and so on without end
+    for (const { name, propagateScope } of [
+        { name: 'that continues its request', propagateScope: true },
+        { name: 'with a request of its own', propagateScope: false },
+    ]) {
+        test(`Fails an async supplier ${name} when its provider fails`, async () => {
+            const plugins: Promise<Plugin>[] = [];
+            const container = createContainer(
+                createModule(
+                    bind(hostId)
+                        .withDependencies([pluginId.supplier({ sync: false, propagateScope })])
+                        .withProvider((getPlugin): Host => {
+                            plugins.push(getPlugin());
+                            throw new Error('<ERROR>');
+                        })
+                        .scoped(singletonScope)
+                ).addBinding(
+                    bind(pluginId)
+                        .withDependencies([hostId.deferred()])
+                        .withProvider(host => ({ host }))
+                )
+            );
+            container.check();
+
+            expect(() => container.get(hostId)).to.throw(HaywireProviderError);
+            await expect(plugins[0]).to.be.rejectedWith(HaywireProviderError, '<ERROR>');
+            expect(plugins).to.have.length(1);
+        });
+    }
+
+    test('Is created again by a later call, once its provider failed', async () => {
+        const createHost = failOnce(() => ({ plugin: { host: new Promise<Host>(() => {}) } }));
+        const suppliers: (() => Promise<Plugin>)[] = [];
+        const container = createContainer(
+            createModule(
+                bind(hostId)
+                    .withDependencies([pluginId.supplier('async')])
+                    .withProvider(getPlugin => {
+                        suppliers.push(getPlugin);
+                        return createHost();
+                    })
+                    .scoped(singletonScope)
+            ).addBinding(
+                bind(pluginId)
+                    .withDependencies([hostId.deferred()])
+                    .withProvider(host => ({ host }))
+            )
+        );
+        expect(() => container.get(hostId)).to.throw(HaywireProviderError);
+
+        const plugin = await suppliers[0]!();
+        expect((await plugin.host) === container.get(hostId)).to.equal(true);
+    });
+});
+
+suite('A transient value on a cycle', () => {
+    interface Node {
+        readonly next: Promise<Session>;
+    }
+    interface Session {
+        readonly node: Node;
+    }
+    const nodeId = identifier<Node>().named('node');
+    const rootId = identifier<{ readonly node: Node; readonly other: Session }>().named('root');
+    const sessionId = identifier<Session>().named('session');
+
+    test('Is given to what it leads to, and to nothing else', async () => {
+        const container = createContainer(
+            createModule(
+                bind(rootId)
+                    .withDependencies([nodeId, sessionId])
+                    .withProvider((node, other) => ({ node, other }))
+            )
+                .addBinding(
+                    bind(nodeId)
+                        .withDependencies([sessionId.deferred()])
+                        .withProvider(next => ({ next }))
+                )
+                .addBinding(
+                    bind(sessionId)
+                        .withDependencies([nodeId])
+                        .withProvider(node => ({ node }))
+                )
+        );
+        const { node, other } = container.get(rootId);
+
+        const session = await node.next;
+        expect(session.node === node).to.equal(true);
+        expect(other.node === node).to.equal(false);
     });
 });
