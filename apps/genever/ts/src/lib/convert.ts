@@ -54,7 +54,7 @@ import {
     union,
     unknownType,
 } from './ts-type.js';
-import { visitEntries, visitOrder } from './visit-order.js';
+import { compareCodeUnits, visitEntries, visitOrder } from './visit-order.js';
 
 /**
  * @import { GeneverError } from './errors.js'
@@ -557,6 +557,10 @@ export class Converter {
      * Result of {@link #sameValueReferences}, keyed by the referenced schema's pointer.
      */
     readonly #sameValueCache = new Map<string, ReadonlySet<string>>();
+    /**
+     * Types of the schemas {@link #reference} inlined, keyed by their pointer and those of the schemas they are part of.
+     */
+    readonly #inlined = new Map<string, TsType>();
 
     /**
      * @param root - root schema document
@@ -886,11 +890,19 @@ export class Converter {
             return neverType;
         }
         const reachable = this.#sameValueReferences(target);
-        if (scope.unguarded.some(pointer => reachable.has(pointer))) {
-            return this.#convert(target.schema, target.pointer, {
-                ...emptyScope,
-                unguarded: [...scope.unguarded, target.pointer],
-            });
+        const reached = scope.unguarded.filter(pointer => reachable.has(pointer));
+        if (reached.length > 0) {
+            // Its type depends only on which of them it reaches, by any path here, of which there may be many
+            const key = JSON.stringify([target.pointer, ...reached.toSorted(compareCodeUnits)]);
+            let type = this.#inlined.get(key);
+            if (type === undefined) {
+                type = this.#convert(target.schema, target.pointer, {
+                    ...emptyScope,
+                    unguarded: [...reached, target.pointer],
+                });
+                this.#inlined.set(key, type);
+            }
+            return type;
         }
         return {
             kind: 'reference',

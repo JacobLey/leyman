@@ -175,6 +175,31 @@ suite('references', () => {
             );
         });
 
+        test('among many schemas that refer to each other', () => {
+            // By each path through the others, there would be 10! conversions
+            const values = Array.from({ length: 10 }, (_, i) => i);
+            const all = values.join(' | ');
+            expectGenerated(
+                {
+                    $defs: Object.fromEntries(
+                        values.map(value => [
+                            `S${value}`,
+                            {
+                                anyOf: [
+                                    { const: value },
+                                    ...values
+                                        .filter(other => other !== value)
+                                        .map(other => ({ $ref: `#/$defs/S${other}` })),
+                                ],
+                            },
+                        ])
+                    ),
+                },
+                Object.fromEntries(values.map(value => [`S${value}`, all])),
+                { strict: false }
+            );
+        });
+
         suite('through each keyword for the same value', () => {
             const shapes: Record<string, (ref: string) => unknown> = {
                 allOf: ref => ({ allOf: [{ $ref: ref }] }),
