@@ -64,6 +64,7 @@ Run it with `node count-users.js json`, and `main` receives `['json']`, the argu
 
 When Node starts, entry-script imports the script Node was started with (`process.argv[1]`), and calls `main` on its default export, if that's an `EntryScript` instance or subclass. Importing the module from anywhere else does nothing.
 
+- The script can be named in any way Node accepts: `node ./dist/cli` runs `./dist/cli.js`, and `node ./dist` runs `./dist/index.js`.
 - The check is on the entry point's default export, wherever it was defined. A `bin.mjs` that only does `export { default } from './dist/cli.js';` runs the script it re-exports.
 - The script must be the module's `default` export. One exported only by name fails with a message saying so, but one not exported at all runs nothing, and the process exits with code 0.
 - Exactly one of `main` and `static main` must be implemented. Calling the other throws `MainNotImplementedError`.
@@ -87,6 +88,10 @@ export default class Greet extends EntryScript {
 ```
 
 Any other error is treated as a bug: it is an unhandled rejection, so Node prints it with its stack and exits with code 1.
+
+Either way the process ends there, even with a timer running or a connection open, once everything written to stdout and stderr is out.
+
+When `main` waits for something that can no longer happen, such as an event of a socket that is already closed, Node runs out of work and exits. entry-script then prints that `main` never ended, and the process exits with code 13, as Node does for a top-level `await`. A script that means to end there calls `process.exit()`, or sets `process.exitCode`.
 
 ## Test it
 

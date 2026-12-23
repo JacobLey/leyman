@@ -25,7 +25,7 @@ Implement one of them. The other throws `MainNotImplementedError`.
 
 `argv` is the command-line arguments after the script path: `node script.js --port 8080` passes `['--port', '8080']`. In a packaged Electron app, where `process.argv` has no separate script path, only the binary is stripped.
 
-`main` is called once, when Node was started with the module (or with a module that re-exports it as its `default`). If it rejects with an [`ExpectedError`](#expectederror), its message is printed without a stack, and the exit code set to 1. Any other error is an unhandled rejection, so Node prints it with its stack and exits with code 1.
+`main` is called once, when Node was started with the module (or with a module that re-exports it as its `default`). If it rejects with an [`ExpectedError`](#expectederror), its message is printed without a stack, and the process exits with code 1. Any other error is an unhandled rejection, so Node prints it with its stack and exits with code 1. If it never settles, and Node runs out of work, a message says so and the exit code is 13, unless the script called `process.exit()` or set `process.exitCode`.
 
 When the entry point has no default export, but exports an `EntryScript` subclass or instance by name, nothing would run it, so entry-script fails with a message saying to export it as the default. A script that isn't exported at all can't be detected, and runs nothing.
 
@@ -43,7 +43,7 @@ Anything with a `main(argv: string[]): Promise<void>` method. [haywire-launcher]
 import { ExpectedError } from 'entry-script';
 ```
 
-Extends `Error`. A failure the user caused, such as a bad flag, a missing file or a failed check, rather than a bug. When `main` rejects with one, entry-script prints its message, then a `Caused by: <name>: <message>` line for each error in its `cause` chain, without stacks, and sets the exit code to 1. To print a library's error this way, wrap it, with a message saying what to do:
+Extends `Error`. A failure the user caused, such as a bad flag, a missing file or a failed check, rather than a bug. When `main` rejects with one, entry-script prints its message, then a `Caused by: <name>: <message>` line for each error in its `cause` chain, without stacks, and exits with code 1. To print a library's error this way, wrap it, with a message saying what to do:
 
 ```ts
 import { ExpectedError } from 'entry-script';

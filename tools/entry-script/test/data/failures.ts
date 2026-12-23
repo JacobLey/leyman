@@ -29,3 +29,64 @@ export class ForgotDefault extends EntryScript {
         tracker.value = this;
     }
 }
+
+/**
+ * Fails with a timer still running, and more output than a pipe holds.
+ *
+ * @override
+ */
+export class ExpectedFailureWithTimer extends EntryScript {
+    public static override async main(): Promise<void> {
+        setInterval(() => {}, 1000);
+        process.stdout.write('x'.repeat(500_000));
+        throw new ExpectedError('The input is not valid');
+    }
+}
+
+const exit = (): void => {
+    // eslint-disable-next-line unicorn/no-process-exit -- A script that decides how it ends
+    process.exit();
+};
+
+const endings: Partial<Record<string, () => void>> = {
+    exit: () => {
+        setTimeout(exit, 0);
+    },
+    // Starts more work once the process has none, and exits from there
+    exitLater: () => {
+        process.once('beforeExit', () => {
+            setTimeout(exit, 1);
+        });
+    },
+    exitCode: () => {
+        process.exitCode = 3;
+    },
+};
+
+/**
+ * Never settles. Its argument names how it ends instead, if it does anything about it.
+ *
+ * @override
+ */
+export class NeverSettles extends EntryScript {
+    public static override async main([ending = '']: string[]): Promise<void> {
+        endings[ending]?.();
+        await new Promise(() => {});
+    }
+}
+
+/**
+ * Only settles once the process ran out of work, and a listener gave it more.
+ *
+ * @override
+ */
+export class SettlesLate extends EntryScript {
+    public static override async main(): Promise<void> {
+        await new Promise<void>(resolve => {
+            process.once('beforeExit', () => {
+                setTimeout(resolve, 1);
+            });
+        });
+        process.stdout.write('settled\n');
+    }
+}

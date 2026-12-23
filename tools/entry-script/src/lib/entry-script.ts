@@ -1,3 +1,5 @@
+import type { Writable } from 'node:stream';
+import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { defaultImport } from 'default-import';
 import { ExpectedError, formatExpectedError, isExpectedError } from '#expected-error';
@@ -59,6 +61,51 @@ const isEntryScript = (x: object): x is typeof EntryScript =>
 const isRunnable = (x: unknown): x is EntryScript | typeof EntryScript =>
     x instanceof EntryScript || (typeof x === 'function' && isEntryScript(x));
 
+const { resolve } = createRequire(import.meta.url);
+
+/**
+ * The exit code Node.js uses when it runs out of work while a top-level `await` is still waiting.
+ */
+const unsettledExitCode = 13;
+
+/**
+ * Run a script, and fail the process if it ends while `main` is still waiting, for something that can no longer happen.
+ * Node.js does the same for a top-level `await`, but doesn't see a promise that nothing awaits there.
+ *
+ * Only a process that runs out of work counts: a `main` that calls `process.exit()` has decided how it ends.
+ *
+ * @param path - Node.js process entry point, for the message
+ * @param script - script to run
+ */
+const runScript = async (path: string, script: Main): Promise<void> => {
+    let isOutOfWork = false;
+    const onBeforeExit = (): void => {
+        isOutOfWork = true;
+        // Only runs if another listener started more work. It doesn't keep the process alive by itself.
+        setImmediate(() => {
+            isOutOfWork = false;
+        }).unref();
+    };
+    const onExit = (): void => {
+        if (!(isOutOfWork && process.exitCode === undefined)) {
+            return;
+        }
+
+        process.stderr.write(
+            `${path} ended before its main() did: main() is waiting for something that never happens\n`
+        );
+        process.exitCode = unsettledExitCode;
+    };
+    process.on('beforeExit', onBeforeExit);
+    process.on('exit', onExit);
+    try {
+        await script.main(args);
+    } finally {
+        process.off('beforeExit', onBeforeExit);
+        process.off('exit', onExit);
+    }
+};
+
 /**
  * Method to load entry point module, and execute it if
  * it is a child class of EntryScript.
@@ -77,15 +124,16 @@ export const runAsMain = async (path?: string): Promise<void> => {
 
     let rawEntryScript: object | null = null;
     try {
+        // Node.js accepts a path without its extension, or a directory with an index file, which `import()` doesn't.
         // As a URL, since a path may contain characters that mean something else in one (e.g. `#`)
-        rawEntryScript = (await import(pathToFileURL(path).href)) as object;
+        rawEntryScript = (await import(pathToFileURL(resolve(path)).href)) as object;
     } catch {
         // Not importable, so not an entry script
     }
     const script = defaultImport(rawEntryScript);
 
     if (isRunnable(script)) {
-        await script.main(args);
+        await runScript(path, script);
         return;
     }
 
@@ -104,18 +152,35 @@ export const runAsMain = async (path?: string): Promise<void> => {
 };
 
 /**
- * Handles a failure of `runAsMain`. An `ExpectedError` is printed without a stack, and the exit code set to 1.
+ * Wait for what was written to a stream before, which is still in memory when it goes to a pipe that is slow to be read.
+ *
+ * @param stream - stream to wait for
+ */
+const flush = async (stream: Writable): Promise<void> =>
+    new Promise(resolvePromise => {
+        // Also called when the stream is closed, as when nothing reads the pipe anymore
+        stream.write('', () => {
+            resolvePromise();
+        });
+    });
+
+/**
+ * Handles a failure of `runAsMain`. An `ExpectedError` is printed without a stack, then the process exits with code 1.
  * Any other error is rethrown, so Node prints it as an unhandled rejection, with its stack, and exits with code 1.
  *
+ * Both exit even while something is still open, such as a timer or a database connection that `main` didn't get to close.
+ *
  * @param error - what `runAsMain` rejected with
- * @throws {unknown} the error, unless it is an `ExpectedError`
+ * @rejects {unknown} the error, unless it is an `ExpectedError`
  */
-const handleFailure = (error: unknown): void => {
+const handleFailure = async (error: unknown): Promise<void> => {
     if (!isExpectedError(error)) {
         throw error;
     }
     process.stderr.write(`${formatExpectedError(error)}\n`);
-    process.exitCode = 1;
+    await Promise.all([flush(process.stdout), flush(process.stderr)]);
+    // eslint-disable-next-line unicorn/no-process-exit -- An exit code alone waits for what is open
+    process.exit(1);
 };
 
 // Not awaited: the entry script imports this module, so awaiting its import here would deadlock

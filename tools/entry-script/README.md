@@ -132,9 +132,11 @@ The `default` export of a module using `entry-script` must be either:
 
 Exactly one of the static or instance `main` must be implemented.
 
-When Node starts, `entry-script` imports the script Node was started with (`process.argv[1]`) and calls `main` on its `default` export, once. The check is on the entry point's default export, wherever it was defined, so a `bin.mjs` containing only `export { default } from './dist/cli.js';` runs the script it re-exports. Importing the module from anywhere else does nothing.
+When Node starts, `entry-script` imports the script Node was started with (`process.argv[1]`) and calls `main` on its `default` export, once. The script can be named in any way Node accepts, so `node ./dist/cli` and `node ./dist` run `./dist/cli.js` and `./dist/index.js`. The check is on the entry point's default export, wherever it was defined, so a `bin.mjs` containing only `export { default } from './dist/cli.js';` runs the script it re-exports. Importing the module from anywhere else does nothing.
 
-When `main` rejects with an [`ExpectedError`](#expectederror), its message and `cause` chain are printed, without a stack, and the process exits with code 1. Use it for failures the user caused, such as a bad flag, a missing file or a failed check. Any other error is a bug: it is an unhandled rejection, so Node prints it with its stack and exits with code 1.
+When `main` rejects with an [`ExpectedError`](#expectederror), its message and `cause` chain are printed, without a stack, and the process exits with code 1. Use it for failures the user caused, such as a bad flag, a missing file or a failed check. Any other error is a bug: it is an unhandled rejection, so Node prints it with its stack and exits with code 1. Either way the process ends there, even with a timer running or a connection open, once everything written to stdout and stderr is out.
+
+When `main` waits for something that can no longer happen, such as an event of a socket that is already closed, Node runs out of work and exits. `entry-script` then prints that `main` never ended, and the process exits with code 13, as Node does for a top-level `await`. A script that means to end there calls `process.exit()`, or sets `process.exitCode`.
 
 ```ts
 import { EntryScript, ExpectedError } from 'entry-script';
@@ -197,7 +199,7 @@ import type { Main } from 'entry-script';
 
 ### `ExpectedError`
 
-Extends `Error`, with `name` `'ExpectedError'`. A failure the user caused, rather than a bug. When `main` rejects with one, `entry-script` prints its message, then a `Caused by: <name>: <message>` line for each error in its `cause` chain, without stacks, and sets the exit code to 1. Wrap a library's error to print it this way, with a line saying what to do:
+Extends `Error`, with `name` `'ExpectedError'`. A failure the user caused, rather than a bug. When `main` rejects with one, `entry-script` prints its message, then a `Caused by: <name>: <message>` line for each error in its `cause` chain, without stacks, and exits with code 1. Wrap a library's error to print it this way, with a line saying what to do:
 
 <!-- twoslash
 // @filename: check-files.ts
