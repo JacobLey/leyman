@@ -250,7 +250,7 @@ func GenerateFile(ctx context.Context, input string, options FileOptions) (FileR
 		return FileResult{Output: output, Updated: false}, nil
 	}
 
-	content, sources, err := generateFromFile(ctx, inputPath, options)
+	source, sources, err := generateFromFile(ctx, inputPath, options)
 	if err != nil {
 		return FileResult{}, err
 	}
@@ -265,7 +265,7 @@ func GenerateFile(ctx context.Context, input string, options FileOptions) (FileR
 	}
 
 	result, err := populatefiles.PopulateFile(
-		populatefiles.File{ManifestInputs: inputs, Path: output, Content: content, Signed: options.Signed},
+		populatefiles.File{ManifestInputs: inputs, Path: output, Content: source.Text, Signed: options.Signed},
 		populatefiles.Options{
 			Cwd:                 cwd,
 			TargetDir:           "",
@@ -282,6 +282,19 @@ func GenerateFile(ctx context.Context, input string, options FileOptions) (FileR
 	}
 
 	return FileResult{Output: output, Updated: result.Updated}, nil
+}
+
+// GenerateFileSource generates the source GenerateFile would write, without writing it or reading an existing output. The
+// options about the output file aren't used: Output, Manifest, Check, DryRun, Signed and Force.
+func GenerateFileSource(ctx context.Context, input string, options FileOptions) (Source, error) {
+	paths, err := resolveFilePaths(input, options)
+	if err != nil {
+		return Source{Text: nil, Names: nil}, err
+	}
+
+	source, _, err := generateFromFile(ctx, paths.input, options)
+
+	return source, err
 }
 
 // manifestInputs are what a manifest entry records of what generated the output, and each file and URL read.
@@ -361,10 +374,14 @@ func isSource(path string, sources map[string][]byte) bool {
 
 // generateFromFile reads, loads and generates a schema file, and returns the source with the text of each file and URL
 // read, by URI.
-func generateFromFile(ctx context.Context, inputPath string, options FileOptions) ([]byte, map[string][]byte, error) {
+func generateFromFile(
+	ctx context.Context, inputPath string, options FileOptions,
+) (Source, map[string][]byte, error) {
+	none := Source{Text: nil, Names: nil}
+
 	text, err := os.ReadFile(inputPath) //nolint:gosec // The input asked for
 	if err != nil {
-		return nil, nil, fmt.Errorf("reading %s: %w", inputPath, err)
+		return none, nil, fmt.Errorf("reading %s: %w", inputPath, err)
 	}
 
 	baseURI := fileURI(inputPath)
@@ -372,7 +389,7 @@ func generateFromFile(ctx context.Context, inputPath string, options FileOptions
 
 	root, err := parseInput(inputPath, text)
 	if err != nil {
-		return nil, nil, err
+		return none, nil, err
 	}
 
 	var hosts []string
@@ -389,7 +406,7 @@ func generateFromFile(ctx context.Context, inputPath string, options FileOptions
 		FetchTimeout: convert.FetchTimeout,
 	})
 	if err != nil {
-		return nil, nil, err //nolint:wrapcheck // An Error, whose kind and pointer callers read
+		return none, nil, err //nolint:wrapcheck // An Error, whose kind and pointer callers read
 	}
 
 	generateOptions := options.Options
@@ -397,8 +414,8 @@ func generateFromFile(ctx context.Context, inputPath string, options FileOptions
 
 	output, err := generate(bundle, generateOptions)
 	if err != nil {
-		return nil, nil, err
+		return none, nil, err
 	}
 
-	return output.Source, sources, nil
+	return newSource(output), sources, nil
 }

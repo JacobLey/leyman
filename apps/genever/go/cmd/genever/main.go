@@ -69,6 +69,29 @@ type flags struct {
 	options     genever.FileOptions
 	positionals []string
 	version     bool
+	// ci is whether --ci was given, rather than a default of the environment.
+	ci bool
+}
+
+// printed is the --output that prints the types rather than writing a file.
+const printed = "-"
+
+// outputFlag is a given flag about the output file, or empty without one.
+func (parsed flags) outputFlag() string {
+	switch options := parsed.options; {
+	case parsed.ci && options.Check:
+		return "--ci"
+	case options.DryRun:
+		return "--dry-run"
+	case options.Force:
+		return "--force"
+	case options.Manifest != "":
+		return "--manifest"
+	case options.Signed:
+		return "--signed"
+	default:
+		return ""
+	}
 }
 
 // newFlagSet defines the flags, filling in parsed.
@@ -82,7 +105,7 @@ func newFlagSet(parsed *flags, stderr io.Writer, getenv func(string) string) *fl
 
 	for _, name := range []string{"o", "output"} {
 		set.StringVar(&options.Output, name, "",
-			"Path of the Go file to write. Defaults to the input path, with a .go extension")
+			"Path of the Go file to write, or - to print it. Defaults to the input path, with a .go extension")
 	}
 
 	set.StringVar(&options.Name, "name", "Schema", "Name of the root schema type. Not used for an OpenAPI document")
@@ -136,11 +159,27 @@ func parse(args []string, stderr io.Writer, getenv func(string) string) (flags, 
 		}
 
 		if set.NArg() == 0 {
+			set.Visit(func(given *flag.Flag) { parsed.ci = parsed.ci || given.Name == "ci" })
+
 			return parsed, nil
 		}
 
 		parsed.positionals = append(parsed.positionals, set.Arg(0))
 		args = set.Args()[1:]
+	}
+}
+
+// usageProblem is what is wrong with flags or inputs that parsed, or empty if nothing is.
+func usageProblem(parsed flags) string {
+	switch {
+	case len(parsed.positionals) != 1:
+		return fmt.Sprintf("Expected one input, got %d: %s", len(parsed.positionals), strings.Join(parsed.positionals, " "))
+	case parsed.options.NoFetch && parsed.options.FetchHosts != nil:
+		return "--fetch-host loads URLs, which --no-fetch disables"
+	case parsed.options.Output == printed && parsed.outputFlag() != "":
+		return parsed.outputFlag() + " is about the output file, which --output - doesn't write"
+	default:
+		return ""
 	}
 }
 
@@ -161,32 +200,51 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 		_, _ = fmt.Fprintln(stdout, "genever-go", genever.Version())
 
 		return 0
-	case len(parsed.positionals) != 1:
-		_, _ = fmt.Fprintf(stderr, "Expected one input, got %d: %s\n", len(parsed.positionals),
-			strings.Join(parsed.positionals, " "))
+	}
 
-		return 1
-	case parsed.options.NoFetch && parsed.options.FetchHosts != nil:
-		_, _ = fmt.Fprintln(stderr, "--fetch-host loads URLs, which --no-fetch disables")
+	if problem := usageProblem(parsed); problem != "" {
+		_, _ = fmt.Fprintln(stderr, problem)
 
 		return 1
 	}
 
-	result, err := genever.GenerateFile(ctx, parsed.positionals[0], parsed.options)
-	if errors.Is(err, populatefiles.ErrOwnership) {
-		_, _ = fmt.Fprintln(stderr, "The output file may hold edits, so it was not overwritten. Pass --force to overwrite "+
-			"it, or --output to write another")
-	}
+	if err := generate(ctx, parsed, stdout); err != nil {
+		if errors.Is(err, populatefiles.ErrOwnership) {
+			_, _ = fmt.Fprintln(stderr, "The output file may hold edits, so it was not overwritten. Pass --force to "+
+				"overwrite it, or --output to write another")
+		}
 
-	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 
 		return 1
+	}
+
+	return 0
+}
+
+// generate writes the output and prints its path if it changed, or, with --output -, prints its source.
+func generate(ctx context.Context, parsed flags, stdout io.Writer) error {
+	input := parsed.positionals[0]
+
+	if parsed.options.Output == printed {
+		source, err := genever.GenerateFileSource(ctx, input, parsed.options)
+		if err != nil {
+			return err //nolint:wrapcheck // genever's errors say what is wrong
+		}
+
+		_, err = stdout.Write(source.Text)
+
+		return err //nolint:wrapcheck // Says what is wrong
+	}
+
+	result, err := genever.GenerateFile(ctx, input, parsed.options)
+	if err != nil {
+		return err //nolint:wrapcheck // genever's errors say what is wrong
 	}
 
 	if result.Updated {
 		_, _ = fmt.Fprintln(stdout, result.Output)
 	}
 
-	return 0
+	return nil
 }

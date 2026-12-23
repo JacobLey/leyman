@@ -51,6 +51,78 @@ func TestGenerate(t *testing.T) {
 	}
 }
 
+// --output - prints what would be written, also in CI, and writes nothing.
+func TestPrint(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeSchema(t, dir, "a.json", `{"type": "string"}`)
+
+	output := filepath.Join(t.TempDir(), "a.go")
+	if code, _, stderr := command(t, noEnv, "a.json", "--cwd", dir, "-o", output); code != 0 {
+		t.Fatalf("got %d, %q", code, stderr)
+	}
+
+	written, err := os.ReadFile(output) //nolint:gosec // The test's own file
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	inCI := func(name string) string { return map[string]string{"CI": "true"}[name] }
+	for _, args := range [][]string{{"-o", "-"}, {"--output", "-", "--ci=false", "--force=false"}} {
+		code, stdout, stderr := command(t, inCI, append(args, "a.json", "--cwd", dir)...)
+		if code != 0 || stdout != string(written) || stderr != "" {
+			t.Errorf("%v: got %d, %q, %q", args, code, stdout, stderr)
+		}
+	}
+
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 {
+		t.Errorf("got %v, %v", entries, err)
+	}
+}
+
+// The options about the output file are errors without one, rather than ignored.
+func TestPrintOutputOptions(t *testing.T) {
+	t.Parallel()
+
+	for flag, args := range map[string][]string{
+		"--ci": {"--ci"}, "--dry-run": {"--dry-run"}, "--force": {"--force"}, "--manifest": {"--manifest", "m.json"},
+		"--signed": {"--signed"},
+	} {
+		code, stdout, stderr := command(t, noEnv, append(args, "a.json", "-o", "-")...)
+		if code != 1 || stdout != "" || stderr != flag+" is about the output file, which --output - doesn't write\n" {
+			t.Errorf("%s: got %d, %q, %q", flag, code, stdout, stderr)
+		}
+	}
+}
+
+// brokenWriter fails to write, as to a full disk.
+type brokenWriter struct{}
+
+func (brokenWriter) Write([]byte) (int, error) {
+	return 0, os.ErrClosed
+}
+
+func TestPrintFailure(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+
+	code, stdout, message := command(t, noEnv, "none.json", "--cwd", dir, "-o", "-")
+	if code != 1 || stdout != "" || !strings.Contains(message, "none.json") {
+		t.Errorf("got %d, %q, %q", code, stdout, message)
+	}
+
+	writeSchema(t, dir, "a.json", `{"type": "string"}`)
+
+	var stderr bytes.Buffer
+
+	code = run(t.Context(), []string{"a.json", "--cwd", dir, "-o", "-"}, brokenWriter{}, &stderr, noEnv)
+	if code != 1 || !strings.Contains(stderr.String(), os.ErrClosed.Error()) {
+		t.Errorf("got %d, %q", code, stderr.String())
+	}
+}
+
 func TestForce(t *testing.T) {
 	t.Parallel()
 

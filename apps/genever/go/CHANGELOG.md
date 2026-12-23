@@ -22,6 +22,7 @@
 - A key required beside an `additionalProperties` schema, or a pattern matching it, has the type those give it. It was a `json.RawMessage`.
 - OpenAPI 3.0's `nullable: true` allows null in an `enum`, or in a schema of `allOf`, as `{ "type": "string", "nullable": true, "enum": ["a", null] }` does, which failed. An `enum` or `const` without null has none, as it lists every value, and is an error in strict mode.
 - **Security:** a schema loaded from a URL can't refer to files, by a `file:` `$ref` or `$id`. Whoever served it could have the contents of a local JSON or YAML file, such as an `enum`, written into the generated types.
+- `--output -` prints the types without writing a file, as the new `GenerateFileSource` returns them.
 - `--ci` with a `--manifest` fails for an output that was generated from another schema, which it passed as long as that schema was unchanged. A manifest entry now records its input's path.
 - An `--output` that is the input, or a file it refers to, fails as the new `ErrOutput`, even with `--force`, instead of replacing the schema with Go code.
 - `--help` prints to stdout, so it can be piped.

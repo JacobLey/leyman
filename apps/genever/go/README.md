@@ -48,7 +48,7 @@ Writes `openapi.go` beside the input, and prints its path when it changed. Flags
 
 | Flag                   | Default                | Description                                                                                                                                 |
 | ---------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `-o`, `--output`       | input path, with `.go` | Path of the Go file to write                                                                                                                |
+| `-o`, `--output`       | input path, with `.go` | Path of the Go file to write, or `-` to print it                                                                                            |
 | `--name`               | `Schema`               | Name of the root schema type. Not used for an OpenAPI document                                                                              |
 | `--package`            | the line's package     | Package of the Go file. Defaults to that of the file with the `go:generate` line (`$GOPACKAGE`), or else to `schema`                        |
 | `--no-strict`          |                        | Accept likely mistakes in the schema, such as unknown keywords                                                                              |
@@ -63,7 +63,7 @@ Writes `openapi.go` beside the input, and prints its path when it changed. Flags
 | `--manifest`           |                        | Record the output, and hashes of its inputs, in this manifest. With `--ci`, an output still matching it is up to date without fetching URLs |
 | `--cwd`                | `.`                    | Directory the paths are relative to                                                                                                         |
 
-It only overwrites its own files: an output with other content, such as a `config.go` written by hand beside `config.json`, is left as it is and fails, unless `--force`. The input, and the files it refers to, are never overwritten. `--ci` never writes.
+It only overwrites its own files: an output with other content, such as a `config.go` written by hand beside `config.json`, is left as it is and fails, unless `--force`. The input, and the files it refers to, are never overwritten. `--ci` never writes. With `--output -`, the types are printed instead of written, and the options about the output file (`--ci`, `--dry-run`, `--force`, `--manifest` and `--signed`) are errors.
 
 It exits with 1 on any error, printed to stderr.
 
@@ -75,7 +75,7 @@ import genever "github.com/JacobLey/leyman/apps/genever/go"
 source, err := genever.Generate(schema, genever.Options{Name: "Pet", Package: "api"})
 ```
 
-`Generate(schema, options)` converts one JSON document, and loads nothing. `GenerateSource(schema, options)` returns the same source with where each name is: each type the document names (the root, its definitions and its operations' types) and each field of a property under `properties`, with its byte `Offset` and the JSON `Pointer` it is generated from (e.g. `#/$defs/Note/properties/body`), such as for an editor to go from a name to its schema. `GenerateFile(ctx, input, options)` is the command line as a function: it reads a file, loads what it references, and writes the output, returning its path and whether it changed. `Version()` is the module's version, as `--version` prints it.
+`Generate(schema, options)` converts one JSON document, and loads nothing. `GenerateSource(schema, options)` returns the same source with where each name is: each type the document names (the root, its definitions and its operations' types) and each field of a property under `properties`, with its byte `Offset` and the JSON `Pointer` it is generated from (e.g. `#/$defs/Note/properties/body`), such as for an editor to go from a name to its schema. `GenerateFile(ctx, input, options)` is the command line as a function: it reads a file, loads what it references, and writes the output, returning its path and whether it changed. `GenerateFileSource(ctx, input, options)` returns that source, as `GenerateSource` does, without writing it. `Version()` is the module's version, as `--version` prints it.
 
 Errors match with `errors.Is`: `ErrInvalidSchema`, `ErrStrictMode`, `ErrUnsupported` and `ErrLoad`, each an `*Error` with the JSON Pointer of the problem, and `ErrSyntax` (input that isn't JSON) and `ErrYAML` (a `.yaml` or `.yml` input that isn't YAML JSON can hold), which have no pointer, `ErrPackage` for a `Package` that Go doesn't take as a name, and `ErrOutput` for an `Output` that is one of the schemas read. `GenerateFile` also fails with [populate-files'](../../populate-files/go/) `ErrCheck` and `ErrOwnership`.
 

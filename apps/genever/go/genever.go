@@ -129,12 +129,16 @@ func GenerateSource(schema []byte, options Options) (Source, error) {
 		return Source{Text: nil, Names: nil}, err
 	}
 
+	return newSource(output), nil
+}
+
+func newSource(output golang.Output) Source {
 	names := make([]Name, len(output.Names))
 	for i, name := range output.Names {
 		names[i] = Name(name)
 	}
 
-	return Source{Text: output.Source, Names: names}, nil
+	return Source{Text: output.Source, Names: names}
 }
 
 // generate generates Go types from a schema or OpenAPI document, with the files it refers to, as Load returns them.

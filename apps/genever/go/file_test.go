@@ -2,6 +2,7 @@ package genever_test
 
 import (
 	"errors"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -278,6 +279,33 @@ func TestGenerateFileSwagger(t *testing.T) {
 	}
 }
 
+func TestGenerateFileSource(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"a.json": `{"$defs": {"Id": {"$ref": "b.json"}}, "type": "integer"}`,
+		"b.json": `{"type": "string"}`,
+		"a.go":   "package hand\n",
+	})
+
+	source, err := genever.GenerateFileSource(t.Context(), "a.json", fileOptions(dir))
+	if err != nil || len(source.Names) == 0 {
+		t.Fatalf("got %v, %v", source, err)
+	}
+
+	options := fileOptions(dir)
+	options.Output = "out.go"
+
+	if written := readFile(t, generateFile(t, "a.json", options).Output); string(written) != string(source.Text) {
+		t.Errorf("got %s, wrote %s", source.Text, written)
+	}
+
+	if _, err := genever.GenerateFileSource(t.Context(), "none.json", options); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestGenerateFileSigned(t *testing.T) {
 	t.Parallel()
 
@@ -471,5 +499,9 @@ func TestGenerateFileMissingWorkingDirectory(t *testing.T) {
 	if _, err := genever.GenerateFile(t.Context(), "a.json", fileOptions("")); err == nil ||
 		!strings.Contains(err.Error(), "resolving cwd") {
 		t.Errorf("got %v", err)
+	}
+
+	if _, err := genever.GenerateFileSource(t.Context(), "a.json", fileOptions("")); err == nil {
+		t.Error("expected a failure")
 	}
 }
