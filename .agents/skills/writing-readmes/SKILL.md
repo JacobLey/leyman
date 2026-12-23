@@ -41,7 +41,7 @@ The comment opens with a line that is exactly `<!-- twoslash` and closes with on
 
 ## Type-checked examples
 
-Every `ts` block of a README is compiled against the package's built types, as a consumer would compile it, by the [`readme-typecheck`](../nx-tasks-reference/checks.md#readme-typecheck) target, so an example that drifts from the API fails `verify`. Each block is a program of its own: write it to compile alone, with its imports, as a reader would paste it.
+Every `ts` block of a README, or of the [`UPGRADING.md`](#upgrade-notes) beside it, is compiled against the package's built types, as a consumer would compile it, by the [`readme-typecheck`](../nx-tasks-reference/checks.md#readme-typecheck) target, so an example that drifts from the API fails `verify`. Each block is a program of its own: write it to compile alone, with its imports, as a reader would paste it.
 
 Names the reader owns (their database client, their data, a value from an earlier block) are declared in a twoslash comment right above the fence, the same one WHY files use, rather than written into the example:
 
@@ -247,7 +247,21 @@ A blind read catches what the writer misses: give another agent (Sonnet is enoug
 - Detailed comparison to alternative libraries → WHY file (the README keeps a short table or list near the end)
 - Implementation details (how it works internally) → code comments
 - Changelog → CHANGELOG.md (managed by changesets)
+- Upgrade and migration notes between versions → [UPGRADING.md](#upgrade-notes). A README describes only the current version
 - Contributing instructions → root README
+
+## Upgrade notes
+
+A breaking change is explained in `UPGRADING.md`, beside the README. The README describes only the current version: it links the file in one line at the end of **Install**, and doesn't say what a version used to do. An `unsafe` option that restores old behavior is described by what it does.
+
+- `# Upgrading <package>`, then a `## <version>` for each major version with a note, the newest first.
+- A `###` for each change, ordered by how easy it is to miss: one that changes a result without an error comes before one that fails.
+- Each says what changed, who notices, and the way back or what to do instead.
+- Links follow the README's rules, as npm doesn't resolve relative ones either, and `ts` blocks are [type-checked](#type-checked-examples) the same way.
+
+A docs site page links the file instead of repeating it.
+
+See leyman's [upgrade notes of iso-crypto](../../../tools/iso-crypto/UPGRADING.md) as an example.
 
 ## package.json Discoverability
 
