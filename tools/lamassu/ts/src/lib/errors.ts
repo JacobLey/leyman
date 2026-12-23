@@ -11,7 +11,8 @@ export abstract class LamassuError extends Error {}
  */
 export class LamassuPolicyError extends LamassuError {
     /**
-     * Where in the document, as a JSON pointer (`/resources/document/views/body/deny/0/condition`).
+     * Where in the document, as a JSON pointer (`/resources/document/views/body/deny/0/condition`). For a key the
+     * typed builder refuses, where in the schema and rules as written.
      */
     public readonly path: string;
     /**

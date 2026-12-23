@@ -13,6 +13,7 @@ import type {
     WritesDocument,
 } from '#internal/lib/document.js';
 import type { Policy } from '#internal/lib/policy.js';
+import { isObject, onlyKeys, token } from '#internal/lib/document.js';
 import { LamassuPolicyError } from '#internal/lib/errors.js';
 import { own } from '#internal/lib/own.js';
 import { compilePolicy } from '#internal/lib/policy.js';
@@ -84,19 +85,49 @@ type ColumnOf<R> = R extends { readonly columns: infer C } ? string & keyof C : 
 type OneOrMany<T> = T | readonly T[];
 
 /**
- * Narrows a schema so a column name that doesn't exist is a compile error where it is written.
+ * Every key of an object type but the known ones, over each member of a union.
+ *
+ * @template T - the object type
+ * @template Known - the keys it may have
+ */
+type OtherKeys<T, Known extends string> = T extends unknown
+    ? Exclude<string & keyof T, Known>
+    : never;
+
+/**
+ * Makes each key an object may not have a compile error on that key. An object given for a type parameter isn't checked
+ * for excess keys, so a misspelt one would otherwise compile.
+ *
+ * @template T - the object type
+ * @template Known - the keys it may have
+ */
+type OnlyKeys<T, Known extends string> = {
+    readonly [K in OtherKeys<T, Known>]: {
+        // An object, since a literal here would make the whole object `never` where the value is another literal
+        readonly unknownKey: `${K} isn't a key this object may have`;
+    };
+};
+
+/**
+ * Narrows a schema so a column name that doesn't exist, or a misspelt key, is a compile error where it is written.
  *
  * @template S - the schema being checked, as written by the caller
  */
 export type CheckSchema<S> = S extends { readonly resources: infer Resources }
-    ? {
+    ? OnlyKeys<S, 'facts' | 'resources' | 'subject'> & {
           readonly resources: {
-              readonly [R in keyof Resources]: {
+              readonly [R in keyof Resources]: OnlyKeys<
+                  Resources[R],
+                  'columns' | 'facts' | 'foreignKeys' | 'immutable' | 'key' | 'views'
+              > & {
                   readonly key: OneOrMany<ColumnOf<Resources[R]>>;
                   readonly immutable?: readonly ColumnOf<Resources[R]>[];
                   readonly foreignKeys?: readonly ColumnOf<Resources[R]>[];
                   readonly facts?: {
-                      readonly [F in keyof FactsOf<Resources[R]>]: {
+                      readonly [F in keyof FactsOf<Resources[R]>]: OnlyKeys<
+                          FactsOf<Resources[R]>[F],
+                          'key' | 'relation' | 'type'
+                      > & {
                           readonly key: OneOrMany<ColumnOf<Resources[R]>>;
                           readonly type: FactTypeInput;
                           readonly relation?: RelationalType<
@@ -489,6 +520,36 @@ const comparison =
         cond({ [name]: pair(a, b) } as Condition);
 
 /**
+ * An object without the keys whose value is `undefined`, which count as not given.
+ *
+ * @param value - an object
+ * @returns a copy with the keys that have a value
+ */
+const given = <T extends object>(value: T): T =>
+    Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined)) as T;
+
+/**
+ * Checks a part of a schema or of a resource's rules is an object with only the keys it may have. The builder reads
+ * keys by name, so any other would be dropped with nothing said, a misspelt list of deny rules included.
+ *
+ * @param value - the part, as written
+ * @param path - JSON pointer of the part, as written
+ * @param keys - keys it may have
+ * @returns the part
+ * @throws {LamassuPolicyError} for a value that isn't an object, or a key it may not have
+ */
+const checkKeys = <T extends object>(value: T, path: string, keys: readonly string[]): T => {
+    if (!isObject(value)) {
+        throw new LamassuPolicyError('shape', path, 'must be an object');
+    }
+    onlyKeys(given(value), path, keys);
+    return value;
+};
+
+const ruleKinds = ['allow', 'deny'];
+const viewRuleKinds = [...ruleKinds, 'boundary'];
+
+/**
  * Builds the kit for a resource. Names are checked by the types here and again by the analyzer, so a policy built from
  * untyped code still fails closed.
  *
@@ -520,27 +581,18 @@ const createKit = (): Kit<SchemaInput, string> => {
             cond({ not: part.condition }, part.code),
         constant: (isTrue: boolean) => cond({ const: isTrue }),
         visible: (view: string, via: readonly string[]) => cond({ visible: { view, via } }),
+        // The declaration's and the options' own keys are kept, so the document's check refuses one it may not have
         unsafeCode: (
             name: string,
             declaration: { readonly columns: readonly string[]; readonly facts: readonly string[] },
             implementation: CodeImplementation
-        ) =>
-            cond({ code: name }, [
-                {
-                    document: { name, columns: declaration.columns, facts: declaration.facts },
-                    implementation,
-                },
-            ]),
+        ) => cond({ code: name }, [{ document: { ...given(declaration), name }, implementation }]),
         rule: (
             name: string,
             condition: Cond<string, string, string, boolean>,
             options: { readonly reason?: string } = {}
         ) => ({
-            rule: {
-                name,
-                condition: condition.condition,
-                ...(options.reason !== undefined && { reason: options.reason }),
-            },
+            rule: { ...given(options), name, condition: condition.condition },
             code: condition.code,
         }),
     };
@@ -708,18 +760,84 @@ type WriteProblem<Res, W> = W extends { readonly groups: infer Gs }
         : `column ${string & Exclude<MutableColumnOf<Res>, CoveredBy<Gs>>} isn't immutable, so it must be in a group`
     : never;
 
+type ViewRulesOf<Out> = Out extends { readonly views: infer Vs } ? Vs : never;
+type MemberOf<T, K extends string> = T extends Readonly<Record<K, infer V>> ? V : never;
+type GroupsOf<W> = MemberOf<W, 'groups'>;
+type TransitionOf<G> =
+    MemberOf<G, 'transitions'> extends infer Ts
+        ? Ts extends readonly (infer T)[]
+            ? T
+            : never
+        : never;
+type NotIn<Extra extends string, Where extends string> = `${Where} may not have ${Extra}`;
+type ExtraRuleKind<RuleSet> = OtherKeys<RuleSet, 'allow' | 'deny'>;
+type ValuesOf<T> = T extends unknown ? T[keyof T] : never;
+
 /**
- * Narrows each resource's rules so a mistake in its writes the types can tell is a compile error on the rules.
+ * The keys of a group that its form may not have: a group has `rules`, or `leave` and `enter`, or `transitions`.
+ *
+ * @template G - the group, as written
+ */
+type ExtraGroupKey<G> = G extends { readonly transitions: unknown }
+    ? OtherKeys<G, 'columns' | 'transitions'>
+    : G extends { readonly rules: unknown }
+      ? OtherKeys<G, 'columns' | 'rules'>
+      : OtherKeys<G, 'columns' | 'enter' | 'leave'>;
+
+/**
+ * The keys a resource's rules have and may not, each with where it is. The builder refuses them too.
+ *
+ * @template Views - the names of the resource's views
+ * @template Out - the resource's rules, as written
+ */
+type KeyProblem<Views extends string, Out> =
+    | NotIn<ExtraGroupKey<ValuesOf<GroupsOf<WritesOf<Out>>>>, 'a group of this form'>
+    | NotIn<
+          ExtraRuleKind<
+              | MemberOf<MemberOf<WritesOf<Out>, 'create'>, 'rules'>
+              | MemberOf<TransitionOf<ValuesOf<GroupsOf<WritesOf<Out>>>>, 'rules'>
+              | MemberOf<ValuesOf<GroupsOf<WritesOf<Out>>>, 'enter' | 'leave'>
+              | MemberOf<ValuesOf<GroupsOf<WritesOf<Out>>>, 'rules'>
+              | MemberOf<WritesOf<Out>, 'delete'>
+              | MemberOf<WritesOf<Out>, 'update'>
+              | ValuesOf<MemberOf<WritesOf<Out>, 'references'>>
+          >,
+          'a rule set of writes'
+      >
+    | NotIn<OtherKeys<MemberOf<WritesOf<Out>, 'create'>, 'after' | 'rules'>, 'writes.create'>
+    | NotIn<OtherKeys<Out, 'views' | 'writes'>, 'the rules'>
+    | NotIn<
+          OtherKeys<TransitionOf<ValuesOf<GroupsOf<WritesOf<Out>>>>, 'from' | 'rules' | 'to'>,
+          'a transition'
+      >
+    | NotIn<OtherKeys<ValuesOf<OpsOf<WritesOf<Out>>>, 'after' | 'groups'>, 'an op of writes'>
+    | NotIn<OtherKeys<ValuesOf<ViewRulesOf<Out>>, 'allow' | 'boundary' | 'deny'>, 'a view'>
+    | NotIn<OtherKeys<ViewRulesOf<Out>, Views>, 'views'>
+    | NotIn<
+          OtherKeys<
+              WritesOf<Out>,
+              'create' | 'delete' | 'groups' | 'ops' | 'references' | 'target' | 'update' | 'upsert'
+          >,
+          'writes'
+      >;
+
+/**
+ * Narrows each resource's rules so a mistake in its writes the types can tell, or a key they may not have, is a compile
+ * error on the rules.
  *
  * @template S - the schema the rules are written against
  * @template Rs - the rules as written
  */
 export type CheckRules<S extends SchemaInput, Rs> = {
-    readonly [R in keyof Rs]: Rs[R] extends (...args: never[]) => infer Out
-        ? [WriteProblem<ResourceOf<S, R>, WritesOf<Out>>] extends [never]
-            ? unknown
-            : { readonly writesProblem: WriteProblem<ResourceOf<S, R>, WritesOf<Out>> }
-        : unknown;
+    readonly [R in keyof Rs]: R extends keyof S['resources']
+        ? Rs[R] extends (...args: never[]) => infer Out
+            ? [KeyProblem<ViewsOf<S, R>, Out>] extends [never]
+                ? [WriteProblem<ResourceOf<S, R>, WritesOf<Out>>] extends [never]
+                    ? unknown
+                    : { readonly writesProblem: WriteProblem<ResourceOf<S, R>, WritesOf<Out>> }
+                : { readonly unknownKey: KeyProblem<ViewsOf<S, R>, Out> }
+            : unknown
+        : `the schema has no resource ${string & R}`;
 };
 
 type DenyRules<Rs> = Rs extends { readonly views: infer Vs }
@@ -926,10 +1044,21 @@ const writesDocument = (
     writes: LooseWrites,
     collectCode: (list: readonly Rule[] | undefined) => RuleDocument[]
 ): WritesDocument => {
-    const ruleSet = (set: RuleSetInput): RuleSetDocument => ({
-        allow: collectCode(set.allow),
-        deny: collectCode(set.deny),
-    });
+    const at = `/resources/${token(name)}/writes`;
+    checkKeys(writes, at, [
+        'target',
+        'references',
+        'groups',
+        'create',
+        'update',
+        'delete',
+        'ops',
+        'upsert',
+    ]);
+    const ruleSet = (set: RuleSetInput, path: string): RuleSetDocument => {
+        checkKeys(set, path, ruleKinds);
+        return { allow: collectCode(set.allow), deny: collectCode(set.deny) };
+    };
     const foreignKeys = new Set(resource.foreignKeys);
     const referenced = Object.keys(writes.references);
     const unreferenced = [...foreignKeys].find(column => !referenced.includes(column));
@@ -948,39 +1077,62 @@ const writesDocument = (
             `${stray} isn't one of ${name}'s foreignKeys, so it has no reference rules`
         );
     }
-    const group = (input: LooseWrites['groups'][string]): GroupDocument => {
+    const group = (input: LooseWrites['groups'][string], path: string): GroupDocument => {
+        // One form each: the keys of another are refused, since its rules would decide nothing
         if ('transitions' in input) {
+            checkKeys(input, path, ['columns', 'transitions']);
             return {
                 columns: input.columns,
-                transitions: input.transitions.map(transition => ({
-                    from: transition.from,
-                    to: transition.to,
-                    rules: ruleSet(transition.rules),
-                })),
+                transitions: input.transitions.map((transition, index) => {
+                    const step = `${path}/transitions/${index}`;
+                    checkKeys(transition, step, ['from', 'to', 'rules']);
+                    return {
+                        from: transition.from,
+                        to: transition.to,
+                        rules: ruleSet(transition.rules, `${step}/rules`),
+                    };
+                }),
             };
         }
-        return 'rules' in input
-            ? { columns: input.columns, rules: ruleSet(input.rules) }
-            : { columns: input.columns, leave: ruleSet(input.leave), enter: ruleSet(input.enter) };
+        if ('rules' in input) {
+            checkKeys(input, path, ['columns', 'rules']);
+            return { columns: input.columns, rules: ruleSet(input.rules, `${path}/rules`) };
+        }
+        checkKeys(input, path, ['columns', 'leave', 'enter']);
+        return {
+            columns: input.columns,
+            leave: ruleSet(input.leave, `${path}/leave`),
+            enter: ruleSet(input.enter, `${path}/enter`),
+        };
     };
+    checkKeys(writes.create, `${at}/create`, ['rules', 'after']);
     return {
         target: writes.target,
         references: Object.fromEntries(
-            Object.entries(writes.references).map(([column, set]) => [column, ruleSet(set)])
-        ),
-        groups: Object.fromEntries(
-            Object.entries(writes.groups).map(([groupName, input]) => [groupName, group(input)])
-        ),
-        create: { rules: ruleSet(writes.create.rules), after: writes.create.after },
-        update: ruleSet(writes.update),
-        delete: ruleSet(writes.delete),
-        ops: Object.fromEntries(
-            Object.entries(writes.ops).map(([opName, input]) => [
-                opName,
-                { groups: input.groups, after: input.after },
+            Object.entries(writes.references).map(([column, set]) => [
+                column,
+                ruleSet(set, `${at}/references/${token(column)}`),
             ])
         ),
-        ...(writes.upsert !== undefined && { upsert: { scopedBy: writes.upsert.scopedBy } }),
+        groups: Object.fromEntries(
+            Object.entries(writes.groups).map(([groupName, input]) => [
+                groupName,
+                group(input, `${at}/groups/${token(groupName)}`),
+            ])
+        ),
+        create: {
+            rules: ruleSet(writes.create.rules, `${at}/create/rules`),
+            after: writes.create.after,
+        },
+        update: ruleSet(writes.update, `${at}/update`),
+        delete: ruleSet(writes.delete, `${at}/delete`),
+        ops: Object.fromEntries(
+            Object.entries(writes.ops).map(([opName, input]) => {
+                checkKeys(input, `${at}/ops/${token(opName)}`, ['groups', 'after']);
+                return [opName, { groups: input.groups, after: input.after }];
+            })
+        ),
+        ...(writes.upsert !== undefined && { upsert: writes.upsert }),
     };
 };
 
@@ -991,20 +1143,26 @@ const writesDocument = (
  * @param schema - from `defineSchema`
  * @param rules - each resource's rules
  * @returns the policy, typed by the schema and rules
- * @throws {LamassuPolicyError} when the rules don't make a valid policy
+ * @throws {LamassuPolicyError} when the rules don't make a valid policy, or the schema or rules have a key they may not
  */
 export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesInput<S>>(
     schema: S,
     rules: CheckRules<S, NoInfer<Rs>> & Rs
 ): Policy<TypesOf<S, Rs> extends infer T extends PolicyTypes ? T : never> => {
+    checkKeys(schema, '', ['subject', 'facts', 'resources']);
+    checkKeys(rules, '/resources', Object.keys(schema.resources));
     const kit = createKit();
     const code: Record<string, Record<string, CodeImplementation>> = {};
     const resources: Record<string, ResourceDocument> = {};
     for (const [name, resource] of Object.entries(schema.resources)) {
+        const at = `/resources/${token(name)}`;
+        checkKeys(resource, at, ['key', 'columns', 'immutable', 'foreignKeys', 'facts', 'views']);
         const build = own(rules, name) as
             | (($: Kit<SchemaInput, string>) => ResourceRules<string>)
             | undefined;
         const written: ResourceRules<string> = build === undefined ? { views: {} } : build(kit);
+        checkKeys(written, at, ['views', 'writes']);
+        checkKeys(written.views, `${at}/views`, Object.keys(resource.views));
         const codeRules = new Map<string, CodeRule>();
         const collectCode = (list: readonly Rule[] | undefined): RuleDocument[] =>
             (list ?? []).map(rule => {
@@ -1030,6 +1188,9 @@ export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesI
                           boundary?: readonly Rule[];
                       }
                     | undefined;
+                if (viewRules !== undefined) {
+                    checkKeys(viewRules, `${at}/views/${token(view)}`, viewRuleKinds);
+                }
                 return [
                     view,
                     {
@@ -1052,12 +1213,15 @@ export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesI
             key: toList(resource.key),
             columns: resource.columns,
             immutable: resource.immutable ?? [],
-            facts: Object.entries(resource.facts ?? {}).map(([fact, declaration]) => ({
-                name: fact,
-                key: toList(declaration.key),
-                type: declaration.type,
-                ...(declaration.relation !== undefined && { relation: declaration.relation }),
-            })),
+            facts: Object.entries(resource.facts ?? {}).map(([fact, declaration]) => {
+                checkKeys(declaration, `${at}/facts/${token(fact)}`, ['key', 'type', 'relation']);
+                return {
+                    name: fact,
+                    key: toList(declaration.key),
+                    type: declaration.type,
+                    ...(declaration.relation !== undefined && { relation: declaration.relation }),
+                };
+            }),
             code: codeRules
                 .values()
                 .map(codeRule => codeRule.document)

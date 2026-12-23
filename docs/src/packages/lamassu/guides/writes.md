@@ -91,7 +91,7 @@ const policy = buildPolicy(schema, {
 - Each foreign key has rules deciding which rows a writer may point it at, run whenever a create sets the column or an update changes it to something other than null.
 - Each op says what holds for the writer once it is made. `{ keepsVisible: view }` checks the row as the write leaves it, so nobody makes a row they can no longer see by accident. `{ mayLoseVisibility: reason }` allows it, for a hand-off such as moving a document to another team's folder, or archiving it.
 
-The types hold the shape: a column in no group or two, an op naming a group that doesn't exist, or a foreign key without reference rules is a compile error. The [policy language reference](/packages/lamassu/reference/policy-language) lists every form.
+The types hold the shape: a column in no group or two, a group with the rules of two forms, an op naming a group that doesn't exist, or a foreign key without reference rules is a compile error. The [policy language reference](/packages/lamassu/reference/policy-language) lists every form.
 
 ## Deciding a write
 

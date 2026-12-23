@@ -1,5 +1,5 @@
 import { LamassuPolicyError } from '#internal/lib/errors.js';
-import { isBlank, isWellFormed } from '#internal/lib/text.js';
+import { isBlank, isWellFormed, nameHint } from '#internal/lib/text.js';
 
 /**
  * The policy document: the plain-data form of a policy (SPEC.md, "Policy documents"). The typed builder writes one,
@@ -275,7 +275,13 @@ const fail = (path: string, message: string): never => {
     throw new LamassuPolicyError('shape', path, message);
 };
 
-const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+/**
+ * Whether a value is an object that isn't an array.
+ *
+ * @param value - candidate
+ * @returns whether its keys can be read
+ */
+export const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
@@ -304,7 +310,25 @@ export const sortedEntries = <V>(value: Readonly<Record<string, V>>): [string, V
  * @param name - an object key
  * @returns the escaped name, safe to append to a pointer after a `/`
  */
-const token = (name: string): string => name.replaceAll('~', '~0').replaceAll('/', '~1');
+export const token = (name: string): string => name.replaceAll('~', '~0').replaceAll('/', '~1');
+
+/**
+ * Checks an object has no key but the ones it may have, so a misspelt one (`denies` for `deny`) is an error rather than
+ * ignored.
+ *
+ * @param value - the object
+ * @param path - JSON pointer of `value`, for the error
+ * @param keys - keys it may have
+ * @throws {LamassuPolicyError} naming the first other key, in code-unit order, and the one it was probably meant to be
+ */
+export const onlyKeys = (value: object, path: string, keys: readonly string[]): void => {
+    const extra = Object.keys(value)
+        .toSorted(byCodeUnit)
+        .find(key => !keys.includes(key));
+    if (extra !== undefined) {
+        fail(path, `may not have "${extra}" ${nameHint(extra, keys)}`);
+    }
+};
 
 /**
  * Checks `value` is an object with every `required` key and no keys outside `required` and `optional`.
@@ -329,11 +353,7 @@ const object = (
             fail(path, `must have "${key}"`);
         }
     }
-    for (const key of Object.keys(value).toSorted(byCodeUnit)) {
-        if (!required.includes(key) && !optional.includes(key)) {
-            fail(path, `may not have "${key}"`);
-        }
-    }
+    onlyKeys(value, path, [...required, ...optional]);
     return value;
 };
 

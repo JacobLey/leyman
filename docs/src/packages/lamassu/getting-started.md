@@ -85,7 +85,7 @@ const policy = buildPolicy(schema, {
 });
 ```
 
-A row is allowed a view when one of its allow rules holds and none of its deny rules does. This view has no deny rules; [Writing policies](/packages/lamassu/guides/policies) adds some. A misspelled column or fact, or a comparison of values of different types, is a compile error here, and `buildPolicy` checks the policy again when it runs, throwing `LamassuPolicyError` with a JSON pointer to the mistake.
+A row is allowed a view when one of its allow rules holds and none of its deny rules does. This view has no deny rules; [Writing policies](/packages/lamassu/guides/policies) adds some. A misspelled column, fact or key (`denies` for `deny`), or a comparison of values of different types, is a compile error here, and `buildPolicy` checks the policy again when it runs, throwing `LamassuPolicyError` with a JSON pointer to the mistake.
 
 ## Create a gate and filter rows
 

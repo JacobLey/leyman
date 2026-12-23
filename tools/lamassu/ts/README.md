@@ -126,7 +126,7 @@ Leaving out `suspended` or `legalHold` from `sources` is a compile error, since 
 
 ### Writing rules
 
-`defineSchema` declares the subject's type, the viewer facts (facts about the request, such as the workspaces the subject belongs to), and each resource: its key, typed columns, immutable columns, row facts (keyed by some of its columns) and views. `buildPolicy` takes a function per resource that receives a kit, `$`, and returns each view's `allow`, `deny` and `boundary` rules (boundary rules stand in for allow rules when a service acts about a subject; a view without them allows such a service nothing). Every name is checked as you type.
+`defineSchema` declares the subject's type, the viewer facts (facts about the request, such as the workspaces the subject belongs to), and each resource: its key, typed columns, immutable columns, row facts (keyed by some of its columns) and views. `buildPolicy` takes a function per resource that receives a kit, `$`, and returns each view's `allow`, `deny` and `boundary` rules (boundary rules stand in for allow rules when a service acts about a subject; a view without them allows such a service nothing). Every name is checked as you type, and so is every key: a misspelt `denies` is a compile error, and from untyped code a `LamassuPolicyError` that names the key you probably meant, never a rule left out.
 
 | Kit                                      | Reads or tests                                                        |
 | ---------------------------------------- | --------------------------------------------------------------------- |

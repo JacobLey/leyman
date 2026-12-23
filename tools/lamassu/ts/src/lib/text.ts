@@ -38,3 +38,52 @@ export const isBlank = (value: string): boolean => {
     }
     return true;
 };
+
+/**
+ * The number of characters to insert, remove or replace to turn one word into another (the Levenshtein distance).
+ *
+ * @param a - a word
+ * @param b - another word
+ * @returns the distance, 0 for equal words
+ */
+const distance = (a: string, b: string): number => {
+    // The distance of each start of `b` from the letters of `a` so far
+    let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+    for (const letter of a) {
+        const current = [previous[0]! + 1];
+        for (const against of b) {
+            const column = current.length;
+            current.push(
+                Math.min(
+                    previous[column]! + 1,
+                    current[column - 1]! + 1,
+                    previous[column - 1]! + Number(letter !== against)
+                )
+            );
+        }
+        previous = current;
+    }
+    return previous.at(-1)!;
+};
+
+/**
+ * What an error about an unknown name adds after it: the known name it was probably meant to be, ignoring case, when
+ * one is close (at most half of the longer name differs), and otherwise every known name.
+ *
+ * @param name - the name that isn't known
+ * @param known - the names that are
+ * @returns the hint, in parentheses
+ */
+export const nameHint = (name: string, known: readonly string[]): string => {
+    const [nearest] = known
+        .map(candidate => ({
+            candidate,
+            changes: distance(name.toLowerCase(), candidate.toLowerCase()),
+        }))
+        .filter(({ candidate, changes }) => changes * 2 <= Math.max(name.length, candidate.length))
+        .toSorted((a, b) => a.changes - b.changes);
+    if (nearest !== undefined) {
+        return `(did you mean "${nearest.candidate}"?)`;
+    }
+    return known.length === 0 ? '(it takes none)' : `(it takes ${known.join(', ')})`;
+};
