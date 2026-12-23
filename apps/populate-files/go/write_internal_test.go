@@ -21,6 +21,7 @@ func writeTestFile(t *testing.T, path, content string) {
 		t.Fatal(err)
 	}
 
+	//nolint:gosec // A file of the test's directory
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -73,6 +74,42 @@ func optionsIn(cwd, manifest string) Options {
 	return Options{
 		Cwd: cwd, TargetDir: "", Manifest: manifest, Check: false, DryRun: false, Force: false, Clean: manifest != "",
 		UnsafeCleanUnlisted: false,
+	}
+}
+
+// A manifest that was checked out with CRLF line breaks is up to date, and bytes that aren't text are compared exactly.
+func TestLineBreaks(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	options := optionsIn(dir, manifestName)
+	files := []File{textFile("a.txt", "a\n"), textFile("b.bin", "\xff\n")}
+
+	if _, err := PopulateFiles(files, options); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{"a.txt", "b.bin", manifestName} {
+		path := filepath.Join(dir, name)
+
+		content, err := os.ReadFile(path) //nolint:gosec // A file of the test's directory
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		writeTestFile(t, path, strings.ReplaceAll(string(content), "\n", "\r\n"))
+	}
+
+	options.DryRun = true
+
+	results, err := PopulateFiles(files, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	updated := []bool{results[0].Updated, results[1].Updated, results[2].Updated}
+	if !slices.Equal(updated, []bool{false, true, false}) {
+		t.Errorf("got %v", results)
 	}
 }
 

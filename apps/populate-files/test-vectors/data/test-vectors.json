@@ -328,7 +328,7 @@
       }
     },
     {
-      "description": "Bytes are compared as they are",
+      "description": "Skips a file that only has CRLF line breaks instead of LF",
       "writes": {
         "out/a.json": "{\"a\":1}\r\n"
       },
@@ -345,12 +345,115 @@
       "results": [
         {
           "filePath": "out/a.json",
+          "updated": false
+        }
+      ],
+      "after": {
+        "out/a.json": "{\"a\":1}\r\n"
+      }
+    },
+    {
+      "description": "Passes check on a file that only has CRLF line breaks instead of LF",
+      "writes": {
+        "out/a.json": "{\"a\":1}\r\n"
+      },
+      "call": "populateFile",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\"a\":1}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "check": true
+      },
+      "results": [
+        {
+          "filePath": "out/a.json",
+          "updated": false
+        }
+      ],
+      "after": {
+        "out/a.json": "{\"a\":1}\r\n"
+      }
+    },
+    {
+      "description": "Updates a file to CRLF line breaks",
+      "writes": {
+        "out/a.json": "{\"a\":1}\n"
+      },
+      "call": "populateFile",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\"a\":1}\r\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out"
+      },
+      "results": [
+        {
+          "filePath": "out/a.json",
           "reason": "content-changed",
           "updated": true
         }
       ],
       "after": {
-        "out/a.json": "{\"a\":1}\n"
+        "out/a.json": "{\"a\":1}\r\n"
+      }
+    },
+    {
+      "description": "Updates a changed file with CRLF line breaks",
+      "writes": {
+        "out/a.json": "{\r\n  \"a\": 1\r\n}\r\n"
+      },
+      "call": "populateFile",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 2\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out"
+      },
+      "results": [
+        {
+          "filePath": "out/a.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/a.json": "{\n  \"a\": 2\n}\n"
+      }
+    },
+    {
+      "description": "Updates a file with a lone CR",
+      "writes": {
+        "out/a.json": "a\rb\n"
+      },
+      "call": "populateFile",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "a\nb\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out"
+      },
+      "results": [
+        {
+          "filePath": "out/a.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/a.json": "a\nb\n"
       }
     },
     {
@@ -484,6 +587,33 @@
       ],
       "after": {
         "out/b.ts": "// @generated-signature v1:1600ddbc289fe8ea90169ab0b1a78d6a Generated file. Do not edit outside of manual sections.\nexport const generated = 1;\n// @manual-start custom\nexport const custom = 2;\n// @manual-end custom\n"
+      }
+    },
+    {
+      "description": "Passes check on a signed file with CRLF line breaks",
+      "writes": {
+        "out/b.ts": "// @generated-signature v1:1600ddbc289fe8ea90169ab0b1a78d6a Generated file. Do not edit outside of manual sections.\r\nexport const generated = 1;\r\n// @manual-start custom\r\nexport const custom = 2;\r\n// @manual-end custom\r\n"
+      },
+      "call": "populateFile",
+      "files": [
+        {
+          "filePath": "b.ts",
+          "content": "export const generated = 1;\n// @manual-start custom\nexport const custom = 1;\n// @manual-end custom\n",
+          "signed": true
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "check": true
+      },
+      "results": [
+        {
+          "filePath": "out/b.ts",
+          "updated": false
+        }
+      ],
+      "after": {
+        "out/b.ts": "// @generated-signature v1:1600ddbc289fe8ea90169ab0b1a78d6a Generated file. Do not edit outside of manual sections.\r\nexport const generated = 1;\r\n// @manual-start custom\r\nexport const custom = 2;\r\n// @manual-end custom\r\n"
       }
     },
     {

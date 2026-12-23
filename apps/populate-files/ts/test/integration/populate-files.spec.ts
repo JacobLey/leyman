@@ -219,6 +219,27 @@ suite('Integration test', () => {
                 .that.includes('ENOENT: no such file or director');
         });
 
+        withTmpFiles.test('Compares text regardless of CRLF, and bytes exactly', async ctx => {
+            const options = { cwd: ctx.tmpDir.path, dryRun: true, check: false };
+            const isUpdated = async (
+                content: object | string,
+                existing: string
+            ): Promise<boolean> => {
+                await writeFile(ctx.tmpTxtFile.path, existing);
+                const { updated } = await populateFile(
+                    { filePath: ctx.tmpTxtFile.path, content },
+                    options
+                );
+                return updated;
+            };
+
+            expect(await isUpdated('a\nb\n', 'a\r\nb\n')).to.equal(false);
+            await disableJsonFormatting(ctx.tmpDir.path);
+            expect(await isUpdated({ a: 1 }, '{\r\n  "a": 1\r\n}\r\n')).to.equal(false);
+            expect(await isUpdated(stringToUint8Array('a\n'), 'a\r\n')).to.equal(true);
+            expect(await isUpdated(stringToUint8Array('a\n'), 'a\n')).to.equal(false);
+        });
+
         withTmpFiles.test('Propagates errors reading the existing file', async ctx => {
             // A directory can't be read as a file, so it is not reported as missing
             await expect(

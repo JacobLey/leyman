@@ -1,6 +1,7 @@
 import type { ManifestEntry } from 'generated-signature';
 import type { NormalizedParams, PopulationResponse } from './lib/types.js';
 import { areUint8ArraysEqual, stringToUint8Array, uint8ArrayToString } from 'uint8array-extras';
+import { contentHash } from 'generated-signature';
 import { describeDifference } from './difference.js';
 import { PopulateFilesCheckError } from './lib/errors.js';
 import { safeLoadFile } from './loader.js';
@@ -55,7 +56,11 @@ export const planFile = async (
         return { response: { filePath, reason: 'file-not-exist', updated: true }, content };
     }
 
-    if (areUint8ArraysEqual(rawFile, content)) {
+    // The hash counts `\r\n` as `\n`
+    const isSame = params.isLfText
+        ? contentHash(rawFile) === contentHash(content)
+        : areUint8ArraysEqual(rawFile, content);
+    if (isSame) {
         return { response: { filePath, updated: false }, content: null };
     }
 
@@ -66,7 +71,7 @@ export const planFile = async (
 
     return {
         response: { filePath, reason: 'content-changed', updated: true },
-        difference: describeDifference(rawFile, content),
+        difference: describeDifference({ content, existing: rawFile, isLfText: params.isLfText }),
         content,
     };
 };

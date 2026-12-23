@@ -61,6 +61,23 @@ suite('Writing files', () => {
         expect(await readdir(cwd)).to.deep.equal(['a.txt']);
     });
 
+    withTmpDir.test(
+        'Leaves a manifest that has CRLF line breaks as it is',
+        async ({ cwd, read, write }) => {
+            const files = [{ filePath: 'a.txt', content: 'a\n' }];
+            await populateFiles(files, { ...options, cwd });
+            const manifest = await read('manifest.json');
+            await write('manifest.json', manifest.replaceAll('\n', '\r\n'));
+
+            await expect(
+                populateFiles(files, { ...options, cwd, check: true })
+            ).to.eventually.deep.equal([
+                { filePath: Path.join(cwd, 'a.txt'), updated: false },
+                { filePath: Path.join(cwd, 'manifest.json'), updated: false },
+            ]);
+        }
+    );
+
     withTmpDir.test('Keeps the mode of a file', async ({ cwd, write }) => {
         await write('a.sh', 'old');
         // The umask would take group write away

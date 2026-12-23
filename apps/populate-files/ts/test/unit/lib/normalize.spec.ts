@@ -27,6 +27,7 @@ suite('normalize', () => {
             ).to.deep.equal({
                 filePath: Path.join(cwd, 'file/path'),
                 content: stringToUint8Array('<content>'),
+                isLfText: true,
                 signed: false,
                 dryRun: true,
                 check: false,
@@ -68,6 +69,7 @@ suite('normalize', () => {
             ).to.deep.equal({
                 filePath: '/file/path',
                 content: stringToUint8Array('{}\n'),
+                isLfText: true,
                 signed: false,
                 dryRun: false,
                 check: isCI,
@@ -106,11 +108,13 @@ suite('normalize', () => {
                     {
                         filePath: Path.join(cwd, 'target/file/path/1'),
                         content: stringToUint8Array('<content>'),
+                        isLfText: true,
                         signed: false,
                     },
                     {
                         filePath: '/file/path/2',
                         content: new Uint8Array([1, 2, 3, 4]),
+                        isLfText: false,
                         signed: false,
                     },
                 ],
@@ -136,11 +140,13 @@ suite('normalize', () => {
                     {
                         filePath: Path.resolve('file/path/1'),
                         content: stringToUint8Array('{}\n'),
+                        isLfText: true,
                         signed: false,
                     },
                     {
                         filePath: '/file/path/2',
                         content: stringToUint8Array('<data>'),
+                        isLfText: true,
                         signed: false,
                     },
                 ],

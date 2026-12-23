@@ -39,7 +39,14 @@ export interface SignedPopulateFileParams {
 }
 export type PopulateFileParams = SignedPopulateFileParams | UnsignedPopulateFileParams;
 
-export type NormalizedParams = { inputs?: ManifestInputs } & (
+export type NormalizedParams = {
+    inputs?: ManifestInputs;
+    /**
+     * Whether `content` is text without `\r\n`, so an existing file that has them in place of its `\n` is the same: Git
+     * checks files out like that on Windows (`core.autocrlf`).
+     */
+    isLfText: boolean;
+} & (
     | {
           filePath: string;
           content: string;

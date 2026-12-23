@@ -3,8 +3,12 @@ import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { describeDifference } from '#internal/lib/difference.js';
 
-const describe = (existing: string, generated: string): string =>
-    describeDifference(stringToUint8Array(existing), stringToUint8Array(generated));
+const describe = (existing: string, content: string, isLfText = true): string =>
+    describeDifference({
+        existing: stringToUint8Array(existing),
+        content: stringToUint8Array(content),
+        isLfText,
+    });
 
 suite('describeDifference', () => {
     test('Names the first line that differs, and shows it in both', () => {
@@ -41,9 +45,30 @@ suite('describeDifference', () => {
         );
     });
 
-    test('Bytes that decode to the same text', () => {
-        expect(describeDifference(new Uint8Array([0xff]), new Uint8Array([0xfe]))).to.equal(
-            'bytes differ'
+    test('Shows the first character that differs in a long line', () => {
+        const start = 'x'.repeat(60);
+        expect(describe(`${start}b`, `${start}a`)).to.equal(
+            `line 1: expected …"${'x'.repeat(20)}a", found …"${'x'.repeat(20)}b"`
         );
+        expect(describe(start, `${start}${'y'.repeat(50)}`)).to.equal(
+            `line 1: expected …"${'x'.repeat(20)}${'y'.repeat(40)}"…, found …"${'x'.repeat(20)}"`
+        );
+    });
+
+    test('Counts \\r\\n in the file as \\n when the content has none', () => {
+        expect(describe('a\r\nb\r\n', 'a\nc\n')).to.equal('line 2: expected "c", found "b"');
+        expect(describe('a\nb\n', 'a\r\nb\r\n', false)).to.equal(
+            String.raw`line 1: expected "a\r", found "a"`
+        );
+    });
+
+    test('Bytes that decode to the same text', () => {
+        expect(
+            describeDifference({
+                existing: new Uint8Array([0xff]),
+                content: new Uint8Array([0xfe]),
+                isLfText: false,
+            })
+        ).to.equal('bytes differ');
     });
 });

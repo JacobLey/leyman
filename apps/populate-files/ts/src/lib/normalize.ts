@@ -16,25 +16,30 @@ import { parseCwd } from 'parse-cwd';
  * @import { FormatFileError } from 'format-file'
  */
 
+const isLfText = (text: string): boolean => !text.includes('\r\n');
+
 /**
  * Content as bytes. An object is written as JSON indented by 2 spaces with a trailing newline, which is readable and
  * the same on every machine, and then formatted by the project's formatter, if one is installed.
  *
  * @param content - raw content
  * @param cwd - directory the project's formatter config is found from
- * @returns bytes to write
+ * @returns bytes to write, and whether they are text without `\r\n`
  * @rejects {FormatFileError} if the formatter fails on the JSON
  */
-const parseContent = async (content: FileContent, cwd: string): Promise<Uint8Array> => {
+const parseContent = async (
+    content: FileContent,
+    cwd: string
+): Promise<{ readonly content: Uint8Array; readonly isLfText: boolean }> => {
     if (content instanceof Uint8Array) {
-        return content;
+        return { content, isLfText: false };
     }
     const str =
         typeof content === 'string'
             ? content
             : await formatText(`${JSON.stringify(content, null, 2)}\n`, { ext: '.json', cwd });
 
-    return stringToUint8Array(str);
+    return { content: stringToUint8Array(str), isLfText: isLfText(str) };
 };
 
 interface Directories {
@@ -68,9 +73,9 @@ const normalizeParams = async (
         if (typeof content !== 'string') {
             throw new TypeError(`Signed content must be a string: ${filePath}`);
         }
-        return { filePath, content, signed: true, ...inputs };
+        return { filePath, content, signed: true, isLfText: isLfText(content), ...inputs };
     }
-    return { filePath, content: await parseContent(content, cwd), signed: false, ...inputs };
+    return { filePath, ...(await parseContent(content, cwd)), signed: false, ...inputs };
 };
 
 const resolveDirectories = async (options: PopulateOptions): Promise<Directories> => {

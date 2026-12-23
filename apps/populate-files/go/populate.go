@@ -17,6 +17,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"unicode/utf8"
 
 	generatedsignature "github.com/JacobLey/leyman/tools/generated-signature/go"
 )
@@ -28,7 +29,8 @@ type File struct {
 	ManifestInputs map[string]string
 	// Path is relative to the target directory.
 	Path string
-	// Content is the file's bytes, or the text to sign when Signed.
+	// Content is the file's bytes, or the text to sign when Signed. An existing file that has CRLF line breaks where text
+	// content (valid UTF-8, without CRLF of its own) has LF is up to date.
 	Content []byte
 	// Signed files carry a signature token, which must stay valid outside their manual sections for the file to be
 	// overwritten, and their manual sections are kept. The comment style is the path's.
@@ -134,6 +136,18 @@ func readIfExists(path string) ([]byte, error) {
 	return content, nil
 }
 
+// isSame is whether an existing file is up to date with the content to write, made from generated content. When that is
+// text (valid UTF-8) without CRLF line breaks, a file that has them in place of its LF ones is: Git checks files out like
+// that on Windows (core.autocrlf).
+func isSame(existing, content, generated []byte) bool {
+	if utf8.Valid(generated) && !bytes.Contains(generated, []byte("\r\n")) {
+		// The hash counts CRLF as LF
+		return generatedsignature.ContentHash(existing) == generatedsignature.ContentHash(content)
+	}
+
+	return bytes.Equal(existing, content)
+}
+
 // prepare decides whether a file is written, checking that an existing file is owned: by its signature when signed,
 // or else by its manifest entry, when there is a manifest.
 func prepare(file normalized, force bool, manifest *lookup) (plan, error) {
@@ -154,7 +168,7 @@ func prepare(file normalized, force bool, manifest *lookup) (plan, error) {
 		return plan{content: content, result: Result{Path: file.path, Reason: ReasonFileNotExist, Updated: true}}, nil
 	}
 
-	if bytes.Equal(existing, content) {
+	if isSame(existing, content, file.content) {
 		return plan{content: nil, result: Result{Path: file.path, Reason: "", Updated: false}}, nil
 	}
 

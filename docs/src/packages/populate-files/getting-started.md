@@ -44,7 +44,7 @@ await populateFiles(
 
 - `filePath` is resolved from `targetDir`, which is resolved from `cwd` (the current directory by default). Missing directories are created.
 - A string or a `Uint8Array` is written as is. Any other object is serialized as JSON indented by 2 spaces with a trailing newline, then formatted with your project's Biome or Prettier config, if either is installed. `content` can also be a `Promise` of any of these.
-- A file whose content is already the same isn't written again, so its modification time doesn't change.
+- A file whose content is already the same isn't written again, so its modification time doesn't change. Text is the same when the file only has `\r\n` line breaks where the content has `\n`, as Git checks files out on Windows with `core.autocrlf`. Bytes must match exactly.
 
 Commit the generated files, like any other source file.
 

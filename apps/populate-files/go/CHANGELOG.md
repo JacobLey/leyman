@@ -4,6 +4,7 @@
 
 - Files are replaced rather than written over: new content goes to a temporary file beside each file, which is then renamed into place. A full disk or a file that can't be written leaves every file as it was, and a killed process can't leave half of one, which the next run refused as edited. A file keeps its mode, and a symbolic link stays a link.
 - The manifest is written after every other file, and stale files are removed after the new ones are written rather than before.
+- An existing file that has CRLF line breaks where text content has LF is up to date, so a check passes in a checkout with `core.autocrlf`. The same goes for the manifest.
 
 ## 0.2.0
 

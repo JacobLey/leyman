@@ -1,7 +1,6 @@
 package populatefiles
 
 import (
-	"bytes"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -132,7 +131,7 @@ func (manifest *lookup) plan(entries map[string]generatedsignature.ManifestEntry
 	switch {
 	case manifest.raw == nil:
 		return plan{content: content, result: Result{Path: manifest.path, Reason: ReasonFileNotExist, Updated: true}}
-	case bytes.Equal(manifest.raw, content):
+	case isSame(manifest.raw, content, content):
 		return plan{content: nil, result: Result{Path: manifest.path, Reason: "", Updated: false}}
 	default:
 		return plan{content: content, result: Result{Path: manifest.path, Reason: ReasonContentChanged, Updated: true}}

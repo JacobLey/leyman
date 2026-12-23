@@ -41,6 +41,6 @@ The call then either gives `results` or fails with an `error`. Paths are relativ
 
 After the call, whether it succeeds or fails (a failed call writes nothing), `after` is every file in the directory except manifests. When the call has a manifest, `manifest` is its parsed `files`, or `null` when it isn't written. Manifests are compared parsed, as their layout is up to a formatter: the TypeScript package formats them with Biome or Prettier when the project has one.
 
-Content is text. Signed files' expected content pins the signature format, which [generated-signature's vectors](../../../tools/generated-signature/test-vectors/) cover in detail.
+Content is text, so an existing file that has `\r\n` where it has `\n` is up to date, unless the content has `\r\n` itself. Signed files' expected content pins the signature format, which [generated-signature's vectors](../../../tools/generated-signature/test-vectors/) cover in detail.
 
 It is not published, and should not be depended on by published code.

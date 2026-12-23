@@ -72,7 +72,7 @@ await populateFile(
 
 Provide the file path and content, and the file will be written. Optionally specify `check: true` to fail when the file content would change, which is useful in CI to make sure generated files are committed and up to date.
 
-Missing directories are created, and a file that already has this content is not written again. By default the file is overwritten whatever it contains. Set `signed: true` to sign it instead, so hand edits are detected and manual sections survive regeneration (see [Signed files](#signed-files)).
+Missing directories are created, and a file that already has this content is not written again. Text is the same when the file only has `\r\n` line breaks where the content has `\n`, as Git checks files out on Windows with `core.autocrlf`. Bytes must match exactly. By default the file is overwritten whatever it contains. Set `signed: true` to sign it instead, so hand edits are detected and manual sections survive regeneration (see [Signed files](#signed-files)).
 
 ## API
 
@@ -140,7 +140,7 @@ New content is written to temporary files beside the files it is for, which are 
 
 Both errors are exported (`import { PopulateFilesCheckError, PopulateFilesOwnershipError } from 'populate-files'`) and extend the abstract `PopulateFilesError`.
 
-`PopulateFilesCheckError` is thrown with `check` when files are out of date. Its `files` property lists each one, with its `filePath` and a `reason`: `'file-not-exist'`, `'content-changed'` or `'stale-file'`. A changed file also has a `difference` string, such as `line 3: expected "  \"b\": 2,", found "  \"b\": 3,"`: the number of the first line that differs, and that line as it would be written and as it is, each quoted as JSON (so whitespace shows) and cut to 60 characters.
+`PopulateFilesCheckError` is thrown with `check` when files are out of date. Its `files` property lists each one, with its `filePath` and a `reason`: `'file-not-exist'`, `'content-changed'` or `'stale-file'`. A changed file also has a `difference` string, such as `line 3: expected "  \"b\": 2,", found "  \"b\": 3,"`: the number of the first line that differs, and that line as it would be written and as it is, each quoted as JSON (so whitespace shows) and cut to 60 characters around the first that differs.
 
 `PopulateFilesOwnershipError` is thrown when an existing `signed` file, or with a `manifest` an unsigned one, can't be overwritten (or, with `clean`, removed) without `force`. Its `filePath` property is the file, and `reason` is one of:
 

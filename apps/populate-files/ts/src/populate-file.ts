@@ -77,6 +77,7 @@ const planManifest = async (
         filePath: manifestPath,
         content: stringToUint8Array(await renderManifest(manifestPath, entries, cwd)),
         signed: false,
+        isLfText: true,
         force: true,
     });
 
