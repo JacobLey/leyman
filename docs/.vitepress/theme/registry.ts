@@ -1,7 +1,14 @@
-import { type Category, categories, demos, infrastructure, packages } from '../projects.js';
+import {
+    type Category,
+    categories,
+    demos,
+    featured,
+    infrastructure,
+    packages,
+} from '../projects.js';
 import { readmePackages } from '../readme-packages.js';
 
-export { categories, demos, infrastructure, packages };
+export { categories, demos, featured, infrastructure, packages };
 
 export interface Card {
     readonly title: string;

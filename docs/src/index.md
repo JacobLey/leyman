@@ -1,9 +1,9 @@
 ---
 layout: home
-description: Libraries in TypeScript, Go and Rust, the framework that builds and checks them, and demos tested against real services.
+description: Small libraries for the parts of a backend that are easy to get wrong.
 hero:
   name: Leyman
-  tagline: Libraries in TypeScript, Go and Rust, the framework that builds and checks them, and demos tested against real services.
+  tagline: Small libraries for the parts of a backend that are easy to get wrong.
   actions:
     - theme: brand
       text: Packages
@@ -19,11 +19,15 @@ hero:
       link: /framework/
 ---
 
-Leyman is a monorepo of TypeScript packages for Node.js. It also holds the shared configs and tooling they are built with, demos tested against real services, and the infrastructure that CI and every devcontainer run on.
+Some parts of a backend look simple and go wrong in production: retrying a `POST`, sharing a cached value between servers, checking who may see each row. Most of the packages here handle one problem like that, and each is published to npm on its own. Most are TypeScript for Node.js, and a few have a Go version too. The repository also holds the tooling that builds and checks them, demos tested against real services, and the infrastructure CI runs on.
 
 ## Packages
 
-Each package is published to npm on its own. Most have a getting-started page, guides and a reference here, and the smaller ones are documented by their README. [All packages →](/packages/)
+Six of them, and what each is for:
+
+<FeaturedCards />
+
+There are more in each category. Most have a getting-started page, guides and a reference here, and the smaller ones are documented by their README. [All packages →](/packages/)
 
 <CategoryCards />
 

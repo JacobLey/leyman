@@ -3,6 +3,7 @@ import type { EnhanceAppContext } from 'vitepress';
 import Theme from 'vitepress/theme';
 import CategoryCards from './components/CategoryCards.vue';
 import DemoCards from './components/DemoCards.vue';
+import FeaturedCards from './components/FeaturedCards.vue';
 import GeneverComparison from './components/GeneverComparison.vue';
 import InfrastructureCards from './components/InfrastructureCards.vue';
 import JuniperComparison from './components/JuniperComparison.vue';
@@ -21,6 +22,7 @@ export default {
         app.use(TwoslashFloatingVue);
         app.component('CategoryCards', CategoryCards);
         app.component('DemoCards', DemoCards);
+        app.component('FeaturedCards', FeaturedCards);
         app.component('GeneverComparison', GeneverComparison);
         app.component('InfrastructureCards', InfrastructureCards);
         app.component('JuniperComparison', JuniperComparison);

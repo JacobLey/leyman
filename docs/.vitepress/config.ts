@@ -8,6 +8,7 @@ import {
     categories,
     type Demo,
     demos,
+    featured,
     framework,
     hasRelated,
     infrastructure,
@@ -15,6 +16,7 @@ import {
     type Page,
     packages,
     siteUrl,
+    tagline,
 } from './projects.js';
 import { readmePackages } from './readme-packages.js';
 
@@ -102,6 +104,11 @@ const checkRegistry = (): void => {
             if (!packageSlugs.has(other)) {
                 problems.push(`Package ${slug}: related package ${other} is not documented`);
             }
+        }
+    }
+    for (const { slug } of featured) {
+        if (!packageSlugs.has(slug)) {
+            problems.push(`Featured package ${slug} is not documented`);
         }
     }
     // Infrastructure entries have a demo's shape, and `related` names entries of the same list
@@ -414,7 +421,7 @@ const writeLlmsTxt = (outDir: string): void => {
     const lines = [
         '# Leyman',
         '',
-        '> Libraries in TypeScript, Go and Rust, the framework that builds and checks them, and demos tested against real services.',
+        `> ${tagline}`,
         '',
         'Packages are published to npm. Each ships its README and `.d.ts` files (with JSDoc) in the tarball, matching the installed version; the pages below document the latest release, and a package without pages here links its README. Demos are never published: each is a small package tested against real services.',
         ...packageList(),
@@ -485,8 +492,7 @@ const nav: DefaultTheme.NavItem[] = [
 
 export default defineConfigWithTheme<DefaultTheme.Config & { links: Links }>({
     title: 'Leyman',
-    description:
-        'Libraries in TypeScript, Go and Rust, the framework that builds and checks them, and demos tested against real services.',
+    description: tagline,
     base: '/leyman/',
     // Tracked pages live in `src/` and the build in `dist/`, like every other project (see the
     // nx-tasks-reference skill)

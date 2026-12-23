@@ -13,6 +13,12 @@
 export const siteUrl = 'https://jacobley.github.io/leyman/';
 
 /**
+ * What the packages are for, in a sentence: the site's description, and the first line of
+ * `/llms.txt`. The home page's frontmatter (`src/index.md`) repeats it, as it can't import this.
+ */
+export const tagline = 'Small libraries for the parts of a backend that are easy to get wrong.';
+
+/**
  * A page of a package or demo, relative to its root (`''` is the overview), or a group of pages.
  */
 export type Page =
@@ -57,6 +63,11 @@ export interface Package {
      * Slugs of related packages. Declared on one side, shown on both.
      */
     readonly related?: readonly string[];
+    /**
+     * `false` leaves the package out of the home page's category cards. It stays everywhere else:
+     * the package list, the nav and sidebar, search and `/llms.txt`.
+     */
+    readonly onHomePage?: false;
     readonly pages: readonly Page[];
 }
 
@@ -624,6 +635,7 @@ export const packages: readonly Package[] = [
         category: 'Data and caching',
         pitch: 'Type-safe TanStack Query definitions that pair each key with its fetcher, and link related queries so they load together, including for server rendering.',
         sources: ['tools/normalized-react-query'],
+        onHomePage: false,
         pages: [
             { text: 'Overview', link: '' },
             { text: 'Getting started', link: 'getting-started' },
@@ -711,15 +723,53 @@ export const packages: readonly Package[] = [
 ];
 
 /**
+ * The packages the home page introduces first, each with what it does for you in one line.
+ */
+export const featured: readonly { readonly slug: string; readonly line: string }[] = [
+    {
+        slug: 'juniper',
+        line: 'Write a JSON Schema in TypeScript and get its type, checked at compile time.',
+    },
+    { slug: 'pg-dolly', line: 'A fresh Postgres database for every test.' },
+    {
+        slug: 'idempotency-keys',
+        line: 'Let clients retry a POST without doing the work twice.',
+    },
+    {
+        slug: 'lease-cache',
+        line: 'One database query for a missing key, however many servers ask.',
+    },
+    {
+        slug: 'lamassu',
+        line: 'Check every row against your permission rules before your app sees it.',
+    },
+    {
+        slug: 'haywire',
+        line: 'Dependency injection that fails to compile when something is missing.',
+    },
+];
+
+/**
  * Every published package without pages here, for which its README is enough, by its category on
  * the package list. `docs/scripts/populate-docs.mjs` writes `readme-packages.ts` from it and each
  * `package.json`, and fails when a published package is in neither this list nor `packages`.
  */
-export const readmeOnly: readonly { readonly source: string; readonly category: Category }[] = [
-    { source: 'leyman/expect', category: 'Testing' },
-    { source: 'tools/test-chain/test-chain-core', category: 'Testing' },
+export const readmeOnly: readonly {
+    readonly source: string;
+    readonly category: Category;
+    /**
+     * As a package's `onHomePage`.
+     */
+    readonly onHomePage?: false;
+}[] = [
+    { source: 'leyman/expect', category: 'Testing', onHomePage: false },
+    { source: 'tools/test-chain/test-chain-core', category: 'Testing', onHomePage: false },
     { source: 'tools/format-file', category: 'Generated files and monorepo tooling' },
-    { source: 'tools/lifecycle-planner', category: 'Generated files and monorepo tooling' },
+    {
+        source: 'tools/lifecycle-planner',
+        category: 'Generated files and monorepo tooling',
+        onHomePage: false,
+    },
     { source: 'tools/iso-crypto', category: 'APIs and security' },
     { source: 'leyman/framework', category: 'Publishing and shared configs' },
     { source: 'apps/check-package', category: 'Publishing and shared configs' },
@@ -727,11 +777,11 @@ export const readmeOnly: readonly { readonly source: string; readonly category: 
     { source: 'leyman/eslint-config', category: 'Publishing and shared configs' },
     { source: 'leyman/nx-plugin', category: 'Publishing and shared configs' },
     { source: 'tools/default-import', category: 'Utilities' },
-    { source: 'tools/enum-to-array', category: 'Utilities' },
-    { source: 'tools/find-import', category: 'Utilities' },
-    { source: 'tools/parse-cwd', category: 'Utilities' },
+    { source: 'tools/enum-to-array', category: 'Utilities', onHomePage: false },
+    { source: 'tools/find-import', category: 'Utilities', onHomePage: false },
+    { source: 'tools/parse-cwd', category: 'Utilities', onHomePage: false },
     { source: 'tools/punycode-esm', category: 'Utilities' },
-    { source: 'tools/static-emitter', category: 'Utilities' },
+    { source: 'tools/static-emitter', category: 'Utilities', onHomePage: false },
 ];
 
 export const demos: readonly Demo[] = [

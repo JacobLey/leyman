@@ -2,12 +2,18 @@
 import { categories, categoryId, packageLink, packagesIn, readmePackagesIn } from '../registry.js';
 import Cards from './Cards.vue';
 
+const onHomePage = (pkg: { readonly onHomePage?: false }): boolean => pkg.onHomePage !== false;
+
 const cards = categories.map(category => ({
     title: category,
     link: `/packages/#${categoryId(category)}`,
     links: [
-        ...packagesIn(category).map(({ slug }) => packageLink(slug)),
-        ...readmePackagesIn(category).map(({ name, readme }) => ({ text: name, link: readme })),
+        ...packagesIn(category)
+            .filter(onHomePage)
+            .map(({ slug }) => packageLink(slug)),
+        ...readmePackagesIn(category)
+            .filter(onHomePage)
+            .map(({ name, readme }) => ({ text: name, link: readme })),
     ],
 }));
 </script>

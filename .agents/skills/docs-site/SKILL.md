@@ -16,7 +16,7 @@ The site is built with VitePress and deployed to GitHub Pages by CI on every pus
 
 | Path | What |
 |------|------|
-| `/` | A router: the package categories and the demos, as cards. |
+| `/` | A router: a few packages with a line each (`featured`), then the package categories and the demos, as cards. `onHomePage: false` leaves a package out of its category's card, and nothing else. |
 | `/packages/` | Every published package, by category. Pages in `docs/src/packages/<package>/`, or a link to the README of a package without any. |
 | `/demos/` | Every demo. Pages in `docs/src/demos/<demo>/`. |
 | `/infrastructure/` | What the repository runs on (`infra/`), written up like demos. Pages in `docs/src/infrastructure/<slug>/`. |
