@@ -56,7 +56,6 @@
     "@typescript/native": "catalog:typescript-next",
     "c8": "catalog:",
     "eslint": "catalog:",
-    "expect-type": "catalog:",
     "fast-check": "catalog:",
     "genever-content-mapper": "workspace:^",
     "juniper": "workspace:^",

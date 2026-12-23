@@ -1919,9 +1919,6 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.16.0(supports-color@8.1.1)
-      expect-type:
-        specifier: 'catalog:'
-        version: 1.4.0
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -2379,9 +2376,6 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.16.0(supports-color@8.1.1)
-      expect-type:
-        specifier: 'catalog:'
-        version: 1.4.0
       fast-check:
         specifier: 'catalog:'
         version: 4.10.3
