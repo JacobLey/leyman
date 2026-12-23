@@ -35,11 +35,23 @@ func ParsePackages(pnpmLs string) ([]Package, error) {
 // ReadFile returns the contents of a file, by its path.
 type ReadFile func(ctx context.Context, file string) (string, error)
 
-// Unpublished returns the public packages whose current version is not on the registry, in dependency order (see
-// InDependencyOrder), reading each one's package.json with read. The registry is asked about one package at a time,
-// and a version it has published before is an error (see Registry.VersionExists).
-func Unpublished(ctx context.Context, registry Registry, pkgs []Package, read ReadFile) ([]Package, error) {
-	unpublished := []Package{}
+// The version a package starts at. Its name is set up on npm by publishing an empty package under it by hand, which is
+// no release: it has no provenance, and gets no tag.
+const placeholderVersion = "0.0.0"
+
+// Versions is the public packages at their current versions, by whether the registry has that version.
+type Versions struct {
+	// Those it has, but for a placeholder (`0.0.0`), in the order given
+	OnRegistry []Package
+	// Those it doesn't have, in dependency order (see InDependencyOrder)
+	Unpublished []Package
+}
+
+// Compare asks the registry which public packages' current versions it has, reading the package.json of each one it
+// doesn't with read. The registry is asked about one package at a time, and a version it has published before is an
+// error (see Registry.VersionExists).
+func Compare(ctx context.Context, registry Registry, pkgs []Package, read ReadFile) (Versions, error) {
+	onRegistry, unpublished := []Package{}, []Package{}
 
 	for _, pkg := range pkgs {
 		if pkg.Private {
@@ -48,15 +60,23 @@ func Unpublished(ctx context.Context, registry Registry, pkgs []Package, read Re
 
 		exists, err := registry.VersionExists(ctx, pkg.Name, pkg.Version)
 		if err != nil {
-			return nil, err
+			return Versions{}, err
 		}
 
-		if !exists {
+		switch {
+		case !exists:
 			unpublished = append(unpublished, pkg)
+		case pkg.Version != placeholderVersion:
+			onRegistry = append(onRegistry, pkg)
 		}
 	}
 
-	return InDependencyOrder(ctx, unpublished, read)
+	sorted, err := InDependencyOrder(ctx, unpublished, read)
+	if err != nil {
+		return Versions{}, err
+	}
+
+	return Versions{OnRegistry: onRegistry, Unpublished: sorted}, nil
 }
 
 // The dependencies a package needs once installed from npm: all but `devDependencies`.

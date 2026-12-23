@@ -448,15 +448,16 @@ func (m *Ci) VersionNotes(
 
 // Publish every public package whose current version is not yet on npm, from a fresh (uncached) build.
 //
-// Returns a line per package: `published <name>@<version>`, `already published <name>@<version>` when npm refuses the
-// version because it already has it, or `failed <name>@<version>: <error>` for the first one npm rejects otherwise,
-// after which nothing more is published. A failure is in the output, not an error, so the packages published before it
-// are still listed (to be tagged); the caller must fail on a `failed` line.
+// Returns a line per package: `on npm <name>@<version>` when npm has the version already, `published <name>@<version>`,
+// `already published <name>@<version>` when npm refuses the version because it already has it, or
+// `failed <name>@<version>: <error>` for the first one npm rejects otherwise, after which nothing more is published. A
+// failure is in the output, not an error, so the packages published before it are still listed (to be tagged); the
+// caller must fail on a `failed` line.
 //
 // The registry's version documents lag behind a publish by minutes, so the check for what to publish can miss a
 // version a run just before this one published. npm's refusal to publish over it is the authoritative answer: that
-// version is done, and the run that published it tagged it, so it is reported apart from `published` and the packages
-// after it still publish.
+// version is done, and was published from the commit of another run, so it is reported apart from `published` and the
+// packages after it still publish.
 //
 // A version below the package's `latest` (a patch to an older major) is published under a `release-<major>` dist-tag,
 // so `latest` stays where it is.
@@ -481,13 +482,14 @@ func (m *Ci) Publish(
 	installed := m.installed(m.Source)
 	npm := release.NPM()
 
-	unpublished, err := unpublishedPackages(ctx, npm, installed)
+	versions, err := packageVersions(ctx, npm, installed)
 	if err != nil {
 		return "", err
 	}
 
-	if len(unpublished) == 0 {
-		return "", nil
+	if len(versions.Unpublished) == 0 {
+		// Only lists what npm has
+		return release.Publish(ctx, npm, versions, nil, nil), nil
 	}
 
 	built := withPostgres(installed).WithExec(append(buildPackages(), "--skip-nx-cache"))
@@ -495,21 +497,21 @@ func (m *Ci) Publish(
 	// pnpm resolves `workspace:` and `catalog:` specifiers while packing. Each package gets its own directory, so
 	// its tarball is known by package rather than by file name.
 	packer := built
-	for i, pkg := range unpublished {
+	for i, pkg := range versions.Unpublished {
 		packer = packer.
 			WithWorkdir(pkg.Path).
 			WithExec([]string{"pnpm", "pack", "--pack-destination", tarballPath(i)})
 	}
 
-	return publishTarballs(ctx, m.Dockerfile, npm, unpublished, packer.Directory(tarballDir), dryRun, githubEnv), nil
+	return publishTarballs(ctx, m.Dockerfile, npm, versions, packer.Directory(tarballDir), dryRun, githubEnv), nil
 }
 
-// Publishes the tarballs with npm, which handles trusted publishing (OIDC) with provenance, up to the first failure.
+// Publishes the tarballs of the unpublished packages with npm, which handles trusted publishing (OIDC) with provenance, up to the first failure.
 func publishTarballs(
 	ctx context.Context,
 	dockerfile *dagger.File,
 	registry release.Registry,
-	pkgs []release.Package,
+	versions release.Versions,
 	tarballs *dagger.Directory,
 	dryRun bool,
 	githubEnv *dagger.Secret,
@@ -534,7 +536,7 @@ func publishTarballs(
 		return err
 	}
 
-	return release.Publish(ctx, registry, pkgs, publish, execStderr)
+	return release.Publish(ctx, registry, versions, publish, execStderr)
 }
 
 // What a failed exec printed to its standard error, where npm says why it refused a publish.
@@ -567,19 +569,19 @@ func buildPackages() []string {
 	return []string{"nx", "run-many", "-t", "build", "--exclude", "@leyman/docs"}
 }
 
-// Public workspace packages whose current version is not on the registry, in dependency order.
-func unpublishedPackages(ctx context.Context, registry release.Registry, ctr *dagger.Container) ([]release.Package, error) {
+// The public workspace packages at their current versions, by whether the registry has that version.
+func packageVersions(ctx context.Context, registry release.Registry, ctr *dagger.Container) (release.Versions, error) {
 	out, err := ctr.WithExec([]string{"pnpm", "ls", "--recursive", "--depth", "-1", "--json"}).Stdout(ctx)
 	if err != nil {
-		return nil, err
+		return release.Versions{}, err
 	}
 
 	pkgs, err := release.ParsePackages(out)
 	if err != nil {
-		return nil, err
+		return release.Versions{}, err
 	}
 
-	return release.Unpublished(ctx, registry, pkgs, func(ctx context.Context, file string) (string, error) {
+	return release.Compare(ctx, registry, pkgs, func(ctx context.Context, file string) (string, error) {
 		return ctr.File(file).Contents(ctx)
 	})
 }

@@ -58,6 +58,7 @@ func TestPublish(t *testing.T) {
 
 	for _, test := range []struct {
 		name     string
+		onNPM    []release.Package
 		pkgs     []release.Package
 		replies  map[string]reply
 		failures map[string]error
@@ -66,6 +67,7 @@ func TestPublish(t *testing.T) {
 	}{
 		{
 			name:     "nothing",
+			onNPM:    nil,
 			pkgs:     []release.Package{},
 			replies:  map[string]reply{},
 			failures: map[string]error{},
@@ -73,7 +75,17 @@ func TestPublish(t *testing.T) {
 			results:  "",
 		},
 		{
+			name:     "what npm has listed first, and never published",
+			onNPM:    []release.Package{pkg("@scope/b", "2.0.0"), pkg("a", "1.0.0")},
+			pkgs:     []release.Package{pkg("c", "1.0.0")},
+			replies:  map[string]reply{},
+			failures: map[string]error{},
+			calls:    []string{`0 c@1.0.0 ""`},
+			results:  "on npm @scope/b@2.0.0\non npm a@1.0.0\npublished c@1.0.0",
+		},
+		{
 			name:     "all published, in the order given, each under its dist-tag",
+			onNPM:    nil,
 			pkgs:     []release.Package{pkg("b", "1.0.0"), pkg("a", "1.0.0"), pkg("c", "0.2.1")},
 			replies:  map[string]reply{"/a/latest": {status: http.StatusOK, body: `{"version":"2.0.0"}`}},
 			failures: map[string]error{},
@@ -82,6 +94,7 @@ func TestPublish(t *testing.T) {
 		},
 		{
 			name:     "one already published, which the rest still follow",
+			onNPM:    nil,
 			pkgs:     []release.Package{pkg("a", "1.0.0"), pkg("b", "1.0.0"), pkg("c", "1.0.0")},
 			replies:  map[string]reply{},
 			failures: map[string]error{"b": alreadyPublished},
@@ -90,6 +103,7 @@ func TestPublish(t *testing.T) {
 		},
 		{
 			name:    "a failure, after which nothing is attempted",
+			onNPM:   nil,
 			pkgs:    []release.Package{pkg("a", "1.0.0"), pkg("b", "1.0.0"), pkg("c", "1.0.0")},
 			replies: map[string]reply{},
 			failures: map[string]error{
@@ -101,6 +115,7 @@ func TestPublish(t *testing.T) {
 		},
 		{
 			name:     "a failure's message on one line",
+			onNPM:    nil,
 			pkgs:     []release.Package{pkg("a", "1.0.0")},
 			replies:  map[string]reply{},
 			failures: map[string]error{"a": &commandError{message: "exit code: 1\n\n  Stderr:\n\tnpm error code E404  \n", stderr: ""}},
@@ -109,6 +124,7 @@ func TestPublish(t *testing.T) {
 		},
 		{
 			name:    "only standard error tells a version already published",
+			onNPM:   nil,
 			pkgs:    []release.Package{pkg("a", "1.0.0"), pkg("b", "1.0.0")},
 			replies: map[string]reply{},
 			failures: map[string]error{
@@ -119,6 +135,7 @@ func TestPublish(t *testing.T) {
 		},
 		{
 			name:     "a failed dist-tag lookup is that package's failure",
+			onNPM:    nil,
 			pkgs:     []release.Package{pkg("a", "1.0.0"), pkg("b", "1.0.0"), pkg("c", "1.0.0")},
 			replies:  map[string]reply{"/b/latest": {status: http.StatusInternalServerError, body: ""}},
 			failures: map[string]error{},
@@ -127,6 +144,7 @@ func TestPublish(t *testing.T) {
 		},
 		{
 			name:     "a version latest can't be compared with is that package's failure",
+			onNPM:    nil,
 			pkgs:     []release.Package{pkg("a", "1.0")},
 			replies:  map[string]reply{"/a/latest": {status: http.StatusOK, body: `{"version":"1.0.0"}`}},
 			failures: map[string]error{},
@@ -139,8 +157,9 @@ func TestPublish(t *testing.T) {
 
 			registry, _ := newRegistry(t, test.replies)
 			npm := &publisher{calls: nil, failures: test.failures}
+			versions := release.Versions{OnRegistry: test.onNPM, Unpublished: test.pkgs}
 
-			if results := release.Publish(t.Context(), registry, test.pkgs, npm.publish, stderrOf); results != test.results {
+			if results := release.Publish(t.Context(), registry, versions, npm.publish, stderrOf); results != test.results {
 				t.Fatalf("got %q, expected %q", results, test.results)
 			}
 
@@ -160,7 +179,7 @@ func TestPublishLooksUpEachDistTagJustBeforeItsPublish(t *testing.T) {
 	results := release.Publish(
 		t.Context(),
 		registry,
-		[]release.Package{pkg("a", "1.0.0"), pkg("@scope/b", "1.0.0")},
+		release.Versions{OnRegistry: nil, Unpublished: []release.Package{pkg("a", "1.0.0"), pkg("@scope/b", "1.0.0")}},
 		func(_ context.Context, _ int, pkg release.Package, _ string) error {
 			order = append(order, fake.requests()[len(fake.requests())-1], "publish "+pkg.Name)
 

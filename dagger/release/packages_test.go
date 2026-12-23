@@ -202,18 +202,23 @@ func TestInDependencyOrderKeepsEachPackageWhole(t *testing.T) {
 	}
 }
 
-func TestUnpublished(t *testing.T) {
+func TestCompare(t *testing.T) {
 	t.Parallel()
 
 	published := reply{status: http.StatusOK, body: `{}`}
 	private := release.Package{Name: "private", Version: "1.0.0", Path: "/workspace/private", Private: true}
 
-	registry, fake := newRegistry(t, map[string]reply{"/b/1.0.0": published})
+	registry, fake := newRegistry(t, map[string]reply{
+		"/b/1.0.0": published,
+		// A name set up by hand, whose package has had no release
+		"/new/0.0.0":        published,
+		"/@scope%2Fd/3.0.0": published,
+	})
 
-	unpublished, err := release.Unpublished(
+	versions, err := release.Compare(
 		t.Context(),
 		registry,
-		[]release.Package{pkg("a", "2.0.0"), private, pkg("b", "1.0.0"), pkg("c", "1.0.0")},
+		[]release.Package{pkg("a", "2.0.0"), private, pkg("b", "1.0.0"), pkg("c", "1.0.0"), pkg("new", "0.0.0"), pkg("@scope/d", "3.0.0")},
 		files(map[string]string{
 			"/workspace/a/package.json": `{"dependencies":{"b":"workspace:^","c":"workspace:^"}}`,
 			"/workspace/c/package.json": `{}`,
@@ -223,36 +228,25 @@ func TestUnpublished(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := names(unpublished); !slices.Equal(got, []string{"c", "a"}) {
-		t.Fatalf("got %q", got)
+	if got := names(versions.Unpublished); !slices.Equal(got, []string{"c", "a"}) {
+		t.Fatalf("got %q unpublished", got)
+	}
+
+	if got := names(versions.OnRegistry); !slices.Equal(got, []string{"b", "@scope/d"}) {
+		t.Fatalf("got %q on the registry", got)
 	}
 
 	// The private package is never asked about, and a version that 404s is checked for having been published before
-	expectRequests(t, fake, "/a/2.0.0", "/a", "/b/1.0.0", "/c/1.0.0", "/c")
+	expectRequests(t, fake, "/a/2.0.0", "/a", "/b/1.0.0", "/c/1.0.0", "/c", "/new/0.0.0", "/@scope%2Fd/3.0.0")
 }
 
-func TestUnpublishedIsEmptyWhenEverythingIsPublished(t *testing.T) {
-	t.Parallel()
-
-	registry, _ := newRegistry(t, map[string]reply{"/a/1.0.0": {status: http.StatusOK, body: `{}`}})
-
-	unpublished, err := release.Unpublished(t.Context(), registry, []release.Package{pkg("a", "1.0.0")}, files(map[string]string{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if unpublished == nil || len(unpublished) != 0 {
-		t.Fatalf("got %#v", unpublished)
-	}
-}
-
-func TestUnpublishedStopsAtARegistryError(t *testing.T) {
+func TestCompareStopsAtARegistryError(t *testing.T) {
 	t.Parallel()
 
 	read := false
 	registry, fake := newRegistry(t, map[string]reply{"/b/1.0.0": {status: http.StatusBadGateway, body: ""}})
 
-	_, err := release.Unpublished(
+	_, err := release.Compare(
 		t.Context(),
 		registry,
 		[]release.Package{pkg("a", "1.0.0"), pkg("b", "1.0.0"), pkg("c", "1.0.0")},
@@ -271,12 +265,12 @@ func TestUnpublishedStopsAtARegistryError(t *testing.T) {
 	expectRequests(t, fake, "/a/1.0.0", "/a", "/b/1.0.0")
 }
 
-func TestUnpublishedReturnsTheOrderError(t *testing.T) {
+func TestCompareReturnsTheOrderError(t *testing.T) {
 	t.Parallel()
 
 	registry, _ := newRegistry(t, map[string]reply{})
 
-	_, err := release.Unpublished(t.Context(), registry, []release.Package{pkg("a", "1.0.0")}, files(map[string]string{}))
+	_, err := release.Compare(t.Context(), registry, []release.Package{pkg("a", "1.0.0")}, files(map[string]string{}))
 	if !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("got %v", err)
 	}
