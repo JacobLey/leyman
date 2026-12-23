@@ -42,7 +42,14 @@ describe('Counter', () => {
 
 ## Compared to
 
-Vitest's [test context](https://vitest.dev/guide/test-context) can be extended with typed fixtures (`test.extend`), which are set up per test, on demand. vitest-chain uses hooks instead, so the same code works across Mocha and Vitest, and once-per-suite setup (`beforeAll`) can pass context as well.
+Vitest's [test context](https://vitest.dev/guide/test-context) can be extended with typed fixtures (`test.extend`), and for many projects those are the better choice:
+
+- A fixture is set up only for the tests that use it, unless it is `auto`. A hook runs for every test of its suite.
+- It is set up once per test, file or worker, as its `scope` says, and cleans up where it is defined.
+- Files share fixtures by importing the extended `test`.
+- They need no other package, and no `sequence.hooks` setting.
+
+vitest-chain is for setup that has an order, or belongs to part of a file: steps that build on each other, for a suite and the suites nested in it. The hooks read from top to bottom in the order they run, and each suite can add its own. It also makes tests that move from Mocha to Vitest, or a repository that has both, read alike.
 
 ## Related
 

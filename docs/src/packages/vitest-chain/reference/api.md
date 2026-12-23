@@ -21,6 +21,8 @@ Each also takes Vitest's options, where Vitest does: a timeout after a hook's or
 
 `describe` and `test` also have `.only` and `.skip`. There is no `.each`, `.for` or `.skipIf`: use Vitest's own functions, or a loop, for those.
 
+From Vitest 5, `vitest list` reads test names from the source, and only knows Vitest's own functions, so it leaves out chained tests. `vitest list --no-static-parse` runs the files instead, and lists them all. Runs, and filters by file, line or name, aren't affected.
+
 Callbacks that aren't chained receive Vitest's arguments. Chained ones receive the chain's context first, then Vitest's arguments. A hook may return a plain object, or a `Promise` of one, to add its keys to the context. A key returned twice has the later value, and its type. Returning nothing (`undefined` or `null`) keeps the context unchanged. Only the object's own enumerable properties are copied, so return `{ db }` rather than a class instance, whose methods would be missing from the context. A number, string or boolean is a type error, and so is an array, function, `Map`, `Set`, `Date` or `RegExp`, or a `Promise` of any of these. Types can't tell a class instance from a plain object either, so a hook that returns one (or any object whose prototype isn't `Object.prototype` or `null`) fails with `HookContextError` too. An arrow function without braces (`beforeEach(() => db.clear())`) returns, and merges, whatever the call returns.
 
 A test may return anything, as in Vitest, which awaits a promise and ignores any other value, so an expression body such as `({ list }) => expect(list).toHaveLength(3)` is a valid test.

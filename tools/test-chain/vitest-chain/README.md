@@ -89,6 +89,8 @@ describe('Example Database Test', () => {
 
 Native vitest methods and `vitest-chain` methods can be mixed in the same suite.
 
+Vitest's own [fixtures](https://vitest.dev/guide/test-context) (`test.extend`) also pass typed state to tests, once per test, file or worker (`scope`), with the cleanup next to the setup. A fixture is only set up for the tests that use it, and importing the extended `test` is all it takes to share it between files. Prefer them for a project that only uses Vitest and has state each test picks from. `vitest-chain` suits setup that has an order: steps that build on each other for a suite and the suites nested in it, run for every test there whether or not it names them. It also suits tests moving from Mocha, or a repository with both.
+
 Hooks must run in the order they're registered. Context flows forward from one hook to the next, but vitest's default `sequence.hooks` (`"stack"`) runs `afterEach`/`afterAll` in reverse, so set it to `"list"`. Without it, a suite with a single `afterEach` still passes, and only an after hook chained from another after hook fails, with `HookOrderError`:
 
 ```ts
@@ -129,11 +131,13 @@ Hooks, tests and suites also take vitest's own options in vitest's own places: `
 
 `test` and `describe` also expose `.only` and `.skip`. There is no `.each`, `.for` or `.skipIf`: use vitest's own functions, or a loop, for those.
 
+From Vitest 5, `vitest list` finds tests by reading the source, and only knows vitest's own names, so it leaves out chained ones (`withDb.test(...)`). `vitest list --no-static-parse` runs the files instead, and lists them all. Runs and filters by file, line or name aren't affected.
+
 Declaring a hook, test, or suite while a hook/test is executing throws an error.
 
 When a hook fails, vitest still runs the suite's `afterAll` hooks, and the `afterEach` hooks of a test whose `beforeEach` hook failed. `vitest-chain` runs them too, except the ones chained from the hook that failed: the context they're typed to receive doesn't exist, so they don't run, and vitest reports only the original failure. The same goes for hooks chained from a hook that vitest skipped because of the failure, such as a later `beforeAll` in the same suite, and for anything chained from those. So chain a cleanup from the hook that creates what it cleans up: `withDb.afterAll(({ db }) => db.disconnect())` still runs when a later hook chained from `withDb` fails.
 
 ## Also See
 
-- [mocha-chain](https://www.npmjs.com/package/mocha-chain) — the same API for Mocha
+- [mocha-chain](https://www.npmjs.com/package/mocha-chain) — the same chaining for Mocha
 - [test-chain-core](https://www.npmjs.com/package/test-chain-core) — framework-agnostic internals shared by both

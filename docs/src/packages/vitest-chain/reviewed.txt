@@ -3,11 +3,11 @@
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- vitest-chain`, never by hand.
 69a4f2c0906fd18c559e97d59db6b60454bab6bdc5f44ca80a5bf7c318d9b39d  tools/test-chain/test-chain-core/dist/index.d.ts
-05ae55043969f98769a3da0f43edcf340e35c0e2d7607a8e4bc36a684f348306  tools/test-chain/test-chain-core/dist/lib/chain.d.ts
+7e4cfcb003889646f882484bb585c67363b0da243fc7a0c370c792e6336fe2e1  tools/test-chain/test-chain-core/dist/lib/chain.d.ts
 d0545fe1b794c3b77d398f867d43be5341638875faf6ba83d39125eff934995a  tools/test-chain/test-chain-core/dist/lib/errors.d.ts
-2df39bbc07f74692939dfb81d1098626f7e53322c2048b9b06e4aa4fe47b206f  tools/test-chain/test-chain-core/dist/lib/framework.d.ts
-95c333e8fce9a3706a91386721d3354f55c3a4efaf9858533d332b0228d3de30  tools/test-chain/test-chain-core/dist/lib/merge-context.d.ts
-b6d50f6d02b71fd3738445a45bf60b6ec19021888462b9bdfa7013fcf635ed92  tools/test-chain/test-chain-core/dist/lib/wrappers.d.ts
-4aa31c95ad8963ffdd21efb79b45b5b2938dd82a246e6948dfbcc5b01e6d8556  tools/test-chain/vitest-chain/README.md
+c1eab82d310d3d2ac1df986c73c3de7e5954a075798704d6b79051a3d4843aa7  tools/test-chain/test-chain-core/dist/lib/framework.d.ts
+14d87caf1732ec6b8bbaec9cf80f000e13c9725256b982abb59678a08a0ef511  tools/test-chain/test-chain-core/dist/lib/merge-context.d.ts
+9b35dadee0edcb170c9cd3f515f6115681f6c3d7f25bbd8024f6b78a699d53d6  tools/test-chain/test-chain-core/dist/lib/wrappers.d.ts
+635d3face5960eaa2d7752952a583e66559c5a59c4d1467567c0348956ae646c  tools/test-chain/vitest-chain/README.md
 10299a14900490040227f8d5ca8fafc3f54571a5fc0a7ed05b916fea4c62045d  tools/test-chain/vitest-chain/dist/index.d.ts
-02f3d3e65e375dd41889716179483e33b9d714bb28afa1da0a24241ac6d1b8c7  tools/test-chain/vitest-chain/dist/lib/types.d.ts
+a784b89588c3c6df993d2da6189b62e05c061d887943106176cd6b07def42a2a  tools/test-chain/vitest-chain/dist/lib/types.d.ts
