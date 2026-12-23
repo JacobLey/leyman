@@ -122,8 +122,9 @@ declare const searchIndex: {
 };
 declare const memberWorkspaces: (userId: string) => Promise<string[]>;
 declare const loadDocuments: (ids: readonly string[]) => Promise<(Document | null)[]>;
-declare const archived: (ids: readonly string[]) => Promise<boolean[]>;
-declare const legalHolds: (ids: readonly string[]) => Promise<boolean[]>;
+// Those among `ids` that are archived, and those under a legal hold
+declare const archivedAmong: (ids: readonly string[]) => Promise<ReadonlySet<string>>;
+declare const heldAmong: (ids: readonly string[]) => Promise<ReadonlySet<string>>;
 declare const audit: (entry: AuditEntry<string>) => void;
 declare const userId: string;
 declare const text: string;
@@ -141,8 +142,14 @@ const gate = createGate(policy, {
             document: {
                 load: async keys => unchecked(await loadDocuments(keys.map(key => key.id))),
                 facts: {
-                    archived: async keys => archived(keys.map(key => key.id)),
-                    legalHold: async keys => legalHolds(keys.map(key => key.id)),
+                    archived: async keys => {
+                        const archived = await archivedAmong(keys.map(key => key.id));
+                        return keys.map(key => ({ key, value: archived.has(key.id) }));
+                    },
+                    legalHold: async keys => {
+                        const held = await heldAmong(keys.map(key => key.id));
+                        return keys.map(key => ({ key, value: held.has(key.id) }));
+                    },
                 },
             },
         },

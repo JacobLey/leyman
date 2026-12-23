@@ -223,6 +223,62 @@ suite('Test kit', () => {
         ).to.be.rejectedWith(LamassuUsageError);
     });
 
+    test('Compares a loader with its relation by the values rules read', async () => {
+        const checking = async (
+            answers: (keys: readonly Row[]) => readonly unknown[],
+            fields: Row
+        ): Promise<void> =>
+            checkRelation({
+                policy,
+                resource: 'item',
+                fact: 'grant',
+                subject: 7,
+                relation: [{ fields, key: { id: 1 }, subject: 7 }],
+                load: answers as never,
+            });
+        // Fields in another order, others the policy doesn't declare, and a driver's encodings
+        const asRead = { until: 5, level: 1 };
+        await checking(
+            keys =>
+                keys.map(({ id }) => ({
+                    key: { id: BigInt(id as number), documentId: 3 },
+                    value: { level: 1n, grantedBy: 2, until: new Date(5) },
+                })),
+            asRead
+        );
+        await checking(keys => keys.map(key => ({ key, value: asRead })), {
+            level: 1,
+            until: new Date(5),
+        });
+        const title = 'The loader of item.grant disagrees with its relation';
+        await expectFailures(
+            checking(() => [asRead], asRead),
+            title,
+            [
+                'answer 0 must be { key, value }, with the key it answers, got object {"until":5,"level":1}',
+            ]
+        );
+        await expectFailures(
+            checking(() => [], asRead),
+            title,
+            ['didn\'t answer key {"id":1} (null is an answer; a missing one fails closed)']
+        );
+        await expectFailures(
+            checking(
+                keys => keys.map(key => ({ key, value: { until: 'soon', level: 1 } })),
+                asRead
+            ),
+            title,
+            ['1: field until must be timestamp?, got string "soon"']
+        );
+        await expect(
+            checking(keys => keys.map(key => ({ key, value: null })), { until: 5 })
+        ).to.be.rejectedWith(
+            LamassuUsageError,
+            'The relation of item.grant holds a value for 1 that field level must be integer?, got missing'
+        );
+    });
+
     test("Checks a relational fact's loader against the rows of its relation", async () => {
         const world = (facts: Record<string, readonly { key: Row; value: unknown }[]>) =>
             memorySources(policy, { resources: { item: { facts } } }).sources.resources.item!
@@ -231,7 +287,7 @@ suite('Test kit', () => {
                 (
                     keys: readonly Row[],
                     context: { subject: number | string | null; now: number }
-                ) => readonly unknown[]
+                ) => readonly { readonly key: Row; readonly value: unknown }[]
             >;
         const loaders = world({
             labels: [
@@ -301,7 +357,7 @@ suite('Test kit', () => {
                 relation: [{ key: { id: 1 }, element: 'a' }],
             }),
             'The loader of item.labels disagrees with its relation',
-            ['1: the loader answered ["b","a"], and the relation holds ["a"]']
+            ['1: the loader answered ["a","b"], and the relation holds ["a"]']
         );
         // A record reads at most one row, and a key with a null column, or no subject, matches none
         await expectFailures(
@@ -309,7 +365,7 @@ suite('Test kit', () => {
                 policy,
                 resource: 'item',
                 fact: 'grant',
-                load: () => [null, null],
+                load: keys => keys.map(key => ({ key, value: null })),
                 relation: [
                     { key: { id: 1 }, subject: 7, fields: { until: null, level: 1 } },
                     { key: { id: 1 }, subject: 7, fields: { until: null, level: 2 } },
@@ -325,7 +381,7 @@ suite('Test kit', () => {
             policy,
             resource: 'item',
             fact: 'grant',
-            load: () => [null],
+            load: keys => keys.map(key => ({ key, value: null })),
             relation: [{ key: { id: 1 }, subject: 7, fields: { until: null, level: 1 } }],
         });
         // So does a boolean: the scope reads its relation as one row, as it reads a record's
@@ -334,7 +390,7 @@ suite('Test kit', () => {
                 policy,
                 resource: 'item',
                 fact: 'pinned',
-                load: () => [true],
+                load: keys => keys.map(key => ({ key, value: true })),
                 relation: [{ key: { id: 1 } }, { key: { id: 1 } }],
             }),
             'The loader of item.pinned disagrees with its relation',
@@ -447,7 +503,7 @@ suite('Test kit', () => {
                 policy: composite,
                 resource: 'part',
                 fact: 'tagged',
-                load: () => [false, false],
+                load: keys => keys.map(key => ({ key, value: false })),
                 relation: [{ key: { ws: 1, ownerId: 2 } }, { key: { ws: 1, ownerId: null } }],
             }),
             'The loader of part.tagged disagrees with its relation',

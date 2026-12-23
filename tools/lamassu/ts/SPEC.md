@@ -334,7 +334,8 @@ A condition is evaluated against the facts available so far. Its value is true, 
   exist, and otherwise unknown with the causes of B's unknown rules (section 7.4).
 - A code rule is unknown (`missing-source`) when a declared fact has no source, else waiting on its declared facts'
   tiers until all have loaded; then its implementation runs with the declared columns (as handed in), the declared facts
-  (as loaded), and `{now, subject}`. It must return a boolean. It may run more than once for a row in a call (an
+  (as loaded), and `{now, subject}`; a binding that takes encodings of its own (section 4) may give the value each
+  stands for instead. It must return a boolean. It may run more than once for a row in a call (an
   implementation may also keep its first result): only its audit entry, listing each key once, shows it ran. A code rule
   that throws (or returns an error, in a language that has them) fails the call with that error, unchanged (section 9).
 - `and`: false if any part is false; else waiting on the union of the waiting parts' tiers, if any; else unknown if any
@@ -395,16 +396,28 @@ app can grant a view in full and still see in its own code exactly what it grant
 All loaders receive a context `{subject, now}`.
 
 - A viewer fact loader returns the fact's value.
-- A row fact loader receives a list of distinct keys (objects of the fact's key columns) and returns a list of values,
-  one per key, in order. A row `load` receives keys of the resource's key columns and returns, per key, the row or
-  null when it doesn't exist.
-- Null is an answer. Not returning a list, returning fewer answers (or an absent value for a key), more answers, a
-  value of the wrong type, or a row whose key differs from the one asked is an error (`loader`): the gate fails closed.
-  A viewer fact loader that returns no value (absent) is an error too.
+- A row fact loader receives a list of distinct keys (objects of the fact's key columns) and returns a list of answers,
+  each `{key, value}`: exactly one per key asked, in any order. The gate matches an answer to a key by the values of the
+  fact's key columns in the answer's `key`, read as rules read them (section 4), so two encodings of one value are one
+  key. It never matches by place in the list: a value says nothing of whose it is, so an answer out of place would be
+  read, unnoticed, as another key's. Other fields of an answer or its key aren't read.
+- A row `load` receives keys of the resource's key columns and returns a list with, per key and in order, the row or
+  null when it doesn't exist. A row holds its own key, so one out of place is noticed (below).
+- Null is an answer. Each of these is an error (`loader`), whatever the other answers are, and fails every key the load
+  asked for (section 7.5), so the gate fails closed:
+  - not returning a list, or, from a row fact loader, an entry that isn't an object with a `key` object;
+  - a key asked for with no answer, or with an absent value;
+  - a key answered twice, even with equal values;
+  - an answer for a key that wasn't asked for, or whose `key` lacks a key column or holds a value not of its type;
+  - a value of the wrong type;
+  - from a row `load`, fewer or more answers than keys, or a row whose key differs from the one asked.
+
+  When a load has several, which one the error reports isn't specified. A viewer fact loader that returns no value
+  (absent) is an error too.
 - **Absent is not null.** In JavaScript an absent answer is `undefined`. An implementation in a language with no value
-  apart from null for this gives its loaders another way to leave a key unanswered, such as a found flag or an optional
-  per answer, or a marker value; it never reads an absent answer as null, since that would turn a broken loader into
-  an answer.
+  apart from null for this gives its loaders another way to leave a key unanswered, such as leaving out its answer, a
+  found flag or an optional per answer, or a marker value; it never reads an absent answer as null, since that would
+  turn a broken loader into an answer.
 - A loaded row is checked for what the gate reads or returns of it, like a row handed in: for `read`, the columns a
   handed-in row needs for those views (section 7.3); for a delegation, the key and the columns of the target view's
   rules, and of the rules of views they reach by self-delegation, but not the views' own columns, which aren't

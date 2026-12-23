@@ -165,7 +165,7 @@ type BaseValue<B> = B extends 'set<string>'
 export type ValueOf<T> = T extends `${infer B}?` ? BaseValue<B> | null : BaseValue<T>;
 
 /**
- * The TypeScript type of a fact's value, as its loader returns it.
+ * The TypeScript type of a fact's value, as a code rule is given it.
  *
  * @template T - a fact type: a value type name or a record type
  */
@@ -180,17 +180,29 @@ type BaseInput<B> = B extends 'set<integer>'
     : B extends 'integer'
       ? bigint | number
       : B extends 'timestamp'
-        ? number | Date
+        ? bigint | number | Date
         : BaseValue<B>;
 
 /**
  * The TypeScript type of a column as a row hands it to the gate: besides its value type, a `bigint` for an integer
- * (and in a set of them) and a `Date` for a timestamp, as ORMs and drivers return them. The gate decides on the value,
+ * (and in a set of them) or a timestamp, and a `Date` for a timestamp, as ORMs and drivers return them. The gate decides on the value,
  * and returns the row as it was handed in.
  *
  * @template T - a column type name, optionally ending in `?` for nullable
  */
 export type InputValueOf<T> = T extends `${infer B}?` ? BaseInput<B> | null : BaseInput<T>;
+
+/**
+ * The TypeScript type of a fact's value as its loader may answer it: every encoding a row may hold it in (see
+ * `InputValueOf`).
+ *
+ * @template T - a fact type: a value type name or a record type
+ */
+export type FactInputOf<T> = T extends RecordType
+    ?
+          | { readonly [K in keyof T['fields']]: InputValueOf<T['fields'][K]> }
+          | (T['nullable'] extends true ? null : never)
+    : InputValueOf<T>;
 
 /**
  * A row of a resource as it is handed to the gate, and as the gate returns it (see `InputValueOf`).
@@ -943,7 +955,7 @@ type ViewColumns<Res> = Res extends { readonly views: infer Vs }
  */
 export interface TypesOf<S extends SchemaInput, Rs> {
     readonly subject: ValueOf<S['subject']>;
-    readonly viewerFacts: { readonly [N in keyof ViewerFacts<S>]: FactValueOf<ViewerFacts<S>[N]> };
+    readonly viewerFacts: { readonly [N in keyof ViewerFacts<S>]: FactInputOf<ViewerFacts<S>[N]> };
     readonly requiredViewerFacts: {
         [R in keyof Rs]: Rs[R] extends (...args: never[]) => infer Out
             ? RuleViewer<AllDenyRules<Out>>
@@ -961,7 +973,7 @@ export interface TypesOf<S extends SchemaInput, Rs> {
                             ? K
                             : never
                     >;
-                    readonly value: FactValueOf<FactTypeOf<S, R, N>>;
+                    readonly value: FactInputOf<FactTypeOf<S, R, N>>;
                 };
             };
             readonly views: ViewColumns<S['resources'][R]>;

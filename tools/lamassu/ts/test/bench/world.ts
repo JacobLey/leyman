@@ -110,8 +110,8 @@ export const benchSources = (docs: readonly Doc[]): Sources<BenchTypes> => {
             doc: {
                 load: keys => keys.map(({ id }) => byId.get(id) ?? null),
                 facts: {
-                    shared: keys => keys.map(() => []),
-                    hold: keys => keys.map(() => false),
+                    shared: keys => keys.map(key => ({ key, value: [] })),
+                    hold: keys => keys.map(key => ({ key, value: false })),
                 },
             },
         },

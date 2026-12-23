@@ -473,7 +473,7 @@ suite('buildPolicy', () => {
                     readonly tier?: (context: {
                         readonly subject: string | null;
                         readonly now: number;
-                    }) => number | Promise<number | null> | null;
+                    }) => bigint | number | Promise<bigint | number | null> | null;
                 }
             >();
             const audit = (): void => {};
@@ -508,7 +508,9 @@ suite('buildPolicy', () => {
                 sources: {
                     facts: { suspended: () => false },
                     resources: {
-                        document: { facts: { legalHold: keys => keys.map(() => false) } },
+                        document: {
+                            facts: { legalHold: keys => keys.map(key => ({ key, value: false })) },
+                        },
                     },
                 },
             });
@@ -580,7 +582,9 @@ suite('buildPolicy', () => {
                 sources: {
                     facts: { suspended: () => false },
                     resources: {
-                        document: { facts: { legalHold: keys => keys.map(() => false) } },
+                        document: {
+                            facts: { legalHold: keys => keys.map(key => ({ key, value: false })) },
+                        },
                     },
                 },
             });
@@ -606,7 +610,9 @@ suite('buildPolicy', () => {
                 sources: {
                     facts: { suspended: () => false },
                     resources: {
-                        document: { facts: { legalHold: keys => keys.map(() => false) } },
+                        document: {
+                            facts: { legalHold: keys => keys.map(key => ({ key, value: false })) },
+                        },
                     },
                 },
             });

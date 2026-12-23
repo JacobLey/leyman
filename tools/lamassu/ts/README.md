@@ -107,7 +107,7 @@ const gate = createGate(policy, {
             suspended: () => false,
         },
         resources: {
-            document: { facts: { legalHold: keys => keys.map(() => false) } },
+            document: { facts: { legalHold: keys => keys.map(key => ({ key, value: false })) } },
         },
     },
 });
@@ -151,9 +151,9 @@ Conditions follow SQL's three-valued logic. A comparison with null is unknown, `
 
 ### Sources
 
-Facts and rows come from your loaders, given to `createGate` as `sources`. A viewer fact loader returns the value; a row fact loader gets a batch of keys and returns one value per key, in order; a resource's `load` gets keys and returns each row or `null`. Every loader gets `{ subject, now }`.
+Facts and rows come from your loaders, given to `createGate` as `sources`. A viewer fact loader returns the value; a row fact loader gets a batch of keys and returns a `{ key, value }` for each, in any order, so an answer always says which key it is for; a resource's `load` gets keys and returns each row or `null`, in order. Every loader gets `{ subject, now }`.
 
-The gate loads facts in a fixed order of tiers: viewer facts, then row facts, then delegations, and within each, what only allow rules read before what a deny rule reads, so a row nothing could allow is dropped before any deny lookup. At each tier it loads a fact, in one batch, for the rows whose pending rules still need it, so a row decided by its columns never causes a lookup. `null` is an answer; a loader that leaves a key unanswered, or answers with a value of the wrong type, throws `LamassuLoaderError` rather than guessing. An error your loader throws fails the call as it is, unwrapped. A load that failed stays failed for the gate's lifetime, so a later call needing the same key fails too rather than asking again. What loaded is kept as long too, so a gate's memory grows with every key it is asked about: a job that walks a whole table makes a gate per chunk, not one for the walk. `scope`, and the `page` and counts built on it, ask for every viewer fact they read, in the policy's order, even after one fails, and then fail with the error of the first failing fact in that order. `createGate`'s `loadConcurrency` sets how many of those loads one call may have in flight at once: the default, 1, suits loaders bound to one connection, such as a transaction, which runs one query at a time, while loaders backed by a pool may raise it to at most the pool's size, which helps when each round trip is slow.
+The gate loads facts in a fixed order of tiers: viewer facts, then row facts, then delegations, and within each, what only allow rules read before what a deny rule reads, so a row nothing could allow is dropped before any deny lookup. At each tier it loads a fact, in one batch, for the rows whose pending rules still need it, so a row decided by its columns never causes a lookup. `null` is an answer; a loader that leaves a key unanswered, answers one twice or one it wasn't asked for, or answers with a value of the wrong type, throws `LamassuLoaderError` rather than guessing. An error your loader throws fails the call as it is, unwrapped. A load that failed stays failed for the gate's lifetime, so a later call needing the same key fails too rather than asking again. What loaded is kept as long too, so a gate's memory grows with every key it is asked about: a job that walks a whole table makes a gate per chunk, not one for the walk. `scope`, and the `page` and counts built on it, ask for every viewer fact they read, in the policy's order, even after one fails, and then fail with the error of the first failing fact in that order. `createGate`'s `loadConcurrency` sets how many of those loads one call may have in flight at once: the default, 1, suits loaders bound to one connection, such as a transaction, which runs one query at a time, while loaders backed by a pool may raise it to at most the pool's size, which helps when each round trip is slow.
 
 Every fact a deny rule reads must have a source, which the types enforce and `createGate` checks. It also refuses a source for a fact or resource the policy doesn't declare, which is most likely a misspelled name. An allow rule whose facts have no source is unknown, so it can't hold, and its verdict outcome says `missing-source`.
 
@@ -249,7 +249,8 @@ interface Document {
     title: string;
 }
 declare const query: (text: string, values: readonly unknown[]) => Promise<Document[]>;
-declare const sharedWith: (subject: string | number | null, ids: readonly string[]) => Promise<boolean[]>;
+// The documents among `ids` shared with a user
+declare const sharedWith: (subject: string | number | null, ids: readonly string[]) => Promise<ReadonlySet<string>>;
 // Seals cursors with your own secret (see Pages and counts)
 declare const cursor: CursorSeal<{ readonly id: string; readonly title: string }>;
 
@@ -285,7 +286,14 @@ const gate = createGate(policy, {
     sources: {
         facts: {},
         resources: {
-            document: { facts: { shared: async (keys, { subject }) => sharedWith(subject, keys.map(key => key.id)) } },
+            document: {
+                facts: {
+                    shared: async (keys, { subject }) => {
+                        const shared = await sharedWith(subject, keys.map(key => key.id));
+                        return keys.map(key => ({ key, value: shared.has(key.id) }));
+                    },
+                },
+            },
         },
     },
 });

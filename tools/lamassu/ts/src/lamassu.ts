@@ -81,6 +81,7 @@ export {
     type Policy,
     type PositionOf,
     type ResourceLoader,
+    type RowFactAnswer,
     type RowFactLoader,
     type Sources,
     type UntypedPolicy,

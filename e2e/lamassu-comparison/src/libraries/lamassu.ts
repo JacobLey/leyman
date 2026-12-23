@@ -476,7 +476,9 @@ export const decideWithLamassu = async (): Promise<number> => {
             },
             resources: {
                 document: {
-                    facts: { legalHold: keys => keys.map(({ id }) => holds.get(id)!) },
+                    facts: {
+                        legalHold: keys => keys.map(key => ({ key, value: holds.get(key.id)! })),
+                    },
                 },
             },
         },

@@ -82,7 +82,13 @@ const isDate = (value: unknown): value is Date => value instanceof Date;
 const isSafeBigInt = (value: bigint): boolean =>
     value >= BigInt(Number.MIN_SAFE_INTEGER) && value <= BigInt(Number.MAX_SAFE_INTEGER);
 
-const describe = (value: unknown): string => {
+/**
+ * Describes a value handed in, for an error about it.
+ *
+ * @param value - any value
+ * @returns its kind, and what it holds when that can be written
+ */
+export const describeValue = (value: unknown): string => {
     if (value === undefined) {
         return 'missing';
     }
@@ -182,24 +188,24 @@ export const checkValue = (
     if (type.kind === 'scalar') {
         const scalar = scalarOf(type.scalar, value);
         return scalar === undefined
-            ? fail(`must be ${typeName(type)}, got ${describe(value)}`)
+            ? fail(`must be ${typeName(type)}, got ${describeValue(value)}`)
             : { value: scalar, raw: copyScalar(value, scalar) };
     }
     if (type.kind === 'set') {
         if (!Array.isArray(value)) {
-            return fail(`must be an array of ${type.element}s, got ${describe(value)}`);
+            return fail(`must be an array of ${type.element}s, got ${describeValue(value)}`);
         }
         const items = [...(value as readonly unknown[])];
         const elements = items.map(item => scalarOf(type.element, item));
         return elements.includes(undefined)
-            ? fail(`must be an array of ${type.element}s, got ${describe(items)}`)
+            ? fail(`must be an array of ${type.element}s, got ${describeValue(items)}`)
             : {
                   value: new Set(elements as readonly (number | string)[]),
                   raw: Object.freeze(items),
               };
     }
     if (typeof value !== 'object' || Array.isArray(value)) {
-        return fail(`must be an object, got ${describe(value)}`);
+        return fail(`must be an object, got ${describeValue(value)}`);
     }
     const record = value as Readonly<Record<string, unknown>>;
     const out: Record<string, RuntimeValue> = {};

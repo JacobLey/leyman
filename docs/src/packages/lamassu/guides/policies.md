@@ -96,7 +96,7 @@ A rule's name shows in verdicts, and its optional `reason` is a code you choose 
 A fact is a value a rule reads that isn't a column of the row. Your loaders supply them, through the gate's `sources`.
 
 - A **viewer fact** depends only on the request: the workspaces the subject belongs to, whether the subject is suspended. Its loader is called at most once per gate.
-- A **row fact** is keyed by some of a row's columns: the subject's share of a document, whether a document is under a legal hold, the ancestors of the org a document belongs to. Its loader gets a batch of keys and returns one value per key, in order.
+- A **row fact** is keyed by some of a row's columns: the subject's share of a document, whether a document is under a legal hold, the ancestors of the org a document belongs to. Its loader gets a batch of keys and returns a `{ key, value }` for each, in any order.
 
 A fact's type is a column type or a record of them (`{ fields: {...}, nullable: true }`), read with `$.field(fact, field)`.
 
@@ -149,8 +149,8 @@ const policy = buildPolicy(schema, {
 });
 declare const db: {
     memberships: (userId: string) => Promise<string[]>;
-    shares: (userId: string, ids: readonly string[]) => Promise<({ views: string[]; expiresAt: number | null } | null)[]>;
-    heldDocuments: (ids: readonly string[]) => Promise<boolean[]>;
+    shares: (userId: string, ids: readonly string[]) => Promise<{ documentId: string; views: string[]; expiresAt: number | null }[]>;
+    heldDocuments: (ids: readonly string[]) => Promise<ReadonlySet<string>>;
 };
 // ---cut---
 const sources: Sources<TypesOfPolicy<typeof policy>> = {
@@ -160,10 +160,16 @@ const sources: Sources<TypesOfPolicy<typeof policy>> = {
     resources: {
         document: {
             facts: {
-                // One value per key, in the order asked: the subject's share, or null
-                share: async (keys, { subject }) =>
-                    subject === null ? keys.map(() => null) : db.shares(subject, keys.map(key => key.id)),
-                legalHold: async keys => db.heldDocuments(keys.map(key => key.id)),
+                // An answer for every key: the subject's share, or null for a document with none
+                share: async (keys, { subject }) => {
+                    const shares = subject === null ? [] : await db.shares(subject, keys.map(key => key.id));
+                    const byDocument = new Map(shares.map(share => [share.documentId, share]));
+                    return keys.map(key => ({ key, value: byDocument.get(key.id) ?? null }));
+                },
+                legalHold: async keys => {
+                    const held = await db.heldDocuments(keys.map(key => key.id));
+                    return keys.map(key => ({ key, value: held.has(key.id) }));
+                },
             },
         },
     },
@@ -172,7 +178,9 @@ const sources: Sources<TypesOfPolicy<typeof policy>> = {
 
 `legalHold` is required, because a deny rule reads it: leaving it out of `sources` is a compile error, and `createGate` checks it again at run time. `memberWorkspaces` and `share` are read only by allow rules, so they are optional. An allow rule whose fact has no source can't hold, and its verdict says `missing-source`.
 
-A loader must answer every key it is asked for. `null` is an answer, but a missing answer, an extra one, or a value of the wrong type throws `LamassuLoaderError` rather than guessing, and a load that failed stays failed for the rest of the gate's life. An error your loader throws fails the call as it is.
+Each answer names the key it is for. A query returns its rows in an order of its own, and leaves out the keys it found nothing for, so a loader that returned bare values could give one document's share to another without anyone noticing.
+
+A loader must answer every key it is asked for, once. `null` is an answer, but a missing answer, one for a key it wasn't asked for, a second one for a key, or a value of the wrong type throws `LamassuLoaderError` rather than guessing, and a load that failed stays failed for the rest of the gate's life. An error your loader throws fails the call as it is.
 
 ### Tiers
 

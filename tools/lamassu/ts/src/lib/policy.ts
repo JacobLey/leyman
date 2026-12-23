@@ -12,8 +12,9 @@ import type {
 } from '#internal/lib/paging.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
 import type { Scope } from '#internal/lib/scope.js';
+import type { RuntimeValue } from '#internal/lib/types.js';
 import type { Unchecked } from '#internal/lib/unchecked.js';
-import type { Verdict } from '#internal/lib/verdict.js';
+import type { Key, Verdict } from '#internal/lib/verdict.js';
 import type {
     Applied,
     Applier,
@@ -25,9 +26,11 @@ import { analyze } from '#internal/lib/analyze.js';
 import { describeCompiled } from '#internal/lib/describe.js';
 import { checkShape } from '#internal/lib/document.js';
 import { LamassuUsageError } from '#internal/lib/errors.js';
-import { columnsIdOf, createRuntimeGate } from '#internal/lib/gate.js';
+import { createRuntimeGate } from '#internal/lib/gate.js';
+import { answersByKey, columnsIdOf } from '#internal/lib/keys.js';
 import { createMemorySources } from '#internal/lib/memory.js';
 import { scopeIds } from '#internal/lib/principal.js';
+import { checkValue } from '#internal/lib/types.js';
 
 declare const phantom: unique symbol;
 
@@ -88,6 +91,63 @@ export const columnsIdOfPolicy = (
     columns: readonly string[],
     row: Readonly<Record<string, unknown>>
 ): string | undefined => columnsIdOf(compiledOf(policy).resources.get(resource)!, columns, row);
+
+/**
+ * Reads one value of a row fact as rules do, for the test kit: a record as its declared fields, a time as its
+ * milliseconds.
+ *
+ * @param policy - from `buildPolicy` or `definePolicy`
+ * @param resource - a resource of the policy
+ * @param fact - a row fact of the resource
+ * @param value - the value, in any encoding a loader may give
+ * @param fail - makes the error for a value that isn't of the fact's type
+ * @returns what a rule reads of it
+ * @throws {Error} the error `fail` makes
+ */
+export const rowFactValue = (
+    policy: Policy<PolicyTypes>,
+    resource: string,
+    fact: string,
+    value: unknown,
+    fail: (message: string) => Error
+): RuntimeValue =>
+    checkValue(
+        compiledOf(policy).resources.get(resource)!.rowFacts.get(fact)!.type,
+        value,
+        message => {
+            throw fail(message);
+        }
+    ).value;
+
+/**
+ * Pairs a row fact loader's answers with the keys it was asked for as the gate does, for the test kit.
+ *
+ * @param policy - from `buildPolicy` or `definePolicy`
+ * @param resource - a resource of the policy
+ * @param fact - a row fact of the resource
+ * @param keys - the keys the loader was asked for, each once
+ * @param answers - what it returned
+ * @param fail - makes the error for an answer that breaks the loader's contract
+ * @returns the answer to each key, in the order of the keys
+ * @throws {Error} the error `fail` makes
+ */
+export const rowFactAnswers = (
+    policy: Policy<PolicyTypes>,
+    resource: string,
+    fact: string,
+    keys: readonly Key[],
+    answers: unknown,
+    fail: (message: string) => Error
+): readonly unknown[] => {
+    const compiled = compiledOf(policy).resources.get(resource)!;
+    const { key: columns } = compiled.rowFacts.get(fact)!;
+    const asked = new Map(keys.map(key => [columnsIdOf(compiled, columns, key)!, key]));
+    const byKey = answersByKey(compiled, columns, asked, answers, fail);
+    return asked
+        .keys()
+        .map(id => byKey.get(id))
+        .toArray();
+};
 
 const deepFreeze = <V>(value: V): V => {
     if (typeof value === 'object' && value !== null) {
@@ -485,7 +545,19 @@ export type ViewerFactLoader<
 > = Loader<T['subject'], T['viewerFacts'][F]>;
 
 /**
- * A row fact's loader: one value per key, in order.
+ * What a row fact's loader answers one key with.
+ *
+ * @template K - the key: the fact's key columns, and whatever else the object holds, which isn't read
+ * @template V - the fact's value
+ */
+export interface RowFactAnswer<K, V> {
+    readonly key: K;
+    readonly value: V;
+}
+
+/**
+ * A row fact's loader: one `{ key, value }` per key it is given, in any order. An answer names the key it is for, so
+ * the rows of a query can be answered as they come; a key with no row still needs its answer, such as `null`.
  *
  * @template T - the policy's types
  * @template R - the name of the resource
@@ -498,7 +570,10 @@ export type RowFactLoader<
 > = BatchLoader<
     T['subject'],
     Pick<RowOf<T, R>, Resources<T>[R]['facts'][F]['key']>,
-    Resources<T>[R]['facts'][F]['value']
+    RowFactAnswer<
+        Pick<InputOf<T, R>, Resources<T>[R]['facts'][F]['key']>,
+        Resources<T>[R]['facts'][F]['value']
+    >
 >;
 
 /**
@@ -657,17 +732,10 @@ type RowFactLoaders<T extends PolicyTypes, R extends ResourceName<T>> = {
     readonly [N in Exclude<
         keyof Resources<T>[R]['facts'],
         Resources<T>[R]['requiredFacts']
-    >]?: BatchLoader<
-        T['subject'],
-        Pick<RowOf<T, R>, Resources<T>[R]['facts'][N]['key']>,
-        Resources<T>[R]['facts'][N]['value']
-    >;
+    >]?: RowFactLoader<T, R, string & N>;
 } & {
-    readonly [N in Resources<T>[R]['requiredFacts'] & keyof Resources<T>[R]['facts']]: BatchLoader<
-        T['subject'],
-        Pick<RowOf<T, R>, Resources<T>[R]['facts'][N]['key']>,
-        Resources<T>[R]['facts'][N]['value']
-    >;
+    readonly [N in Resources<T>[R]['requiredFacts'] &
+        keyof Resources<T>[R]['facts']]: RowFactLoader<T, R, string & N>;
 };
 
 type ResourceSources<T extends PolicyTypes, R extends ResourceName<T>> = ([

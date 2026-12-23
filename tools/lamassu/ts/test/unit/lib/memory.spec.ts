@@ -17,7 +17,10 @@ suite('memorySources', () => {
                 [{ id: 'd4' }, { id: 'd1' }],
                 context
             )
-        ).to.deep.equal([true, false]);
+        ).to.deep.equal([
+            { key: { id: 'd4' }, value: true },
+            { key: { id: 'd1' }, value: false },
+        ]);
         expect(
             await sources.resources.folder?.load?.([{ id: 'f2' }, { id: 'f9' }], context)
         ).to.deep.equal([domainWorld.resources.folder.rows[1], null]);

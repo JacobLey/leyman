@@ -91,7 +91,10 @@ export const createMemorySources = (
                         fact,
                         (keys: readonly Key[]) => {
                             log.push({ resource: name, fact, keys });
-                            return keys.map(key => values.get(idOf(factKey, key)));
+                            // A key the world leaves out is left out here too
+                            return keys
+                                .map(key => ({ key, value: values.get(idOf(factKey, key)) }))
+                                .filter(({ value }) => value !== undefined);
                         },
                     ];
                 })

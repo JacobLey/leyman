@@ -11,11 +11,17 @@ import type {
 } from '#internal/lib/policy.js';
 import type { Principal } from '#internal/lib/principal.js';
 import type { Scope } from '#internal/lib/scope.js';
+import type { RuntimeValue } from '#internal/lib/types.js';
 import type { Key } from '#internal/lib/verdict.js';
 import { byCodeUnit } from '#internal/lib/document.js';
 import { LamassuError, LamassuUsageError } from '#internal/lib/errors.js';
 import { own } from '#internal/lib/own.js';
-import { columnsIdOfPolicy, createGate } from '#internal/lib/policy.js';
+import {
+    columnsIdOfPolicy,
+    createGate,
+    rowFactAnswers,
+    rowFactValue,
+} from '#internal/lib/policy.js';
 
 type Row = Readonly<Record<string, unknown>>;
 type AnyGate = Gate<UntypedPolicy>;
@@ -218,7 +224,7 @@ export interface RelationRow {
  *
  * @param fact - the relational fact's document, as its resource declares it
  * @param matching - the relation's rows matching the key (and subject)
- * @returns the value as JSON, or a failure when a record or boolean matches more than one row: an exact scope reads
+ * @returns the value, or a failure when a record or boolean matches more than one row: an exact scope reads
  * such a relation as one row (SPEC.md section 12)
  */
 const relationValue = (
@@ -238,17 +244,18 @@ const relationValue = (
 };
 
 /**
- * Writes a fact's value so that two equal values read the same: a set's elements, in any order and repeated or not,
- * as one sorted list.
+ * Writes a fact's value so that two values equal to a rule read the same: a set's elements sorted, each once.
  *
- * @param value - a fact's value, as JSON
- * @returns its text, to compare
+ * @param value - a fact's value, as rules read it
+ * @returns its text, to compare and to show
  */
-const asComparable = (value: unknown): string =>
-    JSON.stringify(
-        Array.isArray(value)
-            ? [...new Set(value.map(item => JSON.stringify(item)))].toSorted(byCodeUnit)
-            : value
+const textOf = (value: RuntimeValue): string =>
+    JSON.stringify(value, (_field, nested: unknown) =>
+        nested instanceof Set
+            ? [...(nested as ReadonlySet<number | string>)].toSorted((a, b) =>
+                  byCodeUnit(String(a), String(b))
+              )
+            : nested
     );
 
 /**
@@ -266,8 +273,9 @@ const asComparable = (value: unknown): string =>
  * @param options.keys - the keys to ask for; those of the relation's rows by default
  * @param options.subject - the subject a `keyAndSubject` fact is matched on
  * @param options.now - the loader's `now`, 0 by default
- * @rejects {LamassuCheckError} for a key whose answer differs, or a record or boolean fact with two rows for one key
- * @rejects {LamassuUsageError} for a fact that isn't relational
+ * @rejects {LamassuCheckError} for a key whose answer differs, answers that aren't one `{ key, value }` per key, or a
+ * record or boolean fact with two rows for one key
+ * @rejects {LamassuUsageError} for a fact that isn't relational, or a relation row whose value isn't of its type
  */
 export const checkRelation = async <
     T extends PolicyTypes,
@@ -298,11 +306,19 @@ export const checkRelation = async <
     }
     const keys = byId.values().toArray();
     // The keys hold the fact's key columns, read from the caller's keys
-    const load = options.load as (
+    const load = options.load as unknown as (
         keys: readonly Key[],
         context: LoaderContext<T['subject']>
-    ) => Promise<readonly unknown[]> | readonly unknown[];
-    const answers = await load(keys, { subject, now });
+    ) => unknown;
+    const check = `The loader of ${resource}.${fact.name} disagrees with its relation`;
+    const answers = rowFactAnswers(
+        options.policy,
+        resource,
+        fact.name,
+        keys,
+        await load(keys, { subject, now }),
+        message => new LamassuCheckError(check, [message])
+    );
     const failures: string[] = [];
     for (const [index, key] of keys.entries()) {
         const matching = relation.filter(
@@ -314,13 +330,37 @@ export const checkRelation = async <
         const expected = relationValue(fact, matching);
         if ('failure' in expected) {
             failures.push(`${id(key)}: ${expected.failure}`);
-        } else if (asComparable(answers[index]) !== asComparable(expected.value)) {
+            continue;
+        }
+        // Both as rules read them, so a time as a `Date` and as its milliseconds are one value
+        const answered = textOf(
+            rowFactValue(
+                options.policy,
+                resource,
+                fact.name,
+                answers[index],
+                message => new LamassuCheckError(check, [`${id(key)}: ${message}`])
+            )
+        );
+        const held = textOf(
+            rowFactValue(
+                options.policy,
+                resource,
+                fact.name,
+                expected.value,
+                message =>
+                    new LamassuUsageError(
+                        `The relation of ${resource}.${fact.name} holds a value for ${id(key)} that ${message}`
+                    )
+            )
+        );
+        if (answered !== held) {
             failures.push(
-                `${id(key)}: the loader answered ${JSON.stringify(answers[index])}, and the relation holds ${JSON.stringify(expected.value)}`
+                `${id(key)}: the loader answered ${answered}, and the relation holds ${held}`
             );
         }
     }
-    report(`The loader of ${resource}.${fact.name} disagrees with its relation`, failures);
+    report(check, failures);
 };
 
 /**

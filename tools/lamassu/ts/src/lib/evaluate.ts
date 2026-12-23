@@ -189,6 +189,33 @@ const comparisons: Readonly<
     ge: (a, b) => a >= b,
 };
 
+/**
+ * A column's or fact's value as a code rule is given it, which is as its types say: a `Date` as its milliseconds and a
+ * `bigint` as its number, so a rule decides alike on every encoding of a value. Nothing in it can be changed, since the
+ * gate decides on the same value again, and may return it.
+ *
+ * @param value - the checked value, as handed in: a scalar, an array of them, or a record of those
+ * @returns the value, frozen
+ */
+const codeValueOf = (value: unknown): unknown => {
+    if (typeof value === 'bigint') {
+        return Number(value);
+    }
+    if (typeof value !== 'object' || value === null) {
+        return value;
+    }
+    if (value instanceof Date) {
+        return value.getTime();
+    }
+    return Object.freeze(
+        Array.isArray(value)
+            ? value.map(item => codeValueOf(item))
+            : Object.fromEntries(
+                  Object.entries(value).map(([field, nested]) => [field, codeValueOf(nested)])
+              )
+    );
+};
+
 // eslint-disable-next-line sonarjs/function-return-type -- three-valued: a boolean, unknown, or the tiers it waits on
 const runCode = (code: CompiledCode, env: Env): Partial => {
     const facts: Record<string, unknown> = {};
@@ -201,7 +228,7 @@ const runCode = (code: CompiledCode, env: Env): Partial => {
         } else if (isUnknown(fact)) {
             unknowns.push(fact);
         } else {
-            facts[name] = fact.raw;
+            facts[name] = codeValueOf(fact.raw);
         }
     }
     // A fact without a source can never be given to the implementation, so the rule is unknown at once
@@ -211,7 +238,9 @@ const runCode = (code: CompiledCode, env: Env): Partial => {
     if (waiting.length > 0) {
         return waitingOn(waiting);
     }
-    const row = Object.fromEntries(code.columns.map(column => [column, env.rawRow[column]]));
+    const row = Object.fromEntries(
+        code.columns.map(column => [column, codeValueOf(env.rawRow[column])])
+    );
     env.onCode(code);
     const result: unknown = code.implementation(row, facts, { now: env.now, subject: env.subject });
     if (typeof result !== 'boolean') {

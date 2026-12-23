@@ -120,8 +120,8 @@ const groupViews: RowFactLoader<Types, 'document', 'groupViews'> = async (keys, 
         [subject, keys.map(key => key.id)]
     );
     const byId = new Map(rows.map(row => [row.id, row.views]));
-    // A key with no row is the empty set
-    return keys.map(key => byId.get(key.id) ?? []);
+    // Each answer names its key; a key with no row is the empty set
+    return keys.map(key => ({ key, value: byId.get(key.id) ?? [] }));
 };
 ```
 

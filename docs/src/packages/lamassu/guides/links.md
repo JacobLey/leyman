@@ -90,7 +90,8 @@ declare const audit: (entry: AuditEntry<string>) => void;
 declare const memberWorkspaces: (userId: string) => Promise<string[]>;
 // The documents a token opens: its hash's rows in document_links that haven't expired at `now`
 declare const documentsForLink: (token: string, now: number) => Promise<string[]>;
-declare const legalHolds: (ids: readonly string[]) => Promise<boolean[]>;
+// The documents among `ids` under a legal hold
+declare const legalHolds: (ids: readonly string[]) => Promise<ReadonlySet<string>>;
 // ---cut---
 const anonymous = 'anonymous';
 
@@ -106,7 +107,14 @@ const gate = createGate(policy, {
                 request.linkToken === null ? [] : documentsForLink(request.linkToken, now),
         },
         resources: {
-            document: { facts: { legalHold: async keys => legalHolds(keys.map(key => key.id)) } },
+            document: {
+                facts: {
+                    legalHold: async keys => {
+                        const held = await legalHolds(keys.map(key => key.id));
+                        return keys.map(key => ({ key, value: held.has(key.id) }));
+                    },
+                },
+            },
         },
     },
 });

@@ -126,7 +126,7 @@ The gate loads the target rows through the target resource's `load`, in one batc
 
 ## Code rules
 
-`$.unsafeCode(name, { columns, facts }, fn)` is a condition written as a function, for what the language can't say. It declares the columns and facts it reads, gets them typed, and must return a boolean synchronously. Nothing can read inside it, so it is never safe on a stale copy, it widens a scope wherever it appears, and each call that runs it writes a `code-rule` entry to the audit sink. A declared fact without a source makes it unknown. An error it throws fails the call unchanged; a value other than a boolean is a `LamassuCodeRuleError`. In a document, the resource declares it under `code`, and `definePolicy(document, { code: { document: { name: fn } } })` gives its function.
+`$.unsafeCode(name, { columns, facts }, fn)` is a condition written as a function, for what the language can't say. It declares the columns and facts it reads, gets them typed and frozen, and must return a boolean synchronously. It gets the value a rule would read, whatever a row or loader held: a `Date` as its milliseconds, a `bigint` as its number. Nothing can read inside it, so it is never safe on a stale copy, it widens a scope wherever it appears, and each call that runs it writes a `code-rule` entry to the audit sink. A declared fact without a source makes it unknown. An error it throws fails the call unchanged; a value other than a boolean is a `LamassuCodeRuleError`. In a document, the resource declares it under `code`, and `definePolicy(document, { code: { document: { name: fn } } })` gives its function.
 
 ## Writes
 

@@ -27,6 +27,7 @@ import {
     LamassuUsageError,
 } from '#internal/lib/errors.js';
 import { evaluate, isUnknown, isWaiting, unknownOf } from '#internal/lib/evaluate.js';
+import { answersByKey, answersInOrder, columnsIdOf, idOf } from '#internal/lib/keys.js';
 import { onlyFields, own } from '#internal/lib/own.js';
 import { createPaging } from '#internal/lib/paging.js';
 import { pick, shapeRow } from '#internal/lib/prepared.js';
@@ -52,8 +53,9 @@ export interface LoaderContext<S extends number | string = number | string> {
 }
 
 /**
- * Where a gate gets facts and rows, as plain functions the app supplies. A loader answers every key it is
- * asked for, in order (`null` is an answer; a missing one is an error).
+ * Where a gate gets facts and rows, as plain functions the app supplies. A row fact's loader answers every key it is
+ * asked for with a `{ key, value }`, in any order, and a resource's `load` with its row, in the order of the keys (`null`
+ * is an answer; a missing one is an error).
  */
 export interface RuntimeSources {
     readonly facts?: Readonly<Record<string, (context: LoaderContext) => unknown>>;
@@ -201,41 +203,7 @@ interface Call {
     >;
 }
 
-const idOf = (values: readonly unknown[]): string => JSON.stringify(values);
-
 const freeze = <T extends object>(value: T): T => Object.freeze(value);
-
-/**
- * The id of some columns of a row, from the values rules read (a `bigint` as its number): how the gate tells keys
- * apart, so two encodings of one key share an id.
- *
- * @param resource - the row's resource
- * @param columns - the columns to read, such as its key or a fact's key
- * @param row - the row, or a key holding those columns
- * @returns their id, or `undefined` when a column holds neither null nor a value of its type
- */
-export const columnsIdOf = (
-    resource: CompiledResource,
-    columns: readonly string[],
-    row: Readonly<Record<string, unknown>>
-): string | undefined => {
-    try {
-        return idOf(
-            columns.map(column => {
-                const value = own(row, column);
-                // A null names no row, whatever the column's type: a fact key holding one matches none
-                return value === null
-                    ? null
-                    : checkValue(resource.columns.get(column)!, value, message => {
-                          throw new TypeError(message);
-                      }).value;
-            })
-        );
-    } catch {
-        // The values are plain data, so a failed check is the one thing that throws here
-        return undefined;
-    }
-};
 
 /**
  * Whether a row fact is keyed by its resource's key columns, in their order: then a row's key is the fact's key, and its
@@ -776,7 +744,7 @@ export const createRuntimeGate = (
     const play = playOf(principal);
     // A service writing about its subject writes no more than the subject may: it plays the subject's allow rules
     const writePlay: Play = play === 'boundary' ? 'allow' : play;
-    const context: LoaderContext = { subject, now };
+    const context: LoaderContext = freeze({ subject, now });
     // A sink that throws fails creation; one that rejects fails every call, each of which awaits it first. The
     // rejection is caught here and rethrown by each call, so a gate never called leaves none unhandled
     const creationAudit =
@@ -1010,51 +978,13 @@ export const createRuntimeGate = (
     };
 
     /**
-     * Calls a batched loader, checking it answered every key in order.
-     *
-     * @param name - loader's name, for errors
-     * @param loader - the app's function
-     * @param keys - keys to ask for, each once
-     * @returns one answer per key
-     * @rejects {LamassuLoaderError} when the answers aren't one per key
-     */
-    const callLoader = async (
-        name: string,
-        loader: (keys: readonly Key[], context: LoaderContext) => unknown,
-        keys: readonly Key[]
-    ): Promise<readonly unknown[]> => {
-        const answers = await loader(keys, context);
-        if (!Array.isArray(answers)) {
-            throw new LamassuLoaderError(
-                name,
-                'must return an array, with one answer per key, in order'
-            );
-        }
-        for (const [index, key] of keys.entries()) {
-            if (answers[index] === undefined) {
-                throw new LamassuLoaderError(
-                    name,
-                    `didn't answer key ${JSON.stringify(key)} (null is an answer; a missing one fails closed)`
-                );
-            }
-        }
-        if (answers.length > keys.length) {
-            throw new LamassuLoaderError(
-                name,
-                `returned ${answers.length} answers for ${keys.length} keys`
-            );
-        }
-        return answers as readonly unknown[];
-    };
-
-    /**
      * Calls a row fact's loader for the distinct keys of some rows that no call has asked for yet, in the order of the
      * rows, and awaits every key the rows need, including those another call is loading.
      *
      * @param resource - the rows' resource
      * @param entry - the fact's tier
      * @param rows - rows needing the fact
-     * @rejects {LamassuLoaderError} for answers that aren't one per key, or a value of the wrong type
+     * @rejects {LamassuLoaderError} unless each key is answered once, and nothing else, with a value of the fact's type
      */
     const loadRowFact = async (
         resource: CompiledResource,
@@ -1090,19 +1020,29 @@ export const createRuntimeGate = (
                 context: LoaderContext
             ) => unknown;
             const batch = (async () => {
-                const answers = await callLoader(id, loader, wanted.values().toArray());
-                const keyIds = wanted.keys().toArray();
-                const facts = keyIds.map((keyId, index) =>
-                    memoized(
-                        checkValue(entry.type, answers[index], message => {
-                            throw new LamassuLoaderError(id, `key ${keyId}: ${message}`);
-                        })
-                    )
+                const keys = freeze(wanted.values().toArray());
+                const answers = answersByKey(
+                    resource,
+                    entry.key,
+                    wanted,
+                    await loader(keys, context),
+                    message => new LamassuLoaderError(id, message)
+                );
+                const facts = [...answers].map(
+                    ([keyId, answer]) =>
+                        [
+                            keyId,
+                            memoized(
+                                checkValue(entry.type, answer, message => {
+                                    throw new LamassuLoaderError(id, `key ${keyId}: ${message}`);
+                                })
+                            ),
+                        ] as const
                 );
                 // Only once every answer is checked: one bad answer fails the whole batch, so its valid keys must go
                 // on holding the failed load
-                for (const [index, keyId] of keyIds.entries()) {
-                    memo.set(keyId, facts[index]!);
+                for (const [keyId, fact] of facts) {
+                    memo.set(keyId, fact);
                 }
             })();
             pending.add(batch);
@@ -1145,10 +1085,11 @@ export const createRuntimeGate = (
                 );
             }
             const batch = (async () => {
-                const answers = await callLoader(
-                    resource.name,
-                    loader,
-                    wanted.map(([, key]) => key)
+                const asked = freeze(wanted.map(([, key]) => key));
+                const answers = answersInOrder(
+                    asked,
+                    await loader(asked, context),
+                    message => new LamassuLoaderError(resource.name, message)
                 );
                 for (const [index, [keyId, key]] of wanted.entries()) {
                     const answer = answers[index];

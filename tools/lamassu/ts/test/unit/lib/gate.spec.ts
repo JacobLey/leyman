@@ -332,7 +332,9 @@ suite('gate', () => {
                 sources: {
                     facts: { suspended: () => false },
                     resources: {
-                        document: { facts: { legalHold: keys => keys.map(() => false) } },
+                        document: {
+                            facts: { legalHold: keys => keys.map(key => ({ key, value: false })) },
+                        },
                     },
                 },
                 audit: () => {},
@@ -710,6 +712,80 @@ suite('gate', () => {
         expect(log).to.deep.equal([
             { resource: 'item', fact: 'opaque', keys: [{ ownerId: null }] },
         ]);
+    });
+
+    test('Gives a code rule every value as its types say, whichever encoding it came in', async () => {
+        const type = { fields: { until: 'timestamp?', levels: 'set<integer>' }, nullable: true };
+        const read: unknown[] = [];
+        const dated = definePolicy(
+            {
+                lamassu: '0.3',
+                subject: 'integer',
+                facts: [{ name: 'since', type: 'timestamp' }],
+                resources: {
+                    item: {
+                        key: ['id'],
+                        columns: { id: 'integer', at: 'timestamp', refs: 'set<integer>' },
+                        immutable: [],
+                        facts: [{ type, name: 'grant', key: ['id'] }],
+                        code: [
+                            {
+                                name: 'rush',
+                                columns: ['id', 'at', 'refs'],
+                                facts: ['grant', 'since'],
+                            },
+                        ],
+                        views: {
+                            read: {
+                                columns: ['id', 'at', 'refs'],
+                                allow: [{ name: 'rushed', condition: { code: 'rush' } }],
+                                deny: [],
+                                boundary: [],
+                            },
+                        },
+                    },
+                },
+            },
+            {
+                code: {
+                    item: {
+                        rush: (row, facts) => {
+                            read.push({ ...row, ...facts });
+                            const { grant } = facts as { grant: { levels: number[] } };
+                            expect(Object.isFrozen(row.refs)).to.equal(true);
+                            expect(Object.isFrozen(grant)).to.equal(true);
+                            expect(Object.isFrozen(grant.levels)).to.equal(true);
+                            return true;
+                        },
+                    },
+                },
+            }
+        );
+        const gate = createGate(dated, {
+            principal: { kind: 'user', id: 1 },
+            now: 0,
+            audit: () => {},
+            sources: {
+                facts: { since: () => new Date(20) },
+                resources: {
+                    item: {
+                        facts: {
+                            grant: keys =>
+                                keys.map(key => ({
+                                    key,
+                                    value: { until: new Date(30), levels: [2n, 1] },
+                                })),
+                        },
+                    },
+                },
+            },
+        });
+        const rows = [{ id: 1n, at: new Date(11), refs: [3n, 4] }];
+        const { visible } = await gate.filter('item', rows, { views: ['read'] });
+        expect(read).to.deep.equal([
+            { id: 1, at: 11, refs: [3, 4], grant: { until: 30, levels: [2, 1] }, since: 20 },
+        ]);
+        expect(visible).to.deep.equal([{ ...rows[0], views: {} }]);
     });
 
     test('Gives a code rule an empty set fact it cannot change, so every key still reads as empty', async () => {
@@ -2178,7 +2254,7 @@ suite('gate', () => {
                 world: labWorld,
                 principal: { kind: 'user', id: 7 },
                 change: replacing(['item', 'score'], (keys: readonly unknown[]) =>
-                    keys.map(() => 'high')
+                    keys.map(key => ({ key, value: 'high' }))
                 ),
             });
             await expect(
@@ -2238,35 +2314,72 @@ suite('gate', () => {
                 [
                     replacing(['document', 'share'], () => ({})),
                     'document.share',
-                    'must return an array, with one answer per key, in order',
+                    'must return an array of { key, value }, one for each key, got object {}',
+                ],
+                // Values by place, as a query's rows mapped to one column would be
+                [
+                    replacing(['document', 'share'], () => [null, null]),
+                    'document.share',
+                    'answer 0 must be { key, value }, with the key it answers, got object null',
                 ],
                 [
-                    replacing(['document', 'share'], () => [null]),
+                    replacing(['document', 'share'], () => [{ key: { id: 'd2' }, value: null }]),
                     'document.share',
                     'didn\'t answer key {"id":"d3"}',
-                ],
-                [
-                    replacing(['document', 'share'], () => [null, undefined]),
-                    'document.share',
-                    'didn\'t answer key {"id":"d3"}',
-                ],
-                [
-                    replacing(['document', 'share'], () => [null, null, null]),
-                    'document.share',
-                    'returned 3 answers for 2 keys',
                 ],
                 [
                     replacing(['document', 'share'], () => [
-                        null,
-                        { views: ['body'], expiresAt: new Date(Number.NaN) },
+                        { key: { id: 'd2' }, value: null },
+                        { key: { id: 'd3' } },
+                    ]),
+                    'document.share',
+                    'didn\'t answer key {"id":"d3"}',
+                ],
+                [
+                    replacing(['document', 'share'], () => [
+                        { key: { id: 'd2' }, value: null },
+                        { key: { id: 'd3' }, value: null },
+                        { key: { id: 'd2' }, value: null },
+                    ]),
+                    'document.share',
+                    'answered key {"id":"d2"} twice',
+                ],
+                [
+                    replacing(['document', 'share'], () => [
+                        { key: { id: 'd2' }, value: null },
+                        { key: { id: 'd9' }, value: null },
+                        { key: { id: 'd3' }, value: null },
+                    ]),
+                    'document.share',
+                    'answer 1 is for a key it wasn\'t asked for (id: string "d9")',
+                ],
+                [
+                    replacing(['document', 'share'], () => [{ key: { id: 2n }, value: null }]),
+                    'document.share',
+                    "answer 0 is for a key it wasn't asked for (id: bigint 2)",
+                ],
+                [
+                    replacing(['document', 'share'], () => [
+                        { key: { documentId: 'd2' }, value: null },
+                    ]),
+                    'document.share',
+                    "answer 0 is for a key it wasn't asked for (id: missing)",
+                ],
+                [
+                    replacing(['document', 'share'], () => [
+                        { key: { id: 'd2' }, value: null },
+                        {
+                            key: { id: 'd3' },
+                            value: { views: ['body'], expiresAt: new Date(Number.NaN) },
+                        },
                     ]),
                     'document.share',
                     'key ["d3"]: field expiresAt must be timestamp?, got an invalid Date',
                 ],
                 [
                     replacing(['document', 'share'], () => [
-                        null,
-                        { views: ['body'], expiresAt: 1.5 },
+                        { key: { id: 'd2' }, value: null },
+                        { key: { id: 'd3' }, value: { views: ['body'], expiresAt: 1.5 } },
                     ]),
                     'document.share',
                     'field expiresAt must be timestamp?, got 1.5, not a safe integer',
@@ -2277,6 +2390,70 @@ suite('gate', () => {
                 expect((error as LamassuLoaderError).loader).to.equal(loader);
                 expect((error as LamassuLoaderError).message).to.contain(message);
             }
+        });
+
+        test('Fails closed when a resource loader does not answer each key in its place', async () => {
+            const world = { ...domainWorld, facts: { ...domainWorld.facts, memberWorkspaces: [] } };
+            for (const [answer, message] of [
+                [
+                    {},
+                    'must return an array, with a row or null for each key, in order, got object {}',
+                ],
+                [[], 'didn\'t answer key {"id":"f1"}'],
+                [[null, null, null], 'returned 3 answers for 1 keys'],
+            ] as const) {
+                const { gate } = gateOf({
+                    world,
+                    change: replacing(['folder', 'load'], () => answer),
+                });
+                await expect(
+                    gate.explain('document', [d1], { views: ['envelope'] })
+                ).to.be.rejectedWith(LamassuLoaderError, message);
+            }
+        });
+
+        test('Reads each answer of a row fact by the key it names, in any order', async () => {
+            const { gate } = gateOf({
+                world: { ...domainWorld, facts: { ...domainWorld.facts, memberWorkspaces: [] } },
+                change: replacing(['document', 'share'], (keys: readonly { id: string }[]) =>
+                    keys
+                        .map(({ id }) => ({
+                            // The rest of a row a key came with isn't read
+                            key: { id, title: 'Plans' },
+                            value: id === 'd2' ? { views: ['envelope'], expiresAt: null } : null,
+                        }))
+                        .toReversed()
+                ),
+            });
+            const verdicts = await gate.explain('document', [d2, d3], { views: ['envelope'] });
+            expect(
+                verdicts.map(({ rules }) => rules.find(({ rule }) => rule === 'shared')?.outcome)
+            ).to.deep.equal(['allow', 'no']);
+        });
+
+        test('Gives loaders keys and a context they cannot change', async () => {
+            const given: object[] = [];
+            const recording =
+                (answer: (key: object) => unknown) =>
+                (keys: readonly object[], loaderContext: object): unknown => {
+                    given.push(keys, ...keys, loaderContext);
+                    return keys.map(key => answer(key));
+                };
+            const { gate } = gateOf({
+                change: sources =>
+                    replacing(
+                        ['document', 'share'],
+                        recording(key => ({ key, value: null }))
+                    )(
+                        replacing(
+                            ['folder', 'load'],
+                            recording(() => null)
+                        )(sources)
+                    ),
+            });
+            await gate.explain('document', [d2, d3], { views: ['envelope'] });
+            expect(given).to.have.length.above(6);
+            expect(given.filter(value => !Object.isFrozen(value))).to.deep.equal([]);
         });
 
         test('Fails closed when a resource loader returns a row of another key, or a row that is not valid', async () => {
@@ -2447,7 +2624,10 @@ suite('gate', () => {
                 await new Promise<void>(resolve => {
                     settle.push(resolve);
                 });
-                return keys.map(({ orgId }) => (orgId === 'acme' ? ['acme', 'holding'] : ['beta']));
+                return keys.map(key => ({
+                    key,
+                    value: key.orgId === 'acme' ? ['acme', 'holding'] : ['beta'],
+                }));
             };
             const { gate } = gateOf({
                 world: memoWorld,
@@ -2475,13 +2655,13 @@ suite('gate', () => {
                 [
                     'orgAncestors',
                     (keys: readonly unknown[]) =>
-                        keys.map((_, index) => (index === 0 ? ['acme'] : 7)),
+                        keys.map((key, index) => ({ key, value: index === 0 ? ['acme'] : 7 })),
                     'key ["beta"]: must be an array of strings, got number 7',
                 ],
                 [
                     'legalHold',
                     (keys: readonly unknown[]) =>
-                        keys.map((_, index) => (index === 0 ? false : 'no')),
+                        keys.map((key, index) => ({ key, value: index === 0 ? false : 'no' })),
                     'key ["d5"]: must be boolean, got string "no"',
                 ],
             ] as const) {
@@ -2946,7 +3126,7 @@ suite('gate', () => {
                             facts: {
                                 frozen: keys => {
                                     loads.push(keys);
-                                    return keys.map(() => false);
+                                    return keys.map(key => ({ key, value: false }));
                                 },
                             },
                         },
@@ -3022,7 +3202,7 @@ suite('gate', () => {
                                 facts: {
                                     flagged: keys => {
                                         asked.push(keys);
-                                        return keys.map(() => false);
+                                        return keys.map(key => ({ key, value: false }));
                                     },
                                 },
                             },
@@ -3077,7 +3257,7 @@ suite('gate', () => {
                     resources: {
                         doc: {
                             load: keys => keys.map(() => row),
-                            facts: { frozen: keys => keys.map(() => false) },
+                            facts: { frozen: keys => keys.map(key => ({ key, value: false })) },
                         },
                     },
                 },

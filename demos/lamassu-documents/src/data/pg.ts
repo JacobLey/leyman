@@ -8,7 +8,7 @@ import type {
 } from '#internal/lib/policy.js';
 import { types } from 'pg';
 import { unchecked } from 'lamassu';
-import { answerEach } from '#internal/data/answer.js';
+import { answerEach, rowEach } from '#internal/data/answer.js';
 import { documentsTranslator } from '#internal/data/translator.js';
 
 // Pg reads a bigint as a string, since it can exceed a JavaScript number. The bigints here are times in milliseconds
@@ -93,13 +93,11 @@ export const pgSources = (query: Query, locks: Locks): Sources<DocumentsPolicy> 
     // A closure table holds each row with every ancestor, itself included: the set the relation gives for a key
     const ancestors =
         (text: string) =>
-        async (keys: readonly (number | null)[]): Promise<readonly (readonly number[])[]> => {
-            const rows = await query<{ id: number; ancestors: number[] }>(text, [keys]);
-            return answerEach(
-                keys,
-                rows.map(row => [row.id, row.ancestors]),
-                []
-            );
+        async <K>(keys: readonly K[], idOf: (key: K) => number | null) => {
+            const rows = await query<{ id: number; ancestors: number[] }>(text, [
+                keys.map(key => idOf(key)),
+            ]);
+            return answerEach(keys, idOf, new Map(rows.map(row => [row.id, row.ancestors])), []);
         };
     const orgAncestors = ancestors(
         'SELECT descendant_id AS id, array_agg(ancestor_id) AS ancestors FROM org_closure WHERE descendant_id = ANY($1) GROUP BY descendant_id'
@@ -139,16 +137,10 @@ export const pgSources = (query: Query, locks: Locks): Sources<DocumentsPolicy> 
                         'SELECT id, workspace_id AS "workspaceId" FROM folders WHERE id = ANY($1)',
                         [keys.map(key => key.id)]
                     );
-                    return unchecked(
-                        answerEach(
-                            keys.map(key => key.id),
-                            rows.map(row => [row.id, row]),
-                            null
-                        )
-                    );
+                    return unchecked(rowEach(keys, rows));
                 },
                 facts: {
-                    folderAncestors: async keys => folderAncestors(keys.map(key => key.id)),
+                    folderAncestors: async keys => folderAncestors(keys, key => key.id),
                 },
             },
             document: {
@@ -157,18 +149,11 @@ export const pgSources = (query: Query, locks: Locks): Sources<DocumentsPolicy> 
                         `SELECT ${documentColumns} FROM documents WHERE id = ANY($1) ORDER BY id${locks.target}`,
                         [keys.map(key => key.id)]
                     );
-                    return unchecked(
-                        answerEach(
-                            keys.map(key => key.id),
-                            rows.map(row => [row.id, row]),
-                            null
-                        )
-                    );
+                    return unchecked(rowEach(keys, rows));
                 },
                 facts: {
-                    orgAncestors: async keys => orgAncestors(keys.map(key => key.orgId)),
-                    recipientAncestors: async keys =>
-                        orgAncestors(keys.map(key => key.recipientOrgId)),
+                    orgAncestors: async keys => orgAncestors(keys, key => key.orgId),
+                    recipientAncestors: async keys => orgAncestors(keys, key => key.recipientOrgId),
                     // Every share of the subject's, expired or not: time is the rule's to judge, where the
                     // translator sees it too
                     share: async (keys, { subject }) => {
@@ -181,8 +166,11 @@ export const pgSources = (query: Query, locks: Locks): Sources<DocumentsPolicy> 
                             [subject, keys.map(key => key.id)]
                         );
                         return answerEach(
-                            keys.map(key => key.id),
-                            rows.map(({ id, views, expiresAt }) => [id, { views, expiresAt }]),
+                            keys,
+                            key => key.id,
+                            new Map(
+                                rows.map(({ id, views, expiresAt }) => [id, { views, expiresAt }])
+                            ),
                             null
                         );
                     },
@@ -192,8 +180,9 @@ export const pgSources = (query: Query, locks: Locks): Sources<DocumentsPolicy> 
                             [keys.map(key => key.id)]
                         );
                         return answerEach(
-                            keys.map(key => key.id),
-                            rows.map(row => [row.id, true]),
+                            keys,
+                            key => key.id,
+                            new Map(rows.map(row => [row.id, true])),
                             false
                         );
                     },
@@ -203,8 +192,9 @@ export const pgSources = (query: Query, locks: Locks): Sources<DocumentsPolicy> 
                             [keys.map(key => key.workspaceId)]
                         );
                         return answerEach(
-                            keys.map(key => key.workspaceId),
-                            rows.map(({ id, orgId }) => [id, { orgId }]),
+                            keys,
+                            key => key.workspaceId,
+                            new Map(rows.map(({ id, orgId }) => [id, { orgId }])),
                             null
                         );
                     },

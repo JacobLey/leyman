@@ -11,7 +11,7 @@ import type {
 } from '#internal/lib/policy.js';
 import { and, asc, count, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { unchecked } from 'lamassu';
-import { answerEach } from '#internal/data/answer.js';
+import { answerEach, rowEach } from '#internal/data/answer.js';
 import {
     docShares,
     documents,
@@ -46,20 +46,16 @@ export const fromPostgresQuery = ({ strings, values }: PostgresQuery): SQL =>
 /**
  * Groups a closure's rows by descendant, as the set each key's relation gives.
  *
- * @param keys - the keys the gate asked for
- * @param rows - the closure's rows for them
- * @returns each key's ancestors, itself included
+ * @param rows - the closure's rows
+ * @returns each descendant's ancestors, itself included
  */
-const ancestorsOf = (
-    keys: readonly (number | null)[],
+const ancestorsById = (
     rows: readonly { readonly id: number; readonly ancestorId: number }[]
-): (readonly number[])[] =>
-    answerEach(
-        keys,
+): ReadonlyMap<number | null, readonly number[]> =>
+    new Map(
         Map.groupBy(rows, row => row.id)
             .entries()
-            .map(([id, group]) => [id, group.map(row => row.ancestorId)] as const),
-        []
+            .map(([id, group]) => [id, group.map(row => row.ancestorId)] as const)
     );
 
 const isKey = (id: number | null): id is number => id !== null;
@@ -173,28 +169,30 @@ export const drizzleSources = (
         const rows = await lockedBy(query, locks.fact);
         return rows.some(row => row.suspended);
     };
-    const orgAncestors = async (
-        keys: readonly (number | null)[]
-    ): Promise<(readonly number[])[]> => {
+    // Each of these gives what its table holds for some ids; the loaders below pair it with the keys asked for
+    const orgAncestorsOf = async (
+        ids: readonly (number | null)[]
+    ): Promise<ReadonlyMap<number | null, readonly number[]>> => {
         const rows = await db
             .select({ id: orgClosure.descendantId, ancestorId: orgClosure.ancestorId })
             .from(orgClosure)
-            .where(inArray(orgClosure.descendantId, keys.filter(isKey)));
-        return ancestorsOf(keys, rows);
+            .where(inArray(orgClosure.descendantId, ids.filter(isKey)));
+        return ancestorsById(rows);
     };
-    const folderAncestors = async (keys: readonly number[]): Promise<(readonly number[])[]> => {
+    const folderAncestorsOf = async (
+        ids: readonly number[]
+    ): Promise<ReadonlyMap<number | null, readonly number[]>> => {
         const rows = await db
             .select({ id: folderClosure.descendantId, ancestorId: folderClosure.ancestorId })
             .from(folderClosure)
-            .where(inArray(folderClosure.descendantId, keys));
-        return ancestorsOf(keys, rows);
+            .where(inArray(folderClosure.descendantId, ids));
+        return ancestorsById(rows);
     };
-    const sharesOf = async (
-        subject: number,
-        keys: readonly number[]
-    ): Promise<
-        ({ readonly views: readonly string[]; readonly expiresAt: number | null } | null)[]
-    > => {
+    type Shares = ReadonlyMap<
+        number,
+        { readonly views: readonly string[]; readonly expiresAt: number | null }
+    >;
+    const sharesOf = async (subject: number, ids: readonly number[]): Promise<Shares> => {
         const query = db
             .select({
                 id: docShares.documentId,
@@ -202,69 +200,38 @@ export const drizzleSources = (
                 expiresAt: docShares.expiresAt,
             })
             .from(docShares)
-            .where(and(eq(docShares.userId, subject), inArray(docShares.documentId, keys)))
+            .where(and(eq(docShares.userId, subject), inArray(docShares.documentId, ids)))
             .$dynamic();
         const rows = await lockedBy(query, locks.fact);
-        return answerEach(
-            keys,
-            rows.map(({ id, views, expiresAt }) => [id, { views, expiresAt }]),
-            null
-        );
+        return new Map(rows.map(({ id, views, expiresAt }) => [id, { views, expiresAt }]));
     };
-    const legalHoldsOf = async (keys: readonly number[]): Promise<boolean[]> => {
+    const legalHoldsOf = async (ids: readonly number[]): Promise<ReadonlyMap<number, boolean>> => {
         const rows = await db
             .select({ id: legalHolds.documentId })
             .from(legalHolds)
-            .where(inArray(legalHolds.documentId, keys));
-        return answerEach(
-            keys,
-            rows.map(row => [row.id, true]),
-            false
-        );
+            .where(inArray(legalHolds.documentId, ids));
+        return new Map(rows.map(row => [row.id, true]));
     };
     const workspacesById = async (
-        keys: readonly number[]
-    ): Promise<({ readonly orgId: number } | null)[]> => {
+        ids: readonly number[]
+    ): Promise<ReadonlyMap<number, { readonly orgId: number }>> => {
         const rows = await db
             .select({ id: workspaces.id, orgId: workspaces.orgId })
             .from(workspaces)
-            .where(inArray(workspaces.id, keys));
-        return answerEach(
-            keys,
-            rows.map(({ id, orgId }) => [id, { orgId }]),
-            null
-        );
+            .where(inArray(workspaces.id, ids));
+        return new Map(rows.map(({ id, orgId }) => [id, { orgId }]));
     };
-    const foldersById = async (
-        keys: readonly number[]
-    ): Promise<readonly (Unchecked<FolderRow> | null)[]> => {
-        const rows = await db.select().from(folders).where(inArray(folders.id, keys));
-        return unchecked(
-            answerEach(
-                keys,
-                rows.map(row => [row.id, row]),
-                null
-            )
-        );
-    };
-    const documentsById = async (
-        keys: readonly number[]
-    ): Promise<readonly (Unchecked<DocumentRow> | null)[]> => {
+    const foldersById = async (ids: readonly number[]): Promise<readonly FolderRow[]> =>
+        db.select().from(folders).where(inArray(folders.id, ids));
+    const documentsById = async (ids: readonly number[]): Promise<readonly DocumentRow[]> => {
         // In key order, so two writes of several documents lock them in the same order
         const query = db
             .select()
             .from(documents)
-            .where(inArray(documents.id, keys))
+            .where(inArray(documents.id, ids))
             .orderBy(asc(documents.id))
             .$dynamic();
-        const rows = await lockedBy(query, locks.target);
-        return unchecked(
-            answerEach(
-                keys,
-                rows.map(row => [row.id, row]),
-                null
-            )
-        );
+        return lockedBy(query, locks.target);
     };
 
     return {
@@ -277,31 +244,50 @@ export const drizzleSources = (
         },
         resources: {
             folder: {
-                load: async keys => foldersById(keys.map(key => key.id)),
+                load: async keys => {
+                    const rows = await foldersById(keys.map(key => key.id));
+                    return unchecked(rowEach(keys, rows));
+                },
                 facts: {
-                    folderAncestors: async keys => folderAncestors(keys.map(key => key.id)),
+                    folderAncestors: async keys => {
+                        const found = await folderAncestorsOf(keys.map(key => key.id));
+                        return answerEach(keys, key => key.id, found, []);
+                    },
                 },
             },
             document: {
-                load: async keys => documentsById(keys.map(key => key.id)),
+                load: async keys => {
+                    const rows = await documentsById(keys.map(key => key.id));
+                    return unchecked(rowEach(keys, rows));
+                },
                 facts: {
-                    orgAncestors: async keys => orgAncestors(keys.map(key => key.orgId)),
-                    recipientAncestors: async keys =>
-                        orgAncestors(keys.map(key => key.recipientOrgId)),
+                    orgAncestors: async keys => {
+                        const found = await orgAncestorsOf(keys.map(key => key.orgId));
+                        return answerEach(keys, key => key.orgId, found, []);
+                    },
+                    recipientAncestors: async keys => {
+                        const found = await orgAncestorsOf(keys.map(key => key.recipientOrgId));
+                        return answerEach(keys, key => key.recipientOrgId, found, []);
+                    },
                     // Every share of the subject's, expired or not: time is the rule's to judge, where the
                     // translator sees it too
-                    share: async (keys, { subject }) =>
-                        forSubject(
-                            subject,
-                            keys.map(() => null),
-                            async id =>
-                                sharesOf(
-                                    id,
-                                    keys.map(key => key.id)
-                                )
-                        ),
-                    legalHold: async keys => legalHoldsOf(keys.map(key => key.id)),
-                    workspace: async keys => workspacesById(keys.map(key => key.workspaceId)),
+                    share: async (keys, { subject }) => {
+                        const found = await forSubject<Shares>(subject, new Map(), async id =>
+                            sharesOf(
+                                id,
+                                keys.map(key => key.id)
+                            )
+                        );
+                        return answerEach(keys, key => key.id, found, null);
+                    },
+                    legalHold: async keys => {
+                        const found = await legalHoldsOf(keys.map(key => key.id));
+                        return answerEach(keys, key => key.id, found, false);
+                    },
+                    workspace: async keys => {
+                        const found = await workspacesById(keys.map(key => key.workspaceId));
+                        return answerEach(keys, key => key.workspaceId, found, null);
+                    },
                 },
             },
         },
