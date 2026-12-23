@@ -173,6 +173,16 @@ func TestExclude(t *testing.T) {
 	expectSame(t, model.Exclude(model.NullType, []*model.Type{model.NullType}), model.NeverType)
 }
 
+// Integers a float64 would round to the same number are different literals.
+func TestLargeIntegerLiterals(t *testing.T) {
+	t.Parallel()
+
+	one, other := lit(int64(9007199254740993)), lit(int64(9007199254740995))
+	if members := model.Union(one, other, one).Members; len(members) != 2 {
+		t.Errorf("got %d members", len(members))
+	}
+}
+
 func TestClass(t *testing.T) {
 	t.Parallel()
 

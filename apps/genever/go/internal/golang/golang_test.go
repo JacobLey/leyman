@@ -189,7 +189,7 @@ func unionCases() []testCase {
 			accept: []string{`{"kind": "a", "a": "x"}`, `{"kind": 2}`, `{"kind": 1, "b": 3}`, `{"kind": true}`, `{"kind": "z"}`, `"s"`, `1.5`},
 			reject: nil,
 		},
-	}, objectUnionCases()...)
+	}, append(objectUnionCases(), literalUnionCases()...)...)
 }
 
 func objectUnionCases() []testCase {
@@ -224,6 +224,30 @@ func objectUnionCases() []testCase {
 			accept: []string{`{"k": "a", "m": "c"}`, `{"j": "b", "m": "c"}`},
 			reject: nil,
 		},
+		{
+			name: "discriminated",
+			types: []convert.NamedType{named("Schema", model.Union(
+				object(prop("kind", lit("a"), false), prop("v", model.StringType, true)),
+				object(prop("kind", model.Union(lit(1.0), lit(true)), false), prop("v", model.NumberType, true)),
+			))},
+			accept: []string{`{"kind": "a", "v": "x"}`, `{"kind": 1, "v": 1}`, `{"kind": true}`},
+			reject: []string{`{"kind": "a", "v": 1}`, `{"kind": "b"}`, `{"v": 1}`, `"a"`},
+		},
+		{
+			// Told apart by the items after the first
+			name: "tupleunion",
+			types: []convert.NamedType{named("Schema", model.Union(
+				model.Tuple([]model.Element{element(model.StringType, false)}, model.StringType),
+				model.Tuple([]model.Element{element(model.StringType, false)}, model.NumberType),
+			))},
+			accept: []string{`["a"]`, `["a", "b"]`, `["a", 1, 2]`},
+			reject: []string{`[]`, `["a", 1, "b"]`, `[1]`},
+		},
+	}
+}
+
+func literalUnionCases() []testCase {
+	return []testCase{
 		{
 			name: "literals",
 			types: []convert.NamedType{named("Schema", model.Union(

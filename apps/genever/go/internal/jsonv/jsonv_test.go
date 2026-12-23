@@ -29,6 +29,26 @@ func TestSortedKeys(t *testing.T) {
 	}
 }
 
+// Float reads each of the values a number may be, rounding one a float64 can't hold.
+func TestFloat(t *testing.T) {
+	t.Parallel()
+
+	for text, expected := range map[string]float64{"0.5": 0.5, "3": 3, "9007199254740993": 9007199254740992} {
+		value, err := jsonv.Parse([]byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got, ok := jsonv.Float(value); !ok || got != expected {
+			t.Errorf("%s: got %v, %t", text, got, ok)
+		}
+	}
+
+	if _, ok := jsonv.Float("1"); ok {
+		t.Error("a string is a number")
+	}
+}
+
 // Keys are in the order of JavaScript's Object.keys: array indices (canonical, up to 2^32 - 2) first by value, then the
 // others as first written.
 func TestKeysInJavaScriptOrder(t *testing.T) {
