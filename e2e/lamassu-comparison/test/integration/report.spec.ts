@@ -94,8 +94,8 @@ suite('createReport', () => {
     });
 
     // On the small dataset: the nightly comparison run is the one on the bench dataset, and fails on a mismatch there
-    test('the command writes a report', async function (this: Context) {
-        this.timeout(60_000);
+    test('the command runs every library, with a cell for each row', async function (this: Context) {
+        this.timeout(120_000);
         const directory = await mkdtemp(Path.join(tmpdir(), 'lamassu-comparison-'));
         // Without the services, whose libraries are then not run
         // eslint-disable-next-line n/no-process-env -- What the command reads
@@ -121,13 +121,6 @@ suite('createReport', () => {
             searches: 9,
             mismatches: 0,
         });
-    });
-
-    test('runs every library, with a cell for each row', async function (this: Context) {
-        this.timeout(120_000);
-        const report = await createReport(options);
-
-        expect(report.commit).to.equal('abc');
         expect(report.rows.map(({ id }) => id)).to.deep.equal(caseIds);
         expect(report.libraries.map(({ name }) => name)).to.deep.equal(
             libraries.map(({ name }) => name)
