@@ -14,6 +14,9 @@
       "path": "../test-chain/mocha-chain"
     },
     {
+      "path": "../../leyman/seeded-random"
+    },
+    {
       "path": "../../leyman/expect"
     },
     {

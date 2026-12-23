@@ -15,7 +15,7 @@ suite('Random graphs', () => {
     for (const { name, isSync, refused } of [
         { name: 'A sync container', isSync: true, refused: 0 },
         // A sync supplier of an async value
-        { name: 'An async container', isSync: false, refused: 19 },
+        { name: 'An async container', isSync: false, refused: 22 },
     ]) {
         test(`${name} creates what the model does`, async () => {
             const seeds = 100;
@@ -37,15 +37,26 @@ suite('Random graphs', () => {
         });
     }
 
-    for (const { name, isSync, canSupply } of [
-        { name: 'sync', isSync: true, canSupply: false },
-        { name: 'async', isSync: false, canSupply: false },
-        { name: 'sync, with providers that call suppliers', isSync: true, canSupply: true },
-        { name: 'async, with providers that call suppliers', isSync: false, canSupply: true },
+    for (const { name, isSync, canSupply, seeds } of [
+        { name: 'sync', isSync: true, canSupply: false, seeds: 400 },
+        { name: 'async', isSync: false, canSupply: false, seeds: 400 },
+        // One graph in 200 to 400 has a value created while its provider runs: enough seeds for a few of them
+        {
+            name: 'sync, with providers that call suppliers',
+            isSync: true,
+            canSupply: true,
+            seeds: 1000,
+        },
+        {
+            name: 'async, with providers that call suppliers',
+            isSync: false,
+            canSupply: true,
+            seeds: 1000,
+        },
     ]) {
         test(`Concurrent requests through cycles share what their scopes say: ${name}`, async () => {
             const accepted = await forEachGraph(
-                { seeds: 400, isCyclic: true, canFail: false, isSync, canSupply },
+                { isCyclic: true, canFail: false, seeds, isSync, canSupply },
                 async (graph, built) => {
                     const { values, errors } = await built.getAllWithRetries();
                     errors.push(...(await built.finishSupplying()));

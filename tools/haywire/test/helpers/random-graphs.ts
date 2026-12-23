@@ -1,6 +1,7 @@
 import type { Binding, Container, GenericHaywireId, Module } from 'haywire';
 import { setImmediate } from 'node:timers/promises';
 import { expect } from '@leyman/expect';
+import { Random } from '@leyman/seeded-random';
 import {
     bind,
     createContainer,
@@ -95,58 +96,49 @@ export interface GraphOptions {
     readonly canSupply: boolean;
 }
 
-/**
- * Random integers from a seed (Lehmer's generator).
- *
- * @param seed - positive integer
- * @returns function that returns an integer from 0 up to, not including, `limit`
- */
-const createRandom = (seed: number): ((limit: number) => number) => {
-    const modulus = 2 ** 31 - 1;
-    let state = seed;
-    const advance = (): number => {
-        state = (state * 48_271) % modulus;
-        return state;
-    };
-    // The first numbers of small seeds are close together
-    for (let skipped = 0; skipped < 4; ++skipped) {
-        advance();
-    }
-    return limit => Math.floor((advance() / modulus) * limit);
-};
-
 const randomGraph = (seed: number, { isCyclic, canFail, canSupply }: GraphOptions): Graph => {
-    const random = createRandom(seed);
-    const pick = <T>(values: readonly T[]): T => values[random(values.length)]!;
+    const random = new Random(seed);
     // Few when providers call suppliers, so that a supplier often leads back to the provider that calls it
-    const nodeCount = 2 + random(canSupply ? 2 : 5);
-    const asyncOutOfTen = pick([0, 3, 6]);
+    const nodeCount = 2 + random.below(canSupply ? 2 : 5);
+    const asyncPercent = random.pick([0, 30, 60]);
     // A request starts with its eager values. If creating one calls a supplier that starts another request for it, that never
     // ends, whatever the container does.
     const names = canSupply ? scopeNames.filter(name => name !== 'eager-request') : scopeNames;
 
+    // A supplier that a provider calls mostly leads back to it by way of deferred dependencies: check() refuses most other
+    // cycles. These make that about four times as common as the rest of the graphs would
+    const chances = canSupply
+        ? { deferred: 50, supplier: 50, sync: 25, propagated: 75 }
+        : { deferred: 30, supplier: 40, sync: 50, propagated: 50 };
+
     const randomEdge = (from: number): Edge => {
-        const to = isCyclic ? random(nodeCount) : from + 1 + random(nodeCount - from - 1);
+        const to = isCyclic
+            ? random.below(nodeCount)
+            : from + 1 + random.below(nodeCount - from - 1);
         return {
             to,
-            isDeferred: random(10) < 3,
-            supplier:
-                random(10) < 4 ? { sync: random(2) === 0, propagateScope: random(2) === 0 } : null,
+            isDeferred: random.chance(chances.deferred),
+            supplier: random.chance(chances.supplier)
+                ? {
+                      sync: random.chance(chances.sync),
+                      propagateScope: random.chance(chances.propagated),
+                  }
+                : null,
         };
     };
 
     return Array.from({ length: nodeCount }, (_node, node) => {
-        const isList = random(5) === 0;
+        const isList = random.chance(20);
         const isLeaf = !isCyclic && node === nodeCount - 1;
-        const bindings = Array.from({ length: isList ? 1 + random(3) : 1 }, (_binding, index) => ({
+        const bindings = random.several(1, isList ? 3 : 1, index => ({
             node,
             name: isList ? `${node}[${index}]` : String(node),
-            scope: pick(names),
-            isAsync: random(10) < asyncOutOfTen,
-            turns: random(3),
-            failsOnCall: canFail && random(4) === 0 ? 1 + random(2) : 0,
-            callsSuppliers: canSupply && random(2) === 0,
-            edges: Array.from({ length: isLeaf ? 0 : random(4) }, () => randomEdge(node)),
+            scope: random.pick(names),
+            isAsync: random.chance(asyncPercent),
+            turns: random.below(3),
+            failsOnCall: canFail && random.chance(25) ? 1 + random.below(2) : 0,
+            callsSuppliers: canSupply && random.chance(75),
+            edges: random.several(0, isLeaf ? 0 : 3, () => randomEdge(node)),
         }));
         return { isList, bindings };
     });
