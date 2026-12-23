@@ -38,11 +38,22 @@
               "minimum": 1,
               "maximum": 100
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The previous page's `nextCursor`, to list the notes after it, with the same `q`. A note added meanwhile is newer, so it is on none of the pages left, and moves no other note between them.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[A-Za-z0-9_\\-]+$"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Notes, newest first",
+            "description": "A page of notes, newest first",
             "content": {
               "application/json": {
                 "schema": {
@@ -100,7 +111,9 @@
             "description": "Any unique value, such as a UUID, sent again with each retry of the same request. The first request with it runs; a retry gets the first's response again (with `Idempotent-Replayed: true`), waits while the first still runs, and is a 409 if it still runs after 10 seconds. The same key on a different request is a 422. Each caller's keys are their own, and last 24 hours.",
             "schema": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[A-Za-z0-9._~:+\\/=\\-]+$"
             }
           }
         ],
@@ -350,6 +363,13 @@
             "items": {
               "$ref": "#/components/schemas/Note"
             }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "Where the next page starts, to send as `cursor`. Missing on the last page.",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9_\\-]+$"
           }
         },
         "required": [

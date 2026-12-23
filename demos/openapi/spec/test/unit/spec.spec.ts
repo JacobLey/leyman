@@ -92,6 +92,16 @@ suite('spec', () => {
         }
     });
 
+    test("Takes a list's nextCursor as its cursor, as it is", () => {
+        const noteList = spec.components.schemas.NoteList;
+        const cursor = spec.paths['/notes'].get.parameters.find(({ name }) => name === 'cursor');
+
+        expect(cursor?.schema).to.have.all.keys('type', 'minLength', 'maxLength', 'pattern');
+        expect(noteList?.properties?.nextCursor).to.include(cursor?.schema);
+        // The last page has none
+        expect(noteList?.required).to.deep.equal(['items']);
+    });
+
     test('Writes the spec to openapi.json and notes.openapi.yaml, the same document', () => {
         const [json, yaml] = fileContent;
 

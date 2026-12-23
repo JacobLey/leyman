@@ -43,6 +43,14 @@ export type Note = {
 
 export type NoteList = {
     items: Note[];
+    /**
+     * Where the next page starts, to send as `cursor`. Missing on the last page.
+     *
+     * @minLength 1
+     * @maxLength 200
+     * @pattern "^[A-Za-z0-9_\\-]+$"
+     */
+    nextCursor?: string;
 };
 
 export type Paths = {
@@ -103,6 +111,10 @@ export type Operations = {
                  */
                 q?: string;
                 limit?: number;
+                /**
+                 * The previous page's `nextCursor`, to list the notes after it, with the same `q`. A note added meanwhile is newer, so it is on none of the pages left, and moves no other note between them.
+                 */
+                cursor?: string;
             };
             header?: never;
             path?: never;
@@ -111,7 +123,7 @@ export type Operations = {
         requestBody?: never;
         responses: {
             /**
-             * Notes, newest first
+             * A page of notes, newest first
              */
             '200': {
                 headers: {
@@ -339,10 +351,20 @@ type OperationField<Key extends string, Value> = [Exclude<Value, undefined>] ext
       : { readonly [K in Key]: Value };
 
 /**
- * The JSON content of a request body or response: `undefined` when it has none, or may be left out.
+ * The JSON content of a request body or response, of `application/json` or a `+json` media type: `undefined` when it has none, or may be left out.
  */
-type OperationJson<Body> = Body extends { content: { 'application/json': infer Json } }
-    ? Json
+type OperationJson<Body> = Body extends { content: infer Content }
+    ? keyof Content &
+          (
+              | 'application/json'
+              | `application/json;${string}`
+              | `${string}+json`
+              | `${string}+json;${string}`
+          ) extends infer Json extends keyof Content
+        ? [Json] extends [never]
+            ? undefined
+            : Content[Json]
+        : never
     : undefined;
 
 /**
@@ -378,6 +400,10 @@ type OperationRequestParameters = {
              */
             q?: string;
             limit: number;
+            /**
+             * The previous page's `nextCursor`, to list the notes after it, with the same `q`. A note added meanwhile is newer, so it is on none of the pages left, and moves no other note between them.
+             */
+            cursor?: string;
         };
         header?: never;
         path?: never;

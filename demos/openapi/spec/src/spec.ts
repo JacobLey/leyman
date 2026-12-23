@@ -24,8 +24,23 @@ export const noteSchema = objectSchema({
 
 export const newNoteSchema = noteSchema.pick(['title', 'body']).define('NewNote');
 
+/**
+ * A position in a list. Opaque, so a client can only send back one it was given: what is in it may change. base64url,
+ * so it needs no escaping in a query.
+ */
+const cursorSchema = stringSchema({
+    minLength: 1,
+    maxLength: 200,
+    pattern: String.raw`^[A-Za-z0-9_\-]+$`,
+});
+
 export const noteListSchema = objectSchema({
-    properties: { items: arraySchema(noteSchema) },
+    properties: {
+        items: arraySchema(noteSchema),
+        nextCursor: cursorSchema.description(
+            'Where the next page starts, to send as `cursor`. Missing on the last page.'
+        ),
+    },
     required: ['items'],
     additionalProperties: false,
 }).define('NoteList');
@@ -69,7 +84,13 @@ const idempotencyKey = {
     in: 'header',
     description:
         "Any unique value, such as a UUID, sent again with each retry of the same request. The first request with it runs; a retry gets the first's response again (with `Idempotent-Replayed: true`), waits while the first still runs, and is a 409 if it still runs after 10 seconds. The same key on a different request is a 422. Each caller's keys are their own, and last 24 hours.",
-    schema: stringSchema({ minLength: 1 }),
+    // What a UUID, a ULID or base64 needs. The servers read any printable ASCII, but some of it (a comma, a quote, an
+    // outer space) means something else in a header
+    schema: stringSchema({
+        minLength: 1,
+        maxLength: 255,
+        pattern: String.raw`^[A-Za-z0-9._~:+\/=\-]+$`,
+    }),
 } as const;
 
 /**
@@ -124,9 +145,19 @@ export const spec = serializeSpec({
                             default: 20,
                         }),
                     },
+                    {
+                        name: 'cursor',
+                        in: 'query',
+                        description:
+                            "The previous page's `nextCursor`, to list the notes after it, with the same `q`. A note added meanwhile is newer, so it is on none of the pages left, and moves no other note between them.",
+                        schema: cursorSchema,
+                    },
                 ],
                 responses: {
-                    200: { description: 'Notes, newest first', content: json(noteListSchema) },
+                    200: {
+                        description: 'A page of notes, newest first',
+                        content: json(noteListSchema),
+                    },
                     400: errors[400],
                     ...secured,
                 },

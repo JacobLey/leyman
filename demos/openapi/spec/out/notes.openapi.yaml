@@ -29,9 +29,19 @@ paths:
             default: 20
             minimum: 1
             maximum: 100
+        - name: cursor
+          in: query
+          description: The previous page's `nextCursor`, to list the notes after it, with
+            the same `q`. A note added meanwhile is newer, so it is on none of
+            the pages left, and moves no other note between them.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_\-]+$
       responses:
         '200':
-          description: Notes, newest first
+          description: A page of notes, newest first
           content:
             application/json:
               schema:
@@ -72,6 +82,8 @@ paths:
           schema:
             type: string
             minLength: 1
+            maxLength: 255
+            pattern: ^[A-Za-z0-9._~:+\/=\-]+$
       requestBody:
         required: true
         content:
@@ -231,5 +243,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Note'
+        nextCursor:
+          type: string
+          description: Where the next page starts, to send as `cursor`. Missing on the
+            last page.
+          minLength: 1
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_\-]+$
       required:
         - items

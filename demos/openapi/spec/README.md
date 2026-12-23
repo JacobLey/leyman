@@ -4,15 +4,17 @@ The OpenAPI document of the [OpenAPI demo](../README.md)'s notes API, built from
 
 ## The API
 
-| Operation    | Method and path        | Auth                  | Responses                                            |
-| ------------ | ---------------------- | --------------------- | ---------------------------------------------------- |
-| `listNotes`  | `GET /notes?q=&limit=` | Bearer, `notes:read`  | `200 NoteList`, `400`, `401`, `403`                  |
-| `createNote` | `POST /notes`          | Bearer, `notes:write` | `201 Note`, `400`, `401`, `403`, `409`, `413`, `422` |
-| `getNote`    | `GET /notes/{noteId}`  | Bearer, `notes:read`  | `200 Note`, `400`, `401`, `403`, `404`               |
+| Operation    | Method and path       | Auth                  | Responses                                            |
+| ------------ | --------------------- | --------------------- | ---------------------------------------------------- |
+| `listNotes`  | `GET /notes`          | Bearer, `notes:read`  | `200 NoteList`, `400`, `401`, `403`                  |
+| `createNote` | `POST /notes`         | Bearer, `notes:write` | `201 Note`, `400`, `401`, `403`, `409`, `413`, `422` |
+| `getNote`    | `GET /notes/{noteId}` | Bearer, `notes:read`  | `200 Note`, `400`, `401`, `403`, `404`               |
 
-Every error is an `ApiError` (`{ code, message }`). `createNote` takes an optional `Idempotency-Key` header, so a retry gets the first request's response again rather than adding the note twice. A retry gets a `409` if the first request is still running after waiting 10 seconds for it, and reusing a key on a different request gets a `422`. The [server](../server/README.md#retrying-safely) explains how this works.
+Every error is an `ApiError` (`{ code, message }`). `createNote` takes an optional `Idempotency-Key` header, so a retry gets the first request's response again rather than adding the note twice. A retry gets a `409` if the first request is still running after waiting 10 seconds for it, and reusing a key on a different request gets a `422`. A key is 1 to 255 characters that a UUID, a ULID or base64 needs. The servers read any printable ASCII, but a comma or a quote means something else in a header, so the spec doesn't promise them. The [server](../server/README.md#retrying-safely) explains how this works.
 
-`q` keeps only notes whose title contains it, ignoring case. `limit` is 1-100, and defaults to 20. A `403` means the token is valid but lacks the operation's scope, since OpenAPI 3.1 lets an `http` scheme list scopes too, as well as OAuth's. Text can't contain a NUL character (`\u0000`), which Postgres can't store, so a note with one gets a `400` rather than a failed insert.
+`listNotes` takes three query parameters. `q` keeps only notes whose title contains it, ignoring case. `limit` is how many a page has, 1-100, and defaults to 20. `cursor` is the previous page's `nextCursor`, which is missing on the last page. What a cursor holds is the servers' business, so the spec only says which characters it may have (base64url's, which need no escaping), and a client sends back what it was given.
+
+A `403` means the token is valid but lacks the operation's scope, since OpenAPI 3.1 lets an `http` scheme list scopes too, as well as OAuth's. Text can't contain a NUL character (`\u0000`), which Postgres can't store, so a note with one gets a `400` rather than a failed insert.
 
 ## How it's built
 
