@@ -1,16 +1,20 @@
 import type { DollyDatabase, DollyTemplate, PgDollyOptions } from 'pg-dolly';
+import { inspect } from 'node:util';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
-import { before, suite, test } from 'mocha-chain';
+import { before, beforeEach, suite } from 'mocha-chain';
 import {
     defaultSettings,
     dumpSchema,
     PgDolly,
     PgDollyClosedError,
+    PgDollyConnectionError,
+    PgDollyDroppedError,
     PgDollyError,
     PgDollyMissingUrlError,
     PgDollyPrefixError,
     PgDollyRetainMsError,
+    PgDollyTemplateOwnerError,
 } from 'pg-dolly';
 import { connect, Server, serverUrl, uniquePrefix } from '#test/helpers/server.js';
 
@@ -97,6 +101,27 @@ const cloneSchema = async (dolly: PgDolly): Promise<DollyDatabase> => {
     return template.clone();
 };
 
+/**
+ * Runs something that writes to stderr, without the output reaching the test report.
+ *
+ * @param action - What to run
+ * @returns What it wrote
+ */
+const silently = (action: () => void): unknown[] => {
+    const writes: unknown[] = [];
+    const writeToStderr: typeof process.stderr.write = process.stderr.write.bind(process.stderr);
+    process.stderr.write = (chunk: unknown): boolean => {
+        writes.push(chunk);
+        return true;
+    };
+    try {
+        action();
+    } finally {
+        process.stderr.write = writeToStderr;
+    }
+    return writes;
+};
+
 suite('PgDolly', () => {
     const withServer = before(async () => ({ server: await Server.connect() }));
     withServer.after(async ({ server }) => {
@@ -105,12 +130,13 @@ suite('PgDolly', () => {
 
     /**
      * Every test gets its own prefix, opens its dollies with `open`, and has them closed and its databases dropped
-     * afterwards, whatever it left behind.
+     * afterwards, whatever it left behind. That includes one a test expected not to connect, as its connection would
+     * keep the process running after the test failed.
      */
     const withPrefix = withServer.beforeEach(() => {
         const prefix = uniquePrefix();
         const opened: PgDolly[] = [];
-        const open = async (options: Omit<PgDollyOptions, 'prefix'> = {}): Promise<PgDolly> => {
+        const open = async (options: PgDollyOptions = {}): Promise<PgDolly> => {
             const dolly = await PgDolly.connect({ prefix, ...options });
             opened.push(dolly);
             return dolly;
@@ -123,21 +149,21 @@ suite('PgDolly', () => {
     });
 
     suite('connect', () => {
-        suite('Without DATABASE_URL', () => {
-            const withoutUrl = before(() => {
+        suite('Without the server in DATABASE_URL', () => {
+            const withoutUrl = beforeEach(() => {
                 // eslint-disable-next-line n/no-process-env -- What is being tested
                 const { DATABASE_URL: url } = process.env;
                 // eslint-disable-next-line n/no-process-env -- What is being tested
                 delete process.env.DATABASE_URL;
                 return { url };
             });
-            withoutUrl.after(({ url }) => {
+            withoutUrl.afterEach(({ url }) => {
                 // eslint-disable-next-line n/no-process-env -- What is being tested
                 process.env.DATABASE_URL = url;
             });
 
-            test('Fails without a server to connect to', async () => {
-                await expect(PgDolly.connect())
+            withPrefix.test('Fails without a server to connect to', async ({ open }) => {
+                await expect(open())
                     .to.be.rejectedWith(PgDollyMissingUrlError)
                     .and.eventually.include({
                         name: 'PgDollyMissingUrlError',
@@ -145,15 +171,47 @@ suite('PgDolly', () => {
                             'No Postgres server to connect to: set DATABASE_URL, or pass the `url` option',
                     });
             });
+
+            withPrefix.test(
+                'Says why each address of a host refused the connection',
+                async ({ open }) => {
+                    // eslint-disable-next-line n/no-process-env -- What is being tested
+                    process.env.DATABASE_URL = 'postgres://localhost:1/app';
+
+                    await expect(open()).to.be.rejectedWith(
+                        PgDollyConnectionError,
+                        /^Could not connect to the Postgres server of DATABASE_URL, at localhost:1: connect ECONNREFUSED/v
+                    );
+                }
+            );
         });
 
-        test('Connects to DATABASE_URL by default', async () => {
-            const dolly = await PgDolly.connect({ prefix: uniquePrefix() });
-            await dolly.close();
+        withPrefix.test(
+            'Says which server refused the connection, without the password',
+            async ({ open }) => {
+                // Nothing listens on port 1
+                const url = 'postgres://user:secret@127.0.0.1:1/app';
+
+                const error: unknown = await expect(open({ url })).to.be.rejectedWith(
+                    PgDollyConnectionError
+                );
+
+                expect(error).to.include({
+                    name: 'PgDollyConnectionError',
+                    address: '127.0.0.1:1',
+                    message:
+                        'Could not connect to the Postgres server of the `url` option, at 127.0.0.1:1: connect ECONNREFUSED 127.0.0.1:1',
+                });
+                expect(inspect(error, { depth: null })).to.not.include('secret');
+            }
+        );
+
+        withPrefix.test('Connects to DATABASE_URL by default', async ({ open }) => {
+            await open();
         });
 
-        withServer.test('Names databases pg_dolly_ by default', async ({ server }) => {
-            const dolly = await PgDolly.connect();
+        withPrefix.test('Names databases pg_dolly_ by default', async ({ server, open }) => {
+            const dolly = await open({ prefix: undefined });
             const template = await dolly.template(`-- ${uniquePrefix()}`);
             const database = await template.clone();
             await dolly.close();
@@ -163,8 +221,8 @@ suite('PgDolly', () => {
             expect(database.name.startsWith('pg_dolly_')).to.equal(true);
         });
 
-        test('Rejects a prefix that cannot start a database name', async () => {
-            await expect(PgDolly.connect({ prefix: 'Not-Valid' }))
+        withPrefix.test('Rejects a prefix that cannot start a database name', async ({ open }) => {
+            await expect(open({ prefix: 'Not-Valid' }))
                 .to.be.rejectedWith(PgDollyPrefixError)
                 .and.eventually.include({
                     name: 'PgDollyPrefixError',
@@ -175,14 +233,17 @@ suite('PgDolly', () => {
         });
 
         for (const prefix of ['valid-not', 'a'.repeat(21)]) {
-            test(`Rejects a prefix that only starts like one: ${prefix}`, async () => {
-                await expect(PgDolly.connect({ prefix })).to.be.rejectedWith(PgDollyPrefixError);
-            });
+            withPrefix.test(
+                `Rejects a prefix that only starts like one: ${prefix}`,
+                async ({ open }) => {
+                    await expect(open({ prefix })).to.be.rejectedWith(PgDollyPrefixError);
+                }
+            );
         }
 
         for (const retainMs of [Number.NaN, -1, Number.POSITIVE_INFINITY]) {
-            test(`Rejects a retainMs of ${retainMs}`, async () => {
-                await expect(PgDolly.connect({ prefix: uniquePrefix(), retainMs }))
+            withPrefix.test(`Rejects a retainMs of ${retainMs}`, async ({ open }) => {
+                await expect(open({ retainMs }))
                     .to.be.rejectedWith(PgDollyRetainMsError)
                     .and.eventually.include({
                         name: 'PgDollyRetainMsError',
@@ -191,8 +252,8 @@ suite('PgDolly', () => {
             });
         }
 
-        test('Throws errors that share a base class', async () => {
-            await expect(PgDolly.connect({ prefix: 'Not-Valid' })).to.be.rejectedWith(PgDollyError);
+        withPrefix.test('Throws errors that share a base class', async ({ open }) => {
+            await expect(open({ prefix: 'Not-Valid' })).to.be.rejectedWith(PgDollyError);
         });
     });
 
@@ -601,6 +662,74 @@ suite('PgDolly', () => {
         });
     });
 
+    suite('drop', () => {
+        const withDatabase = withPrefix.beforeEach(async ({ open }) => {
+            const dolly = await open();
+            return { dolly, database: await cloneSchema(dolly) };
+        });
+
+        withDatabase.test(
+            'Drops a clone before the rest, connections and all',
+            async ({ server, dolly, database }) => {
+                const other = await cloneSchema(dolly);
+                const client = await connect(database.url);
+                client.on('error', () => {});
+
+                await database.drop();
+
+                expect(await server.database(database.name)).to.equal(undefined);
+                expect(await server.database(other.name)).to.not.equal(undefined);
+            }
+        );
+
+        withDatabase.test(
+            'Drops a clone at the end of an await using block',
+            async ({ server, dolly }) => {
+                let name: string;
+                {
+                    await using database = await cloneSchema(dolly);
+                    ({ name } = database);
+                    expect(await server.database(name)).to.not.equal(undefined);
+                }
+
+                expect(await server.database(name)).to.equal(undefined);
+            }
+        );
+
+        withDatabase.test('Leaves a clone that was kept', async ({ server, database }) => {
+            silently(() => {
+                database.keep();
+            });
+
+            await database.drop();
+
+            expect(await server.database(database.name)).to.not.equal(undefined);
+        });
+
+        withDatabase.test('Does nothing again, or once closed', async ({ dolly, database }) => {
+            const other = await cloneSchema(dolly);
+            await Promise.all([database.drop(), database.drop()]);
+
+            await dolly.close();
+
+            await other.drop();
+        });
+
+        withDatabase.test('Refuses to keep a clone it dropped', async ({ database }) => {
+            await database.drop();
+
+            expect(() => {
+                database.keep();
+            })
+                .to.throw(PgDollyDroppedError)
+                .that.includes({
+                    name: 'PgDollyDroppedError',
+                    database: database.name,
+                    message: `Database ${database.name} was dropped, so it can't be kept`,
+                });
+        });
+    });
+
     suite('close', () => {
         const withTemplate = withPrefix.beforeEach(async ({ open }) => {
             const dolly = await open();
@@ -620,20 +749,10 @@ suite('PgDolly', () => {
 
         withTemplate.test('Keeps the clones kept', async ({ server, dolly, template }) => {
             const [kept, dropped] = await Promise.all([template.clone(), template.clone()]);
-            const writes: unknown[] = [];
-            const writeToStderr: typeof process.stderr.write = process.stderr.write.bind(
-                process.stderr
-            );
-            process.stderr.write = (chunk: unknown): boolean => {
-                writes.push(chunk);
-                return true;
-            };
-            try {
+            const writes = silently(() => {
                 kept.keep();
                 kept.keep();
-            } finally {
-                process.stderr.write = writeToStderr;
-            }
+            });
 
             expect(writes).to.deep.equal([
                 `pg-dolly: kept database "${kept.name}" for inspection\n`,
@@ -711,6 +830,24 @@ suite('PgDolly', () => {
                 await Promise.all([open(), open(), open(), open()]);
 
                 expect(await server.names(prefix)).to.deep.equal([template.name]);
+            }
+        );
+
+        withCrash.test(
+            'Leaves a clone kept by a run that crashed before it closed',
+            async ({ server, prefix, crashable, open }) => {
+                const crashed = await crashable();
+                const database = await cloneSchema(crashed);
+                silently(() => {
+                    database.keep();
+                });
+                // Runs after it
+                await crashed.template('');
+                await server.terminate(prefix);
+
+                await open();
+
+                expect(await server.database(database.name)).to.not.equal(undefined);
             }
         );
 
@@ -885,23 +1022,57 @@ suite('PgDolly', () => {
 
         withRole.test(
             'Closes its connection when connect fails',
-            async ({ server, prefix, role, roleUrl }) => {
-                // Left by a run that is gone, and owned by a user the role can't drop databases of
+            async ({ server, prefix, role, roleUrl, open }) => {
+                // Left by a run that is gone, on connections that can't drop anything
                 const marker = JSON.stringify({ prefix, pgDolly: 1, kind: 'clone', run: 'gone' });
-                await server.query(`CREATE DATABASE ${prefix}_gone_1`);
+                await server.query(`CREATE DATABASE ${prefix}_gone_1 OWNER ${role}`);
                 await server.query(`COMMENT ON DATABASE ${prefix}_gone_1 IS '${marker}'`);
+                const url = new URL(roleUrl);
+                url.searchParams.set('options', '-c default_transaction_read_only=on');
 
-                await expect(PgDolly.connect({ prefix, url: roleUrl })).to.be.rejectedWith(Error);
+                await expect(open({ url: url.href })).to.be.rejectedWith(
+                    Error,
+                    'cannot execute DROP DATABASE in a read-only transaction'
+                );
 
                 expect(await server.disconnected(role)).to.equal(true);
             }
         );
 
         withRole.test(
+            "Leaves another role's leftovers to it",
+            async ({ server, prefix, open, roleUrl }) => {
+                const marker = JSON.stringify({ prefix, pgDolly: 1, kind: 'clone', run: 'gone' });
+                await server.query(`CREATE DATABASE ${prefix}_gone_1`);
+                await server.query(`COMMENT ON DATABASE ${prefix}_gone_1 IS '${marker}'`);
+
+                await open({ url: roleUrl });
+
+                expect(await server.database(`${prefix}_gone_1`)).to.not.equal(undefined);
+            }
+        );
+
+        withRole.test(
+            "Says to use another prefix for a template that is another role's",
+            async ({ open, roleUrl }) => {
+                const owner = await open();
+                const { name } = await owner.template(schema);
+                const dolly = await open({ url: roleUrl });
+
+                await expect(dolly.template(schema))
+                    .to.be.rejectedWith(PgDollyTemplateOwnerError)
+                    .and.eventually.include({
+                        name: 'PgDollyTemplateOwnerError',
+                        template: name,
+                        message: `The template ${name} belongs to another role: use a \`prefix\` of its own for each role`,
+                    });
+            }
+        );
+
+        withRole.test(
             'Closes its connection when a drop fails',
-            async ({ server, prefix, opened, role, roleUrl }) => {
-                const dolly = await PgDolly.connect({ prefix, url: roleUrl });
-                opened.push(dolly);
+            async ({ server, open, role, roleUrl }) => {
+                const dolly = await open({ url: roleUrl });
                 const database = await cloneSchema(dolly);
                 await server.query(`ALTER DATABASE ${database.name} OWNER TO CURRENT_USER`);
 

@@ -3,9 +3,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import {
     PgDollyClosedError,
+    PgDollyConnectionError,
+    PgDollyDroppedError,
     PgDollyMissingUrlError,
     PgDollyPrefixError,
     PgDollyRetainMsError,
+    PgDollyTemplateOwnerError,
 } from './errors.js';
 
 export interface PgDollyOptions {
@@ -25,9 +28,11 @@ export interface PgDollyOptions {
     readonly prefix?: string | undefined;
     /**
      * Settings of every database, as `ALTER DATABASE ... SET` would: e.g. `{ search_path: ['app', 'public'] }`. A
-     * list is a setting that takes several values. Merged over the defaults, which pin what `initdb` takes from the
-     * machine's locale and time zone, so the server's configuration doesn't change what queries return. Names are
-     * case-insensitive, as in Postgres: `timezone` overrides the default `TimeZone`.
+     * list is a setting that takes several values. Merged over the defaults, which pin the settings `initdb` takes from
+     * the machine's locale and time zone, so they don't change what queries return. Names are case-insensitive, as in
+     * Postgres: `timezone` overrides the default `TimeZone`.
+     *
+     * The collation, which `ORDER BY` on text follows, is no setting: databases get the server's.
      *
      * Templates are built with them (so a seed's timestamps don't depend on the server), and they are part of the
      * template's hash.
@@ -51,7 +56,8 @@ export type DatabaseSetting = string | readonly string[];
 
 /**
  * Settings every database gets, unless overridden: the ones `initdb` writes to `postgresql.conf` from the machine's
- * locale and time zone (other than `lc_messages`, which only a superuser can set).
+ * locale and time zone (other than `lc_messages`, which only a superuser can set). The collation is fixed as a database
+ * is created, so it isn't among them.
  */
 export const defaultSettings: Readonly<Record<string, DatabaseSetting>> = {
     TimeZone: 'UTC',
@@ -104,12 +110,24 @@ export interface DollyDatabase {
      */
     readonly url: string;
     /**
-     * Keeps the database when `close()` drops the rest, to inspect after a failed test, and prints its name.
-     * A later run drops it once `retainMs` has passed.
+     * Keeps the database when `close()` drops the rest, to inspect after a failed test, and prints its name. It is kept
+     * even if the process is killed before `close()`. A later run drops it once `retainMs` has passed.
      *
      * @throws {PgDollyClosedError} Once `close()` is called, which drops the clone
+     * @throws {PgDollyDroppedError} Once `drop()` is called
      */
     readonly keep: () => void;
+    /**
+     * Drops the database now, rather than when `close()` drops the rest, so its disk space is free for the next test.
+     * Does nothing to one kept, so it can always follow a test. Any connection left open to it is ended.
+     *
+     * Each drop makes the server write a checkpoint, which is slow unless its durability is turned off.
+     */
+    readonly drop: () => Promise<void>;
+    /**
+     * The same as `drop()`, for `await using`.
+     */
+    readonly [Symbol.asyncDispose]: () => Promise<void>;
 }
 
 /**
@@ -149,6 +167,10 @@ interface DatabaseState {
     readonly datistemplate: boolean;
     readonly datallowconn: boolean;
     readonly comment: string | null;
+    /**
+     * Whether this role may drop it, and use what is in it.
+     */
+    readonly owned: boolean;
 }
 
 /**
@@ -160,7 +182,7 @@ type SettingEntry = readonly [name: string, value: DatabaseSetting];
 
 interface CloneState {
     readonly name: string;
-    kept: boolean;
+    state: 'dropped' | 'kept' | 'open';
 }
 
 const prefixPattern = /^[a-z][\d_a-z]{0,19}$/v;
@@ -279,7 +301,10 @@ export class PgDolly {
      */
     readonly #unmarkedPattern: RegExp;
     readonly #templates = new Map<string, Promise<DollyTemplate>>();
-    readonly #clones: CloneState[] = [];
+    /**
+     * Clones to drop, or mark as kept, at the end.
+     */
+    readonly #clones = new Set<CloneState>();
     /**
      * Templates are built one at a time. Two builds interleaving their queries on the one connection could each hold
      * one build lock while waiting on the other's, which another run might hold.
@@ -315,11 +340,12 @@ export class PgDolly {
 
     /**
      * Connects to the server, and drops what earlier runs left behind: databases of runs that crashed, templates no
-     * run has used for `retainMs`, and databases kept that long.
+     * run has used for `retainMs`, and databases kept that long. Those of other roles are left to them.
      *
      * @param options - Which server, and how to name and set up databases on it
      * @returns A connected `PgDolly`
      * @rejects {PgDollyMissingUrlError} Without `url` or `DATABASE_URL`
+     * @rejects {PgDollyConnectionError} When the server can't be reached, or refuses the connection
      * @rejects {PgDollyPrefixError} When the prefix can't start a database name
      * @rejects {PgDollyRetainMsError} When `retainMs` isn't a finite number of at least 0
      */
@@ -341,7 +367,15 @@ export class PgDolly {
         const client = new Client({ connectionString: url });
         // Unhandled, a lost connection would crash the process. The next query rejects instead.
         client.on('error', () => {});
-        await client.connect();
+        try {
+            await client.connect();
+        } catch (error) {
+            throw new PgDollyConnectionError(
+                `${client.host}:${client.port}`,
+                options.url === undefined ? 'DATABASE_URL' : 'the `url` option',
+                error
+            );
+        }
         const dolly = new PgDolly(client, url, {
             prefix,
             retainMs,
@@ -365,6 +399,8 @@ export class PgDolly {
      * @param sql - The schema, e.g. a committed `schema.sql`. An empty string gives an empty database.
      * @param options - Data to seed the template with
      * @returns The template, ready to clone
+     * @rejects {PgDollyClosedError} Once `close()` is called
+     * @rejects {PgDollyTemplateOwnerError} When another role built the template
      */
     public async template(sql: string, options: TemplateOptions = {}): Promise<DollyTemplate> {
         this.#assertOpen();
@@ -405,18 +441,11 @@ export class PgDolly {
     }
 
     async #close(): Promise<void> {
-        const keptAt = Date.now();
         try {
-            // Dropped all at once at the end rather than after each test, as each drop forces a checkpoint
+            // Dropped all at once at the end unless a test dropped its own, as each drop forces a checkpoint
             for (const clone of this.#clones) {
-                await (clone.kept
-                    ? this.#comment(clone.name, {
-                          pgDolly: 1,
-                          prefix: this.#prefix,
-                          kind: 'clone',
-                          run: this.#run,
-                          keptAt,
-                      })
+                await (clone.state === 'kept'
+                    ? this.#markKept(clone.name)
                     : // A clone is never a template. `IF EXISTS`, as a test may have dropped it.
                       this.#drop(clone.name, false));
             }
@@ -434,6 +463,9 @@ export class PgDolly {
         await this.#lock('build', name);
         try {
             const existing = await this.#database(name);
+            if (existing?.owned === false) {
+                throw new PgDollyTemplateOwnerError(name);
+            }
             // Nothing can connect to a template and change it without first allowing connections again. One that
             // allows them may have been changed, so it is never reused.
             const isReusable = existing?.datistemplate === true && !existing.datallowconn;
@@ -518,8 +550,8 @@ export class PgDolly {
         await this.#query(
             `CREATE DATABASE ${this.#identifier(name)} TEMPLATE ${this.#identifier(template)}`
         );
-        const clone: CloneState = { name, kept: false };
-        this.#clones.push(clone);
+        const clone: CloneState = { name, state: 'open' };
+        this.#clones.add(clone);
         // A clone doesn't inherit the template's settings
         await this.#setUp(name, {
             pgDolly: 1,
@@ -527,24 +559,62 @@ export class PgDolly {
             kind: 'clone',
             run: this.#run,
         });
+        const drop = async (): Promise<void> => this.#dropClone(clone);
         return {
             name,
+            drop,
             url: this.#urlOf(name),
             keep: () => {
-                // Closing drops the clone, so it can no longer be kept
-                this.#assertOpen();
-                if (clone.kept) {
-                    return;
-                }
-                clone.kept = true;
-                process.stderr.write(`pg-dolly: kept database "${name}" for inspection\n`);
+                this.#keepClone(clone);
             },
+            [Symbol.asyncDispose]: drop,
         };
+    }
+
+    #keepClone(clone: CloneState): void {
+        const { name, state } = clone;
+        // Closing drops the clone, so it can no longer be kept
+        this.#assertOpen();
+        if (state === 'dropped') {
+            throw new PgDollyDroppedError(name);
+        }
+        if (state === 'kept') {
+            return;
+        }
+        clone.state = 'kept';
+        // Marked now, as the process may be killed before it closes. Closing marks it again, and reports a failure
+        void Promise.allSettled([this.#markKept(name)]);
+        process.stderr.write(`pg-dolly: kept database "${name}" for inspection\n`);
+    }
+
+    async #dropClone(clone: CloneState): Promise<void> {
+        if (this.#closed) {
+            // Drops it too
+            await this.#closed;
+            return;
+        }
+        if (clone.state === 'kept') {
+            return;
+        }
+        clone.state = 'dropped';
+        // `IF EXISTS`, so again does nothing
+        await this.#drop(clone.name, false);
+        this.#clones.delete(clone);
+    }
+
+    async #markKept(name: string): Promise<void> {
+        await this.#comment(name, {
+            pgDolly: 1,
+            prefix: this.#prefix,
+            kind: 'clone',
+            run: this.#run,
+            keptAt: Date.now(),
+        });
     }
 
     /**
      * Drops what earlier runs left behind. Only ever databases with this prefix and a marker, or with no comment and
-     * a name only `pg-dolly` gives.
+     * a name only `pg-dolly` gives, and only this role's, as Postgres lets no one else drop them.
      *
      * Runs connecting at once sweep the same databases, so each drop happens under the lock that shows the
      * database is unused, and only if it is still as listed.
@@ -552,7 +622,7 @@ export class PgDolly {
     async #sweep(): Promise<void> {
         const { rows } = await this.#query<DatabaseRow>(
             `SELECT datname, shobj_description(oid, 'pg_database') AS comment
-            FROM pg_database WHERE starts_with(datname, $1)`,
+            FROM pg_database WHERE starts_with(datname, $1) AND pg_has_role(datdba, 'USAGE')`,
             [`${this.#prefix}_`]
         );
         const expired = Date.now() - this.#retainMs;
@@ -591,7 +661,8 @@ export class PgDolly {
 
     async #database(name: string): Promise<DatabaseState | null> {
         const { rows } = await this.#query<DatabaseState>(
-            `SELECT datistemplate, datallowconn, shobj_description(oid, 'pg_database') AS comment
+            `SELECT datistemplate, datallowconn, shobj_description(oid, 'pg_database') AS comment,
+                pg_has_role(datdba, 'USAGE') AS owned
             FROM pg_database WHERE datname = $1`,
             [name]
         );

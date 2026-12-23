@@ -14,6 +14,44 @@ export class PgDollyMissingUrlError extends PgDollyError {
 }
 
 /**
+ * The server couldn't be reached, or refused the connection. The message says which server and why, and never the
+ * password. `cause` is `pg`'s error.
+ */
+export class PgDollyConnectionError extends PgDollyError {
+    /**
+     * Host (or socket directory) and port connected to.
+     */
+    public readonly address: string;
+    public constructor(address: string, source: string, cause: unknown) {
+        // A host with several addresses fails with an error for each, and no message of its own
+        const reasons = cause instanceof AggregateError ? (cause.errors as unknown[]) : [cause];
+        const reason = reasons.map(error => (error as Error).message).join(', ');
+        super(`Could not connect to the Postgres server of ${source}, at ${address}: ${reason}`, {
+            cause,
+        });
+        this.name = 'PgDollyConnectionError';
+        this.address = address;
+    }
+}
+
+/**
+ * The template for this SQL was built by another role. Its tables belong to that role, so this one couldn't use a clone.
+ */
+export class PgDollyTemplateOwnerError extends PgDollyError {
+    /**
+     * Name of the template.
+     */
+    public readonly template: string;
+    public constructor(template: string) {
+        super(
+            `The template ${template} belongs to another role: use a \`prefix\` of its own for each role`
+        );
+        this.name = 'PgDollyTemplateOwnerError';
+        this.template = template;
+    }
+}
+
+/**
  * The prefix can't safely start database names.
  */
 export class PgDollyPrefixError extends PgDollyError {
@@ -55,6 +93,21 @@ export class PgDollyDumpError extends PgDollyError {
         super(`pg_dump failed${status}: ${reason}`);
         this.name = 'PgDollyDumpError';
         this.exitCode = exitCode;
+    }
+}
+
+/**
+ * `keep()` was called on a database `drop()` already dropped.
+ */
+export class PgDollyDroppedError extends PgDollyError {
+    /**
+     * Name of the database.
+     */
+    public readonly database: string;
+    public constructor(database: string) {
+        super(`Database ${database} was dropped, so it can't be kept`);
+        this.name = 'PgDollyDroppedError';
+        this.database = database;
     }
 }
 

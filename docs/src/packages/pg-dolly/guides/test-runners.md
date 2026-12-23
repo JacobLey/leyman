@@ -191,3 +191,25 @@ describe('Items', () => {
 ```
 
 With [vitest-chain](/packages/vitest-chain/), the clone is a typed fixture as in mocha-chain above.
+
+## Disk space
+
+A clone takes about 8 MB of disk, however small the schema, as it has Postgres's own catalogs. They are held until `close()`, so 100 tests that share one `PgDolly` take about 800 MB, which is memory when the server's data is on a `tmpfs`. Closing once per suite or file, as above, keeps that to one suite's.
+
+In a long suite, drop each clone after its test. `drop()` leaves a clone that was kept, so it can follow every test:
+
+```ts
+import type { DollyDatabase } from 'pg-dolly';
+import { afterEach } from 'mocha';
+
+declare const database: DollyDatabase;
+// ---cut---
+afterEach(async function () {
+    if (this.currentTest?.state === 'failed') {
+        database.keep();
+    }
+    await database.drop();
+});
+```
+
+A clone is also disposable, so `await using database = await template.clone()` drops it at the end of its block. Each drop takes a few milliseconds on a server with its [durability off](/packages/pg-dolly/guides/how-it-works#speed), and much longer on one without.

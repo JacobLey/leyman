@@ -54,7 +54,7 @@ import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { PgDolly } from 'pg-dolly';
 
-// Once per test run
+// Once, before the tests
 const dolly = await PgDolly.connect();
 const template = await dolly.template(await readFile('schema.sql', 'utf8'));
 
@@ -257,13 +257,30 @@ docker run -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:18 \
     -c fsync=off -c synchronous_commit=off -c full_page_writes=off
 ```
 
+A clone takes about 8 MB of disk, however small the schema, as it has Postgres's own catalogs. They are held until `close()`, so 100 tests that share one `PgDolly` take about 800 MB, which is memory when the data is on a `tmpfs`. Closing once per suite, as the helper above does, keeps that to one suite's. In a long suite, `drop()` each clone after its test (or declare it with `await using`):
+
+<!-- twoslash
+import type { DollyTemplate } from 'pg-dolly';
+declare const template: DollyTemplate;
+-->
+
+```ts
+const database = await template.clone();
+try {
+    // The test
+} finally {
+    // Leaves it when the test called `keep()`
+    await database.drop();
+}
+```
+
 ## How it works
 
 - `template(sql)` hashes the SQL and looks for a template with that name. If there isn't one, it creates a database (from `template0`), runs the SQL in it, marks it as a template nothing can connect to (`IS_TEMPLATE true ALLOW_CONNECTIONS false`), then renames it to the real name. A rename is atomic, so a half-built template never has the real name. Runs building the same template wait for each other on an advisory lock. A template that allows connections again may have been changed, so it's dropped and built again.
 - `clone()` is `CREATE DATABASE … TEMPLATE`, which copies the template's files rather than running the SQL again. A clone doesn't inherit database settings, so each gets `settings` again.
 - Every database pg-dolly creates has the prefix and a JSON comment marking it, with the run it belongs to. It only drops databases that have both, or no comment at all and a name only it gives (`<prefix>_<run>_<n>`), which a run that crashed before marking one leaves.
 - Each `PgDolly` holds an advisory lock on its own run id until it closes. A run that can take another run's lock knows that run is gone, and drops what it left. Each run also holds a shared lock on the templates it uses, so no other run drops them as unused.
-- `close()` drops the run's clones, except those kept. `connect()` drops the clones of runs that ended without closing, templates no run has used for `retainMs`, and kept clones that old.
+- `close()` drops the run's clones, except those kept and those already dropped. `connect()` drops the clones of runs that ended without closing, templates no run has used for `retainMs`, and kept clones that old. It leaves those of other roles, which only they can drop.
 
 To drop a prefix's kept clones and templates now, rather than after `retainMs`, connect with `retainMs: 0` and close again. That leaves only what a run still going is using:
 
@@ -284,16 +301,16 @@ Connects to the server, and drops what earlier runs left behind (see [How it wor
 
 **Returns** `Promise<PgDolly>`
 
-**Rejects** with `PgDollyMissingUrlError` without `url` or `DATABASE_URL`, `PgDollyPrefixError` for an invalid prefix, and `PgDollyRetainMsError` for an invalid `retainMs`. Also with the error from `pg` if the server can't be reached.
+**Rejects** with `PgDollyMissingUrlError` without `url` or `DATABASE_URL`, `PgDollyConnectionError` if the server can't be reached or refuses the connection, `PgDollyPrefixError` for an invalid prefix, and `PgDollyRetainMsError` for an invalid `retainMs`.
 
 #### Options
 
-| Option     | Type                                 | Default                    | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ---------- | ------------------------------------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `url`      | `string`                             | `process.env.DATABASE_URL` | Server to connect to, as a `postgres://` URL. The URLs of clones differ from it only in the database name.                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `prefix`   | `string`                             | `'pg_dolly'`               | Start of every database name it creates: 1-20 lowercase letters, digits and underscores, starting with a letter.                                                                                                                                                                                                                                                                                                                                                                                             |
-| `settings` | `Record<string, string \| string[]>` | `defaultSettings`          | Settings of every database, as `ALTER DATABASE … SET`. A list is a setting that takes several values (`search_path: ['app', 'public']`). Names are case-insensitive, as in Postgres. Merged over the exported `defaultSettings`, which pin what `initdb` takes from the machine: `TimeZone: 'UTC'`, `DateStyle: 'ISO, MDY'`, `lc_monetary`, `lc_numeric` and `lc_time: 'C'`, and `default_text_search_config: 'pg_catalog.simple'`. Templates are built with them, and they are part of the template's hash. |
-| `retainMs` | `number`                             | `86_400_000` (a day)       | How long a template no run has used is kept, and a clone kept from a failed test. A finite number of at least 0.                                                                                                                                                                                                                                                                                                                                                                                             |
+| Option     | Type                                 | Default                    | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------- | ------------------------------------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`      | `string`                             | `process.env.DATABASE_URL` | Server to connect to, as a `postgres://` URL. The URLs of clones differ from it only in the database name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `prefix`   | `string`                             | `'pg_dolly'`               | Start of every database name it creates: 1-20 lowercase letters, digits and underscores, starting with a letter.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `settings` | `Record<string, string \| string[]>` | `defaultSettings`          | Settings of every database, as `ALTER DATABASE … SET`. A list is a setting that takes several values (`search_path: ['app', 'public']`). Names are case-insensitive, as in Postgres. Merged over the exported `defaultSettings`, which pin the settings `initdb` takes from the machine: `TimeZone: 'UTC'`, `DateStyle: 'ISO, MDY'`, `lc_monetary`, `lc_numeric` and `lc_time: 'C'`, and `default_text_search_config: 'pg_catalog.simple'`. Templates are built with them, and they are part of the template's hash. The collation isn't a setting: databases get the server's. |
+| `retainMs` | `number`                             | `86_400_000` (a day)       | How long a template no run has used is kept, and a clone kept from a failed test. A finite number of at least 0.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 ### `dolly.template(sql, options?)`
 
@@ -306,7 +323,7 @@ Gets the template for a schema, building it unless an earlier run already did. C
 
 **Returns** `Promise<DollyTemplate>`: `{ name, hash, clone }`, where `hash` is the hash of the SQL (schema and seed), and `name` is `<prefix>_t_<hash>`.
 
-**Rejects** with the error from Postgres if the SQL fails. Nothing is left behind, and the next call tries again. After `close()`, with `PgDollyClosedError`.
+**Rejects** with the error from Postgres if the SQL fails. Nothing is left behind, and the next call tries again. After `close()`, with `PgDollyClosedError`. With `PgDollyTemplateOwnerError` when another role built the template with this prefix, as its tables belong to that role.
 
 ### `template.clone()`
 
@@ -314,11 +331,13 @@ Creates a fresh database from the template, for one test.
 
 **Returns** `Promise<DollyDatabase>`:
 
-| Property | Type         | Description                                                                                                                                                                   |
-| -------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`   | `string`     | Database name, starting with the prefix.                                                                                                                                      |
-| `url`    | `string`     | Connection URL: the server's, with this database's name.                                                                                                                      |
-| `keep()` | `() => void` | Keeps the database when `close()` drops the rest, and prints its name. A later run drops it once `retainMs` has passed. Throws `PgDollyClosedError` once `close()` is called. |
+| Property                  | Type                  | Description                                                                                                                                                                                                                                                                   |
+| ------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                    | `string`              | Database name, starting with the prefix.                                                                                                                                                                                                                                      |
+| `url`                     | `string`              | Connection URL: the server's, with this database's name.                                                                                                                                                                                                                      |
+| `keep()`                  | `() => void`          | Keeps the database when `close()` drops the rest, and prints its name. It is kept from then on, even if the process is killed. A later run drops it once `retainMs` has passed. Throws `PgDollyClosedError` once `close()` is called, and `PgDollyDroppedError` once dropped. |
+| `drop()`                  | `() => Promise<void>` | Drops the database now, rather than at `close()`, to free its disk space. Does nothing to one that was kept, so it can always follow a test.                                                                                                                                  |
+| `[Symbol.asyncDispose]()` | `() => Promise<void>` | The same as `drop()`, for `await using`.                                                                                                                                                                                                                                      |
 
 ### `dolly.close()`
 
@@ -344,13 +363,16 @@ To keep a committed `schema.sql` up to date, and check it in CI, use [`pg-dolly-
 
 Every error `pg-dolly` throws extends `PgDollyError`. The types `PgDollyOptions`, `DollyTemplate`, `DollyDatabase`, `TemplateOptions`, `DatabaseSetting` and `DumpSchemaOptions` are exported too.
 
-| Error                    | When                                                                                                                                                                                                                          |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PgDollyMissingUrlError` | Neither `url` nor `DATABASE_URL` is set.                                                                                                                                                                                      |
-| `PgDollyPrefixError`     | The prefix can't start a database name. Has `prefix`.                                                                                                                                                                         |
-| `PgDollyRetainMsError`   | `retainMs` isn't a finite number of at least 0. Has `retainMs`.                                                                                                                                                               |
-| `PgDollyClosedError`     | Used after `close()`.                                                                                                                                                                                                         |
-| `PgDollyDumpError`       | `dumpSchema()` failed: `url` isn't a URL or its password isn't valid percent-encoding, `pg_dump` isn't on the `PATH`, or it failed. The message has what `pg_dump` printed. Has `exitCode`, `null` when `pg_dump` didn't run. |
+| Error                       | When                                                                                                                                                                                                                          |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PgDollyMissingUrlError`    | Neither `url` nor `DATABASE_URL` is set.                                                                                                                                                                                      |
+| `PgDollyConnectionError`    | The server can't be reached, or refused the connection. The message says which server and why, never the password. Has `address`, and `pg`'s error as `cause`.                                                                |
+| `PgDollyPrefixError`        | The prefix can't start a database name. Has `prefix`.                                                                                                                                                                         |
+| `PgDollyRetainMsError`      | `retainMs` isn't a finite number of at least 0. Has `retainMs`.                                                                                                                                                               |
+| `PgDollyTemplateOwnerError` | Another role built the template. Has `template`, its name. Give each role a `prefix` of its own.                                                                                                                              |
+| `PgDollyDroppedError`       | `keep()` was called on a clone `drop()` already dropped. Has `database`, its name.                                                                                                                                            |
+| `PgDollyClosedError`        | Used after `close()`.                                                                                                                                                                                                         |
+| `PgDollyDumpError`          | `dumpSchema()` failed: `url` isn't a URL or its password isn't valid percent-encoding, `pg_dump` isn't on the `PATH`, or it failed. The message has what `pg_dump` printed. Has `exitCode`, `null` when `pg_dump` didn't run. |
 
 ## Compared to alternatives
 

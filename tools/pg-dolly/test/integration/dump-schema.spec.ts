@@ -85,17 +85,20 @@ const withEnvironment = async <T>(
 };
 
 suite('dumpSchema', () => {
-    const withDolly = before(async () => {
+    const withConnection = before(async () => {
         const prefix = uniquePrefix();
-        const dolly = await PgDolly.connect({ prefix });
-        return { prefix, dolly, empty: await dolly.template('') };
+        return { prefix, dolly: await PgDolly.connect({ prefix }) };
     });
-    withDolly.after(async ({ prefix, dolly }) => {
+    // Chained from the connection alone, so it is closed even if the template can't be built
+    withConnection.after(async ({ prefix, dolly }) => {
         await dolly.close();
         const server = await Server.connect();
         await server.dropAll(prefix);
         await server.close();
     });
+    const withDolly = withConnection.before(async ({ dolly }) => ({
+        empty: await dolly.template(''),
+    }));
 
     /**
      * A database migrated from empty, as a project's migrations would build it.
@@ -288,19 +291,26 @@ suite('dumpSchema', () => {
         /**
          * A role whose password appears nowhere else, with a database of its own to dump.
          */
-        const withRole = withDolly.before(async ({ prefix }) => {
-            const server = await Server.connect();
-            const role = `${prefix}_dumper`;
-            const password = `${prefix}_secret`;
-            const url = await server.createRole(role, password);
-            const roleDolly = await PgDolly.connect({ prefix: `${prefix}_r`, url });
+        const withServer = withDolly.before(async () => ({ server: await Server.connect() }));
+        const withRoleDolly = withServer
+            .before(async ({ prefix, server }) => {
+                const role = `${prefix}_dumper`;
+                const password = `${prefix}_secret`;
+                return { role, password, url: await server.createRole(role, password) };
+            })
+            .before(async ({ prefix, url }) => ({
+                roleDolly: await PgDolly.connect({ prefix: `${prefix}_r`, url }),
+            }));
+        const withRole = withRoleDolly.before(async ({ roleDolly }) => {
             const template = await roleDolly.template(migration);
-            return { server, role, password, roleDolly, roleDatabase: await template.clone() };
+            return { roleDatabase: await template.clone() };
         });
-        withRole.after(async ({ server, prefix, role, roleDolly }) => {
+        withRoleDolly.after(async ({ roleDolly }) => {
             await roleDolly.close();
+        });
+        withServer.after(async ({ server, prefix }) => {
             await server.dropAll(`${prefix}_r`);
-            await server.dropRole(role);
+            await server.dropRole(`${prefix}_dumper`);
             await server.close();
         });
 

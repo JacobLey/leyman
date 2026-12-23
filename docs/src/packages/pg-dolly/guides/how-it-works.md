@@ -37,11 +37,11 @@ Tests usually share a server with a developer's own databases, and many runs sha
 
 ## Cleanup
 
-- `close()` drops this run's clones, except those kept, all at once rather than after each test, because dropping a database forces a checkpoint, and once per test adds up.
-- `connect()` drops what other runs left behind. That's the clones of runs that ended without closing, templates no run has used for `retainMs`, and kept clones older than `retainMs`.
+- `close()` drops this run's clones, except those kept, all at once rather than after each test, because dropping a database forces a checkpoint, and once per test adds up. A test can drop its own sooner with `drop()`, to free its [disk space](/packages/pg-dolly/guides/test-runners#disk-space).
+- `connect()` drops what other runs left behind. That's the clones of runs that ended without closing, templates no run has used for `retainMs`, and kept clones older than `retainMs`. It leaves databases of other roles, which only they can drop. Two roles sharing a prefix would find each other's templates, whose tables they can't use, so `template()` fails with `PgDollyTemplateOwnerError`: give each role its own prefix.
 - Each drop is `DROP DATABASE … WITH (FORCE)`, which also ends connections a test (or a crashed process) left open.
 
-Kept clones wait for `retainMs`, rather than the very next run, so another package's tests started right after don't drop a database someone is looking at.
+`keep()` marks the clone as it is called, so it is kept even if the run is killed before it closes. Kept clones wait for `retainMs`, rather than the very next run, so another package's tests started right after don't drop a database someone is looking at.
 
 To drop a prefix's kept clones and templates now, connect with `retainMs: 0` and close again. That leaves only what a run still going is using:
 
