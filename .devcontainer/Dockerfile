@@ -67,8 +67,10 @@ FROM ${GO_IMAGE} AS go
 
 # For editors only
 FROM go AS gopls
-# The latest gopls may need a newer Go than the pinned one: let Go fetch it for this build only
-RUN GOTOOLCHAIN=auto go install golang.org/x/tools/gopls@latest
+# Checked against Go's checksum database. Only bump to a release at least 7 days old
+ARG GOPLS_VERSION=0.25.0
+# gopls may need a newer Go than the pinned one: let Go fetch it for this build only
+RUN GOTOOLCHAIN=auto go install golang.org/x/tools/gopls@v${GOPLS_VERSION}
 
 # The prebuilt release, checked against a pinned checksum for each architecture: `sha256sum` of the release's
 # `linux-<arch>.tar.gz`. Only bump to a release at least 7 days old, built with a Go at least the `go` directive of
@@ -209,10 +211,17 @@ RUN adduser $USER && \
     adduser $USER sudo
 ENV HOME="/home/$USER"
 
+# pnpm's install script, at a commit of https://github.com/pnpm/get.pnpm.io at least 7 days old. It checks the packages
+# it downloads against the npm registry's signing key, which it holds: bump the commit if npm replaces that key
 FROM base AS pnpm
+ARG PNPM_INSTALL_COMMIT=03bd13d9583430df07092e0d7090dbfb43150a02
+ARG PNPM_INSTALL_SHA256=853da9b9fadf7304e1dfa00a2d642f6311581c4a577fa7885e599c27efd18625
+RUN curl --fail --silent --show-error --location --retry 3 --output /tmp/pnpm-install.sh \
+        "https://raw.githubusercontent.com/pnpm/get.pnpm.io/${PNPM_INSTALL_COMMIT}/install.sh" \
+    && echo "${PNPM_INSTALL_SHA256}  /tmp/pnpm-install.sh" | sha256sum --check --quiet
 ARG PNPM_VERSION
 ENV PNPM_HOME="$HOME/.local/share/pnpm"
-RUN curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=$PNPM_VERSION SHELL=bash sh -
+RUN PNPM_VERSION=$PNPM_VERSION SHELL=bash sh /tmp/pnpm-install.sh
 
 # fork-manifest:when playwright
 # Lists the system packages Playwright's browsers need, one per line (on `base`, so none are installed yet). The final
@@ -229,37 +238,85 @@ RUN cd /tmp \
 # fork-manifest:end
 
 # For ad-hoc scripts only, so not in CI's toolchain. Prebuilt CPython from
-# https://github.com/astral-sh/python-build-standalone.
+# https://github.com/astral-sh/python-build-standalone, checked against a pinned checksum for each architecture:
+# `sha256sum` of the release's `*-unknown-linux-gnu-install_only.tar.gz`.
 FROM base AS python
 # PYTHON_BUILD is the python-build-standalone release tag; only bump to a release at least 7 days old
 ARG PYTHON_VERSION=3.14.9
 ARG PYTHON_BUILD=20261021
-RUN wget "https://github.com/astral-sh/python-build-standalone/releases/download/${PYTHON_BUILD}/cpython-${PYTHON_VERSION}+${PYTHON_BUILD}-$(uname -m)-unknown-linux-gnu-install_only.tar.gz" -O /tmp/python.tar.gz && \
-    tar -C $HOME -xzf /tmp/python.tar.gz && \
-    mv $HOME/python $HOME/.python && \
-    rm /tmp/python.tar.gz
+ARG PYTHON_AMD64_SHA256=dfa4c5a40c47f338f41658017be550c72247c391e6bfb1fa4da03ebc8451abdf
+ARG PYTHON_ARM64_SHA256=847895ba727440b012207bb0192282d7e182eb991ae5c7bb5c35c6a12a99e732
+RUN arch="$(uname -m)" \
+    && case "$arch" in \
+        x86_64) sha256=${PYTHON_AMD64_SHA256} ;; \
+        aarch64) sha256=${PYTHON_ARM64_SHA256} ;; \
+        *) echo "No pinned Python for $arch" >&2; exit 1 ;; \
+    esac \
+    && curl --fail --silent --show-error --location --retry 3 --output /tmp/python.tar.gz \
+        "https://github.com/astral-sh/python-build-standalone/releases/download/${PYTHON_BUILD}/cpython-${PYTHON_VERSION}+${PYTHON_BUILD}-$arch-unknown-linux-gnu-install_only.tar.gz" \
+    && echo "$sha256  /tmp/python.tar.gz" | sha256sum --check --quiet \
+    && tar --extract --gzip --file /tmp/python.tar.gz --directory $HOME \
+    && mv $HOME/python $HOME/.python \
+    && rm /tmp/python.tar.gz
 
-# GitHub CLI, for local use only (not in CI's toolchain). Only bump to a release at least 7 days old
+# GitHub CLI, for local use only (not in CI's toolchain), checked against a pinned checksum for each architecture:
+# `sha256sum` of the release's `linux_<arch>.tar.gz`. Only bump to a release at least 7 days old
 FROM base AS gh
 ARG GH_VERSION=2.102.0
-RUN wget "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_$(dpkg --print-architecture).tar.gz" -O /tmp/gh.tar.gz \
+ARG GH_AMD64_SHA256=bb766f710eef8ede859c18578c72c327597cd4c8a85b06001b1f3843c6019386
+ARG GH_ARM64_SHA256=7862c86c72f43df3a2d93ddde6f473285b4e2af61b494849846827e513ef6484
+RUN arch="$(dpkg --print-architecture)" \
+    && case "$arch" in \
+        amd64) sha256=${GH_AMD64_SHA256} ;; \
+        arm64) sha256=${GH_ARM64_SHA256} ;; \
+        *) echo "No pinned gh for $arch" >&2; exit 1 ;; \
+    esac \
+    && curl --fail --silent --show-error --location --retry 3 --output /tmp/gh.tar.gz \
+        "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_$arch.tar.gz" \
+    && echo "$sha256  /tmp/gh.tar.gz" | sha256sum --check --quiet \
     && mkdir /opt/gh \
-    && tar -C /opt/gh --strip-components=1 -xzf /tmp/gh.tar.gz \
+    && tar --extract --gzip --file /tmp/gh.tar.gz --directory /opt/gh --strip-components=1 \
     && rm /tmp/gh.tar.gz
 
 # hyperfine, for local benchmarks such as `scripts/commands/nx-daemon-bench` (not in CI's toolchain). Only the binary is
-# kept from the release's package. Only bump to a release at least 7 days old
+# kept from the release's package, checked against a pinned checksum for each architecture: `sha256sum` of the release's
+# `hyperfine_*_<arch>.deb`. Only bump to a release at least 7 days old
 FROM base AS hyperfine
 ARG HYPERFINE_VERSION=2.0.0
-RUN wget "https://github.com/sharkdp/hyperfine/releases/download/v${HYPERFINE_VERSION}/hyperfine_${HYPERFINE_VERSION}_$(dpkg --print-architecture).deb" -O /tmp/hyperfine.deb \
+ARG HYPERFINE_AMD64_SHA256=880ba127c51c7b9debde2d830fe27dedbfc92cf2885edd44f7dfbe2152f72afe
+ARG HYPERFINE_ARM64_SHA256=6f42715421f08f21b125628dab869e727e4f361f431129c73c5e16f01a30fc23
+RUN arch="$(dpkg --print-architecture)" \
+    && case "$arch" in \
+        amd64) sha256=${HYPERFINE_AMD64_SHA256} ;; \
+        arm64) sha256=${HYPERFINE_ARM64_SHA256} ;; \
+        *) echo "No pinned hyperfine for $arch" >&2; exit 1 ;; \
+    esac \
+    && curl --fail --silent --show-error --location --retry 3 --output /tmp/hyperfine.deb \
+        "https://github.com/sharkdp/hyperfine/releases/download/v${HYPERFINE_VERSION}/hyperfine_${HYPERFINE_VERSION}_$arch.deb" \
+    && echo "$sha256  /tmp/hyperfine.deb" | sha256sum --check --quiet \
     && dpkg-deb --extract /tmp/hyperfine.deb /opt/hyperfine \
     && rm /tmp/hyperfine.deb
 
 # fork-manifest:when dagger
+# The Dagger CLI, checked against a pinned checksum for each architecture, from
+# https://dl.dagger.io/dagger/releases/<version>/checksums.txt
 FROM base AS dagger
-# `engineVersion` in `dagger/dagger.json`, written by `populate-versions`
+# `engineVersion` in `dagger/dagger.json`, written by `populate-versions`, which leaves the checksums to change by hand
 ARG DAGGER_VERSION=0.21.12
-RUN curl -fsSL https://dl.dagger.io/dagger/install.sh | DAGGER_VERSION=${DAGGER_VERSION} BIN_DIR=/opt/dagger sh
+ARG DAGGER_AMD64_SHA256=1c8a2949b461c488506e5e668d6e3a0ff3b90ad588fb151f9a8fe77845bc9d7f
+ARG DAGGER_ARM64_SHA256=922a6644d91f1e0db6d86bd3ffd6d4ffe9624c1b776d780198dbd5f4fcb2cf9f
+RUN arch="$(dpkg --print-architecture)" \
+    && case "$arch" in \
+        amd64) sha256=${DAGGER_AMD64_SHA256} ;; \
+        arm64) sha256=${DAGGER_ARM64_SHA256} ;; \
+        *) echo "No pinned Dagger CLI for $arch" >&2; exit 1 ;; \
+    esac \
+    && curl --fail --silent --show-error --location --retry 3 --output /tmp/dagger.tar.gz \
+        "https://dl.dagger.io/dagger/releases/${DAGGER_VERSION}/dagger_v${DAGGER_VERSION}_linux_$arch.tar.gz" \
+    && echo "$sha256  /tmp/dagger.tar.gz" | sha256sum --check --quiet \
+    && mkdir /opt/dagger \
+    && tar --extract --gzip --file /tmp/dagger.tar.gz --directory /opt/dagger dagger \
+    && rm /tmp/dagger.tar.gz
 # fork-manifest:end
 
 # The devcontainer's image
@@ -279,22 +336,61 @@ RUN --mount=type=bind,from=playwright-deps,source=/playwright-deps.txt,target=/t
     xargs --arg-file=/tmp/playwright-deps.txt apt-get install --yes --no-install-recommends
 # fork-manifest:end
 
-# Install brew https://brew.sh/
+# Install brew https://brew.sh/, with its install script at a commit of https://github.com/Homebrew/install at least 7
+# days old. The script installs brew's latest release, and brew updates itself later
+ARG BREW_INSTALL_COMMIT=6096e4c85b4908be92dafd6e9a49633622a0003e
+ARG BREW_INSTALL_SHA256=1a3e980f037257256f665a6dd3a67091d6f760e62459ea73c1bbd2e454c6530b
+RUN curl --fail --silent --show-error --location --retry 3 --output /tmp/brew-install.sh \
+        "https://raw.githubusercontent.com/Homebrew/install/${BREW_INSTALL_COMMIT}/install.sh" \
+    && echo "${BREW_INSTALL_SHA256}  /tmp/brew-install.sh" | sha256sum --check --quiet
 RUN NONINTERACTIVE=1 export LEYMAN_HOMEBREW_CACHE="${HOME}/.cache/Homebrew" LEYMAN_HOMEBREW_PREFIX=/home/linuxbrew/.linuxbrew LEYMAN_BASHRC="${HOME}/.bashrc" \
     && mkdir -p $LEYMAN_HOMEBREW_PREFIX \
     && mkdir -p $LEYMAN_HOMEBREW_CACHE \
     && chown -R $USER:$USER $LEYMAN_HOMEBREW_PREFIX \
     && chown -R $USER:$USER $LEYMAN_HOMEBREW_CACHE \
-    && sudo -u $USER /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" \
+    && sudo -u $USER /bin/bash /tmp/brew-install.sh \
+    && rm /tmp/brew-install.sh \
     && echo >> $LEYMAN_BASHRC \
     && echo "eval \"$($LEYMAN_HOMEBREW_PREFIX/bin/brew shellenv bash)\"" >> $LEYMAN_BASHRC
 
-# Install oh-my-zsh https://ohmyz.sh/
-RUN sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
+# Install oh-my-zsh https://ohmyz.sh/, at a commit at least 7 days old: what its install script does, which only takes a
+# branch. `omz update` still works
+ARG OH_MY_ZSH_COMMIT=119916dfc2629d3878b9b7ab33282249ac1856e1
+RUN git init --quiet --initial-branch=master $HOME/.oh-my-zsh \
+    && cd $HOME/.oh-my-zsh \
+    && git config core.eol lf \
+    && git config core.autocrlf false \
+    && git config fsck.zeroPaddedFilemode ignore \
+    && git config fetch.fsck.zeroPaddedFilemode ignore \
+    && git config receive.fsck.zeroPaddedFilemode ignore \
+    && git config oh-my-zsh.remote origin \
+    && git config oh-my-zsh.branch master \
+    && git remote add origin https://github.com/ohmyzsh/ohmyzsh.git \
+    && git config branch.master.remote origin \
+    && git config branch.master.merge refs/heads/master \
+    && git fetch --quiet --depth=1 origin ${OH_MY_ZSH_COMMIT} \
+    && git reset --quiet --hard FETCH_HEAD \
+    && cp templates/zshrc.zsh-template $HOME/.zshrc
 
 # Install Claude
-# CLAUDE_CONFIG_DIR is set in docker-compose.yml so config is shared across worktrees
-RUN curl -fsSL https://claude.ai/install.sh | bash
+# CLAUDE_CONFIG_DIR is set in docker-compose.yml so config is shared across worktrees.
+# The release's binary, checked against a pinned checksum for each architecture, from
+# https://downloads.claude.ai/claude-code-releases/<version>/manifest.json, then installs itself. Only bump to a release
+# at least 7 days old. It only sets what a new container starts with: Claude Code updates itself from there
+ARG CLAUDE_VERSION=2.1.347
+ARG CLAUDE_AMD64_SHA256=4e4eea994ca6eb684ac161b897e1871aa286d900b57cd7a0a813c96cdc394fb9
+ARG CLAUDE_ARM64_SHA256=de4bc35db98b4fe09ebfb22ef405aa2f713b6fb51789540b82af90d765c34874
+RUN case "$(dpkg --print-architecture)" in \
+        amd64) platform=linux-x64 sha256=${CLAUDE_AMD64_SHA256} ;; \
+        arm64) platform=linux-arm64 sha256=${CLAUDE_ARM64_SHA256} ;; \
+        *) echo "No pinned Claude Code for $(dpkg --print-architecture)" >&2; exit 1 ;; \
+    esac \
+    && curl --fail --silent --show-error --location --retry 3 --output /tmp/claude \
+        "https://downloads.claude.ai/claude-code-releases/${CLAUDE_VERSION}/$platform/claude" \
+    && echo "$sha256  /tmp/claude" | sha256sum --check --quiet \
+    && chmod +x /tmp/claude \
+    && /tmp/claude install ${CLAUDE_VERSION} \
+    && rm /tmp/claude
 
 # Grant permissions to non-root (before the tools are copied in, already owned by them)
 RUN mkdir -p $HOME/.config/vscode-dev-containers && \
