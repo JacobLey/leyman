@@ -41,6 +41,8 @@ find "$COVERAGE_DIR/tmp" -maxdepth 2 -name "*.json" -exec cp {} "$COVERAGE_TMP/"
 # real location, since this may run through a `node_modules/.bin` link.
 scripts=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
 "$scripts/portable-coverage.mjs" restore "$COVERAGE_TMP"
+# c8 doesn't report a callback that shares its line with code that ran, unless it has a name
+node "$scripts/name-callbacks.mjs" "$COVERAGE_TMP"
 
 # Files that would count as uncovered though this project has nothing to cover in them
 excludes=()

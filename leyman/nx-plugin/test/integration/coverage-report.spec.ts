@@ -119,6 +119,34 @@ suite('leyman-coverage-report', () => {
         expect(sources).to.deep.equal(['src/index.ts', 'src/lib/unused.ts']);
     });
 
+    withPackage.test('Fails on a callback no test calls', async ({ report }) => {
+        const callback = compiled('index', [
+            'export const double = xs => xs.toSorted((a, b) => a - b).map(x => x * 2);',
+        ]);
+        const calling = (xs: string): string =>
+            `import { double } from '../dist/index.js';\ndouble(${xs});\n`;
+
+        const uncalled = await report({ ...callback, 'test/run.js': calling('[1]') });
+        const called = await report({ ...callback, 'test/run.js': calling('[2, 1]') });
+
+        expect(uncalled.output).to.include('Coverage for functions');
+        expect(uncalled.code).to.equal(1);
+        expect(called.code).to.equal(0);
+    });
+
+    withPackage.test('Accepts an uncalled callback under c8 ignore', async ({ report }) => {
+        const { code } = await report({
+            ...compiled('index', [
+                'export const double = xs =>',
+                '    /* c8 ignore next -- a test never sorts */',
+                '    xs.toSorted((a, b) => a - b);',
+            ]),
+            'test/run.js': "import { double } from '../dist/index.js';\ndouble([1]);\n",
+        });
+
+        expect(code).to.equal(0);
+    });
+
     withPackage.test('Leaves out a source that only declares types', async ({ report }) => {
         const types = compiled('lib/types', ['/** The options. */', 'export interface Options {}']);
         const { code, sources } = await report({

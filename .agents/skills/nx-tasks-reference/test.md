@@ -80,7 +80,7 @@ Fails unless `go-test`'s `cover.out` shows 100% coverage (`scripts/nx/go-coverag
 
 ### `coverage-report`
 
-Validates 100% coverage using only the C8 data from this project's own test targets ([`coverage-report.sh`](../../../leyman/nx-plugin/scripts/coverage-report.sh)). Runs in `test:report`, after the test suites. Coverage from dependents' tests does not count. A source no test loads counts as uncovered, except one that only declares types, so a types file needs no test.
+Validates 100% coverage using only the C8 data from this project's own test targets ([`coverage-report.sh`](../../../leyman/nx-plugin/scripts/coverage-report.sh)). Runs in `test:report`, after the test suites. Coverage from dependents' tests does not count. A source no test loads counts as uncovered, except one that only declares types, so a types file needs no test. So does a callback no test calls, even on a line that ran: test it, or put `/* c8 ignore next */` with a reason above it.
 
 **Add when:** The package has any test target.
 
