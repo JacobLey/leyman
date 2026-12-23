@@ -11,7 +11,7 @@ Each function calls the Mocha function of the same name, and takes the same argu
 | `suite(title, fn)`       | `describe`, `context` | `fn` synchronously, to declare hooks and tests  | nothing                                                         |
 | `before(title?, fn)`     | `suiteSetup`          | once, before the suite's tests                  | a chain of `before`, `beforeEach`, `test`, `afterEach`, `after` |
 | `beforeEach(title?, fn)` | `setup`               | before each of the suite's tests                | a chain of `beforeEach`, `test`, `afterEach`                    |
-| `test(title, fn)`        | `it`, `specify`       | as a test                                       | nothing                                                         |
+| `test(title, fn?)`       | `it`, `specify`       | as a test, or none: Mocha reports it as pending | nothing                                                         |
 | `afterEach(title?, fn)`  | `teardown`            | after each test, even a failed one              | a chain of `afterEach`                                          |
 | `after(title?, fn)`      | `suiteTeardown`       | once, after the suite's tests, even failed ones | a chain of `after`                                              |
 

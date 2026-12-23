@@ -1,4 +1,5 @@
 import type { Handler, HookRegistrar, TestRegistrar, UserCallback } from './wrappers.js';
+import { parseDeclaration } from './wrappers.js';
 
 /**
  * A native test framework method (e.g. Mocha's `before`, Vitest's `test`).
@@ -114,6 +115,8 @@ export const checkLock = (): void => {
  * The callback never resolves a value, so frameworks (e.g. Vitest) never mistake context
  * returned by a hook for a cleanup function.
  *
+ * It has the name of the user's callback, which Mocha reports for a hook without a title.
+ *
  * @template Key - identity of a test
  * @param framework - framework description
  * @param cb - callback provided by user
@@ -129,10 +132,13 @@ const toNativeCallback = <Key extends object>(
     handler: Handler<Key>,
     isTest: boolean
 ): NativeMethod => {
+    const withName = (nativeCb: NativeMethod): NativeMethod =>
+        Object.defineProperty(nativeCb, 'name', { value: cb.name });
+
     if (framework.supportsDone && cb.length > 1) {
         type Done = (err?: unknown) => void;
 
-        return function (this: unknown, done: Done): void {
+        return withName(function (this: unknown, done: Done): void {
             const isOver = framework.trackRun(this, [done]);
             executing.add(isOver);
             const finish: Done = err => {
@@ -163,10 +169,10 @@ const toNativeCallback = <Key extends object>(
                 }
             };
             void run();
-        };
+        });
     }
 
-    return async function (this: unknown): Promise<void> {
+    return withName(async function (this: unknown): Promise<void> {
         // eslint-disable-next-line prefer-rest-params -- Vitest parses a hook's source for its fixtures, and rejects any parameter that isn't a destructured object
         const args: unknown[] = [...arguments];
         const isOver = framework.trackRun(this, args);
@@ -179,28 +185,31 @@ const toNativeCallback = <Key extends object>(
         } finally {
             executing.delete(isOver);
         }
-    };
+    });
 };
 
 export const toHookRegistrar =
     <Key extends object>(framework: ChainFramework<Key>, hook: NativeMethod): HookRegistrar<Key> =>
-    (title, cb, handler) => {
-        const nativeCb = toNativeCallback(
-            framework,
-            cb,
-            framework.currentTest.inHook,
-            handler,
-            false
+    ({ cb, withCallback }, handler) =>
+        hook(
+            ...withCallback(
+                toNativeCallback(framework, cb, framework.currentTest.inHook, handler, false)
+            )
         );
-        return title === undefined ? hook(nativeCb) : hook(title, nativeCb);
-    };
 
 export const toTestRegistrar =
     <Key extends object>(framework: ChainFramework<Key>, test: NativeMethod): TestRegistrar<Key> =>
-    (title, cb, handler) =>
-        test(title, toNativeCallback(framework, cb, framework.currentTest.inTest, handler, true));
+    ({ cb, withCallback }, handler) =>
+        test(
+            ...withCallback(
+                toNativeCallback(framework, cb, framework.currentTest.inTest, handler, true)
+            )
+        );
 
-type SuiteFn = (title: string, cb: UserCallback) => unknown;
+/**
+ * Takes what the framework's own suite does, e.g. a title, options and callback.
+ */
+type SuiteFn = (title: string, ...args: any[]) => unknown;
 export interface ChainSuite extends SuiteFn {
     only: SuiteFn;
     skip: SuiteFn;
@@ -220,17 +229,19 @@ export const createSuite = <Key extends object>(framework: ChainFramework<Key>):
     const { methods, allowAsyncSuites } = framework;
     const withLock =
         (suite: NativeMethod): SuiteFn =>
-        (title, cb) => {
+        (...args) => {
             checkLock();
+            const declaration = parseDeclaration(args);
+            if (allowAsyncSuites || !declaration) {
+                return suite(...args);
+            }
+            const { cb, withCallback } = declaration;
             return suite(
-                title,
-                allowAsyncSuites
-                    ? cb
-                    : function (this: unknown): void {
-                          if (cb.call(this) instanceof Promise) {
-                              throw new TypeError('Suite callback must be synchronous');
-                          }
-                      }
+                ...withCallback(function (this: unknown): void {
+                    if (cb.call(this) instanceof Promise) {
+                        throw new TypeError('Suite callback must be synchronous');
+                    }
+                })
             );
         };
 

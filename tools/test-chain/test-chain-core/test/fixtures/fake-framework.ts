@@ -15,6 +15,10 @@ export interface Registration {
     method: string;
     title: string | undefined;
     fn: NativeMethod;
+    /**
+     * Arguments besides the title and callback.
+     */
+    options: unknown[];
 }
 
 export interface FakeFramework {
@@ -61,8 +65,10 @@ export const createFakeFramework = ({
     const record =
         (method: string): NativeMethod =>
         (...args: unknown[]) => {
-            const fn = args.pop() as NativeMethod;
-            const registration = { title: args[0] as string | undefined, method, fn };
+            const fn = args.find(arg => typeof arg === 'function') as NativeMethod;
+            const title = args.find(arg => typeof arg === 'string');
+            const options = args.filter(arg => arg !== fn && arg !== title);
+            const registration = { title, method, fn, options };
             registrations.push(registration);
             return registration;
         };
@@ -73,7 +79,7 @@ export const createFakeFramework = ({
         });
 
     const suite: NativeMethod = (title: string, cb: () => unknown) => {
-        registrations.push({ method: 'suite', fn: cb, title });
+        registrations.push({ title, method: 'suite', fn: cb, options: [] });
         return cb.call({ suite: title });
     };
 

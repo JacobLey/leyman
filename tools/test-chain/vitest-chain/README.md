@@ -16,7 +16,7 @@ Setting up fresh state in a `beforeEach` usually means assigning it to a `let` v
 It is the Vitest version of [mocha-chain](https://www.npmjs.com/package/mocha-chain), and chains hooks the same way. Its functions follow Vitest rather than Mocha, so mocha-chain code doesn't port as is:
 
 - `beforeAll` and `afterAll` in place of Mocha's `before` and `after`, and only Vitest's names: `describe`/`suite` and `test`/`it`, none of Mocha's aliases (`suiteSetup`, `setup`, `teardown`, `suiteTeardown`, `context`, `specify`, `xit`, `xdescribe`).
-- Hooks take only a callback, with no title. Tests take a name and a callback.
+- Hooks take a callback and a timeout, with no title. Tests and suites take a name, a callback, and Vitest's options.
 - No `done` callback and no Mocha `this`: callbacks receive Vitest's arguments, such as the test context, after the chain's context.
 - A `describe` callback may be async, as in Vitest.
 
@@ -125,7 +125,9 @@ Top-level ("entrypoint") hooks/tests receive vitest's native arguments. Chained 
 | `afterAll(fn)`                 | `afterAll`                                                      | `(context, suite)` |
 | `describe(name, fn)` / `suite` | —                                                               | —                  |
 
-`test` and `describe` also expose `.only` and `.skip`. Hooks take only a callback, with no title, and tests a name and a callback. Neither takes vitest's timeout or options arguments, and there is no `.each`, `.concurrent`, `.todo` or `.skipIf`: use vitest's own functions for those.
+Hooks, tests and suites also take vitest's own options in vitest's own places: `beforeAll(fn, timeout)`, `test(name, fn, timeout)`, and `test(name, options, fn)` or `describe(name, options, fn)` with `timeout`, `retry`, `concurrent`, `skip` and the rest. So a hook that starts a container can have longer than the others: `beforeAll(startDb, 60_000)`. A test without a callback is reported as still to be written.
+
+`test` and `describe` also expose `.only` and `.skip`. There is no `.each`, `.for` or `.skipIf`: use vitest's own functions, or a loop, for those.
 
 Declaring a hook, test, or suite while a hook/test is executing throws an error.
 

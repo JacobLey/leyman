@@ -55,6 +55,81 @@ suite('createChain', () => {
             expect(seen).to.deep.equal([{ currentTest: key, test: key }, ['<arg>']]);
         });
 
+        test('Pass on the options of the framework', async () => {
+            const fake = createFakeFramework({ allowAsyncSuites: true });
+            const chain = createChain(fake.framework);
+
+            const root = chain.before('before', () => ({ a: 1 }), 1);
+            hookOf(root, 'beforeEach')('beforeEach', () => {}, 2);
+            testOf(root, 'test')('test', { timeout: 3 }, () => {});
+            testOf(root, 'test').skip('test.skip', () => {}, 4);
+            chain.test('entrypoint', { timeout: 5 }, () => {});
+            chain.after('after', () => {}, 6);
+            chain.suite.skip('suite', { timeout: 7 }, () => {});
+
+            expect(
+                fake.registrations
+                    .filter(({ options }) => options.length > 0)
+                    .map(({ title, options }) => [title, ...options])
+            ).to.deep.equal([
+                ['before', 1],
+                ['beforeEach', 2],
+                ['test', { timeout: 3 }],
+                ['test.skip', 4],
+                ['entrypoint', { timeout: 5 }],
+                ['after', 6],
+                ['suite', { timeout: 7 }],
+            ]);
+        });
+
+        test('Leave tests and suites without a callback to the framework', () => {
+            const fake = createFakeFramework();
+            const chain = createChain(fake.framework);
+
+            chain.test('entrypoint');
+            testOf(
+                chain.beforeEach(() => {}),
+                'test'
+            ).skip('chained');
+            chain.suite.skip('suite');
+
+            expect(
+                fake.registrations
+                    .filter(({ fn }) => (fn as unknown) === undefined)
+                    .map(({ method, title }) => ({ method, title }))
+            ).to.deep.equal([
+                { method: 'test', title: 'entrypoint' },
+                { method: 'test.skip', title: 'chained' },
+                { method: 'suite.skip', title: 'suite' },
+            ]);
+        });
+
+        test('Refuse a hook without a callback', () => {
+            const chain = createChain(createFakeFramework().framework);
+
+            expect(() => chain.before('before')).to.throw(TypeError, 'A hook must have a callback');
+        });
+
+        test('Callbacks keep their name', () => {
+            const fake = createFakeFramework();
+            const chain = createChain(fake.framework);
+            const named = {
+                connect: () => {},
+                insert: (_ctx: object, done: () => void) => {
+                    done();
+                },
+            };
+
+            const root = chain.before(named.connect);
+            hookOf(root, 'beforeEach')(named.insert);
+
+            expect(fake.registrations.map(({ fn }) => fn.name)).to.deep.equal([
+                'connect',
+                '',
+                'insert',
+            ]);
+        });
+
         test('Test registration returns framework value', () => {
             const fake = createFakeFramework();
             const chain = createChain(fake.framework);
@@ -597,6 +672,15 @@ suite('createChain', () => {
 
                 expect(ran).to.deep.equal([]);
             });
+        });
+
+        test('Names a hook without a title after its callback', async () => {
+            const fake = createFakeFramework();
+            const connect = (): void => {};
+            const root = createChain(fake.framework).before(connect);
+            testOf(root, 'test')('test', () => {});
+
+            await expectOutOfScope(fake.run('test'), 'before hook "connect"', 'has not run');
         });
 
         test('Hooks and tests chained from a before hook whose suite has finished', async () => {

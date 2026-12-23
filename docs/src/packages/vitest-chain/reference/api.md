@@ -17,7 +17,9 @@ It chains hooks the same way as [mocha-chain](/packages/mocha-chain/), but its f
 | `afterEach(fn)`      |         | `afterEach`                                                     | `(testContext)`    |
 | `afterAll(fn)`       |         | `afterAll`                                                      | `(context, suite)` |
 
-`describe` and `test` also have `.only` and `.skip`. Hooks take only a callback, with no title, and tests a name and a callback. Neither takes vitest's timeout or options arguments, and there is no `.each`, `.concurrent`, `.todo` or `.skipIf`: use vitest's own functions for those.
+Each also takes Vitest's options, where Vitest does: a timeout after a hook's or test's callback (`beforeAll(startDb, 60_000)`), or an object of options before the callback of a test or suite (`test(name, { timeout, retry }, fn)`). A test without a callback is reported as still to be written.
+
+`describe` and `test` also have `.only` and `.skip`. There is no `.each`, `.for` or `.skipIf`: use Vitest's own functions, or a loop, for those.
 
 Callbacks that aren't chained receive Vitest's arguments. Chained ones receive the chain's context first, then Vitest's arguments. A hook may return a plain object, or a `Promise` of one, to add its keys to the context. A key returned twice has the later value, and its type. Returning nothing (`undefined` or `null`) keeps the context unchanged. Only the object's own enumerable properties are copied, so return `{ db }` rather than a class instance, whose methods would be missing from the context. A number, string or boolean is a type error, and so is an array, function, `Map`, `Set`, `Date` or `RegExp`, or a `Promise` of any of these. Types can't tell a class instance from a plain object either, so a hook that returns one (or any object whose prototype isn't `Object.prototype` or `null`) fails with `HookContextError` too. An arrow function without braces (`beforeEach(() => db.clear())`) returns, and merges, whatever the call returns.
 

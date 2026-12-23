@@ -38,8 +38,10 @@ export interface GenericContextualTest {
         name: string,
         fn: (this: MochaContext, ctx: object, done: Done) => ValidDoneReturnTypes
     ): MochaTest;
-    // eslint-disable-next-line @typescript-eslint/unified-signatures -- Separate overloads type each callback's parameters, which a union of callbacks leaves untyped
-    (name: string, fn: (this: MochaContext, ctx: object) => unknown): MochaTest;
+    /**
+     * Without a callback, Mocha reports the test as pending.
+     */
+    (name: string, fn?: (this: MochaContext, ctx: object) => unknown): MochaTest;
 }
 
 // Test
@@ -50,8 +52,10 @@ export interface ExclusiveContextualTest<ExistingContext extends object>
         name: string,
         fn: (this: MochaContext, ctx: ExistingContext, done: Done) => ValidDoneReturnTypes
     ): MochaTest;
-    // eslint-disable-next-line @typescript-eslint/unified-signatures -- Separate overloads type each callback's parameters, which a union of callbacks leaves untyped
-    (name: string, fn: (this: MochaContext, ctx: ExistingContext) => unknown): MochaTest;
+    /**
+     * Without a callback, Mocha reports the test as pending.
+     */
+    (name: string, fn?: (this: MochaContext, ctx: ExistingContext) => unknown): MochaTest;
 }
 export interface ContextualTest<ExistingContext extends object>
     extends ExclusiveContextualTest<ExistingContext> {
@@ -61,8 +65,10 @@ export interface ContextualTest<ExistingContext extends object>
 
 export interface ExclusiveEntrypointTest {
     (name: string, fn: (this: MochaContext, done: Done) => ValidDoneReturnTypes): MochaTest;
-    // eslint-disable-next-line @typescript-eslint/unified-signatures -- Separate overloads type each callback's parameters, which a union of callbacks leaves untyped
-    (name: string, fn: (this: MochaContext) => unknown): MochaTest;
+    /**
+     * Without a callback, Mocha reports the test as pending.
+     */
+    (name: string, fn?: (this: MochaContext) => unknown): MochaTest;
 }
 export interface EntrypointTest extends ExclusiveEntrypointTest {
     skip: ExclusiveEntrypointTest;

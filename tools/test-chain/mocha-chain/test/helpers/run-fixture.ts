@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 export interface Result {
     passes: { fullTitle: string }[];
+    pending: { fullTitle: string }[];
     failures: { fullTitle: string; err: { message: string } }[];
 }
 

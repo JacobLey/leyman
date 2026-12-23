@@ -18,6 +18,11 @@ export type BeforeEachArgs = [context: vitest.TestContext];
 export type AfterEachArgs = [context: vitest.TestContext];
 export type TestArgs = [context: vitest.TestContext];
 
+/**
+ * Options Vitest takes for a test, such as `timeout` and `retry`.
+ */
+export type TestOptions = Omit<vitest.TestOptions, 'shuffle'>;
+
 // Test
 
 /**
@@ -26,17 +31,34 @@ export type TestArgs = [context: vitest.TestContext];
  *
  * @template ExistingContext - context of the hooks the test is chained from
  */
-export type ExclusiveContextualTest<ExistingContext extends object> = (
-    name: string,
-    fn: (ctx: ExistingContext, ...args: TestArgs) => unknown
-) => void;
+export interface ExclusiveContextualTest<ExistingContext extends object> {
+    /**
+     * Without a callback, Vitest reports the test as still to be written.
+     */
+    (
+        name: string,
+        fn?: (ctx: ExistingContext, ...args: TestArgs) => unknown,
+        timeout?: number
+    ): void;
+    (
+        name: string,
+        options: TestOptions,
+        fn?: (ctx: ExistingContext, ...args: TestArgs) => unknown
+    ): void;
+}
 export interface ContextualTest<ExistingContext extends object>
     extends ExclusiveContextualTest<ExistingContext> {
     skip: ExclusiveContextualTest<ExistingContext>;
     only: ExclusiveContextualTest<ExistingContext>;
 }
 
-export type ExclusiveEntrypointTest = (name: string, fn: (...args: TestArgs) => unknown) => void;
+export interface ExclusiveEntrypointTest {
+    /**
+     * Without a callback, Vitest reports the test as still to be written.
+     */
+    (name: string, fn?: (...args: TestArgs) => unknown, timeout?: number): void;
+    (name: string, options: TestOptions, fn?: (...args: TestArgs) => unknown): void;
+}
 export interface EntrypointTest extends ExclusiveEntrypointTest {
     skip: ExclusiveEntrypointTest;
     only: ExclusiveEntrypointTest;
@@ -50,7 +72,8 @@ export type ContextualAfterEachHook<ExistingContext extends object> = <
     fn: (
         ctx: ExistingContext,
         ...args: AfterEachArgs
-    ) => AdditionalContext & CheckedAdditionalContext<AdditionalContext>
+    ) => AdditionalContext & CheckedAdditionalContext<AdditionalContext>,
+    timeout?: number
 ) => AfterEachChain<ExistingContext, AdditionalContext>;
 export interface AfterEachChain<
     ExistingContext extends object,
@@ -59,7 +82,8 @@ export interface AfterEachChain<
     afterEach: ContextualAfterEachHook<MergeContext<ExistingContext, Awaited<AdditionalContext>>>;
 }
 export type EntrypointAfterEachHook = <AdditionalContext extends AllowableAdditionalContext>(
-    fn: (...args: AfterEachArgs) => AdditionalContext & CheckedAdditionalContext<AdditionalContext>
+    fn: (...args: AfterEachArgs) => AdditionalContext & CheckedAdditionalContext<AdditionalContext>,
+    timeout?: number
 ) => AfterEachChain<EmptyContext, AdditionalContext>;
 
 // After All
@@ -70,7 +94,8 @@ export type ContextualAfterAllHook<ExistingContext extends object> = <
     fn: (
         ctx: ExistingContext,
         ...args: AfterAllArgs
-    ) => AdditionalContext & CheckedAdditionalContext<AdditionalContext>
+    ) => AdditionalContext & CheckedAdditionalContext<AdditionalContext>,
+    timeout?: number
 ) => AfterAllChain<ExistingContext, AdditionalContext>;
 export interface AfterAllChain<
     ExistingContext extends object,
@@ -79,7 +104,8 @@ export interface AfterAllChain<
     afterAll: ContextualAfterAllHook<MergeContext<ExistingContext, Awaited<AdditionalContext>>>;
 }
 export type EntrypointAfterAllHook = <AdditionalContext extends AllowableAdditionalContext>(
-    fn: (...args: AfterAllArgs) => AdditionalContext & CheckedAdditionalContext<AdditionalContext>
+    fn: (...args: AfterAllArgs) => AdditionalContext & CheckedAdditionalContext<AdditionalContext>,
+    timeout?: number
 ) => AfterAllChain<EmptyContext, AdditionalContext>;
 
 // Before Each
@@ -90,7 +116,8 @@ export type ContextualBeforeEachHook<ExistingContext extends object> = <
     fn: (
         ctx: ExistingContext,
         ...args: BeforeEachArgs
-    ) => AdditionalContext & CheckedAdditionalContext<AdditionalContext>
+    ) => AdditionalContext & CheckedAdditionalContext<AdditionalContext>,
+    timeout?: number
 ) => BeforeEachChain<ExistingContext, AdditionalContext>;
 export interface BeforeEachChain<
     ExistingContext extends object,
@@ -101,7 +128,10 @@ export interface BeforeEachChain<
     test: ContextualTest<MergeContext<ExistingContext, Awaited<AdditionalContext>>>;
 }
 export type EntrypointBeforeEachHook = <AdditionalContext extends AllowableAdditionalContext>(
-    fn: (...args: BeforeEachArgs) => AdditionalContext & CheckedAdditionalContext<AdditionalContext>
+    fn: (
+        ...args: BeforeEachArgs
+    ) => AdditionalContext & CheckedAdditionalContext<AdditionalContext>,
+    timeout?: number
 ) => BeforeEachChain<EmptyContext, AdditionalContext>;
 
 // Before All
@@ -112,7 +142,8 @@ export type ContextualBeforeAllHook<ExistingContext extends object> = <
     fn: (
         ctx: ExistingContext,
         ...args: BeforeAllArgs
-    ) => AdditionalContext & CheckedAdditionalContext<AdditionalContext>
+    ) => AdditionalContext & CheckedAdditionalContext<AdditionalContext>,
+    timeout?: number
 ) => BeforeAllChain<ExistingContext, AdditionalContext>;
 export interface BeforeAllChain<
     ExistingContext extends object,
@@ -122,12 +153,16 @@ export interface BeforeAllChain<
     beforeAll: ContextualBeforeAllHook<MergeContext<ExistingContext, Awaited<AdditionalContext>>>;
 }
 export type EntrypointBeforeAllHook = <AdditionalContext extends AllowableAdditionalContext>(
-    fn: (...args: BeforeAllArgs) => AdditionalContext & CheckedAdditionalContext<AdditionalContext>
+    fn: (...args: BeforeAllArgs) => AdditionalContext & CheckedAdditionalContext<AdditionalContext>,
+    timeout?: number
 ) => BeforeAllChain<EmptyContext, AdditionalContext>;
 
 // Describe
 
-export type ExclusiveContextualDescribe = (name: string, fn: () => Promise<void> | void) => void;
+export interface ExclusiveContextualDescribe {
+    (name: string, fn?: () => Promise<void> | void, timeout?: number): void;
+    (name: string, options: vitest.SuiteOptions, fn?: () => Promise<void> | void): void;
+}
 export interface ContextualDescribe extends ExclusiveContextualDescribe {
     skip: ExclusiveContextualDescribe;
     only: ExclusiveContextualDescribe;

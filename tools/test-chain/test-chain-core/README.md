@@ -60,6 +60,8 @@ Return values are loosely typed; framework packages cast them to their own publi
 
 `Key` identifies the currently executing test (e.g. Mocha's `Test`, Vitest's `task`), used to propagate per-test context.
 
+Hooks, tests and suites take what the framework's own do. The callback is replaced by one that adds the context and has the same name, and every other argument (a title, options, a timeout) is passed on as it is. A test or suite without a callback goes to the framework untouched.
+
 Chained callbacks are invoked with the propagated context, followed by whatever arguments the framework passed (and with the framework's `this` binding). Entrypoint callbacks, which aren't chained from a hook, receive only the framework's arguments.
 
 Declaring a hook, test, or suite while a hook/test is executing throws an error.

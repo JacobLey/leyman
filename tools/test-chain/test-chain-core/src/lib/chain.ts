@@ -1,15 +1,10 @@
-import type { ChainFramework, ChainSuite } from './framework.js';
-import type {
-    ContextSource,
-    HookArgs,
-    OneTimeContext,
-    TestRegistrar,
-    UserCallback,
-} from './wrappers.js';
+import type { ChainFramework, ChainSuite, NativeMethod } from './framework.js';
+import type { ContextSource, DeclarationArgs, OneTimeContext, TestRegistrar } from './wrappers.js';
 import { checkLock, createSuite, toHookRegistrar, toTestRegistrar } from './framework.js';
 import {
     emptyContext,
     emptySource,
+    parseDeclaration,
     sameForEveryTest,
     withoutContext,
     wrapAfterHook,
@@ -23,9 +18,15 @@ import {
  */
 export type Chain = Record<string, unknown>;
 
-export type ChainHook = (...args: HookArgs) => Chain;
+/**
+ * Takes what the framework's own hook does, e.g. a title, callback and timeout.
+ */
+export type ChainHook = (...args: any[]) => Chain;
 
-type TestFn = (title: string, cb: UserCallback) => unknown;
+/**
+ * Takes what the framework's own test does, e.g. a title, options and callback.
+ */
+type TestFn = (title: string, ...args: any[]) => unknown;
 export interface ChainTest extends TestFn {
     only: TestFn;
     skip: TestFn;
@@ -50,17 +51,26 @@ const toChain = (entries: [aliases: readonly string[], value: unknown][]): Chain
     return chain;
 };
 
+/**
+ * Entrypoint hooks and tests don't pass a context to their callback.
+ *
+ * @param args - arguments as declared
+ * @returns the arguments, with a callback that ignores the context
+ */
+const withoutContextArgs = (args: DeclarationArgs): DeclarationArgs => {
+    const declaration = parseDeclaration(args);
+    return declaration ? declaration.withCallback(withoutContext(declaration.cb)) : args;
+};
+
 const entrypointHook =
     (contextualHook: ChainHook): ChainHook =>
     (...args) =>
-        args.length === 1
-            ? contextualHook(withoutContext(args[0]))
-            : contextualHook(args[0], withoutContext(args[1]));
+        contextualHook(...withoutContextArgs(args));
 
 const entrypointTest =
     (contextualTest: TestFn): TestFn =>
-    (title, cb) =>
-        contextualTest(title, withoutContext(cb));
+    (title, ...args) =>
+        contextualTest(title, ...withoutContextArgs(args));
 
 const nameOf = (aliases: readonly string[], fallback: string): string => aliases[0] ?? fallback;
 
@@ -101,12 +111,19 @@ export const createChain = <Key extends object>(
 
     const contextualTest = (source: ContextSource<Key>): ChainTest => {
         const withRegistrar =
-            (registrar: TestRegistrar<Key>): TestFn =>
-            (title, cb) =>
-                wrapTest(checkLock, registrar, source, title, cb);
-        return Object.assign(withRegistrar(test), {
-            only: withRegistrar(testOnly),
-            skip: withRegistrar(testSkip),
+            (method: NativeMethod, registrar: TestRegistrar<Key>): TestFn =>
+            (...args) => {
+                const declaration = parseDeclaration(args);
+                if (!declaration) {
+                    // A test still to be written, which the framework reports as such
+                    checkLock();
+                    return method(...args);
+                }
+                return wrapTest(checkLock, registrar, source, declaration);
+            };
+        return Object.assign(withRegistrar(methods.test, test), {
+            only: withRegistrar(methods.test.only, testOnly),
+            skip: withRegistrar(methods.test.skip, testSkip),
         });
     };
 
