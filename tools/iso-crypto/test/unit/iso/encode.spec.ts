@@ -1,10 +1,95 @@
+import { constants } from 'node:buffer';
 import { expectTypeOf } from 'expect-type';
+import * as fc from 'fast-check';
 import { expect } from '@leyman/expect';
 import * as IsoCrypto from 'iso-crypto';
 import { suite, test } from 'mocha-chain';
 import * as Encode from '#encode';
 
+// Fixed seeds keep every run the same
+const options = { numRuns: 500, seed: 20_261_223 };
+
+const encoder = new TextEncoder();
+/**
+ * Bytes that are UTF-8: of any text, half of it after a byte order mark.
+ */
+const utf8Bytes = fc
+    .tuple(fc.constantFrom('', '\u{FEFF}'), fc.string({ unit: 'binary', size: 'medium' }))
+    .map(([mark, text]) => encoder.encode(mark + text));
+/**
+ * Text that may have lone surrogates.
+ */
+const anyText = fc
+    .array(fc.oneof(fc.integer({ min: 0, max: 0xffff }), fc.integer({ min: 0xd800, max: 0xdfff })))
+    .map(units => units.map(unit => String.fromCodePoint(unit)).join(''));
+
 suite('Encode', () => {
+    suite('Round trips', () => {
+        for (const encoding of ['base64', 'base64url', 'hex'] as const) {
+            test(`Any bytes come back from ${encoding}`, () => {
+                fc.assert(
+                    fc.property(fc.uint8Array({ size: 'medium' }), bytes => {
+                        const text = Encode.encode(new Uint8Array(bytes), encoding);
+                        expect([...Encode.decode({ text, encoding })]).to.deep.equal([...bytes]);
+                    }),
+                    options
+                );
+            });
+        }
+
+        for (const encoding of ['utf8', 'unsafe-lossy-utf8'] as const) {
+            test(`Any UTF-8 bytes come back from ${encoding}`, () => {
+                fc.assert(
+                    fc.property(utf8Bytes, bytes => {
+                        const text = Encode.encode(bytes, encoding);
+                        expect([...Encode.decode({ text, encoding })]).to.deep.equal([...bytes]);
+                    }),
+                    options
+                );
+            });
+        }
+
+        test('utf8 refuses the bytes that would not come back, and no others', () => {
+            const encodeOrRefuse = (bytes: Uint8Array<ArrayBuffer>): string | null => {
+                try {
+                    return Encode.encode(bytes, 'utf8');
+                } catch {
+                    return null;
+                }
+            };
+            fc.assert(
+                fc.property(
+                    // Mostly short, or nearly every one would have a byte that isn't UTF-8
+                    fc.uint8Array({ maxLength: 4 }).map(bytes => new Uint8Array(bytes)),
+                    bytes => {
+                        // Node.js's own conversion, which replaces what isn't valid
+                        const lossy = Buffer.from(bytes).toString('utf8');
+                        const isUnchanged = Buffer.from(lossy, 'utf8').equals(bytes);
+                        expect(encodeOrRefuse(bytes)).to.equal(isUnchanged ? lossy : null);
+                    }
+                ),
+                options
+            );
+        });
+    });
+
+    test('Text reads as Buffer reads it, and utf8 refuses only text with a lone surrogate', () => {
+        fc.assert(
+            fc.property(anyText, text => {
+                const bytes = [...Buffer.from(text, 'utf8')];
+                expect([...Encode.decode({ text, encoding: 'unsafe-lossy-utf8' })]).to.deep.equal(
+                    bytes
+                );
+                if (/\p{Surrogate}/v.test(text)) {
+                    expect(() => Encode.decode(text)).to.throw(IsoCrypto.IsoCryptoInputError);
+                } else {
+                    expect([...Encode.decode(text)]).to.deep.equal(bytes);
+                }
+            }),
+            options
+        );
+    });
+
     test('types', () => {
         expectTypeOf(IsoCrypto).toExtend<Pick<typeof Encode, 'decode' | 'encode'>>();
     });
@@ -284,6 +369,23 @@ suite('Encode', () => {
         test('utf8 keeps a byte order mark, as Buffer does', () => {
             const text = '\u{FEFF}abc\u{FEFF}';
             expect(Encode.encode(Encode.decode(text))).to.equal(text);
+        });
+
+        test('utf8 encodes valid bytes after refusing others', () => {
+            // The first two bytes of a character of three, which a decoder could keep for the next call
+            expect(() => Encode.encode(new Uint8Array([0xe2, 0x82]))).to.throw(
+                IsoCrypto.IsoCryptoInputError
+            );
+            expect(Encode.encode(new Uint8Array([97]))).to.equal('a');
+        });
+
+        test("utf8 gives Node.js's error for text longer than its strings", () => {
+            // Every byte is valid, so the text's length is all that is wrong
+            const bytes = new Uint8Array(constants.MAX_STRING_LENGTH + 1);
+            expect(() => Encode.encode(bytes)).to.throw(
+                Error,
+                'Cannot create a string longer than'
+            );
         });
 
         test('hex', () => {

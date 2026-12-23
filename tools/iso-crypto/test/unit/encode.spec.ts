@@ -1,4 +1,10 @@
-import type { InputText, Uint8ArrayBuffer } from 'iso-crypto';
+import type {
+    Encoding,
+    InputEncoding,
+    InputText,
+    OutputEncoding,
+    Uint8ArrayBuffer,
+} from 'iso-crypto';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import { decode, decodeObject, encode, encodeObject } from 'iso-crypto';
@@ -8,6 +14,18 @@ suite('Exported types', () => {
     test('decode takes InputText and returns Uint8ArrayBuffer', () => {
         expectTypeOf(decode).parameter(0).toEqualTypeOf<InputText>();
         expectTypeOf(decode).returns.toEqualTypeOf<Uint8ArrayBuffer>();
+    });
+
+    test('Encoding is the four safe encodings, with the unsafe ones only where they are accepted', () => {
+        expectTypeOf<Encoding>().toEqualTypeOf<'base64' | 'base64url' | 'hex' | 'utf8'>();
+        expectTypeOf<OutputEncoding>().toEqualTypeOf<'unsafe-lossy-utf8' | Encoding>();
+        expectTypeOf(encode).parameter(1).toEqualTypeOf<OutputEncoding | undefined>();
+        expectTypeOf(encodeObject).parameter(1).toEqualTypeOf<OutputEncoding | undefined>();
+        expectTypeOf<InputEncoding>().toEqualTypeOf<'unsafe-lossy-utf8' | Encoding>();
+        expectTypeOf(decodeObject).parameter(1).toEqualTypeOf<InputEncoding | undefined>();
+        expectTypeOf<
+            Extract<InputText, { text: string }>['encoding']
+        >().toEqualTypeOf<InputEncoding>();
     });
 
     test('Bytes from decode pass back in, whole or sliced', () => {
@@ -72,6 +90,15 @@ suite('EncodeObject', () => {
                 bar: decode('<bar>'),
             });
             expectTypeOf(decoded).toEqualTypeOf<Record<string, Uint8ArrayBuffer>>();
+        });
+    });
+
+    test('unsafe-lossy-utf8 writes U+FFFD for what has no UTF-8, both ways', () => {
+        expect(encodeObject({ key: new Uint8Array([97, 255]) }, 'unsafe-lossy-utf8')).to.deep.equal(
+            { key: 'a\u{FFFD}' }
+        );
+        expect(decodeObject({ key: 'a\u{D800}' }, 'unsafe-lossy-utf8')).to.deep.equal({
+            key: decode('a\u{FFFD}'),
         });
     });
 

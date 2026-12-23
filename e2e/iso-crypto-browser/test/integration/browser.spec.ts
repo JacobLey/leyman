@@ -174,6 +174,20 @@ type Failure = {
 
 const failures: readonly Failure[] = [
     {
+        name: 'Text with a lone surrogate',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => iso.hash(`a${String.fromCodePoint(0xd800)}`),
+    },
+    {
+        name: 'Bytes that are not UTF-8',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => iso.encode(new Uint8Array([97, 255])),
+    },
+    {
         name: 'Invalid hex',
         error: 'IsoCryptoInputError',
         cause: null,
@@ -784,6 +798,35 @@ const readOnce = async (iso: typeof NodeIsoCrypto): Promise<string[]> => {
 };
 
 /**
+ * UTF-8 in and out, valid or not, and loose base64. Sent to the page as source, so it uses nothing but its argument.
+ *
+ * @param iso - iso-crypto, of the browser or Node.js build
+ * @returns text, and bytes as hex
+ */
+const useText = async (iso: typeof NodeIsoCrypto): Promise<string[]> => {
+    const byteOrderMark = String.fromCodePoint(0xfeff);
+    // An emoji cut in half
+    const cutText = {
+        text: `Party ${String.fromCodePoint(0xd83c)}`,
+        encoding: 'unsafe-lossy-utf8',
+    } as const;
+    try {
+        // Ends in the middle of a character, which a decoder could keep for the next call
+        iso.encode(new Uint8Array([0xe2, 0x82]));
+        return ['did not throw'];
+    } catch {
+        return [
+            iso.encode(new Uint8Array([97])),
+            iso.encode(iso.decode(`${byteOrderMark}a${byteOrderMark}`)),
+            iso.encode(new Uint8Array([0xef, 0xbb, 0xbf, 97, 0xe2, 0x82, 98]), 'unsafe-lossy-utf8'),
+            iso.encode(cutText),
+            iso.encode(await iso.hash(cutText), 'hex'),
+            iso.encode({ text: 'q8F===', encoding: 'base64' }, 'hex'),
+        ];
+    }
+};
+
+/**
  * Sealed messages that don't open: one changed past its ephemeral key, which the platform refuses, and others
  * iso-crypto refuses itself. Sent to the page as source, like `failures`.
  */
@@ -1052,6 +1095,23 @@ suite('iso-crypto in the browser', () => {
                     ]);
                 }
             );
+
+            withPage.test('Reads and writes text as Node.js does', async ({ page }) => {
+                const inBrowser = await page.evaluate<string[]>(
+                    `(${useText.toString()})(globalThis.isoCrypto)`
+                );
+
+                expect(inBrowser).to.deep.equal(await useText(NodeIsoCrypto));
+                expect(inBrowser).to.deep.equal([
+                    'a',
+                    '\u{FEFF}a\u{FEFF}',
+                    '\u{FEFF}a\u{FFFD}b',
+                    // As iso-crypto 4.1.0 read them
+                    'Party \u{FFFD}',
+                    '4fa95352ead0e2929ee39007fd4a09f4355a7945bf701026c5e1eddb01f72fb6',
+                    'abc1',
+                ]);
+            });
 
             withPage.test('Random bytes come from Web Crypto', async ({ page }) => {
                 // Beyond the 65,536 byte limit of a single `getRandomValues` call

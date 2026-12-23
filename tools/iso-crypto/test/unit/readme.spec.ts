@@ -21,6 +21,13 @@ const given: Readonly<Record<string, string>> = {
         import { encrypt } from 'iso-crypto';
         const secret = 'secret';
         const { encrypted, iv } = await encrypt({ data: 'data', secret: 'another' });`,
+    'Text and bytes have to be valid UTF-8': `
+        import { encrypt } from 'iso-crypto';
+        const password = 'correct \\u{D800} horse';
+        const { encrypted, iv } = await encrypt({
+            data: 'data',
+            secret: { text: password, encoding: 'unsafe-lossy-utf8' },
+        });`,
     'Upgrading to 3.0': `
         import { encrypt } from 'iso-crypto';
         const secret = 'secret';

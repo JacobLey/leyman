@@ -219,7 +219,8 @@ suite('Oracle', () => {
                         hex(data)
                     );
                 }
-                expect(encode(data)).to.equal(buffer.toString('utf8'));
+                expect(encode(data, 'unsafe-lossy-utf8')).to.equal(buffer.toString('utf8'));
+                expect(encode(new Uint8Array(Buffer.from(text)))).to.equal(text);
                 expect(hex(decode(text))).to.equal(Buffer.from(text).toString('hex'));
             }),
             options

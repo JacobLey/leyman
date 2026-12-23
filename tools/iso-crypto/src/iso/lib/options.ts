@@ -4,10 +4,10 @@
 
 import type {
     Curve,
-    Encoding,
     Encryption,
     Hash,
     HashAlgorithm,
+    InputEncoding,
     Uint8ArrayBuffer,
 } from './types.js';
 import { IsoCryptoInputError, ownError } from './errors.js';
@@ -23,6 +23,15 @@ import { Sizes } from './types.js';
  */
 const invalidOption = (message: string): IsoCryptoInputError =>
     ownError(IsoCryptoInputError, message, text => new TypeError(text));
+
+/**
+ * Error for text that isn't valid in its encoding, or bytes that have no text in the one asked for, which iso-crypto 3
+ * read or wrote all the same, with another result. So it is an unchecked option to `iso-crypto/unsafe-legacy-errors`.
+ *
+ * @param message - what is wrong, and the encoding to pass instead, never the input
+ * @returns error to throw
+ */
+export const invalidText = (message: string): IsoCryptoInputError => invalidOption(message);
 
 /**
  * Whether a value is an object of named properties: not `null`, a primitive or a function, and not an array, whose
@@ -78,15 +87,22 @@ export const checkOptions = (options: unknown, name: string): void => {
 export const received = (value: unknown): string =>
     typeof value === 'number' ? String(value) : `a value of type ${typeof value}`;
 
-const encodings = new Set<unknown>(['base64', 'base64url', 'hex', 'utf8'] satisfies Encoding[]);
+const encodings = new Set<unknown>([
+    'base64',
+    'base64url',
+    'hex',
+    'utf8',
+    'unsafe-lossy-utf8',
+] satisfies InputEncoding[]);
 
 /**
- * Refuse an encoding iso-crypto doesn't support.
+ * Refuse an encoding iso-crypto doesn't support. Neither this error nor the one for input that isn't `InputText` lists
+ * the unsafe encodings: the errors for text or bytes that need one name it.
  *
  * @param encoding - encoding the caller passed
- * @throws {IsoCryptoInputError} unless it is `base64`, `base64url`, `hex` or `utf8`
+ * @throws {IsoCryptoInputError} unless it is `base64`, `base64url`, `hex`, `utf8` or `unsafe-lossy-utf8`
  */
-export const checkEncoding: (encoding: unknown) => asserts encoding is Encoding = encoding => {
+export const checkEncoding: (encoding: unknown) => asserts encoding is InputEncoding = encoding => {
     if (!encodings.has(encoding)) {
         throw invalidOption("Encoding must be 'base64', 'base64url', 'hex' or 'utf8'");
     }
@@ -223,7 +239,7 @@ const toOwnBytes = (bytes: Uint8Array): Uint8ArrayBuffer => {
  * `InputText` as iso-crypto reads it: text and its encoding, or bytes to read as they are.
  */
 export type ReadInputText =
-    | { readonly text: string; readonly encoding: Encoding }
+    | { readonly text: string; readonly encoding: InputEncoding }
     | { readonly text: Uint8ArrayBuffer; readonly encoding: 'raw' };
 
 /**
@@ -248,7 +264,7 @@ export const readInputText = (input: unknown): ReadInputText => {
             return { text: toOwnBytes(text), encoding };
         }
         if (typeof text === 'string' && encodings.has(encoding)) {
-            return { text, encoding: encoding as Encoding };
+            return { text, encoding: encoding as InputEncoding };
         }
     }
     throw invalidOption(

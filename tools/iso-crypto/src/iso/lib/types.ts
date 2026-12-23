@@ -105,6 +105,20 @@ export const defaultHash: HashAlgorithm = {
 
 export type Encoding = 'base64' | 'base64url' | 'hex' | 'utf8';
 export type Encodings = 'raw' | Encoding;
+/**
+ * Encodings `encode` writes.
+ *
+ * `unsafe-lossy-utf8` is UTF-8 with U+FFFD in place of bytes that aren't valid, where `utf8` refuses them. So different
+ * bytes can give the same text, which doesn't decode to either.
+ */
+export type OutputEncoding = 'unsafe-lossy-utf8' | Encoding;
+/**
+ * Encodings of text passed in.
+ *
+ * `unsafe-lossy-utf8` reads a lone surrogate as U+FFFD, where `utf8` refuses it. So different text can be the same
+ * bytes.
+ */
+export type InputEncoding = 'unsafe-lossy-utf8' | Encoding;
 
 export const defaultEncoding: Encoding = 'utf8';
 
@@ -122,7 +136,7 @@ export type InputText =
     | Uint8ArrayBuffer
     | {
           text: string;
-          encoding: Encoding;
+          encoding: InputEncoding;
       }
     | {
           text: Uint8ArrayBuffer;

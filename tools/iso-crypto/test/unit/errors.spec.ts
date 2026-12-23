@@ -268,10 +268,53 @@ const resizableBytes =
 const detachedBytes =
     'Input bytes must not be backed by a detached ArrayBuffer, which has no bytes left to read';
 
+const loneSurrogate =
+    'Text has a lone surrogate, which has no UTF-8. To read it as iso-crypto 4 did, with U+FFFD in its place, pass ' +
+    "{ text, encoding: 'unsafe-lossy-utf8' }";
+const notUtf8 =
+    "Bytes are not valid UTF-8. Encode raw bytes as 'hex' or 'base64', or as 'unsafe-lossy-utf8' for text with U+FFFD " +
+    'in place of what is not valid, as iso-crypto 4 gave';
+
 /**
  * Every kind of failure, and what each build throws for it.
  */
 const failures: readonly Failure[] = [
+    {
+        name: 'Text with a lone surrogate',
+        error: IsoCryptoInputError,
+        message: loneSurrogate,
+        run: build => build.common.decode({ text: 'a\u{D800}b', encoding: 'utf8' }),
+        outcomes: both(own(TypeError, { message: loneSurrogate })),
+    },
+    {
+        name: 'A secret with a lone surrogate',
+        error: IsoCryptoInputError,
+        message: loneSurrogate,
+        run: async build => build.encrypt.encrypt({ data: 'data', secret: `${secret}\u{DC00}` }),
+        outcomes: both(own(TypeError, { message: loneSurrogate })),
+    },
+    {
+        name: 'Bytes that are not UTF-8',
+        error: IsoCryptoInputError,
+        message: notUtf8,
+        run: build => build.common.encode(new Uint8Array([97, 255])),
+        outcomes: both(own(TypeError, { message: notUtf8 })),
+    },
+    {
+        name: 'Bytes that are not UTF-8, given as hex',
+        error: IsoCryptoInputError,
+        message: notUtf8,
+        run: build => build.common.encode({ text: 'ff', encoding: 'hex' }, 'utf8'),
+        outcomes: both(own(TypeError, { message: notUtf8 })),
+    },
+    {
+        name: 'Bytes that are not UTF-8, in an object',
+        error: IsoCryptoInputError,
+        message: notUtf8,
+        // The first two bytes of a character of three
+        run: build => build.common.encodeObject({ key: new Uint8Array([0xe2, 0x82]) }),
+        outcomes: both(own(TypeError, { message: notUtf8 })),
+    },
     {
         name: 'Hex text with characters other than 0-9 and a-f',
         error: IsoCryptoInputError,

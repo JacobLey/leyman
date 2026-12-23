@@ -1,7 +1,7 @@
 import type { ReadInputText } from './lib/options.js';
-import type { Encoding, InputText, Uint8ArrayBuffer } from './lib/types.js';
+import type { InputText, OutputEncoding, Uint8ArrayBuffer } from './lib/types.js';
 import { IsoCryptoInputError, ownError, platformError } from './lib/errors.js';
-import { checkEncoding, readInputText } from './lib/options.js';
+import { checkEncoding, invalidText, readInputText } from './lib/options.js';
 import { defaultEncoding } from './lib/types.js';
 
 const BITS_PER_HEX = 4;
@@ -9,8 +9,51 @@ const HEX_PER_BYTE = 2;
 
 const encoder = new TextEncoder();
 // By default a leading byte order mark is dropped, so text would not come back as it was encoded
-const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
+const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+const lossyDecoder = new TextDecoder('utf-8', { ignoreBOM: true });
 const { atob, btoa } = globalThis;
+
+/**
+ * Encodes text as UTF-8.
+ *
+ * @param str - text
+ * @returns UTF-8 bytes
+ * @throws {IsoCryptoInputError} for text with a lone surrogate, which `TextEncoder` writes as U+FFFD, so different text
+ * would give the same bytes
+ */
+const fromUtf8 = (str: string): Uint8ArrayBuffer => {
+    if (!str.isWellFormed()) {
+        throw invalidText(
+            'Text has a lone surrogate, which has no UTF-8. To read it as iso-crypto 4 did, with U+FFFD in its place, ' +
+                "pass { text, encoding: 'unsafe-lossy-utf8' }"
+        );
+    }
+    return encoder.encode(str);
+};
+/**
+ * Decodes UTF-8 bytes to text.
+ *
+ * @see {@link https://encoding.spec.whatwg.org/#dom-textdecoder-decode} (a fatal decoder throws a `TypeError`)
+ *
+ * @param bytes - UTF-8 bytes
+ * @returns text
+ * @throws {IsoCryptoInputError} for bytes that aren't UTF-8, which have no text to give them back
+ */
+const toUtf8 = (bytes: Uint8ArrayBuffer): string => {
+    try {
+        return decoder.decode(bytes);
+    } catch (error) {
+        // By name, as `TextDecoder` can be of another realm than this module, whose `TypeError` is another class
+        if ((error as Error).name === 'TypeError') {
+            throw invalidText(
+                "Bytes are not valid UTF-8. Encode raw bytes as 'hex' or 'base64', or as 'unsafe-lossy-utf8' for text " +
+                    'with U+FFFD in place of what is not valid, as iso-crypto 4 gave'
+            );
+        }
+        // Not about the bytes, such as text longer than the engine's strings
+        throw error;
+    }
+};
 
 /**
  * Convert a base64-encoded string to base64url.
@@ -138,6 +181,9 @@ const decodeRead = ({ encoding, text }: ReadInputText): Uint8ArrayBuffer => {
         return text;
     }
     if (encoding === 'utf8') {
+        return fromUtf8(text);
+    }
+    if (encoding === 'unsafe-lossy-utf8') {
         return encoder.encode(text);
     }
     return encoding === 'hex' ? fromHex(text) : fromBase64(text);
@@ -150,8 +196,8 @@ const decodeRead = ({ encoding, text }: ReadInputText): Uint8ArrayBuffer => {
  *
  * @param input - text to decode
  * @returns decoded
- * @throws {IsoCryptoInputError} for input that isn't `InputText`, hex text with characters other than 0-9 and a-f (in
- * either case), or text that isn't valid base64 or base64url
+ * @throws {IsoCryptoInputError} for input that isn't `InputText`, UTF-8 text with a lone surrogate, hex text with
+ * characters other than 0-9 and a-f (in either case), or text that isn't valid base64 or base64url
  */
 export const decode = (input: InputText): Uint8ArrayBuffer => decodeRead(readInputText(input));
 
@@ -179,18 +225,21 @@ export const decodeCopy = (input: InputText): Uint8ArrayBuffer => {
  * @param input - content to encoded
  * @param [encoding] - encoding to use, defaults to UTF-8
  * @returns encoded
- * @throws {IsoCryptoInputError} for an encoding other than `base64`, `base64url`, `hex` or `utf8`, or input `decode`
- * refuses
+ * @throws {IsoCryptoInputError} for an encoding other than `base64`, `base64url`, `hex`, `utf8` or `unsafe-lossy-utf8`,
+ * bytes that aren't valid UTF-8 for `utf8`, or input `decode` refuses
  */
 export const encode = (
     input: InputText,
-    encoding: Encoding | undefined = defaultEncoding
+    encoding: OutputEncoding | undefined = defaultEncoding
 ): string => {
     checkEncoding(encoding);
     const buffer = decode(input);
 
     if (encoding === 'utf8') {
-        return decoder.decode(buffer);
+        return toUtf8(buffer);
+    }
+    if (encoding === 'unsafe-lossy-utf8') {
+        return lossyDecoder.decode(buffer);
     }
     if (encoding === 'hex') {
         return toHex(buffer);

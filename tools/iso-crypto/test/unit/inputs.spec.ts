@@ -1,4 +1,4 @@
-import type { Uint8ArrayBuffer } from 'iso-crypto';
+import type { InputText, Uint8ArrayBuffer } from 'iso-crypto';
 import type * as Derive from '#derive';
 import type * as Ecc from '#ecc';
 import type * as Ed25519 from '#ed25519';
@@ -200,6 +200,89 @@ suite('Inputs changed once a function is called', () => {
                     const result = run(build, copies);
                     copies[input]!.fill(0);
                     await expect(result, input).to.eventually.equal(expected);
+                }
+            });
+        }
+    }
+});
+
+/**
+ * What a call gives, whether it resolves or rejects.
+ *
+ * @param build - which platform's functions to call
+ * @param item - one of `calls`
+ * @param changed - inputs to pass in place of the call's own, each as any `InputText`
+ * @returns its result, or its error's class and message
+ */
+const outcome = async (
+    build: Build,
+    item: Call,
+    changed: Readonly<Record<string, InputText>>
+): Promise<{ result: unknown; name?: string; message?: string }> => {
+    try {
+        // `calls` types its inputs as bytes, though each can be any `InputText`
+        return { result: await item.run(build, { ...item.inputs, ...changed } as Inputs<string>) };
+    } catch (error) {
+        const { name, message } = error as Error;
+        return { result: undefined, name, message };
+    }
+};
+
+/**
+ * Base64 of bytes with one `=` too many, and with a bit set beyond the last byte where there is one.
+ *
+ * @param bytes - bytes to encode
+ * @returns the text, which strict base64 would refuse
+ */
+const looseBase64 = (bytes: Uint8ArrayBuffer): string => {
+    const text = encode(bytes, 'base64url');
+    const last = text.codePointAt(-1 + text.length)!;
+    // The next character of the alphabet, as the last one's lowest bits are zero
+    const end = text.length % 4 === 0 ? last : last + 1;
+    return `${text.slice(0, -1)}${String.fromCodePoint(end)}${'='.repeat((-text.length & 3) + 1)}`;
+};
+
+suite('Every input as text that is not strictly valid', () => {
+    for (const [buildName, build] of Object.entries(builds)) {
+        for (const item of calls) {
+            test(`${buildName} ${item.name} refuses a lone surrogate, and names the encoding to pass`, async () => {
+                for (const input of Object.keys(item.inputs)) {
+                    for (const text of [
+                        'a\u{D83C}',
+                        { text: 'a\u{DF89}', encoding: 'utf8' },
+                    ] as const) {
+                        const { name, message } = await outcome(build, item, { [input]: text });
+                        expect(name, input).to.equal('IsoCryptoInputError');
+                        expect(message, input).to.include("'unsafe-lossy-utf8'");
+                    }
+                }
+            });
+
+            test(`${buildName} ${item.name} reads a lone surrogate as U+FFFD with unsafe-lossy-utf8`, async () => {
+                const replacement = new Uint8Array([0x61, 0xef, 0xbf, 0xbd]);
+                for (const input of Object.keys(item.inputs)) {
+                    const expected = await outcome(build, item, { [input]: replacement });
+                    for (const text of ['a\u{D83C}', 'a\u{DF89}']) {
+                        expect(
+                            await outcome(build, item, {
+                                [input]: { text, encoding: 'unsafe-lossy-utf8' },
+                            }),
+                            input
+                        ).to.deep.equal(expected);
+                    }
+                }
+            });
+
+            test(`${buildName} ${item.name} ignores padding and leftover bits of base64`, async () => {
+                const expected = await outcome(build, item, {});
+                for (const [input, bytes] of Object.entries(item.inputs)) {
+                    const text = looseBase64(bytes);
+                    for (const encoding of ['base64', 'base64url'] as const) {
+                        expect(
+                            await outcome(build, item, { [input]: { text, encoding } }),
+                            input
+                        ).to.deep.equal(expected);
+                    }
                 }
             });
         }

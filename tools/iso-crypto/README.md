@@ -47,6 +47,7 @@ Node.js and browsers both have cryptography built in, but with different APIs. N
   - [Signatures](#signatures-1)
 - [Usage](#usage)
 - [Errors](#errors)
+- [Upgrading to 5.0](#upgrading-to-50)
 - [Upgrading to 4.0](#upgrading-to-40)
 - [Upgrading to 3.0](#upgrading-to-30)
 - [Implementation Details](#implementation-details)
@@ -401,6 +402,10 @@ Any method that takes input "text" (`InputText`, see [Types](#types)) allows 3 f
 - { text: string; encoding: string } - text with a custom encoding
   - Supported encodings: `hex`, `base64`, `base64url`, `utf8`
 
+Text has to be valid in its encoding, and every function refuses it with an `IsoCryptoInputError` when it isn't. For `utf8`, that is text with a lone surrogate: half of the pair that JavaScript stores an emoji as, left behind when a string is cut in the middle of one. It has no UTF-8. If you cut text before you pass it in, cut between code points (`[...title].slice(0, 100).join('')`), or call `toWellFormed()` on it, which puts U+FFFD (`�`) in place of the half.
+
+One more encoding reads what `utf8` refuses, as iso-crypto 4 did, for data that depends on it: `unsafe-lossy-utf8` (see [Upgrading to 5.0](#upgrading-to-50)).
+
 A `Uint8Array` input must be typed `Uint8Array<ArrayBuffer>`. That is what `new Uint8Array(n)`, `decode` and every iso-crypto output give you, and what `subarray()` of them gives, so outputs pass straight back in. A value typed as a plain `Uint8Array` (`Uint8Array<ArrayBufferLike>`) is a type error, because it could be backed by a `SharedArrayBuffer`, which Web Crypto refuses. `node:crypto` accepts one, so both builds check every input and throw an `IsoCryptoInputError` for bytes a `SharedArrayBuffer` backs, from any realm, before Node.js or Web Crypto sees them. So annotate variables as `Uint8Array<ArrayBuffer>`, as the examples do, or leave the type to be inferred.
 
 Bytes backed by a resizable `ArrayBuffer` (`new ArrayBuffer(n, { maxByteLength })`) throw an `IsoCryptoInputError` too, as Web Crypto refuses them where `node:crypto` accepts them, and so do bytes backed by a detached `ArrayBuffer`, whose memory was transferred away (by `postMessage`, `structuredClone` or `transfer()`), as they have no bytes left to read. Copy resizable bytes to a new `Uint8Array` to pass them in. Every check reads a `Uint8Array` by its internal slots, as Node.js and Web Crypto do, so a `buffer`, `byteLength` or `Symbol.toStringTag` the array, its buffer or its subclass defines is ignored. A function that returns bytes it was given, such as `decode` or `hash` with `raw`, returns a new `Uint8Array` on the same memory, rather than the object passed in.
@@ -448,10 +453,10 @@ Many methods in this module deal with "private" or "secret" values. Proper handl
 
 Every failure throws, or rejects with, one of two classes. Node.js and every browser throw the same class with the same message:
 
-| Class                      | Thrown for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IsoCryptoInputError`      | Input iso-crypto can't use: an option outside its type (a hash, encryption, curve, encoding or key derivation algorithm it doesn't support, or a `randomBytes` size that isn't a number), params or options that aren't an object (such as `null` or an array), input that isn't `InputText` (bytes backed by a `SharedArrayBuffer`, or a resizable or detached `ArrayBuffer`, among it), invalid hex or base64, an IV of the wrong size, additional data outside GCM, a key size, iteration count or byte count out of range, a hash shorter than a GCM key, AES-192 or Ed25519 where the platform lacks it, a raw or Ed25519 key of the wrong size, an empty HMAC secret, a private key outside the curve's range, a public key that isn't a point on the curve, a public key that isn't a compressed or uncompressed key for the curve (one in hybrid form among them), or any input in a browser page that isn't a secure context |
-| `IsoCryptoDecryptionError` | Content that doesn't decrypt: GCM content, IV, secret or additional data that differ from what was encrypted, GCM content shorter than its tag, CBC content that isn't whole blocks or has invalid padding, or bytes that aren't a message sealed for the private key and `info` that `open` is given, whichever part of them is wrong                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Class                      | Thrown for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IsoCryptoInputError`      | Input iso-crypto can't use: an option outside its type (a hash, encryption, curve, encoding or key derivation algorithm it doesn't support, or a `randomBytes` size that isn't a number), params or options that aren't an object (such as `null` or an array), input that isn't `InputText` (bytes backed by a `SharedArrayBuffer`, or a resizable or detached `ArrayBuffer`, among it), invalid hex or base64, text or bytes that aren't valid UTF-8, an IV of the wrong size, additional data outside GCM, a key size, iteration count or byte count out of range, a hash shorter than a GCM key, AES-192 or Ed25519 where the platform lacks it, a raw or Ed25519 key of the wrong size, an empty HMAC secret, a private key outside the curve's range, a public key that isn't a point on the curve, a public key that isn't a compressed or uncompressed key for the curve (one in hybrid form among them), or any input in a browser page that isn't a secure context |
+| `IsoCryptoDecryptionError` | Content that doesn't decrypt: GCM content, IV, secret or additional data that differ from what was encrypted, GCM content shorter than its tag, CBC content that isn't whole blocks or has invalid padding, or bytes that aren't a message sealed for the private key and `info` that `open` is given, whichever part of them is wrong                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 Both extend `IsoCryptoError`, which extends `Error`, so `instanceof IsoCryptoError` catches either. Messages say what was wrong without repeating the input, so they never contain a key or secret.
 
@@ -476,6 +481,52 @@ const decrypted = await decrypt({ encrypted, iv, secret }).catch((error: unknown
 
 `verifyHmac` and `verifyEd25519` resolve `false` for a signature that doesn't match, and only reject for input they can't use. An option outside its type, such as an unknown hash name from untyped code or a cast, is checked like any other input: it throws an `IsoCryptoInputError`, or rejects with one from a function that returns a promise, not whatever the platform throws. So do params or options that aren't an object, such as `null` or an array, where JavaScript's own `TypeError` would differ between engines. Options of `undefined` are no options, as when they're left out.
 
+## Upgrading to 5.0
+
+Everything iso-crypto 4 encrypted, hashed, signed or encoded can still be read. The changes that are easiest to miss come first:
+
+| What changed                                                                    | Who notices                                                          | The way back                     |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------- |
+| [Text and bytes have to be valid UTF-8](#text-and-bytes-have-to-be-valid-utf-8) | Text cut inside an emoji, and `encode` of a hash without an encoding | The encoding `unsafe-lossy-utf8` |
+
+### Text and bytes have to be valid UTF-8
+
+Text cut by its length can end in half of an emoji, which has no UTF-8 (a lone surrogate, to JavaScript). It was read with U+FFFD (`�`) in its place, so two passwords that differed only there gave the same key. `encode(bytes)` wrote U+FFFD in the same way for bytes that aren't UTF-8. Either way, what was there got lost without an error. Both now throw an `IsoCryptoInputError`. You are affected if you:
+
+- cut text before you pass it in. `hash(title.slice(0, 100))` throws for a title with an emoji in just that place, and works for every other, so your tests may not have a case of it. Look for `slice`, `substring` and length limits on text that reaches iso-crypto.
+- have a password, or any other stored text, that was cut like that.
+- call `encode` without an encoding on a hash, a key or encrypted data. The text it gave couldn't be turned back into the bytes, so use `'hex'` or `'base64'`.
+- call `encode` on what CBC or CTR decrypted with the wrong key, as when printing it.
+
+For text you cut, any of these works:
+
+```ts
+import { hash } from 'iso-crypto';
+
+const title = 'Party 🎉 tonight';
+await hash([...title].slice(0, 7).join('')); // Cut between code points, so the emoji stays whole
+
+const cut = title.slice(0, 7); // Half of the emoji
+await hash(cut.toWellFormed()); // The same hash as iso-crypto 4 gave
+await hash({ text: cut, encoding: 'unsafe-lossy-utf8' }); // Also the same hash
+```
+
+The encoding `'unsafe-lossy-utf8'` does what `'utf8'` did in iso-crypto 4, for every input and for the output of `encode`. `decodeObject` and `encodeObject` take it too. With it, a password gives the same key as before, so what it encrypted still decrypts:
+
+<!-- twoslash
+declare const encrypted: Uint8Array<ArrayBuffer>;
+declare const iv: Uint8Array<ArrayBuffer>;
+declare const password: string;
+-->
+```ts
+import { decrypt } from 'iso-crypto';
+
+const secret = { text: password, encoding: 'unsafe-lossy-utf8' } as const;
+await decrypt({ encrypted, iv, secret });
+```
+
+It is `unsafe` because different text can be the same bytes, and different bytes the same text.
+
 ## Upgrading to 4.0
 
 - **Errors are iso-crypto's own classes** (see [Errors](#errors)). They used to be whatever Node.js or Web Crypto threw, which differed between the two, so code that checks an error's class or message needs updating. The platform's error, where there was one, is now the `cause`:
@@ -494,7 +545,7 @@ const decrypted = await decrypt({ encrypted, iv, secret }).catch((error: unknown
   | GCM content shorter than its tag                                       | `DOMException` `OperationError`                                                                   | `IsoCryptoDecryptionError` |
   | CBC content that isn't whole blocks, or has invalid padding            | Node.js `Error` (`ERR_OSSL_*`), Web Crypto `OperationError`                                       | `IsoCryptoDecryptionError` |
 
-  To keep iso-crypto 3's errors while you migrate, import from `iso-crypto/unsafe-legacy-errors` instead of `iso-crypto`. It has the same exports, and its functions throw iso-crypto 3's errors. Where its two builds differed, they throw what Node.js threw, so a `RangeError` for input iso-crypto 3 accepted in the browser. An option outside its type, which iso-crypto 3 didn't check, throws a `TypeError`. Functions iso-crypto 3 didn't have (`seal`, `open` and those for Ed25519) throw an `IsoCryptoError` from there too:
+  To keep iso-crypto 3's errors while you migrate, import from `iso-crypto/unsafe-legacy-errors` instead of `iso-crypto`. It has the same exports, and its functions throw iso-crypto 3's errors. Where its two builds differed, they throw what Node.js threw, so a `RangeError` for input iso-crypto 3 accepted in the browser. An option outside its type, which iso-crypto 3 didn't check, throws a `TypeError`, and so do the text and bytes that [iso-crypto 5 refuses](#upgrading-to-50). Functions iso-crypto 3 didn't have (`seal`, `open` and those for Ed25519) throw an `IsoCryptoError` from there too:
 
   ```ts
   import { decrypt, encrypt } from 'iso-crypto/unsafe-legacy-errors';
@@ -593,13 +644,17 @@ Produces a promise of Uint8Array of length `size` filled with random bytes.
 
 Decodes any input as Uint8Array, given the provided encoding (see `InputText`).
 
-Throws an `IsoCryptoInputError` for hex text with characters other than `0-9` and `a-f` (in either case), or text that isn't valid base64 or base64url. Odd-length hex implies a leading `0`. ASCII whitespace in base64 and base64url is ignored, so lines wrapped by MIME or PEM decode as they are.
+Throws an `IsoCryptoInputError` for text with a lone surrogate, hex text with characters other than `0-9` and `a-f` (in either case), or text that isn't valid base64 or base64url. Odd-length hex implies a leading `0`. ASCII whitespace in base64 and base64url is ignored, so lines wrapped by MIME or PEM decode as they are.
 
 ### encode(input: InputText, outputEncoding?: 'hex' | 'base64' | 'base64url' | 'utf8')
 
 Encodes any input (ideally as Uint8Array, but potentially as a differently encoded text) as the desired encoding.
 
 Defaults to `UTF8`. Text keeps a leading byte order mark, so `decode` followed by `encode` gives back the same text.
+
+Throws an `IsoCryptoInputError` for `utf8` when the bytes aren't valid UTF-8, because the text would have lost them. Hashes, keys and encrypted data almost never are, so encode those as `hex` or `base64`.
+
+The encoding `unsafe-lossy-utf8` writes U+FFFD (`�`) in place of what isn't valid instead. Different bytes can then give the same text, and it can't be turned back into them.
 
 ### decodeObject(input: Record<string, string>, encoding?: 'hex' | 'base64' | 'base64url' | 'utf8')
 
@@ -626,7 +681,7 @@ Potentially useful for converting serialized text (e.g. JSON containing hex-deco
 
 Encodes each attribute in an object to string. Convenience method around manually calling `encode` for each attribute.
 
-`encoding` is the encoding of every value, and defaults to `utf8`. Pass the same one to `decodeObject` to read the result back. Raw bytes are rarely valid UTF-8, so use `base64` or `hex` for the output of `encrypt`, e.g. `encodeObject(await encrypt({ data, secret }), 'base64')`.
+`encoding` is the encoding of every value, and defaults to `utf8`. Pass the same one to `decodeObject` to read the result back. Raw bytes are rarely valid UTF-8, and `utf8` throws when they aren't, so use `base64` or `hex` for the output of `encrypt`, e.g. `encodeObject(await encrypt({ data, secret }), 'base64')`.
 
 Potentially useful for serializing decoded text (JSON does not like raw Uint8Array).
 
@@ -796,6 +851,8 @@ Each is exported as a type, e.g. `import type { InputText } from 'iso-crypto'`.
 Type used to represent allowed text/data input.
 
 `string | Uint8Array<ArrayBuffer> | { text: string; encoding: 'hex' | 'base64' | 'base64url' | 'utf8' } | { text: Uint8Array<ArrayBuffer>; encoding: 'raw' }`.
+
+Text can also have the encoding `unsafe-lossy-utf8` (see [Upgrading to 5.0](#upgrading-to-50)). `InputEncoding` is every encoding text can have, and `OutputEncoding` every one `encode` writes. `Encoding` is the four that aren't unsafe.
 
 `Uint8ArrayBuffer` is the `Uint8Array<ArrayBuffer>` member.
 

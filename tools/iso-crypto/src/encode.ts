@@ -1,4 +1,4 @@
-import type { Encoding, Uint8ArrayBuffer } from './iso/lib/types.js';
+import type { Encoding, InputEncoding, OutputEncoding, Uint8ArrayBuffer } from './iso/lib/types.js';
 import { decode, encode } from '#encode';
 import { checkEncoding, checkParams } from './iso/lib/options.js';
 import { defaultEncoding } from './iso/lib/types.js';
@@ -7,7 +7,7 @@ import { defaultEncoding } from './iso/lib/types.js';
  * @import { IsoCryptoInputError } from './iso/lib/errors.js'
  */
 
-export { decode, encode, type Encoding };
+export { decode, encode, type Encoding, type InputEncoding, type OutputEncoding };
 
 /**
  * An object whose every property is `Value`.
@@ -33,12 +33,12 @@ type Decoded<T extends PropertiesOf<T, Uint8ArrayBuffer>> = Replace<string, T>;
  * @param obj - map of key to string
  * @param [encoding] - encoding of strings, defaults to UTF-8
  * @returns same interface as input, with Uint8Array
- * @throws {IsoCryptoInputError} for an `obj` that isn't an object, an encoding other than `base64`, `base64url`, `hex`
- * or `utf8`, even when the object is empty, or a value `decode` refuses
+ * @throws {IsoCryptoInputError} for an `obj` that isn't an object, an encoding other than `base64`, `base64url`, `hex`,
+ * `utf8` or `unsafe-lossy-utf8`, even when the object is empty, or a value `decode` refuses
  */
 export const decodeObject = <T extends PropertiesOf<T, string>>(
     obj: T,
-    encoding: Encoding = defaultEncoding
+    encoding: InputEncoding = defaultEncoding
 ): Encoded<T> => {
     checkParams(obj, "decodeObject's obj");
     checkEncoding(encoding);
@@ -58,12 +58,12 @@ export const decodeObject = <T extends PropertiesOf<T, string>>(
  * @param obj - map of key to Uint8Array
  * @param [encoding] - encoding to use, defaults to UTF-8
  * @returns same interface as input, with strings
- * @throws {IsoCryptoInputError} for an `obj` that isn't an object, an encoding other than `base64`, `base64url`, `hex`
- * or `utf8`, even when the object is empty, or a value `encode` refuses
+ * @throws {IsoCryptoInputError} for an `obj` that isn't an object, an encoding other than `base64`, `base64url`, `hex`,
+ * `utf8` or `unsafe-lossy-utf8`, even when the object is empty, or a value `encode` refuses
  */
 export const encodeObject = <T extends PropertiesOf<T, Uint8ArrayBuffer>>(
     obj: T,
-    encoding: Encoding = defaultEncoding
+    encoding: OutputEncoding = defaultEncoding
 ): Decoded<T> => {
     checkParams(obj, "encodeObject's obj");
     checkEncoding(encoding);
