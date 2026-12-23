@@ -91,12 +91,20 @@ suite('cli', () => {
             });
 
             test('dry run', async () => {
-                const failure = await execAsync(
+                const { stderr, stdout } = await execAsync(
                     './bin.mjs --dry-run --file-path ./dist-test/data/not-populated.js'
                 );
 
-                expect(failure.stdout).to.equal('');
-                expect(failure.stderr).to.equal('');
+                expect(stdout).to.match(/^\/.+\/does-not-exist\.json: file-not-exist\n$/v);
+                expect(stderr).to.equal('');
+            });
+
+            test('dry run of files that are up to date', async () => {
+                const { stdout } = await execAsync(
+                    './bin.mjs --cwd ./dist-test --dry-run --file-path ./data/in-sync.js'
+                );
+
+                expect(stdout).to.equal('');
             });
 
             suite('Whether to write', () => {
@@ -156,8 +164,9 @@ suite('cli', () => {
                     withStaleFile.test(
                         `Previews with --dry-run ${where}`,
                         async ({ contents, run }) => {
-                            await run('--dry-run', env);
+                            const { stdout } = await run('--dry-run', env);
 
+                            expect(stdout).to.match(/^\/.+\/a\.txt: content-changed\n$/v);
                             expect(await contents()).to.equal('old');
                         }
                     );

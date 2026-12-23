@@ -113,7 +113,7 @@ export default class Cli extends EntryScript {
                             },
                             dryRun: {
                                 describe:
-                                    'Do not write files, and do not fail on any that are not up to date either, unless --check is given',
+                                    'Print the files that would change, without writing them or failing, unless --check is given',
                                 type: 'boolean',
                                 default: false,
                             },
@@ -153,7 +153,7 @@ export default class Cli extends EntryScript {
                         throw new ExpectedError('Invalid --cwd', { cause: error });
                     }
                     try {
-                        await loadAndPopulateFiles(
+                        const results = await loadAndPopulateFiles(
                             {
                                 filePath: options.filePath,
                             },
@@ -169,6 +169,13 @@ export default class Cli extends EntryScript {
                                 manifest: options.manifest,
                             }
                         );
+                        if (options.dryRun) {
+                            for (const result of results) {
+                                if (result.updated) {
+                                    console.log(`${result.filePath}: ${result.reason}`);
+                                }
+                            }
+                        }
                     } catch (error) {
                         throw toCliError(error);
                     }
