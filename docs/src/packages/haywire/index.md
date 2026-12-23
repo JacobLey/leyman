@@ -6,7 +6,9 @@ description: Dependency injection for TypeScript that checks the wiring at compi
 
 <ProjectHeader />
 
-Haywire is dependency injection for TypeScript that tracks every binding and dependency in types. A missing binding, a mismatched type or a duplicate registration fails to compile. It does this without decorators, `reflect-metadata` or global state.
+With dependency injection, a class takes what it needs (a logger, a database client) as constructor parameters, and a container builds those and passes them in. Most JavaScript containers only find out that something was never registered when they try to build it, at runtime.
+
+Haywire tracks every binding in TypeScript's types, so a missing one, a mismatched type or a duplicate fails to compile. It uses no decorators, `reflect-metadata` or global state.
 
 ```ts
 import { bind, createContainer, createModule, identifier, singletonScope } from 'haywire';

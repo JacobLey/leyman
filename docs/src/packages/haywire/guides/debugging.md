@@ -13,6 +13,10 @@ Most type errors say what is wrong in an `error` property, e.g. `"Error: an outp
 error: "Error: some dependencies have no binding. Add bindings for them before creating a container."; } & Module<...>'.
 ```
 
+To the types, a second binding for one id looks the same as a binding for another id of the same type and name, so the message above suggests `replaceBinding()` for both. When the two ids are meant to differ, give each its own [`.named()`](/packages/haywire/getting-started#ids) name.
+
+A few checks have no argument to attach a message to, such as `identifier<unknown>()`. Those fail with "Expected 1 arguments", naming a parameter called `invalidInput`. [Why Haywire](/packages/haywire/why#how-the-checks-work) shows how they work.
+
 ## Reading check errors
 
 Types catch most wiring mistakes, and [`container.check()`](/packages/haywire/guides/testing#check-the-container) catches the rest. Its errors name the bindings involved, not only the id that failed.

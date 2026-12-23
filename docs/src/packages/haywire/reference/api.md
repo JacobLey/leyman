@@ -26,7 +26,7 @@ Starts a binding for an id or class. Returns a builder: see [Bindings](#bindings
 
 ### `createModule(binding)`
 
-Creates a [`Module`](#module) from one binding. Alias of `Module.fromBinding()`.
+Creates a [`Module`](#module) from one binding. Alias of `Module.fromBinding()`. A binding that depends on its own id, by a supplier or a deferred id, must satisfy that dependency.
 
 ### `createContainer(moduleOrFactory)`
 
@@ -80,10 +80,10 @@ modified.nullable(false).supplier(false).named(null) === id; // true
 | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `withDependencies([...ids])`                  | Ids or classes to build first, passed to the provider in order. Checked against the provider's parameters when both are set.      |
 | `withProvider((...deps) => value)`            | Builds the value from its dependencies.                                                                                           |
-| `withAsyncProvider(async (...deps) => value)` | Builds the value asynchronously. Makes the container async.                                                                       |
+| `withAsyncProvider(async (...deps) => value)` | Builds the value asynchronously. May also return it directly. Makes the container async.                                          |
 | `withConstructorProvider()`                   | Calls the class's constructor with the dependencies. Class ids only.                                                              |
 | `withFactory(() => value)`                    | Builds the value, with no dependencies.                                                                                           |
-| `withAsyncFactory(async () => value)`         | Builds the value asynchronously, with no dependencies. Makes the container async.                                                 |
+| `withAsyncFactory(async () => value)`         | Builds the value asynchronously, with no dependencies. May also return it directly. Makes the container async.                    |
 | `withConstructorFactory()`                    | Calls the class's constructor with no arguments. Class ids only.                                                                  |
 | `withInstance(value)`                         | A value that already exists. Always a singleton, and never [disposed](/packages/haywire/guides/disposal) unless given a disposer. |
 
@@ -119,8 +119,8 @@ Builds values asynchronously. A container goes through four stages. Each runs th
 | Method                | Description                                                                                                                                                                                                                                        |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `check()`             | Validates bindings, [circular dependencies](/packages/haywire/guides/circular-dependencies), [sync suppliers](/packages/haywire/guides/suppliers) and [disposers](/packages/haywire/guides/disposal), without building anything. Run it in a test. |
-| `wire()`              | Links each binding to its dependencies, so requests are fast. Run it at startup.                                                                                                                                                                   |
-| `preloadAsync()`      | Builds every `eagerSingletonScope` value. Run it at startup.                                                                                                                                                                                       |
+| `wire()`              | Links each binding to its dependencies, so requests are fast. Run it at startup. It builds nothing and finds no mistakes that `check()` doesn't.                                                                                                   |
+| `preloadAsync()`      | Builds every `eagerSingletonScope` value, in a request of its own. Run it at startup, not in a test of the wiring, since it builds the real values.                                                                                                |
 | `getAsync(idOrClass)` | Builds a value. Each call is a new [request](/packages/haywire/guides/scopes#requests). Requesting an id the container doesn't bind, or a non-null id bound as nullable, is a compile error and throws.                                            |
 | `disposeAsync()`      | Releases every singleton the container created, then rejects all further requests. Also `[Symbol.asyncDispose]()`. See [Disposal](/packages/haywire/guides/disposal).                                                                              |
 | `describe()`          | Returns every binding with its scope and dependencies, as a `ContainerDescription`. Doesn't check the container. See [Debugging](/packages/haywire/guides/debugging#drawing-the-dependency-graph).                                                 |
@@ -130,10 +130,10 @@ Builds values asynchronously. A container goes through four stages. Each runs th
 
 A `Container` whose bindings are all synchronous, which adds:
 
-| Method           | Description                   |
-| ---------------- | ----------------------------- |
-| `preload()`      | Synchronous `preloadAsync()`. |
-| `get(idOrClass)` | Synchronous `getAsync()`.     |
+| Method           | Description                                                   |
+| ---------------- | ------------------------------------------------------------- |
+| `preload()`      | Synchronous `preloadAsync()`. Calling either counts for both. |
+| `get(idOrClass)` | Synchronous `getAsync()`.                                     |
 
 ## `ContainerFactory`
 
@@ -190,9 +190,9 @@ Haywire throws these, or subclasses of them. Compare thrown errors with `instanc
 
 | Error                             | Thrown                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `HaywireError`                    | Base class of every error. A request to a [disposed](/packages/haywire/guides/disposal) container throws its subclass `HaywireContainerDisposedError`.                                                                                                                                                                                                                                                                                           |
+| `HaywireError`                    | Abstract base class of every error. A request to a [disposed](/packages/haywire/guides/disposal) container throws its subclass `HaywireContainerDisposedError`.                                                                                                                                                                                                                                                                                  |
 | `HaywireModuleValidationError`    | When building a module: a duplicate binding, or replacing a binding that doesn't exist.                                                                                                                                                                                                                                                                                                                                                          |
-| `HaywireContainerValidationError` | By `check()`: a circular dependency, a sync supplier of an async value, or a disposer on a binding that isn't a singleton.                                                                                                                                                                                                                                                                                                                       |
+| `HaywireContainerValidationError` | By `check()`: a dependency with no binding, a circular dependency, a sync supplier of an async value, or a disposer on a binding that isn't a singleton.                                                                                                                                                                                                                                                                                         |
 | `HaywireInstanceValidationError`  | When building a value: a provider that threw (wrapping what it threw as `cause`), `null` or `undefined` for an id that doesn't allow it, a value that isn't an instance of the requested class, a `list('multi')` provider that doesn't return an array, or a sync supplier called before a value it needs exists. The message names the path from the requested id, see [Debugging](/packages/haywire/guides/debugging#reading-request-errors). |
 
 Each of these is thrown as a more specific subclass, also exported, with the details of the failure as properties:

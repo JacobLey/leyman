@@ -27,7 +27,7 @@ Haywire is ESM only, and requires Node.js 24 or later. From CommonJS, load it wi
 import: `const { bind } = await import('haywire');`
 :::
 
-Haywire runs in plain JavaScript, but its checks happen in TypeScript. They are tested with [`strict`](https://www.typescriptlang.org/tsconfig/#strict) and [`exactOptionalPropertyTypes`](https://www.typescriptlang.org/tsconfig/#exactOptionalPropertyTypes) enabled, so turn both on.
+Haywire runs in plain JavaScript, but its checks happen in TypeScript. They are tested with [`strict`](https://www.typescriptlang.org/tsconfig/#strict) and [`exactOptionalPropertyTypes`](https://www.typescriptlang.org/tsconfig/#exactOptionalPropertyTypes) enabled, so turn both on. Looser settings may work, but they aren't tested.
 
 Wiring an app takes four steps: name each dependency with an **id**, **bind** each id to how it is built, collect the bindings in a **module**, and turn the module into a **container** that builds instances on request.
 
@@ -54,6 +54,28 @@ const dbPasswordId = identifier<string>().named('dbPassword');
 calls apart. Create each id once, and import it wherever it is needed. `identifier(SomeClass)`
 always returns the same id.
 :::
+
+TypeScript does know that an id made from a class isn't one made from its type, or one with another name:
+
+```ts
+// @errors: 2367
+import { identifier } from 'haywire';
+
+class UserService {
+    connect() {}
+}
+// ---cut---
+const userServiceId = identifier(UserService);
+userServiceId === identifier(UserService); // true: a class has one id
+
+// Compile errors: these can never be the same id
+userServiceId === identifier<UserService>();
+userServiceId === userServiceId.named('admin');
+
+const adminKey = Symbol('admin');
+// A name that can't collide with anyone else's
+const adminServiceId = userServiceId.named(adminKey);
+```
 
 ::: warning Classes that look the same
 TypeScript compares classes by their members, so two classes with the same ones, such as two empty classes, count as one id.
@@ -134,6 +156,8 @@ bind(Database)
     .withDependencies([dbUrlId, loggerId]);
 ```
 
+A provider can take fewer parameters than there are dependencies, which builds the extra ones and ignores them.
+
 Values with no dependencies have shorthands:
 
 ```ts
@@ -154,6 +178,75 @@ bind(Clock).withConstructorFactory();
 
 // A value that already exists
 bind(dbUrlId).withInstance('postgres://localhost/app');
+```
+
+### Optional values
+
+An id stands for a value that is always there. For one that may be `null` or `undefined`, mark the id with `nullable()` or `undefinable()`, so that only a parameter that accepts it can depend on it:
+
+```ts
+// @errors: 2345
+import { bind, identifier } from 'haywire';
+
+interface Logger {
+    info(message: string): void;
+}
+const loggerId = identifier<Logger>();
+const dbUrlId = identifier<string>().named('dbUrl');
+// ---cut---
+class Database {
+    constructor(
+        private readonly url: string,
+        private readonly logger?: Logger
+    ) {}
+}
+
+// An optional parameter accepts `undefined`
+bind(Database).withConstructorProvider().withDependencies([dbUrlId, loggerId.undefinable()]);
+
+// Compile error: `url` can't be null
+bind(Database).withConstructorProvider().withDependencies([dbUrlId.nullable(), loggerId]);
+```
+
+A binding whose value may be missing is marked the same way, on the id or on the binding. It then can't satisfy a dependency that always needs a value, in whichever order the modules are merged:
+
+```ts
+// @errors: 2345
+import { bind, createModule, identifier } from 'haywire';
+
+interface Logger {
+    info(message: string): void;
+}
+const loggerId = identifier<Logger>();
+const dbUrlId = identifier<string>().named('dbUrl');
+// ---cut---
+class Database {
+    constructor(private readonly logger: Logger) {}
+}
+
+const databaseModule = createModule(
+    bind(Database).withDependencies([loggerId]).withConstructorProvider()
+);
+const loggerModule = createModule(
+    bind(loggerId)
+        .withFactory(() => console)
+        .undefinable()
+);
+
+databaseModule.mergeModule(loggerModule);
+```
+
+Values are checked again when they are built. An environment variable is typed `string | undefined`, so binding one to a `string` id is a compile error. With `!` it compiles, and if the variable isn't set, requesting the id throws rather than passing `undefined` on:
+
+```ts
+// @errors: 2345
+import { bind, identifier } from 'haywire';
+
+const dbUrlId = identifier<string>().named('dbUrl');
+// ---cut---
+bind(dbUrlId).withInstance(process.env.DATABASE_URL);
+
+bind(dbUrlId).withInstance(process.env.DATABASE_URL!);
 ```
 
 Every binding method returns a new binding, so a binding can be shared and modified safely. A common modification is its [scope](/packages/haywire/guides/scopes): by default, a new value is built for every dependent.
@@ -294,6 +387,8 @@ const password = await container.getAsync(dbPasswordId);
 
 container.get(dbPasswordId);
 ```
+
+To get a value synchronously all the same, depend on a [sync supplier](/packages/haywire/guides/suppliers#sync-suppliers-of-async-values) of it and build what is async early, with an eager scope.
 
 Every container has `getAsync()`, so code that receives a container of either kind can use it, or narrow with `isSyncContainer()`.
 
