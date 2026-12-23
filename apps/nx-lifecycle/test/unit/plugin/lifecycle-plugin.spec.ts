@@ -3,10 +3,9 @@ import type { LifecyclePluginOptions } from 'nx-lifecycle/plugin';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import Os from 'node:os';
 import Path from 'node:path';
-import { AggregateCreateNodesError, logger } from '@nx/devkit';
-import { stub, verifyAndRestore } from 'sinon';
+import { AggregateCreateNodesError } from '@nx/devkit';
 import { expect } from '@leyman/expect';
-import { afterEach, beforeEach, suite } from 'mocha-chain';
+import { beforeEach, suite, test } from 'mocha-chain';
 import { createDependencies, createNodes as lifecycleNodes } from 'nx-lifecycle/plugin';
 
 const [, createNodes] = lifecycleNodes;
@@ -36,17 +35,11 @@ suite('LifecyclePlugin', () => {
                 await mkdir(Path.dirname(Path.join(workspaceRoot, path)), { recursive: true });
                 await writeFile(Path.join(workspaceRoot, path), JSON.stringify(data));
             },
-            // Warnings are printed with the Nx logger
-            warn: stub(logger, 'warn'),
         };
     });
 
     withWorkspace.afterEach(async ({ workspaceRoot }) => {
         await rm(workspaceRoot, { recursive: true, force: true });
-    });
-
-    afterEach(() => {
-        verifyAndRestore();
     });
 
     suite('createNodes', () => {
@@ -326,47 +319,51 @@ suite('LifecyclePlugin', () => {
                 ),
             }) as unknown as CreateDependenciesContext;
 
-        withWorkspace.test('Accepts wired targets', ctx => {
+        test('Accepts wired targets', () => {
             expect(createDependencies(options, contextFor({ foo: {}, bar: {} }))).to.deep.equal([]);
-            expect(ctx.warn.callCount).to.equal(0);
         });
 
-        withWorkspace.test('Ignores projects without targets', ctx => {
-            expect(
-                createDependencies(options, {
-                    projects: { foo: { root: 'foo' } },
-                } as unknown as CreateDependenciesContext)
-            ).to.deep.equal([]);
-            // Neither bound target is defined, as the only project has no targets
-            expect(ctx.warn.args).to.deep.equal([
-                ['Bound target tsc is not defined in any project. Is it a typo?'],
-                ['Bound target eslint is not defined in any project. Is it a typo?'],
-            ]);
-        });
-
-        withWorkspace.test('Warns about bindings no project defines', ctx => {
+        test('Refuses bindings no project uses, unless allowed', () => {
             const targets = Object.fromEntries(
                 Object.entries(wiredProject.targets).filter(([targetName]) => targetName !== 'tsc')
             );
+            expect(() => createDependencies(options, contextFor({ foo: { targets } }))).to.throw(
+                Error,
+                [
+                    'nx-lifecycle targets are not wired as configured:',
+                    '- Bound target tsc is not defined in any project, so the binding does nothing. Correct or remove it, or set allowUnusedBindings if projects add the target later',
+                ].join('\n')
+            );
 
-            expect(createDependencies(options, contextFor({ foo: { targets } }))).to.deep.equal([]);
-            expect(ctx.warn.callCount).to.equal(1);
-            expect(ctx.warn.getCall(0).args).to.deep.equal([
-                'Bound target tsc is not defined in any project. Is it a typo?',
-            ]);
-        });
-
-        withWorkspace.test('Stays quiet about unused bindings when told to', ctx => {
+            // Neither is defined, as the only project has no targets
+            const withoutTargets = {
+                projects: { foo: { root: 'foo' } },
+            } as unknown as CreateDependenciesContext;
+            expect(() => createDependencies(options, withoutTargets)).to.throw(
+                Error,
+                [
+                    'nx-lifecycle targets are not wired as configured:',
+                    '- Bound target tsc is not defined in any project, so the binding does nothing. Correct or remove it, or set allowUnusedBindings if projects add the target later',
+                    '- Bound target eslint is not defined in any project, so the binding does nothing. Correct or remove it, or set allowUnusedBindings if projects add the target later',
+                ].join('\n')
+            );
             expect(
-                createDependencies(
-                    { ...options, warnUnusedBindings: false },
-                    contextFor({ foo: { targets: {} } })
-                )
+                createDependencies({ ...options, allowUnusedBindings: true }, withoutTargets)
             ).to.deep.equal([]);
-            expect(ctx.warn.callCount).to.equal(0);
         });
 
-        withWorkspace.test('Refuses a stage that waits for nothing', () => {
+        for (const removed of [{ warnUnusedBindings: true }, { warnUnusedBindings: false }]) {
+            test(`Says what replaces ${JSON.stringify(removed)}`, () => {
+                expect(() =>
+                    createDependencies({ ...options, ...removed }, contextFor({ foo: {} }))
+                ).to.throw(
+                    Error,
+                    '- options/warnUnusedBindings is gone, as a binding no project uses is an error. Remove it, or accept them with "allowUnusedBindings": true'
+                );
+            });
+        }
+
+        test('Refuses a stage that waits for nothing', () => {
             const project = {
                 targets: {
                     'build:_': {
@@ -398,10 +395,10 @@ suite('LifecyclePlugin', () => {
             );
         });
 
-        withWorkspace.test('Accepts every way to name a dependency of a stage', ctx => {
+        test('Accepts every way to name a dependency of a stage', () => {
             // A stage, another target, one of a single project, and a pattern
             const dependsOn = ['^build', 'gen:types', 'foo:gen:types', 'compile-*'];
-            createDependencies(
+            const added = createDependencies(
                 { stages: { build: { dependsOn } }, bindings: {} },
                 contextFor({
                     foo: {
@@ -413,10 +410,10 @@ suite('LifecyclePlugin', () => {
                     },
                 })
             );
-            expect(ctx.warn.args).to.deep.equal([]);
+            expect(added).to.deep.equal([]);
         });
 
-        withWorkspace.test('Fails on invalid options', () => {
+        test('Fails on invalid options', () => {
             expect(() => createDependencies(undefined, contextFor({}))).to.throw(
                 Error,
                 'Invalid nx-lifecycle plugin options in nx.json'
@@ -454,7 +451,7 @@ suite('LifecyclePlugin', () => {
         });
 
         suite('Fails on unwired targets', () => {
-            withWorkspace.test('Lifecycle target overridden', () => {
+            test('Lifecycle target overridden', () => {
                 expect(() =>
                     createDependencies(
                         options,
@@ -480,7 +477,7 @@ suite('LifecyclePlugin', () => {
                 );
             });
 
-            withWorkspace.test('Bound target in project without lifecycle targets', () => {
+            test('Bound target in project without lifecycle targets', () => {
                 expect(() =>
                     createDependencies(
                         options,
@@ -499,7 +496,7 @@ suite('LifecyclePlugin', () => {
                 );
             });
 
-            withWorkspace.test('Bound target not declared in project.json', () => {
+            test('Bound target not declared in project.json', () => {
                 expect(() =>
                     createDependencies(
                         options,
@@ -522,7 +519,7 @@ suite('LifecyclePlugin', () => {
                 );
             });
 
-            withWorkspace.test('Bound target dependsOn replaced, once for all projects', () => {
+            test('Bound target dependsOn replaced, once for all projects', () => {
                 const targets = {
                     ...wiredProject.targets,
                     tsc: { executor: 'nx:run-commands', dependsOn: ['^build'] },

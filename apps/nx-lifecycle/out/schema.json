@@ -24,6 +24,11 @@
       "type": "boolean",
       "description": "Load files and content, but do not write anything. Only fails on files that are out of date if check is true."
     },
+    "allowUnusedBindings": {
+      "type": "boolean",
+      "default": false,
+      "description": "Accepts a binding whose target no project has. That fails otherwise, as it is usually a typo. For bindings written before projects add the targets."
+    },
     "stages": {
       "type": "object",
       "description": "Lifecycle stages by name",

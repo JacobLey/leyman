@@ -108,4 +108,4 @@ nx-lifecycle checks the stages and bindings whenever Nx builds the project graph
 
 A stage with a field other than `hooks` and `dependsOn` is an error as well, so a misspelled `dependsOn` can't go unnoticed.
 
-A bound target that no project has is a warning, since it is usually a typo. The plugin's [`warnUnusedBindings: false`](/packages/nx-lifecycle/reference/configuration#warnunusedbindings) turns it off.
+So is a bound target that no project has, since it is usually a typo. [`allowUnusedBindings: true`](/packages/nx-lifecycle/reference/configuration#allowunusedbindings) accepts it.

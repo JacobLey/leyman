@@ -466,7 +466,7 @@ suite('Nx workspace', () => {
         );
 
         withConfig.test(
-            'Warns of a bound target no project has',
+            'Refuses a bound target no project has, unless --allow-unused-bindings',
             async function (this: Context, { root, lifecycle }) {
                 this.timeout(60_000);
                 await writeJson(Path.join(root, 'packages/a/package.json'), {
@@ -479,11 +479,17 @@ suite('Nx workspace', () => {
                     bindings: { ...bindings, unit: 'test', lnit: 'test' },
                 });
 
-                const { stderr } = await lifecycle(['--write']);
-
-                expect(stderr).to.equal(
-                    'Bound target lnit is not defined in any project. Is it a typo?\n'
+                const thrown: unknown = await expect(lifecycle(['--write'])).to.be.rejectedWith(
+                    Error
                 );
+                expect(thrown).to.have.property(
+                    'stderr',
+                    'Bound target lnit is not defined in any project, so the binding does nothing. Correct or remove it, or set allowUnusedBindings if projects add the target later\n'
+                );
+                expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.equal('{}');
+
+                await lifecycle(['--write', '--allow-unused-bindings']);
+                expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.include('lnit');
             }
         );
 

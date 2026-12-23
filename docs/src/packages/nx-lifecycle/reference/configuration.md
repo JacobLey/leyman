@@ -50,11 +50,11 @@ Required. Maps target names to the hook they run in, as `stage:hook`, or `stage`
 
 A binding applies to every project whose `project.json` declares the target, e.g. `"tsc": {}`. Its implementation can come from `targetDefaults`. Any number of targets can be bound to the same hook.
 
-## `warnUnusedBindings`
+## `allowUnusedBindings`
 
-Plugin only. `boolean`, `true` by default.
+`boolean`, `false` by default.
 
-Logs a warning for each binding whose target no project defines, since it is usually a typo. Turn it off when the bindings cover targets that projects add later, such as a generator's full set.
+A binding whose target no project has fails, since it is usually a typo that would leave the target out of its stage. Set this to `true` when the bindings cover targets that projects add later, such as a generator's full set.
 
 ## `check`
 
@@ -76,9 +76,9 @@ Lists the files that would be written, but writes nothing. Only fails on them wh
 
 ## Executor options
 
-| Option                               | Type      | Default                                              | Description                                                                                           |
-| ------------------------------------ | --------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `configFile`                         | `string`  | `lifecycle.json`                                     | Config file with `stages` and `bindings`, resolved from `cwd`. Used when they aren't passed directly. |
-| `cwd`                                | `string`  | the current directory (the workspace root, under Nx) | Directory `configFile` is resolved from.                                                              |
-| `stages`, `bindings`                 |           |                                                      | Passed directly, instead of `configFile`.                                                             |
-| `check`, `unsafeCheckInCi`, `dryRun` | `boolean` |                                                      | As above. Can also be set in the config file, where the options win over them.                        |
+| Option                                                      | Type      | Default                                              | Description                                                                                           |
+| ----------------------------------------------------------- | --------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `configFile`                                                | `string`  | `lifecycle.json`                                     | Config file with `stages` and `bindings`, resolved from `cwd`. Used when they aren't passed directly. |
+| `cwd`                                                       | `string`  | the current directory (the workspace root, under Nx) | Directory `configFile` is resolved from.                                                              |
+| `stages`, `bindings`                                        |           |                                                      | Passed directly, instead of `configFile`.                                                             |
+| `check`, `unsafeCheckInCi`, `dryRun`, `allowUnusedBindings` | `boolean` |                                                      | As above. Can also be set in the config file, where the options win over them.                        |

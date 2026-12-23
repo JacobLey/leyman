@@ -50,7 +50,7 @@ suite('initGenerator', () => {
                 options: {
                     stages: lifecycleStages,
                     bindings: lifecycleBindings,
-                    warnUnusedBindings: false,
+                    allowUnusedBindings: true,
                 },
             },
         ]);

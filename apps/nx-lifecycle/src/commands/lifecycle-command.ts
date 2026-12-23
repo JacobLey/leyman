@@ -11,6 +11,7 @@ interface LifecycleCommandExtendedInput extends LifecycleCommandInput {
     check: boolean | undefined;
     unsafeCheckInCi: boolean | undefined;
     dryRun: boolean | undefined;
+    allowUnusedBindings: boolean | undefined;
 }
 
 /**
@@ -52,6 +53,12 @@ export const lifecycleCommand: Command<LifecycleCommandExtendedInput> = {
                         'Do not write files, and do not fail on any that are not up to date either, unless --check is given. Defaults to the config file',
                     type: 'boolean',
                 },
+                allowUnusedBindings: {
+                    alias: 'allow-unused-bindings',
+                    describe:
+                        'Accept a binding whose target no project has. Defaults to the config file',
+                    type: 'boolean',
+                },
             })
             // None has a default, so a flag that is given as false still conflicts
             .conflicts('write', 'check')
@@ -71,6 +78,9 @@ export const lifecycleCommand: Command<LifecycleCommandExtendedInput> = {
                         unsafeCheckInCi: options.unsafeCheckInCi,
                     }),
                     ...(options.dryRun !== undefined && { dryRun: options.dryRun }),
+                    ...(options.allowUnusedBindings !== undefined && {
+                        allowUnusedBindings: options.allowUnusedBindings,
+                    }),
                 },
                 {
                     root: workspaceRoot,

@@ -57,7 +57,6 @@ suite('lifecycle executor', () => {
             context,
             // Console output is part of the contract, and keeps test output clean
             info: stub(console, 'info'),
-            warn: stub(console, 'warn'),
         };
     });
 
@@ -194,26 +193,35 @@ suite('lifecycle executor', () => {
             );
         }
 
-        withWorkspace.test('Warns about bindings no project declares', async ctx => {
-            await lifecycle(
-                {
-                    stages,
-                    bindings: { ...bindings, typo: 'build:run' },
-                    check: false,
-                    dryRun: true,
-                },
-                ctx.context
-            );
+        withWorkspace.test('Refuses bindings no project uses, unless allowed', async ctx => {
+            const config = {
+                stages,
+                bindings: { ...bindings, typo: 'build:run' },
+                check: false,
+                dryRun: true,
+            };
 
-            expect(ctx.warn.callCount).to.equal(1);
+            await expect(lifecycle(config, ctx.context)).to.be.rejectedWith(
+                NxLifecycleError,
+                'Bound target typo is not defined in any project, so the binding does nothing. Correct or remove it, or set allowUnusedBindings if projects add the target later'
+            );
             expect(
-                ctx.warn.calledWith(
-                    'Bound target typo is not defined in any project. Is it a typo?'
-                )
-            ).to.equal(true);
+                await lifecycle({ ...config, allowUnusedBindings: true }, ctx.context)
+            ).to.deep.equal({ success: true });
+
+            await writeJson(Path.join(ctx.root, 'lifecycle.json'), {
+                ...config,
+                allowUnusedBindings: true,
+            });
+            expect(await lifecycle({ cwd: ctx.root }, ctx.context)).to.deep.equal({
+                success: true,
+            });
+            await expect(
+                lifecycle({ cwd: ctx.root, allowUnusedBindings: false }, ctx.context)
+            ).to.be.rejectedWith(NxLifecycleError, 'Bound target typo is not defined');
         });
 
-        withWorkspace.test('Warns about bindings when no project has targets', async ctx => {
+        withWorkspace.test('Refuses bindings when no project has targets', async ctx => {
             await writeJson(ctx.projectJsonPath, { name: 'a' });
             const context = {
                 ...ctx.context,
@@ -223,13 +231,9 @@ suite('lifecycle executor', () => {
                 },
             };
 
-            await lifecycle({ stages, bindings, check: false, dryRun: true }, context);
-
-            expect(
-                ctx.warn.calledWith(
-                    'Bound target compile is not defined in any project. Is it a typo?'
-                )
-            ).to.equal(true);
+            await expect(
+                lifecycle({ stages, bindings, check: false, dryRun: true }, context)
+            ).to.be.rejectedWith(NxLifecycleError, 'Bound target compile is not defined');
         });
 
         withWorkspace.test('Fails on invalid nx.json', async ctx => {

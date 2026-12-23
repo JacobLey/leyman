@@ -310,7 +310,7 @@ const initGenerator = async (
                 stages: lifecycleStages,
                 bindings: Object.fromEntries(bindings),
                 // Bound for every target the plugin has, before any project defines them
-                warnUnusedBindings: false,
+                allowUnusedBindings: true,
             },
         });
     }

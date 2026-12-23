@@ -7,6 +7,15 @@ import { makeValidator } from 'juniper-validator';
 import { makeStagesSchema, bindingsSchema as standardBindingsSchema } from 'lifecycle-planner';
 import { dependsOnSchema } from '#schemas';
 
+/**
+ * Turns off the error for a binding whose target no project has.
+ */
+export const allowUnusedBindingsSchema = booleanSchema({
+    description:
+        'Accepts a binding whose target no project has. That fails otherwise, as it is usually a typo. For bindings written before projects add the targets.',
+    default: false,
+});
+
 const checkAndDryRunSchema = objectSchema({
     properties: {
         $schema: stringSchema({
@@ -27,6 +36,7 @@ const checkAndDryRunSchema = objectSchema({
             description:
                 'Load files and content, but do not write anything. Only fails on files that are out of date if check is true.',
         }),
+        allowUnusedBindings: allowUnusedBindingsSchema,
     },
 });
 

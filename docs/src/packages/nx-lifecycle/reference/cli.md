@@ -17,15 +17,16 @@ npx nx-lifecycle --config-file ./my-lifecycle.json --write   # write the files
 npx nx-lifecycle --config-file ./my-lifecycle.json           # fail if any is out of date
 ```
 
-| Flag                   | Type      | Default                                 | Description                                                                                                                                       |
-| ---------------------- | --------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--config-file`        | `string`  | `lifecycle.json`                        | Config file with `stages` and `bindings`.                                                                                                         |
-| `--write`              | `boolean` | `false`                                 | Write the files. Without it, nothing is written, and the command fails if any file is out of date.                                                |
-| `--check`, `--ci`      | `boolean` | `true`, unless `--write` or `--dry-run` | Write nothing, and fail if any file is out of date. `--no-check` and `--no-ci` are the same as `--write`. Fails together with `--write`.          |
-| `--unsafe-check-in-ci` | `boolean` | `false`                                 | Check in CI, as [ci-info](https://www.npmjs.com/package/ci-info) detects it, and write anywhere else. Fails together with any of the flags above. |
-| `--dry-run`            | `boolean` | `false`                                 | List the files that would be written, without writing them or failing, unless `--check` is given.                                                 |
+| Flag                      | Type      | Default                                 | Description                                                                                                                                       |
+| ------------------------- | --------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--config-file`           | `string`  | `lifecycle.json`                        | Config file with `stages` and `bindings`.                                                                                                         |
+| `--write`                 | `boolean` | `false`                                 | Write the files. Without it, nothing is written, and the command fails if any file is out of date.                                                |
+| `--check`, `--ci`         | `boolean` | `true`, unless `--write` or `--dry-run` | Write nothing, and fail if any file is out of date. `--no-check` and `--no-ci` are the same as `--write`. Fails together with `--write`.          |
+| `--unsafe-check-in-ci`    | `boolean` | `false`                                 | Check in CI, as [ci-info](https://www.npmjs.com/package/ci-info) detects it, and write anywhere else. Fails together with any of the flags above. |
+| `--dry-run`               | `boolean` | `false`                                 | List the files that would be written, without writing them or failing, unless `--check` is given.                                                 |
+| `--allow-unused-bindings` | `boolean` | `false`                                 | Accept a binding whose target no project has.                                                                                                     |
 
-`check`, `unsafeCheckInCi` and `dryRun` in the config file are the defaults of these flags, and the flags win: `--write` writes even if the file has `check: true`.
+`check`, `unsafeCheckInCi`, `dryRun` and `allowUnusedBindings` in the config file are the defaults of these flags, and the flags win: `--write` writes even if the file has `check: true`.
 
 For one command that writes on your machine and checks in CI, add `--write` only when `CI` is empty. In a POSIX shell:
 
@@ -77,7 +78,7 @@ Stages and bindings come from the plugin options in `nx.json`, or else from `--c
 The CLI exits with code 1, and prints a message naming the file and what to change, when:
 
 - the config file is missing, isn't JSON, or doesn't match the schema;
-- its stages and bindings can't work together, or a stage depends on a name that is neither a stage nor a target of any project;
+- its stages and bindings can't work together, a stage depends on a name that is neither a stage nor a target of any project, or no project has a bound target;
 - a `project.json` target or `package.json` script has the name of a lifecycle target;
 - a target of yours depends on an anchor or hook;
 - `--cwd` doesn't exist, or is passed twice;

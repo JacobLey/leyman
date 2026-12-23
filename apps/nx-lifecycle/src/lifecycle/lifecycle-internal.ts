@@ -120,22 +120,27 @@ const assertNotReplaced = (
 };
 
 /**
- * Refuses a stage that depends on a name no project has a target for, and warns of a bound target none has.
+ * Refuses names that no project has a target for, which Nx would run nothing for: one that a stage depends on, and a
+ * bound target.
  *
  * @param plan - lifecycle targets and bindings
  * @param context - every project, with the targets Nx finds
- * @throws {NxLifecycleError} naming each stage and the name it depends on
+ * @param options - which to refuse
+ * @param options.allowUnusedBindings - accept a bound target no project has
+ * @throws {NxLifecycleError} naming each of them
  */
-const assertDefined = (plan: LifecyclePlan, { projects }: NxContext): void => {
+const assertDefined = (
+    plan: LifecyclePlan,
+    { projects }: NxContext,
+    { allowUnusedBindings }: Pick<NormalizedOptions, 'allowUnusedBindings'>
+): void => {
     const targetNames = new Set(projects.flatMap(({ targets = {} }) => Object.keys(targets)));
-    const errors = findUndefinedDependencies(plan, targetNames);
+    const errors = [
+        ...findUndefinedDependencies(plan, targetNames),
+        ...(allowUnusedBindings ? [] : findUnusedBindings(plan, targetNames)),
+    ];
     if (errors.length > 0) {
         throw new NxLifecycleError(errors.join('\n'));
-    }
-    const warnings = findUnusedBindings(plan, targetNames);
-    for (const warning of warnings) {
-        // eslint-disable-next-line no-console -- Reported to the terminal the lifecycle command runs in
-        console.warn(warning);
     }
 };
 
@@ -221,7 +226,7 @@ export const lifecycleInternal = async (
 
     const plan = planLifecycle(normalized);
     assertNotReplaced(plan, context, new Set(projectJsons.map(({ name }) => name)));
-    assertDefined(plan, context);
+    assertDefined(plan, context, normalized);
 
     await saveJsonConfigs({
         jsons: [

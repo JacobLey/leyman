@@ -11,7 +11,7 @@ import type { LifecyclePlan, LifecycleTarget } from '#internal/lifecycle/process
 import type { DependsOn } from '#schemas';
 import type { LifecyclePluginOptions } from './schema.js';
 import Path from 'node:path';
-import { createNodesFromFiles, logger, readJsonFile } from '@nx/devkit';
+import { createNodesFromFiles, readJsonFile } from '@nx/devkit';
 import { deepEqual } from 'fast-equals';
 import { NOOP_EXECUTOR, stageOutputs } from '#internal/lifecycle/constants.js';
 import { replacedByScriptRemedy } from '#internal/lifecycle/errors.js';
@@ -132,6 +132,9 @@ export const planPluginOptions = (options: LifecyclePluginOptions | undefined): 
             [
                 'Invalid nx-lifecycle plugin options in nx.json:',
                 ...issues.map(({ instancePath, message, params: { additionalProperty } }) => {
+                    if (instancePath === '' && additionalProperty === 'warnUnusedBindings') {
+                        return '- options/warnUnusedBindings is gone, as a binding no project uses is an error. Remove it, or accept them with "allowUnusedBindings": true';
+                    }
                     // Ajv's message leaves out the name of the property
                     const property =
                         additionalProperty === undefined ? '' : `: ${additionalProperty}`;
@@ -224,12 +227,13 @@ export const createNodes: CreateNodes<LifecyclePluginOptions> = [
  * Nx applies `nx.json` `targetDefaults` and `project.json` on top of inferred targets,
  * replacing `dependsOn` rather than merging it.
  * This runs on the merged configuration, and fails if a bound target lost its wiring,
- * or a stage depends on a target that doesn't exist.
+ * a stage depends on a target that doesn't exist, or no project has a bound target.
  *
  * @param options - plugin options from `nx.json`
  * @param context - merged project configurations
  * @returns no extra dependencies
- * @throws {Error} when options are invalid, a bound target lost its wiring, or a stage depends on an unknown name
+ * @throws {Error} when options are invalid, a bound target lost its wiring, or a stage or binding names a target
+ *   no project has
  */
 export const createDependencies = (
     options: LifecyclePluginOptions | undefined,
@@ -255,7 +259,12 @@ export const createDependencies = (
     }
 
     const problems = [
-        ...findUndefinedDependencies(lifecyclePlan, definedTargets).map(error => `- ${error}`),
+        ...[
+            ...findUndefinedDependencies(lifecyclePlan, definedTargets),
+            ...(options?.allowUnusedBindings === true
+                ? []
+                : findUnusedBindings(lifecyclePlan, definedTargets)),
+        ].map(error => `- ${error}`),
         ...errors
             .entries()
             .map(([error, projectNames]) => `- ${error}\n  Projects: ${projectNames.join(', ')}`),
@@ -264,13 +273,6 @@ export const createDependencies = (
         throw new Error(
             ['nx-lifecycle targets are not wired as configured:', ...problems].join('\n')
         );
-    }
-
-    if (options?.warnUnusedBindings !== false) {
-        const warnings = findUnusedBindings(lifecyclePlan, definedTargets);
-        for (const warning of warnings) {
-            logger.warn(warning);
-        }
     }
 
     return [];

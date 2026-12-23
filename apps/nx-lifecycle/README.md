@@ -30,6 +30,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 - [Configuration](#configuration)
   - [stages](#stages)
   - [bindings](#bindings)
+  - [allowUnusedBindings](#allowunusedbindings)
   - [check](#check)
   - [unsafeCheckInCi](#unsafecheckinci)
   - [dryRun](#dryrun)
@@ -158,7 +159,7 @@ A target of your own with the name of a stage or hook fails the run, rather than
 
 Your own targets can depend on lifecycle-managed targets, and that is how it is meant to be used. Your targets depend on the abstract stages, and `nx-lifecycle` wires each stage to the concrete targets bound to it.
 
-You can pass `stages` and `bindings` inline in the executor's `options` in `project.json`, or point the executor at a separate JSON file. `configFile` (default `lifecycle.json`) is resolved from `cwd`, which defaults to the workspace root, so set `cwd` to `{projectRoot}` for a file beside `project.json`. The file can also set `check`, `unsafeCheckInCi` and `dryRun`, and its JSON Schema ships as `out/schema.json` (`"$schema": "./node_modules/nx-lifecycle/out/schema.json"`).
+You can pass `stages` and `bindings` inline in the executor's `options` in `project.json`, or point the executor at a separate JSON file. `configFile` (default `lifecycle.json`) is resolved from `cwd`, which defaults to the workspace root, so set `cwd` to `{projectRoot}` for a file beside `project.json`. The file can also set `check`, `unsafeCheckInCi`, `dryRun` and `allowUnusedBindings`, and its JSON Schema ships as `out/schema.json` (`"$schema": "./node_modules/nx-lifecycle/out/schema.json"`).
 
 ```json
 // project.json — inline config
@@ -308,7 +309,7 @@ Multiple targets from different languages or toolchains can bind to the same hoo
 }
 ```
 
-A binding applies to every project that defines the target, through `targetDefaults` or its own `project.json`. A project opts in by defining it (e.g. `"tsc": {}`). A warning is logged for a binding whose target no project has, since it is usually a typo. The plugin's `"warnUnusedBindings": false` turns it off, for bindings that cover targets projects add later.
+A binding applies to every project that defines the target, through `targetDefaults` or its own `project.json`. A project opts in by defining it (e.g. `"tsc": {}`). A binding whose target no project has fails, in the plugin, the executor and the command, since it is usually a typo that would leave the target out of its stage. [`allowUnusedBindings`](#allowunusedbindings) accepts it.
 
 #### Project-specific dependencies
 
@@ -328,6 +329,14 @@ With the plugin, see [Overriding inferred targets](#overriding-inferred-targets)
 An entry on an anchor or hook, in any target, fails the run, unless `nx-lifecycle` wrote it. Depend on the stage instead (`build` rather than `build:run`).
 
 Use this sparingly. If many projects need the same dependency, it belongs in the stage.
+
+### `allowUnusedBindings`
+
+| Type      | Default |
+| --------- | ------- |
+| `boolean` | `false` |
+
+When `true`, a binding whose target no project has is fine, for bindings that cover targets projects add later, such as a generator's full set. It is an option of the plugin, the executor, the config file and the command (`--allow-unused-bindings`).
 
 ### `check`
 
@@ -381,16 +390,17 @@ npx nx-lifecycle --config-file ./my-lifecycle.json --write   # write the files
 npx nx-lifecycle --config-file ./my-lifecycle.json           # fail if any is out of date, e.g. in CI
 ```
 
-| Flag                   | Type      | Default                                 | Description                                                                                                                            |
-| ---------------------- | --------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `--config-file`        | `string`  | `lifecycle.json`                        | Path to the lifecycle config file.                                                                                                     |
-| `--write`              | `boolean` | `false`                                 | Write the files. Without it, nothing is written, and the command fails if any file is out of sync.                                     |
-| `--check`, `--ci`      | `boolean` | `true`, unless `--write` or `--dry-run` | Don't write, and fail if any file is out of sync. `--no-check` and `--no-ci` are the same as `--write`. Fails together with `--write`. |
-| `--unsafe-check-in-ci` | `boolean` | `false`                                 | Check in CI and write anywhere else, as [`unsafeCheckInCi`](#unsafecheckinci). Fails together with any of the flags above.             |
-| `--dry-run`            | `boolean` | `false`                                 | Compute changes without writing files, and without failing on them unless `--check` is given.                                          |
-| `--cwd`                | `string`  | `.`                                     | Directory other paths are resolved from.                                                                                               |
+| Flag                      | Type      | Default                                 | Description                                                                                                                            |
+| ------------------------- | --------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `--config-file`           | `string`  | `lifecycle.json`                        | Path to the lifecycle config file.                                                                                                     |
+| `--write`                 | `boolean` | `false`                                 | Write the files. Without it, nothing is written, and the command fails if any file is out of sync.                                     |
+| `--check`, `--ci`         | `boolean` | `true`, unless `--write` or `--dry-run` | Don't write, and fail if any file is out of sync. `--no-check` and `--no-ci` are the same as `--write`. Fails together with `--write`. |
+| `--unsafe-check-in-ci`    | `boolean` | `false`                                 | Check in CI and write anywhere else, as [`unsafeCheckInCi`](#unsafecheckinci). Fails together with any of the flags above.             |
+| `--dry-run`               | `boolean` | `false`                                 | Compute changes without writing files, and without failing on them unless `--check` is given.                                          |
+| `--allow-unused-bindings` | `boolean` | `false`                                 | Accept a binding whose target no project has.                                                                                          |
+| `--cwd`                   | `string`  | `.`                                     | Directory other paths are resolved from.                                                                                               |
 
-`check`, `unsafeCheckInCi` and `dryRun` in the config file are the defaults of the flags, and the flags win (`--write` writes even if the file has `check: true`).
+`check`, `unsafeCheckInCi`, `dryRun` and `allowUnusedBindings` in the config file are the defaults of the flags, and the flags win (`--write` writes even if the file has `check: true`).
 
 ### `explain`
 
@@ -426,7 +436,7 @@ Stages and bindings come from the [plugin](#plugin) options in `nx.json`, or els
 The CLI exits with code 1, and prints a message naming the file and what to change, when:
 
 - the config file is missing, isn't JSON, or doesn't match the schema;
-- its stages and bindings can't work together, or a stage depends on a name that is neither a stage nor a target of any project;
+- its stages and bindings can't work together, a stage depends on a name that is neither a stage nor a target of any project, or no project has a bound target;
 - a `project.json` target or `package.json` script has the name of a lifecycle target;
 - a target of yours depends on an anchor or hook;
 - `--cwd` doesn't exist, or is passed twice;

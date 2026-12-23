@@ -58,7 +58,7 @@ export const findUndefinedDependencies = (
  *
  * @param plan - which targets are bound
  * @param targetNames - every target of every project
- * @returns warnings, one for each target
+ * @returns errors, one for each target
  */
 export const findUnusedBindings = (
     { boundTargets }: LifecyclePlan,
@@ -68,6 +68,7 @@ export const findUnusedBindings = (
         .keys()
         .filter(targetName => !targetNames.has(targetName))
         .map(
-            targetName => `Bound target ${targetName} is not defined in any project. Is it a typo?`
+            targetName =>
+                `Bound target ${targetName} is not defined in any project, so the binding does nothing. Correct or remove it, or set allowUnusedBindings if projects add the target later`
         )
         .toArray();

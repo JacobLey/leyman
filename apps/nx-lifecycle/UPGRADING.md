@@ -16,6 +16,14 @@ A `dependsOn` of a stage that names neither a stage nor a target of any project,
 
 This is for you if a stage has such an entry, from a typo or a target that is gone. Correct the name, or remove the entry.
 
+### A binding that no project uses fails
+
+A binding whose target no project has used to be a warning, and is usually a typo that leaves the target out of its stage. The plugin, the executor and the command now fail.
+
+This is for you if your bindings cover targets that no project has yet, or no longer. Remove those bindings, or set `"allowUnusedBindings": true` in the options of the plugin or executor, or in the config file (`--allow-unused-bindings` for the command).
+
+The plugin's `warnUnusedBindings` is gone, and fails. Replace `"warnUnusedBindings": false` with `"allowUnusedBindings": true`, and remove `"warnUnusedBindings": true`.
+
 ### `nx` and `@nx/devkit` are peer dependencies
 
 They used to be regular dependencies, at the version of Nx that nx-lifecycle was built with. In a workspace on another version, that installed a second Nx, which built the project graph for the plugin. nx-lifecycle now runs with the Nx of your workspace, which can be 22, 23 or 24.

@@ -15,6 +15,7 @@ export interface NormalizedOptions {
      */
     unsafeCheckInCi: boolean;
     dryRun: boolean;
+    allowUnusedBindings: boolean;
     /**
      * Workspace root, whose formatter config formats the files written.
      */
@@ -135,6 +136,7 @@ export const normalizeOptions = async (
         check: shouldCheck(loadedOptions),
         unsafeCheckInCi: loadedOptions.unsafeCheckInCi ?? false,
         dryRun: loadedOptions.dryRun ?? false,
+        allowUnusedBindings: loadedOptions.allowUnusedBindings ?? false,
         workspaceRoot: context.root,
         nxJsonPath: Path.join(context.root, 'nx.json'),
         packageJsonPaths: context.projects.map(project => ({
