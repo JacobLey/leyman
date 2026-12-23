@@ -42,7 +42,6 @@
     ".": "./dist/index.js"
   },
   "bin": {
-    "barrel": "./bin.mjs",
     "barrelify": "./bin.mjs"
   },
   "dependencies": {

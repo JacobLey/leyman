@@ -23,7 +23,7 @@ yarn add -D barrelify
 :::
 
 ::: tip
-Barrelify requires Node.js 24 or later. It installs two equivalent commands, `barrelify` and `barrel`.
+Barrelify requires Node.js 24 or later.
 :::
 
 ## Opt in an index file

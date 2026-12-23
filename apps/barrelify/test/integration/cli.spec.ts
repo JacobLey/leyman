@@ -1,4 +1,5 @@
 import { exec } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { promisify } from 'node:util';
 import { expect } from '@leyman/expect';
@@ -65,9 +66,20 @@ suite('cli', () => {
                 expect(result.stderr).to.equal('');
             });
 
+            test('The only command is the default one', async () => {
+                const { bin } = JSON.parse(await readFile('./package.json', 'utf8')) as {
+                    bin: unknown;
+                };
+                expect(bin).to.deep.equal({ barrelify: './bin.mjs' });
+
+                await expect(execAsync('./bin.mjs barrel')).to.be.rejectedWith(
+                    'Unknown argument: barrel'
+                );
+            });
+
             test('failure', async () => {
                 const thrown: unknown = await expect(
-                    execAsync('./bin.mjs barrel --ci')
+                    execAsync('./bin.mjs --ci')
                 ).to.be.rejectedWith(Error);
                 expect(thrown)
                     .to.have.property('message')

@@ -52,7 +52,7 @@ export default class Cli extends EntryScript {
             .alias('help', 'info')
             .version(packageJson.default.version)
             .command(
-                ['$0', 'barrel'],
+                '$0',
                 'Check index.ts barrel files, or write them with --write',
                 command =>
                     command

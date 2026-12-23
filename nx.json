@@ -748,7 +748,7 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "barrel $(test -n \"$CI\" || echo --write)"
+          "barrelify $(test -n \"$CI\" || echo --write)"
         ],
         "parallel": true,
         "color": true,

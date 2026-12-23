@@ -8,10 +8,7 @@ description: The barrelify CLI, its flags, and the barrelify() function.
 
 ```sh
 barrelify [options]
-barrel [options]
 ```
-
-`barrel` and `barrelify` are the same command.
 
 | Flag                   | Type       | Default                                 | Description                                                                                                                                                                                                                     |
 | ---------------------- | ---------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

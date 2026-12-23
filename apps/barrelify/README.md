@@ -100,7 +100,7 @@ The `// AUTO-BARREL` comment is preserved so subsequent runs stay in sync.
 
 `barrelify` is an ESM module, and requires Node.js 24 or later. It _must_ be `import`ed. To load from a CJS module, use dynamic import: `const { barrelify } = await import('barrelify');`.
 
-It is also available as a [CLI](#cli) via `npx barrel` or `npx barrelify`.
+It is also available as a [CLI](#cli) via `npx barrelify`.
 
 By default barrels are checked: nothing is written, and barrelify fails when one would change. `--write` (`check: false` from code) writes them. The default is the same everywhere. For one command, such as an npm script, that writes on your machine and checks in CI, add `--write` only when `CI` is empty, which a POSIX shell can do:
 
@@ -167,7 +167,6 @@ The options type isn't exported by name. Use `Parameters<typeof barrelify>[0]` t
 ## CLI
 
 ```sh
-npx barrel [options]
 npx barrelify [options]
 ```
 
@@ -183,12 +182,12 @@ npx barrelify [options]
 | `--unsafe-allow-none`  | Pass when there is no barrel, for a script that runs in every package. Otherwise that fails.                                                                                                            |
 
 ```sh
-npx barrel                        # fail if any barrel file is out of date
-npx barrel --write                # write them
-npx barrel --write --cwd ./src    # limit search to ./src
-npx barrel --dry-run              # preview changes without writing or failing
-npx barrel --write --ignore '**/generated/**'
-npx barrel --write --exclude '**/*.test.tsx'
+npx barrelify                        # fail if any barrel file is out of date
+npx barrelify --write                # write them
+npx barrelify --write --cwd ./src    # limit search to ./src
+npx barrelify --dry-run              # preview changes without writing or failing
+npx barrelify --write --ignore '**/generated/**'
+npx barrelify --write --exclude '**/*.test.tsx'
 ```
 
 ## Upgrading to 3.0

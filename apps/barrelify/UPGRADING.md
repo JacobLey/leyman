@@ -23,3 +23,9 @@ This is for you if you have such a file. Correct the marker, or move it to the f
 barrelify used to pass when there was no barrel at all, so a wrong `--cwd`, or a marker that was lost, looked the same as barrels that are up to date. It now fails, and `barrelify()` rejects with a `BarrelifyNoBarrelsError`.
 
 This is for you if one script runs barrelify in every package, with or without barrels. Add `--unsafe-allow-none` (`unsafeAllowNone: true`) to it. It is `unsafe` because a wrong directory passes too.
+
+### The command `barrel` is gone
+
+The command is only named `barrelify`. The second name, `barrel`, is somebody else's package on npm, and `npx barrel` downloads that one in a project where barrelify isn't installed.
+
+This is for you if a script runs `barrel` or `barrelify barrel`. Run `barrelify` with the same flags instead. That goes for `npx` too: `npx barrel` now always looks for the other package, so it needs the full name, `npx barrelify`.
