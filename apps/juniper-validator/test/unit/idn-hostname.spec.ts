@@ -109,6 +109,8 @@ const lengths: readonly [description: string, name: string, valid: boolean][] = 
     ['A U-label of thousands of characters', '𠀀'.repeat(5000), false],
     ['A U-label of thousands of ASCII characters and one other', `${'a'.repeat(3000)}ü`, false],
     ['A U-label too long for Punycode to encode', `${'a'.repeat(3000)}\u{10FFFD}`, false],
+    // Decoding takes longer than the test may, by the square of the length
+    ['An A-label of hundreds of thousands of characters', `xn--${'b'.repeat(300_000)}`, false],
     [
         'A name of 253 octets',
         ['a'.repeat(63), 'a'.repeat(63), 'a'.repeat(63), 'a'.repeat(61)].join('.'),

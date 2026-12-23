@@ -124,6 +124,10 @@ const convertLabel = (label: string): { chars: string[]; asciiLength: number } |
     let uLabel = label;
     let asciiLength = label.length;
     if (label.startsWith(acePrefix)) {
+        // Before decoding it, which takes time by the square of its length
+        if (label.length > maxLabelLength) {
+            return null;
+        }
         // An A-label is the Punycode of a U-label: one with a non-ASCII character, in NFC, that encodes back to the
         // same text (RFC 5890 section 2.3.2.1, RFC 5891 section 5.3). Comparing the encoding also rules out Punycode
         // that decodes to the same characters but isn't what the encoder writes.
