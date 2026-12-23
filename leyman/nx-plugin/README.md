@@ -105,6 +105,8 @@ The test targets pass their `args` option, and any arguments after `--`, to the 
 
 A Mocha test or hook gets 2 seconds in `mocha-unit-test` and 10 in `mocha-integration-test`. Set `MOCHA_TIMEOUT` (milliseconds) to give both another: on a shared CI runner, where a test can take several times as long and by how much varies, a timeout of 30 seconds or so only catches a test that hangs, and stops a slow run from failing tests that are fine. The variable is an input of both targets, so a result under one timeout is never replayed under another. A `this.timeout()` in a test still wins.
 
+A source that no test loaded counts as uncovered, so a file the tests forgot fails `coverage-report`. One that only declares types is left out, as it has nothing to run, and so are the files of a project nested in this one, which has coverage of its own.
+
 Mocha runs with [`@leyman/configs`' `mocharc.js`](https://www.npmjs.com/package/@leyman/configs), so a suite fails when it has no tests, when one is narrowed by `.only`, when a promise rejects with nothing handling it, and when the process ends before Mocha does. Mocha passes all of those by default. To run one test, pass `--grep` as above rather than `.only`. A package's own `.mocharc` file isn't read; to use another config, set `configs.mocha`.
 
 `biome` and `sync-injected` are never cached, so they run on every invocation (about 50 milliseconds each). `biome` rewrites the sources it reads rather than writing outputs, and a cache hit only restores outputs, so it couldn't replay the formatting. `sync-injected` writes into the dependents' injected copies in `node_modules`, which the cache doesn't restore either, so it runs after every build, including one restored from the cache.
