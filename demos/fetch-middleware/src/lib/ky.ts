@@ -1,6 +1,7 @@
 import type { AfterResponseHook, NormalizedOptions, Options, RetryOptions } from 'ky';
 import type { Send } from './compose.js';
 import ky, { isNetworkError, isTimeoutError } from 'ky';
+import { compose } from './compose.js';
 
 /**
  * @import { NetworkError, TimeoutError } from 'ky'
@@ -155,6 +156,7 @@ export interface KySendOptions extends Omit<Options, 'retry' | 'throwHttpErrors'
 export const kySend = (options: KySendOptions): Send => {
     const api = ky.create({
         ...options,
+        fetch: options.fetch ?? compose([]),
         retry: {
             ...options.retry,
             statusCodes: [...options.retry.statusCodes],

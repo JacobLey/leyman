@@ -49,7 +49,9 @@ The result is a `fetch`, so it goes wherever one does, such as a generated clien
 
 A `fetch` that sends each request through the middlewares in order, the first outermost, and finally through `send` (`fetch` itself by default). Each request becomes a `Request` first, so a middleware works on one type, whatever the caller passed.
 
-A middleware owns the request it's given, body and all. One that sends it more than once sends clones until the last send.
+A middleware owns the request it's given, body and all. One that sends it more than once sends copies until the last send, made with `copyRequest(request)`.
+
+In Node.js, aborting a request can stop working once garbage is collected: the signal reaches a `Request`, and each copy of it, only while the ones before it are still in memory, and `fetch` doesn't keep them there ([nodejs/node#55428](https://github.com/nodejs/node/issues/55428)). So `compose` keeps every request it passes on until its response has been read, and `copyRequest` ties the copy to the request's own signal, which `request.clone()` doesn't.
 
 ### `bearer(credentials, options?)`
 
@@ -76,7 +78,7 @@ Sends with Ky, as the last `Send`: Ky retries and times out as it's set up to, a
 
 ## What was learned
 
-- The shape costs almost nothing: `compose` is ten lines, and needs no framework.
+- The shape costs almost nothing: `compose` is a short loop, and needs no framework.
 - [cockatiel](https://github.com/connor4312/cockatiel) was the first retrier tried. It needed a wrapper to honor `Retry-After`, its `maxAttempts` counts retries rather than sends, and its wait between retries doesn't stop when the request is aborted. Ky does all of that itself, so it replaced both the wrapper and the timeout middleware.
 - Ky's hooks fit some concerns badly. A rate limiter has to take a slot before every attempt and give it back after every outcome, which no pair of hooks covers. As a middleware it's one `await`.
 - Where a middleware goes decides what it counts. Composed in front of `kySend`, it sees a whole call, retries and their delays included: right for a token, which a retry should reuse. Composed into Ky's own `fetch` (`kySend({ fetch: compose([...]) })`), it sees each attempt: right for a concurrency cap, so a request waiting out a retry's delay holds no slot. The MCP demo's limiter goes there.

@@ -1,4 +1,5 @@
 import type { Middleware, Send } from './compose.js';
+import { copyRequest } from './compose.js';
 
 export interface Credentials {
     /**
@@ -36,9 +37,8 @@ const originOf = (url: string): string => {
 };
 
 const sendWith = async (next: Send, request: Request, token: string): Promise<Response> => {
-    const headers = new Headers(request.headers);
-    headers.set('authorization', `Bearer ${token}`);
-    return next(new Request(request, { headers }));
+    request.headers.set('authorization', `Bearer ${token}`);
+    return next(request);
 };
 
 /**
@@ -83,7 +83,7 @@ export const bearer = (credentials: Credentials, options: BearerOptions = {}): M
             return next(request);
         }
         const token = await credentials.token();
-        const response = await sendWith(next, request.clone(), token);
+        const response = await sendWith(next, copyRequest(request), token);
         if (!refusedStatuses.has(response.status)) {
             return response;
         }
