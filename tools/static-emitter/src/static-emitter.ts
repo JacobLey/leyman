@@ -44,15 +44,30 @@ export class StaticEmitter<
         listener: Types.DetailListener<Events, K>,
         options?: SubscribeOptions & { once?: boolean }
     ): () => void {
+        const { once = false, signal } = options ?? {};
+        if (signal?.aborted === true) {
+            return () => {};
+        }
+
         const wrapped = (event: TypedCustomEvent<K, Events[K]>): void => {
+            if (once) {
+                // eslint-disable-next-line @typescript-eslint/no-use-before-define -- The two need each other, and only run once both exist
+                unsubscribe();
+            }
             listener(event.detail, event);
         };
         // `K` is a detail event, so its event is a `TypedCustomEvent`, which TS can't resolve generically.
         const nativeListener = wrapped as unknown as Types.TypedEventListener<Events, K>;
-        this.addEventListener(type, nativeListener, options);
-        return () => {
+        const unsubscribe = (): void => {
             this.removeEventListener(type, nativeListener);
+            signal?.removeEventListener('abort', unsubscribe);
         };
+        this.addEventListener(type, nativeListener);
+        // Not left to `addEventListener()`, which keeps its own listener on the signal until that is aborted, also once the
+        // event's listener is gone (https://dom.spec.whatwg.org/#add-an-event-listener). A signal that outlives many
+        // listeners would collect one for each.
+        signal?.addEventListener('abort', unsubscribe);
+        return unsubscribe;
     }
 
     /**

@@ -194,6 +194,35 @@ suite('StaticEmitter', () => {
         });
     });
 
+    suite('A long-lived signal keeps nothing of a listener that is gone', () => {
+        const { signal } = new AbortController();
+
+        test('Unsubscribed', () => {
+            const emitter = new CustomEmitter();
+            const unsubscribe = emitter.on('foo', () => {}, { signal });
+            unsubscribe();
+
+            expect(getEventListeners(signal, 'abort')).to.deep.equal([]);
+        });
+
+        test('Called once', () => {
+            const emitter = new CustomEmitter();
+            emitter.once('foo', () => {}, { signal });
+            emitter.emit('foo', 123);
+
+            expect(getEventListeners(signal, 'abort')).to.deep.equal([]);
+        });
+
+        test('Never added, as the signal was already aborted', () => {
+            const emitter = new CustomEmitter();
+            const aborted = AbortSignal.abort();
+            emitter.on('foo', () => {}, { signal: aborted });
+
+            expect(getEventListeners(emitter, 'foo')).to.deep.equal([]);
+            expect(getEventListeners(aborted, 'abort')).to.deep.equal([]);
+        });
+    });
+
     suite('once', () => {
         test('Only invoked once', () => {
             const emitter = new CustomEmitter();
@@ -223,17 +252,11 @@ suite('StaticEmitter', () => {
         test('Releases signal after resolving', async () => {
             const emitter = new CustomEmitter();
             const controller = new AbortController();
-            // Node.js itself leaves an abort listener behind for a `once` listener with a signal,
-            // so `next()` is measured against `once()`: it must leave no listener of its own.
-            const onceController = new AbortController();
-            emitter.once('foo', () => {}, { signal: onceController.signal });
 
             const next = emitter.next('foo', { signal: controller.signal });
             emitter.emit('foo', 123);
 
-            expect(getEventListeners(controller.signal, 'abort')).to.have.length(
-                getEventListeners(onceController.signal, 'abort').length
-            );
+            expect(getEventListeners(controller.signal, 'abort')).to.deep.equal([]);
             controller.abort();
 
             await expect(next).to.eventually.equal(123);
@@ -248,6 +271,7 @@ suite('StaticEmitter', () => {
             controller.abort(reason);
 
             expect(getEventListeners(controller.signal, 'abort')).to.deep.equal([]);
+            expect(getEventListeners(emitter, 'foo')).to.deep.equal([]);
             await expect(next).to.be.rejectedWith(reason);
         });
 
