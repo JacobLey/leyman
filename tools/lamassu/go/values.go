@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"reflect"
 	"strconv"
-	"strings"
 	"time"
 	"unicode/utf8"
 )
@@ -218,21 +217,37 @@ func describeValue(value any) string {
 // type, and a string with its length before its bytes as they are. (JSON wouldn't do: it writes every byte that isn't
 // valid UTF-8 as U+FFFD, so keys differing only in such bytes would share an id.)
 func idOf(values []any) string {
-	var built strings.Builder
+	return string(appendID(make([]byte, 0, idBytes), values))
+}
 
+// idBytes is room for most keys' ids without growing: a uuid's takes 40.
+const idBytes = 64
+
+// decimal is the base ids write integers in.
+const decimal = 10
+
+// appendID appends idOf's text, for a lookup that needn't keep it.
+func appendID(built []byte, values []any) []byte {
 	for _, value := range values {
 		switch typed := value.(type) {
 		case string:
-			built.WriteString("s" + strconv.Itoa(len(typed)) + ":" + typed)
+			built = append(built, 's')
+			built = strconv.AppendInt(built, int64(len(typed)), decimal)
+			built = append(built, ':')
+			built = append(built, typed...)
 		case int64:
-			built.WriteString("i" + strconv.FormatInt(typed, 10) + ";")
+			built = append(built, 'i')
+			built = strconv.AppendInt(built, typed, decimal)
+			built = append(built, ';')
 		case bool:
-			built.WriteString("b" + strconv.FormatBool(typed) + ";")
+			built = append(built, 'b')
+			built = strconv.AppendBool(built, typed)
+			built = append(built, ';')
 		default:
 			// null, the only other value a key column, fact key or transition holds
-			built.WriteString("n;")
+			built = append(built, "n;"...)
 		}
 	}
 
-	return built.String()
+	return built
 }

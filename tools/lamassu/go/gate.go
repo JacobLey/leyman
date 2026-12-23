@@ -432,13 +432,17 @@ func (g *Gate) answerFacts(ctx context.Context, factID string, resource *compile
 
 	values, answered := make([]checked, len(asking.ids)), make([]bool, len(asking.ids))
 
+	// Reused for each answer, whose key is read and done with
+	key, keyID := make([]any, len(entry.key)), make([]byte, 0, idBytes)
+
 	for _, answer := range answers {
-		key, message := answeredKey(resource, entry, answer)
-		if message != "" {
+		if message := readKey(key, resource, entry.key, answer.Key); message != "" {
 			return nil, loaderError(factID, "answered with a key whose %s", message)
 		}
 
-		place, isAsked := places[idOf(key)]
+		keyID = appendID(keyID[:0], key)
+
+		place, isAsked := places[string(keyID)]
 		if !isAsked {
 			return nil, loaderError(factID, "answered key %s, which it wasn't asked for", jsonText(keyMap(entry.key, key)))
 		}
@@ -463,22 +467,21 @@ func (g *Gate) answerFacts(ctx context.Context, factID string, resource *compile
 	return values, nil
 }
 
-// answeredKey is the key an answer names, as the values of the fact's key columns, or what is wrong with one of them.
-func answeredKey(resource *compiledResource, entry *tierEntry, answer Answer) ([]any, string) {
-	values := make([]any, len(entry.key))
-
-	for index, column := range entry.key {
-		value, present := answer.Key[column]
+// readKey reads the values of a key's columns, as rules read them, into values, and returns what is wrong with one of
+// them, or "".
+func readKey(values []any, resource *compiledResource, columns []string, key map[string]any) string {
+	for index, column := range columns {
+		value, present := key[column]
 
 		read, message := checkValue(resource.columns[column], value, present)
 		if message != "" {
-			return nil, column + " " + message
+			return column + " " + message
 		}
 
 		values[index] = read.value
 	}
 
-	return values, ""
+	return ""
 }
 
 // keyRef is a key to load a row by: its id and its columns' values as rules read them, in key order.
