@@ -359,6 +359,40 @@ suite('buildPolicy', () => {
             .with.property('kind', 'meaning');
     });
 
+    test('Refuses two code rules of one name and function that declare different columns or facts', () => {
+        const isHeld = (): boolean => true;
+        const using =
+            (columns: readonly 'id'[], facts: readonly 'share'[]): (() => unknown) =>
+            () =>
+                buildPolicy(schema, {
+                    folder: () => ({ views: { envelope: {} } }),
+                    document: $ => ({
+                        views: {
+                            envelope: {
+                                allow: [
+                                    $.rule(
+                                        'a',
+                                        $.unsafeCode('same', { columns: [], facts: [] }, isHeld)
+                                    ),
+                                ],
+                            },
+                            body: {
+                                allow: [
+                                    $.rule('b', $.unsafeCode('same', { columns, facts }, isHeld)),
+                                ],
+                            },
+                        },
+                    }),
+                });
+        expect(using([], [])).not.to.throw();
+        for (const build of [using(['id'], []), using([], ['share'])]) {
+            expect(build).to.throw(
+                LamassuPolicyError,
+                '/resources/document/code: two code rules are named "same"'
+            );
+        }
+    });
+
     test('Declares code rules written inside and, or and not', () => {
         const nested = buildPolicy(schema, {
             folder: () => ({ views: { envelope: {} } }),

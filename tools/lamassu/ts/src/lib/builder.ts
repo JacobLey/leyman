@@ -287,6 +287,19 @@ interface CodeRule {
     readonly implementation: CodeImplementation;
 }
 
+/**
+ * Whether two uses of a code rule's name are one code rule: the same function, which declares the same columns and
+ * facts. A document declares each code rule once, so what one use declares is all that any use of the name is given.
+ *
+ * @param a - a use of the name
+ * @param b - another use of it
+ * @returns whether they are the same code rule
+ */
+const isSameCode = (a: CodeRule, b: CodeRule): boolean =>
+    a.implementation === b.implementation &&
+    JSON.stringify([a.document.columns, a.document.facts]) ===
+        JSON.stringify([b.document.columns, b.document.facts]);
+
 type Nullable<T extends OpType> = T extends `${string}?`
     ? T
     : T extends RecordType
@@ -1168,7 +1181,7 @@ export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesI
             (list ?? []).map(rule => {
                 for (const codeRule of rule.code) {
                     const known = codeRules.get(codeRule.document.name);
-                    if (known !== undefined && known.implementation !== codeRule.implementation) {
+                    if (known !== undefined && !isSameCode(known, codeRule)) {
                         throw new LamassuPolicyError(
                             'meaning',
                             `/resources/${name}/code`,
