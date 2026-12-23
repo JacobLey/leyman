@@ -19,7 +19,7 @@
     "dev": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "node dist-test/dev.js",
+        "command": "exec node ../../../leyman/main/scripts/nx-run-lock.mjs release node dist-test/dev.js",
         "cwd": "{projectRoot}"
       },
       "continuous": true,
