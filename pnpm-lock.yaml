@@ -2825,6 +2825,9 @@ importers:
       chai:
         specifier: 'catalog:'
         version: 6.3.0
+      ci-info:
+        specifier: 'catalog:'
+        version: 4.5.0
       constant-consistent-hash:
         specifier: workspace:^
         version: file:tools/constant-consistent-hash/ts

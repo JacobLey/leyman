@@ -23,8 +23,11 @@ Runs `./dist-test/vectors/check.js`, which fails unless the committed test vecto
 ### `script-test`
 
 Runs the tests of `leyman/main`'s own scripts, `leyman/main/test/*.test.mjs`, with Node's test runner. The scripts are plain JavaScript that Nx and its checks load as they are, so their tests are too, and there is no coverage to report.
+<!-- fork-manifest:when docs-site -->
+`@leyman/docs` has it for `docs/test/*.test.mjs`, which run `populate-docs` on a copy of the repository. Uncached there, as that script reads every project's README and `package.json`.
+<!-- fork-manifest:end -->
 
-**Add when:** Never: only `@leyman/main` has it.
+**Add when:** Never: only these have it.
 
 <!-- fork-manifest:when vitest -->
 

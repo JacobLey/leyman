@@ -18,6 +18,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { isCI } from 'ci-info';
 import { parseMarkdown } from '@leyman/readme-typecheck';
 import { manualSection, signatureToken } from 'generated-signature';
 import { populateFiles } from 'populate-files';
@@ -833,11 +834,12 @@ const files = [
     ...whyPages,
     ...demoPages,
 ];
+// Written on a developer's machine, and checked in CI, where nobody would commit what it writes
 const results = await populateFiles(
     files
         .filter(({ filePath }) => !excludedHere(filePath))
         .map(({ filePath, content }) => ({ filePath, content: content(), signed: true })),
-    { cwd: root, force }
+    { cwd: root, check: isCI, force }
 );
 for (const result of results) {
     if (result.updated) {

@@ -63,6 +63,9 @@
       },
       "cache": false
     },
+    "script-test": {
+      "cache": false
+    },
     "install:_": {},
     "install": {},
     "prepare:_": {},
