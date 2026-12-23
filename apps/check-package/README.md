@@ -89,8 +89,28 @@ check-package [options]
 | `--not-published`  | —                                     | A top-level path that is never published, besides the defaults. Repeatable.                                                                                                                                                                                                                |
 | `--floor-tsconfig` | —                                     | The config `tsconfig.json` must extend, with `{major}` for the floor: a package specifier, matched as written (`@leyman/configs/tsconfig.node-{major}.json`), or a path relative to the root starting with `./` or `../` (`./configs/tsconfig.node-{major}.json`). Not checked without it. |
 | `--tsc`            | the nearest `node_modules/.bin/tsc`   | Path of `tsc`.                                                                                                                                                                                                                                                                             |
+| `--accept`         | —                                     | Path of a JSON file of [problems to accept](#accept-a-known-problem).                                                                                                                                                                                                                      |
 
 When every Node.js version `engines.node` allows can `require()` an ES module (`>=22.12.0`, or `^20.19.0`), CommonJS loads the package through `exports`, so no profile checks `node10`, or reports a `require` that resolves to ESM. The rest of `node16` CommonJS is still checked.
+
+### Accept a known problem
+
+Some problems are how a package is meant to be: it publishes `src` for its source maps to point to, or it is plain JavaScript with no types. List each one in a JSON file, exactly as it is printed, with the reason:
+
+```json
+[
+    {
+        "problem": "files: \"src\" is published, but should never be. Remove it from \"files\" in package.json.",
+        "reason": "The source maps point to it"
+    }
+]
+```
+
+```sh
+check-package --accept check-package.json
+```
+
+An accepted problem is printed with its reason, and doesn't fail the check. Any other problem still does, and so does an accepted one that isn't found, so an exception goes when the problem does. The file can be in the package's directory, where it counts as never published.
 
 ## API
 
@@ -104,26 +124,27 @@ import { checkPackage } from '@leyman/check-package';
 const { problems, suggestions } = await checkPackage({ cwd: 'packages/my-package', profile: 'esm-only' });
 ```
 
-| Option          | Type                                 | Default                               | Description                                           |
-| --------------- | ------------------------------------ | ------------------------------------- | ----------------------------------------------------- |
-| `cwd`           | `string \| URL`                      | `process.cwd()`                       | The package directory.                                |
-| `root`          | `string \| URL`                      | the nearest directory with a lockfile | As `--root`.                                          |
-| `packWith`      | `'npm' \| 'pnpm'`                    | the root lockfile's                   | As `--pack-with`.                                     |
-| `profile`       | `'strict' \| 'node16' \| 'esm-only'` | `'strict'`                            | As `--profile`.                                       |
-| `notPublished`  | `readonly string[]`                  | `[]`                                  | Paths never published, besides `defaultNotPublished`. |
-| `floorTsconfig` | `string`                             | —                                     | As `--floor-tsconfig`.                                |
-| `tsc`           | `string \| URL`                      | the nearest installed                 | As `--tsc`.                                           |
+| Option          | Type                                 | Default                               | Description                                                                  |
+| --------------- | ------------------------------------ | ------------------------------------- | ---------------------------------------------------------------------------- |
+| `cwd`           | `string \| URL`                      | `process.cwd()`                       | The package directory.                                                       |
+| `root`          | `string \| URL`                      | the nearest directory with a lockfile | As `--root`.                                                                 |
+| `packWith`      | `'npm' \| 'pnpm'`                    | the root lockfile's                   | As `--pack-with`.                                                            |
+| `profile`       | `'strict' \| 'node16' \| 'esm-only'` | `'strict'`                            | As `--profile`.                                                              |
+| `notPublished`  | `readonly string[]`                  | `[]`                                  | Paths never published, besides `defaultNotPublished`.                        |
+| `floorTsconfig` | `string`                             | —                                     | As `--floor-tsconfig`.                                                       |
+| `tsc`           | `string \| URL`                      | the nearest installed                 | As `--tsc`.                                                                  |
+| `accept`        | `readonly AcceptedProblem[]`         | `[]`                                  | [Problems to accept](#accept-a-known-problem), each a `{ problem, reason }`. |
 
-**Returns** `Promise<{ problems: readonly string[]; suggestions: readonly string[]; filesOnly: boolean }>`: each problem as the CLI prints it, publint's suggestions and the notes of the peer ranges check, and whether the package has no entry point, so was checked as files only.
+**Returns** `Promise<{ problems: readonly string[]; suggestions: readonly string[]; filesOnly: boolean }>`: each problem as the CLI prints it, publint's suggestions, the notes of the peer ranges check and the accepted problems, and whether the package has no entry point, so was checked as files only.
 
-**Rejects** with a `CheckPackageError` when the check itself can't run: `CheckPackageDirectoryError` when the package directory doesn't exist, or its `package.json` is missing or isn't a JSON object; `CheckPackageRootError` when no lockfile is found, the package isn't inside `root`, or the package manager can't be told; `CheckPackageTscError` when the package publishes declarations and no `tsc` is found, or `tsc` can't be run (it isn't at the path given, prints no version, or fails without reporting errors, as when it crashes or is killed); `CheckPackagePackError` when packing fails: the package manager isn't installed, or its `pack` exits with an error (the error from Node.js's `execFile` is its `cause`) or writes no tarball. Problems with the package are returned in `problems` instead of thrown.
+**Rejects** with a `CheckPackageError` when the check itself can't run: `CheckPackageDirectoryError` when the package directory doesn't exist, or its `package.json` is missing or isn't a JSON object; `CheckPackageRootError` when no lockfile is found, the package isn't inside `root`, or the package manager can't be told; `CheckPackageTscError` when the package publishes declarations and no `tsc` is found, or `tsc` can't be run (it isn't at the path given, prints no version, or fails without reporting errors, as when it crashes or is killed); `CheckPackagePackError` when packing fails: the package manager isn't installed, or its `pack` exits with an error (the error from Node.js's `execFile` is its `cause`) or writes no tarball. The CLI also prints a `CheckPackageAcceptError` when the `--accept` file can't be read or isn't a list of problems with reasons. Problems with the package are returned in `problems` instead of thrown.
 
 ### Also exported
 
 - `defaultNotPublished`: the paths never published by default.
 - `profiles`: each profile's resolution kinds, and the `Profile` type.
 - `packManagers`: `['npm', 'pnpm']`, and the `PackWith` type.
-- The `checkPackage` option and result types, and every error class.
+- The `AcceptedProblem` type, the `checkPackage` option and result types, and every error class.
 
 ## Compared to alternatives
 

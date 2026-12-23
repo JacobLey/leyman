@@ -1,3 +1,4 @@
+import type { AcceptedProblem } from './accept.js';
 import type { FloorPackageJson } from './floor.js';
 import type { PackWith } from './root.js';
 import type { Profile } from './types-resolution.js';
@@ -6,6 +7,7 @@ import { tmpdir } from 'node:os';
 import Path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCwd } from 'parse-cwd';
+import { acceptProblems } from './accept.js';
 import { declarationProblems } from './declarations.js';
 import { CheckPackageDirectoryError } from './errors.js';
 import { floorProblems } from './floor.js';
@@ -58,6 +60,10 @@ export interface CheckPackageOptions {
      * Path of `tsc`. Defaults to the nearest `node_modules/.bin/tsc`, from the package up.
      */
     readonly tsc?: string | URL;
+    /**
+     * Problems that are known and left as they are, each with the reason. One that isn't found fails the check.
+     */
+    readonly accept?: readonly AcceptedProblem[];
 }
 
 /**
@@ -69,8 +75,8 @@ export interface CheckPackageResult {
      */
     readonly problems: readonly string[];
     /**
-     * Publint's suggestions, and each peer range exception pnpm's settings settled (`peerDependencyRules.allowedVersions`
-     * or a `:peer` override), which are worth reading but don't fail anything.
+     * Publint's suggestions, each peer range exception pnpm's settings settled (`peerDependencyRules.allowedVersions`
+     * or a `:peer` override) and each problem accepted, which are worth reading but don't fail anything.
      */
     readonly suggestions: readonly string[];
     /**
@@ -181,7 +187,7 @@ const readPackage = async (
  * `engines.node` if it has one.
  *
  * @param options - the package, and how to check it
- * @returns the problems found, and publint's suggestions and the peer range exceptions
+ * @returns the problems found, and publint's suggestions, the peer range exceptions and the problems accepted
  * @throws {Error} a `CheckPackageError` when the check itself can't run: the package directory or its
  * `package.json` is missing or unreadable as JSON, no workspace root or package manager, packing fails, or no `tsc`
  * for a package that publishes declarations
@@ -230,8 +236,8 @@ export const checkPackage = async (
         ]);
         // Read from the tarball, where `workspace:` and `catalog:` versions are the ranges npm gets
         const peers = await peerProblems({ cwd, packWith, packageJson: lint.packageJson });
-        return {
-            problems: [
+        const { problems, notes } = acceptProblems(
+            [
                 ...floor,
                 ...peers.problems,
                 ...published,
@@ -240,7 +246,11 @@ export const checkPackage = async (
                 ...(isFilesOnly ? [] : importProblems(tarball)),
                 ...declarations,
             ],
-            suggestions: [...lint.suggestions, ...peers.notes],
+            options.accept ?? []
+        );
+        return {
+            problems,
+            suggestions: [...lint.suggestions, ...peers.notes, ...notes],
             filesOnly: isFilesOnly,
         };
     } finally {

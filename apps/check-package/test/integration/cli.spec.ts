@@ -152,6 +152,79 @@ suite('cli', () => {
                 .that.includes('files: "data" is not published');
         });
 
+        suite('--accept', () => {
+            const problem =
+                'files: "src" is published, but should never be. Remove it from "files" in package.json.';
+            const withPublishedSource = withWorkspace.beforeEach(async ({ cwd, writeFiles }) => {
+                await writeFiles({
+                    ...goodPackage({ files: ['dist', 'src'] }),
+                    'pkg/src/index.ts': '',
+                });
+                return { args: ['--cwd', cwd, '--profile', 'esm-only', '--tsc', tsc] };
+            });
+
+            withPublishedSource.test(
+                'Prints each accepted problem with its reason, and passes',
+                async ({ args, resolve, writeFiles }) => {
+                    await writeFiles({
+                        'pkg/accepted.json': JSON.stringify([
+                            { problem, reason: 'Source maps point to it' },
+                        ]),
+                    });
+
+                    const { stdout } = await execFileAsync('./bin.mjs', [
+                        ...args,
+                        '--accept',
+                        resolve('pkg/accepted.json'),
+                    ]);
+
+                    expect(stdout).to.include(`accepted (Source maps point to it): ${problem}\n`);
+                }
+            );
+
+            const malformed = {
+                'no reason': JSON.stringify([{ problem }]),
+                'a blank reason': JSON.stringify([{ problem, reason: ' ' }]),
+                'no list': JSON.stringify({ problem, reason: 'Known' }),
+                'a list of text': JSON.stringify([problem]),
+                'a list of nothing': '[null]',
+            };
+            for (const [name, content] of Object.entries(malformed)) {
+                withPublishedSource.test(
+                    `Fails for a file with ${name}`,
+                    async ({ args, resolve, writeFiles }) => {
+                        await writeFiles({ 'accepted.json': content });
+
+                        const thrown: unknown = await expect(
+                            execFileAsync('./bin.mjs', [
+                                ...args,
+                                '--accept',
+                                resolve('accepted.json'),
+                            ])
+                        ).to.be.rejectedWith(Error);
+
+                        expect(thrown).to.have.property(
+                            'stderr',
+                            `${resolve('accepted.json')} must be an array of { "problem": "<exactly as reported>", "reason": "<why>" }\n`
+                        );
+                    }
+                );
+            }
+
+            withPublishedSource.test(
+                'Fails for a file it cannot read',
+                async ({ args, resolve }) => {
+                    const thrown: unknown = await expect(
+                        execFileAsync('./bin.mjs', [...args, '--accept', resolve('missing.json')])
+                    ).to.be.rejectedWith(Error);
+
+                    expect(thrown)
+                        .to.have.property('stderr')
+                        .that.includes(`Can't read ${resolve('missing.json')}: ENOENT`);
+                }
+            );
+        });
+
         withWorkspace.test('Prints suggestions', async ({ cwd, writeFiles }) => {
             await writeFiles(
                 goodPackage({ exports: { '.': './dist/missing.js' }, type: undefined })

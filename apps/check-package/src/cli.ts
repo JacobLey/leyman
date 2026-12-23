@@ -1,6 +1,7 @@
 import Path from 'node:path';
 import yargs from 'yargs';
 import { EntryScript } from 'entry-script';
+import { readAccepted } from './lib/accept.js';
 import { checkPackage } from './lib/check-package.js';
 import { CheckPackageError } from './lib/errors.js';
 import { packManagers } from './lib/root.js';
@@ -80,6 +81,11 @@ export default class Cli extends EntryScript {
                                 describe: 'Path of tsc. Defaults to the nearest installed one',
                                 type: 'string',
                             },
+                            accept: {
+                                describe:
+                                    'A JSON file of problems to accept: [{ "problem": "<as reported>", "reason": "<why>" }]',
+                                type: 'string',
+                            },
                         })
                         .strict(),
                 async options => {
@@ -90,11 +96,20 @@ export default class Cli extends EntryScript {
                             ...(options.root !== undefined && { root: options.root }),
                             ...(options.packWith !== undefined && { packWith: options.packWith }),
                             profile: options.profile,
-                            notPublished: options.notPublished ?? [],
+                            notPublished: [
+                                ...(options.notPublished ?? []),
+                                // Only for this check, wherever it is
+                                ...(options.accept === undefined
+                                    ? []
+                                    : [Path.relative(options.cwd, options.accept)]),
+                            ],
                             ...(options.floorTsconfig !== undefined && {
                                 floorTsconfig: options.floorTsconfig,
                             }),
                             ...(options.tsc !== undefined && { tsc: options.tsc }),
+                            ...(options.accept !== undefined && {
+                                accept: await readAccepted(options.accept),
+                            }),
                         });
                     } catch (error) {
                         // The check couldn't run, and the message says why, so a stack trace is only noise

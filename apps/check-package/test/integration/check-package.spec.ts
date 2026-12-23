@@ -207,6 +207,47 @@ suite('checkPackage', () => {
         ]);
     });
 
+    suite('Accepted problems', () => {
+        const problem =
+            'files: "src" is published, but should never be. Remove it from "files" in package.json.';
+
+        withWorkspace.test('Notes the reason instead', async ({ cwd, writeFiles }) => {
+            await writeFiles({
+                ...goodPackage({ files: ['dist', 'src'] }),
+                'pkg/src/index.ts': '',
+                'pkg/data/a.json': '{}',
+            });
+
+            const { problems, suggestions } = await checkPackage({
+                accept: [{ problem, reason: 'Source maps point to it' }],
+                profile: 'esm-only',
+                cwd,
+                tsc,
+            });
+
+            // Every other problem still fails
+            expect(problems).to.have.length(1);
+            expect(problems[0]).to.include('"data" is not published');
+            expect(suggestions).to.deep.equal([`accepted (Source maps point to it): ${problem}`]);
+        });
+
+        withWorkspace.test('Reports one that is not found', async ({ cwd, writeFiles }) => {
+            await writeFiles(goodPackage());
+
+            const { problems, suggestions } = await checkPackage({
+                accept: [{ problem, reason: 'Source maps point to it' }],
+                profile: 'esm-only',
+                cwd,
+                tsc,
+            });
+
+            expect(problems).to.deep.equal([
+                `accept: a problem no longer reported is accepted. Remove it: ${problem}`,
+            ]);
+            expect(suggestions).to.deep.equal([]);
+        });
+    });
+
     withWorkspace.test('Names the entry point a problem is in', async ({ cwd, writeFiles }) => {
         await writeFiles(
             goodPackage({ exports: { '.': './dist/index.js', './missing': './dist/missing.js' } })

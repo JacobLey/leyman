@@ -45,3 +45,13 @@ export class CheckPackagePackError extends CheckPackageError {
         this.name = 'CheckPackagePackError';
     }
 }
+
+/**
+ * The file of accepted problems (`--accept`) can't be read, or doesn't give each problem and a reason.
+ */
+export class CheckPackageAcceptError extends CheckPackageError {
+    public constructor(message: string, options?: ErrorOptions) {
+        super(message, options);
+        this.name = 'CheckPackageAcceptError';
+    }
+}

@@ -1,9 +1,11 @@
+export type { AcceptedProblem } from './lib/accept.js';
 export {
     type CheckPackageOptions,
     type CheckPackageResult,
     checkPackage,
 } from './lib/check-package.js';
 export {
+    CheckPackageAcceptError,
     CheckPackageDirectoryError,
     CheckPackageError,
     CheckPackagePackError,
