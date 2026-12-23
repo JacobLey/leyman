@@ -27,7 +27,6 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 - [API](#api)
   - [barrelify](#barrelifyoptions)
 - [CLI](#cli)
-- [Upgrading to 3.0](#upgrading-to-30)
 - [Compared to alternatives](#compared-to-alternatives)
 
 ## Install
@@ -35,6 +34,8 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 ```sh
 npm i barrelify --save-dev
 ```
+
+If you come from an older version, [UPGRADING.md](https://github.com/JacobLey/leyman/blob/main/apps/barrelify/UPGRADING.md) lists what changed in each major version, and what to do about it.
 
 ## Example
 
@@ -154,15 +155,15 @@ await barrelify({ check: false, cwd: './src', ignore: ['**/generated/**'] });
 
 The options type isn't exported by name. Use `Parameters<typeof barrelify>[0]` to type a variable that holds them.
 
-| Option            | Type                | Default                          | Description                                                                                                                                                                                                    |
-| ----------------- | ------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cwd`             | `string \| URL`     | `process.cwd()`                  | Root directory to start searching for index files. Searches recursively. A relative path is resolved from `process.cwd()`, and a file path means its parent directory.                                         |
-| `check`           | `boolean`           | `true`, or `false` with `dryRun` | If `true`, writes nothing, and fails if any barrel is out of date. Only `false` writes files.                                                                                                                  |
-| `unsafeCheckInCi` | `boolean`           | `false`                          | If `true`, checks in CI, as [`ci-info`](https://www.npmjs.com/package/ci-info) detects it, and writes anywhere else. Throws a `TypeError` when `check` is given too. See [Upgrading to 3.0](#upgrading-to-30). |
-| `dryRun`          | `boolean`           | `false`                          | If `true`, writes nothing and doesn't fail on barrels that are out of date, so the result says what would be written. With `check: true` it still fails.                                                       |
-| `ignore`          | `readonly string[]` | `[]`                             | Glob patterns for index files to skip (not rewritten), relative to `cwd`. Files they match are still exported.                                                                                                 |
-| `exclude`         | `readonly string[]` | `[]`                             | Glob patterns for files to leave out of barrels (not exported), relative to `cwd`, such as `'**/*.test.tsx'`.                                                                                                  |
-| `unsafeAllowNone` | `boolean`           | `false`                          | If `true`, a directory without any barrel passes, for a script that runs in every package. Otherwise it fails, as a wrong `cwd` or a missing marker would look the same as barrels that are up to date.        |
+| Option            | Type                | Default                          | Description                                                                                                                                                                                                                                           |
+| ----------------- | ------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cwd`             | `string \| URL`     | `process.cwd()`                  | Root directory to start searching for index files. Searches recursively. A relative path is resolved from `process.cwd()`, and a file path means its parent directory.                                                                                |
+| `check`           | `boolean`           | `true`, or `false` with `dryRun` | If `true`, writes nothing, and fails if any barrel is out of date. Only `false` writes files.                                                                                                                                                         |
+| `unsafeCheckInCi` | `boolean`           | `false`                          | If `true`, checks in CI, as [`ci-info`](https://www.npmjs.com/package/ci-info) detects it, and writes anywhere else. Throws a `TypeError` when `check` is given too. It is `unsafe` because what the same command does then depends on where it runs. |
+| `dryRun`          | `boolean`           | `false`                          | If `true`, writes nothing and doesn't fail on barrels that are out of date, so the result says what would be written. With `check: true` it still fails.                                                                                              |
+| `ignore`          | `readonly string[]` | `[]`                             | Glob patterns for index files to skip (not rewritten), relative to `cwd`. Files they match are still exported.                                                                                                                                        |
+| `exclude`         | `readonly string[]` | `[]`                             | Glob patterns for files to leave out of barrels (not exported), relative to `cwd`, such as `'**/*.test.tsx'`.                                                                                                                                         |
+| `unsafeAllowNone` | `boolean`           | `false`                          | If `true`, a directory without any barrel passes, for a script that runs in every package. Otherwise it fails, as a wrong `cwd` or a missing marker would look the same as barrels that are up to date.                                               |
 
 ## CLI
 
@@ -170,16 +171,16 @@ The options type isn't exported by name. Use `Parameters<typeof barrelify>[0]` t
 npx barrelify [options]
 ```
 
-| Flag                   | Description                                                                                                                                                                                             |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--write`              | Write the barrel files. Without it, nothing is written, and the command prints the barrels that are out of date and exits with a non-zero code if there are any. The error ends with how to write them. |
-| `--check`, `--ci`      | Don't write, and fail if any barrel is out of date, as without `--write`. `--no-check` and `--no-ci` are the same as `--write`. Fails together with `--write`.                                          |
-| `--unsafe-check-in-ci` | Check in CI, as [`ci-info`](https://www.npmjs.com/package/ci-info) detects it, and write anywhere else. Fails together with any of the flags above. See [Upgrading to 3.0](#upgrading-to-30).           |
-| `--cwd <path>`         | Root directory to search. Defaults to `process.cwd()`. Fails if it doesn't exist, or is passed twice.                                                                                                   |
-| `--dry-run`            | Compute barrel output without writing files. Prints the barrel files that would change, and doesn't fail on them unless `--check` is given.                                                             |
-| `--ignore <globs...>`  | Glob patterns for index files to skip (not rewritten), relative to `--cwd`. Files they match are still exported.                                                                                        |
-| `--exclude <globs...>` | Glob patterns for files to leave out of barrels (not exported), relative to `--cwd`.                                                                                                                    |
-| `--unsafe-allow-none`  | Pass when there is no barrel, for a script that runs in every package. Otherwise that fails.                                                                                                            |
+| Flag                   | Description                                                                                                                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--write`              | Write the barrel files. Without it, nothing is written, and the command prints the barrels that are out of date and exits with a non-zero code if there are any. The error ends with how to write them.                              |
+| `--check`, `--ci`      | Don't write, and fail if any barrel is out of date, as without `--write`. `--no-check` and `--no-ci` are the same as `--write`. Fails together with `--write`.                                                                       |
+| `--unsafe-check-in-ci` | Check in CI, as [`ci-info`](https://www.npmjs.com/package/ci-info) detects it, and write anywhere else. Fails together with any of the flags above. It is `unsafe` because what the same command does then depends on where it runs. |
+| `--cwd <path>`         | Root directory to search. Defaults to `process.cwd()`. Fails if it doesn't exist, or is passed twice.                                                                                                                                |
+| `--dry-run`            | Compute barrel output without writing files. Prints the barrel files that would change, and doesn't fail on them unless `--check` is given.                                                                                          |
+| `--ignore <globs...>`  | Glob patterns for index files to skip (not rewritten), relative to `--cwd`. Files they match are still exported.                                                                                                                     |
+| `--exclude <globs...>` | Glob patterns for files to leave out of barrels (not exported), relative to `--cwd`.                                                                                                                                                 |
+| `--unsafe-allow-none`  | Pass when there is no barrel, for a script that runs in every package. Otherwise that fails.                                                                                                                                         |
 
 ```sh
 npx barrelify                        # fail if any barrel file is out of date
@@ -189,16 +190,6 @@ npx barrelify --dry-run              # preview changes without writing or failin
 npx barrelify --write --ignore '**/generated/**'
 npx barrelify --write --exclude '**/*.test.tsx'
 ```
-
-## Upgrading to 3.0
-
-Barrels are only written with `--write`, or `check: false` from code. The command used to check only in CI, and now checks everywhere, so one that writes barrels on your machine fails there until you add `--write`. The error says so. In CI, a command without a flag keeps checking, and one with `--no-ci` or `--no-check` keeps writing, as those flags still work. The exception is `--dry-run` without `--check`, which used to check in CI. It now writes nothing and passes, so add `--check` if CI relied on it.
-
-`barrelify()` used to write wherever it ran, and now rejects with a `BarrelifyCheckError` when a barrel is out of date. Pass `check: false` to keep writing. A call with `dryRun: true` still returns the barrels that would change.
-
-For one command that does both, see [Usage](#usage). `--unsafe-check-in-ci` (`unsafeCheckInCi: true`) brings back the command's old default. It is meant for migrating, and is `unsafe` because what the same command does then depends on where it runs.
-
-The other changes in 3.0 are in [UPGRADING.md](https://github.com/JacobLey/leyman/blob/main/apps/barrelify/UPGRADING.md).
 
 ## Compared to alternatives
 

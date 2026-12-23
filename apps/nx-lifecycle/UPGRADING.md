@@ -2,7 +2,13 @@
 
 ## 2.0
 
-The changes are in order of how easy each is to miss.
+The changes are in order of how easy each is to miss. Everybody who uses the executor or the command meets the last one, as they only write files when you ask for it.
+
+### A dry run no longer checks in CI
+
+`dryRun: true` (`--dry-run`) without `check` used to check in CI. It now lists the files it would write, and passes.
+
+This is for you if CI relied on it to fail on files that are out of date. Add `check: true` (`--check`).
 
 ### `explain --config-file` reads that file
 
@@ -53,3 +59,12 @@ This is for you if a project with a `project.json` has such a script. A `prepare
 The command is only named `nx-lifecycle`. The second name, `lifecycle`, is somebody else's package on npm, and `npx lifecycle` downloads that one in a project where nx-lifecycle isn't installed.
 
 This is for you if a script or target runs `lifecycle` or `nx-lifecycle lifecycle`. Run `nx-lifecycle` with the same flags instead. That goes for `npx` too: `npx lifecycle` now always looks for the other package, so it needs the full name, `npx nx-lifecycle`. A target of yours named `lifecycle` keeps its name.
+
+### The executor and the command only write files when asked to
+
+Checking used to be the default only in CI, and is now the default everywhere, so a target or command that writes files on your machine fails there until it says to write. The plugin is unaffected, since it writes no files.
+
+- With the executor, run it with `--no-check`, or set `"check": false`. `"unsafeCheckInCi": true` in its options, or in the config file, keeps the old default.
+- With the command, add `--write`. For one command that writes on your machine and checks in CI, end it with `$(test -n "$CI" || echo --write)` in a POSIX shell. `--unsafe-check-in-ci` keeps the old default.
+
+In CI, a run that doesn't say keeps checking, and one with `check: false`, `--no-check` or `--no-ci` keeps writing.

@@ -101,16 +101,9 @@ A target that writes on your machine and checks in CI can run the [command](/pac
 
 `dryRun` lists the files that would be written, without writing them or failing.
 
-## Upgrade to 2.0
+## Upgrade
 
-Before nx-lifecycle 2.0, the executor and the command checked in CI and wrote anywhere else. They now check everywhere, so a target that writes files on your machine fails there until it says to write:
-
-- Run the executor with `--no-check`, or keep the old default with `"unsafeCheckInCi": true` in its options or the config file.
-- Add `--write` to the command, only outside of CI as above, or keep the old default with `--unsafe-check-in-ci`.
-
-In CI, a run that doesn't say keeps checking, and one with `check: false`, `--no-check` or `--no-ci` keeps writing. The exception is `dryRun: true` (`--dry-run`) without `check`, which used to check in CI. It now passes, so add `check: true` (`--check`) if CI relied on it.
-
-The plugin is unaffected, since it writes no files.
+If you come from an older version, [UPGRADING.md](https://github.com/JacobLey/leyman/blob/main/apps/nx-lifecycle/UPGRADING.md) lists what changed in each major version, and what to do about it.
 
 ## Migrate to the plugin
 

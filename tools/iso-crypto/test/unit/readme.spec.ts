@@ -152,10 +152,12 @@ const runExample = async (
     return (await import(pathToFileURL(file).href)) as Awaited<ReturnType<typeof runExample>>;
 };
 
-const readme = await readFile(path.join(import.meta.dirname, '../../README.md'), 'utf8');
+const read = async (file: string): Promise<string> =>
+    readFile(path.join(import.meta.dirname, '../..', file), 'utf8');
+const readme = [await read('README.md'), await read('UPGRADING.md')].join('\n');
 const examples = readExamples(readme);
 
-suite('README examples', () => {
+suite('Examples of the README and the upgrade notes', () => {
     const withDirectory = before(async () => ({
         directory: await mkdtemp(path.join(import.meta.dirname, '../readme-')),
     }));

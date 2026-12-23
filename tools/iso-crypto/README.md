@@ -47,8 +47,6 @@ Node.js and browsers both have cryptography built in, but with different APIs. N
   - [Signatures](#signatures-1)
 - [Usage](#usage)
 - [Errors](#errors)
-- [Upgrading to 5.0](#upgrading-to-50)
-- [Upgrading to 4.0](#upgrading-to-40)
 - [Implementation Details](#implementation-details)
   - [Hashing](#hashing)
   - [Symmetric Encryption](#symmetric-encryption-2)
@@ -141,6 +139,8 @@ npm i iso-crypto
 ```
 
 No dependencies or peer dependencies. Requires Node.js 22.12 or later (`engines`). Browsers use `crypto.subtle`, which they only provide in a [secure context](https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts), such as a page served over HTTPS or from localhost. Without it, every function that needs it rejects with an `IsoCryptoInputError` that says so.
+
+If you come from an older version, [UPGRADING.md](https://github.com/JacobLey/leyman/blob/main/tools/iso-crypto/UPGRADING.md) lists what changed in each major version, and what to do about it.
 
 ## Example
 
@@ -390,6 +390,8 @@ iso-crypto is an ESM module. That means it _must_ be `import`ed. To load from a 
 
 Most cryptographic methods return instances of [`Uint8Array`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array), instead of strings. Encode them as text with `encode`, as in `encode(result, 'hex')`. They are plain `Uint8Array`s on Node.js as well, rather than a [`Buffer`](https://nodejs.org/api/buffer.html), so `result.toString('hex')` ignores its argument and gives `1,2,3`. Each is on memory of its own: nothing else is in `result.buffer`, and writing to a result never changes what you passed in. So wiping a key means wiping every copy you hold.
 
+`iso-crypto/unsafe-buffer-outputs` has the same exports. On Node.js, its `hash`, `hmac`, `randomBytes`, `generateEccPrivateKey`, `generateEccPublicKey`, `generateEd25519PrivateKey` and `signEd25519` return a `Buffer`, and so do `encrypt` and `eccEncrypt` for the `iv` and `publicKey`. It is `unsafe` because code that relies on it only works on Node.js.
+
 Any method that takes input "text" (`InputText`, see [Types](#types)) allows 3 formats:
 
 - string - inferred as `UTF8` encoding
@@ -401,7 +403,11 @@ Text has to be valid in its encoding. When it isn't, a signature doesn't match, 
 
 For `base64` and `base64url`, it is text with the wrong amount of padding (no padding at all is fine), or whose last character has bits set beyond the last whole byte. Those bits aren't part of the data, so ignoring them would make several texts the same bytes. ASCII whitespace is ignored, and either name accepts the characters of both alphabets.
 
-Three more encodings read what these refuse, as iso-crypto 4 did, for data that depends on it: `unsafe-lossy-utf8`, `unsafe-loose-base64` and `unsafe-loose-hex` (see [Upgrading to 5.0](#upgrading-to-50)).
+Three more encodings read what these refuse. They are `unsafe` because different text can then be the same bytes, so only use them for data that depends on it:
+
+- `unsafe-lossy-utf8` reads half of a pair as U+FFFD (`�`)
+- `unsafe-loose-base64` accepts any amount of padding, and ignores the bits beyond the last whole byte
+- `unsafe-loose-hex` puts a `0` in front of an odd number of characters
 
 A `Uint8Array` input must be typed `Uint8Array<ArrayBuffer>`. That is what `new Uint8Array(n)`, `decode` and every iso-crypto output give you, and what `subarray()` of them gives, so outputs pass straight back in. A value typed as a plain `Uint8Array` (`Uint8Array<ArrayBufferLike>`) is a type error, because it could be backed by a `SharedArrayBuffer`, which Web Crypto refuses. `node:crypto` accepts one, so both builds check every input and throw an `IsoCryptoInputError` for bytes a `SharedArrayBuffer` backs, from any realm, before Node.js or Web Crypto sees them. So annotate variables as `Uint8Array<ArrayBuffer>`, as the examples do, or leave the type to be inferred.
 
@@ -432,7 +438,7 @@ await encrypt(
 );
 ```
 
-Any method that performs symmetric encryption can take the encryption algorithm as an option. The default algorithm is `aes-256-gcm` (`{ cipher: 'AES', size: 256, mode: 'GCM' }`). Before iso-crypto 3 it was `aes-256-ctr`, see the [changelog](https://github.com/JacobLey/leyman/blob/main/tools/iso-crypto/CHANGELOG.md#300).
+Any method that performs symmetric encryption can take the encryption algorithm as an option. The default algorithm is `aes-256-gcm` (`{ cipher: 'AES', size: 256, mode: 'GCM' }`).
 
 Similarly the default ECC algorithm is `prime256v1` (`{ curve: 'p256' }`).
 
@@ -480,225 +486,9 @@ const decrypted = await decrypt({ encrypted, iv, secret }).catch((error: unknown
 });
 ```
 
+`iso-crypto/unsafe-legacy-errors` has the same exports too, and throws the errors of Node.js or Web Crypto, or a plain `TypeError` or `RangeError`, in place of these classes. It is `unsafe` because those errors differ between platforms.
+
 Options are checked even where TypeScript didn't, as in untyped code or after a cast. Options of `undefined` are no options, as when they're left out.
-
-## Upgrading to 5.0
-
-Everything iso-crypto 4 encrypted, hashed, signed or encoded can still be read. The changes that are easiest to miss come first, here and in the sections below:
-
-| What changed                                            | Who notices                                                            | The way back                                   |
-| ------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
-| Outputs are plain `Uint8Array`s                         | On Node.js, `result.toString('hex')`, which gives `1,2,3`              | Import from `iso-crypto/unsafe-buffer-outputs` |
-| A wrong message or signature isn't an input error       | A `catch` around `verifyHmac` or `decrypt` that answers bad input      | Call `decode` first, which throws              |
-| Text and bytes have to be valid UTF-8                   | Text cut inside an emoji, and `encode` of a hash without an encoding   | The encoding `unsafe-lossy-utf8`               |
-| Base64 has to be padded right, or not at all            | Base64 from another system that pads it wrongly, or that was cut short | The encoding `unsafe-loose-base64`             |
-| Hex needs an even number of characters                  | Hex that was cut short, and `number.toString(16)`                      | The encoding `unsafe-loose-hex`                |
-| An uncompressed public key has to be on the curve       | `compressEccPublicKey` of a damaged or made-up key                     | None: such a key never worked                  |
-| An empty secret is refused                              | `secret: process.env.KEY ?? ''` where `KEY` isn't set                  | The option `unsafeEmptySecret: true`           |
-| CBC and CTR need a key that fits                        | CBC or CTR with a `raw` key of another size, or with SHA1              | The option `unsafeFitKey: true`                |
-| `randomBytes` needs a whole number                      | `randomBytes(length / 2)` where `length` is odd                        | `Math.floor`                                   |
-| `deriveKey` refuses an option its algorithm doesn't use | `info` with PBKDF2, or `iterations` with HKDF                          | Leave the option out: the key is the same      |
-| `deriveKey` with PBKDF2 needs `iterations`              | Every call without it, and TypeScript reports each                     | `iterations: 600_000`, the old default         |
-
-### Outputs are plain `Uint8Array`s
-
-On Node.js, many outputs were a `Buffer`, though the types said `Uint8Array`: those of `hash`, `hmac`, `randomBytes`, `generateEccPrivateKey`, `generateEccPublicKey`, `generateEd25519PrivateKey` and `signEd25519`, the `iv` of `encrypt` and `eccEncrypt`, and the `publicKey` of `eccEncrypt`. Code that treated one as a `Buffer` broke in the browser, where it never was. Now every output is a plain `Uint8Array` on both.
-
-**Look for `toString('hex')` first, because it doesn't throw.** It gives `1,2,3` in place of `010203`, and `toString('base64')` the same, which your code may go on to store or compare. TypeScript reports these calls, so look in JavaScript, and wherever there is a cast or an `any`. These change without an error as well:
-
-- `String(result)` and `${result}` give `1,2,3` too, where a `Buffer` gave its bytes as UTF-8
-- `JSON.stringify(result)` gives `{"0":1,"1":2}`, where a `Buffer` gave `{"type":"Buffer","data":[1,2]}`
-- `result.slice()` is a copy, where a `Buffer`'s was a view of the same memory
-
-`encode` gives the text on both platforms:
-
-```ts
-import { encode, hash } from 'iso-crypto';
-
-const hashed = await hash('This is my text');
-encode(hashed, 'hex'); // 04405de6b2dcefcd85a03503cefad765a88c8083c5fede2eb7e4354e5643e2df
-```
-
-Every output is also on memory of its own. `decode` of bytes, `hash` with `'raw'`, and `compressEccPublicKey` or `decompressEccPublicKey` of a key already in that form returned the memory they were given, so writing to one changed the other. If you wiped a key by wiping such a result, wipe both now.
-
-To keep the `Buffer`s while you migrate, import from `iso-crypto/unsafe-buffer-outputs`:
-
-```ts
-import { hash } from 'iso-crypto/unsafe-buffer-outputs';
-```
-
-It returns a `Buffer` on Node.js for each output that was one in iso-crypto 4, and is the same as `iso-crypto` in the browser. That is why it is `unsafe`: code that relies on it only works on Node.js. For one result, `Buffer.from(result.buffer)` makes a `Buffer` on the same memory.
-
-### A wrong message or signature isn't an input error
-
-A signature that wasn't valid hex or base64 made `verifyHmac` and `verifyEd25519` throw, so a webhook sent by anyone could end as a server error unless you had a `catch` for it. `decrypt` threw the class meant for your own mistakes when someone else's message had a bad IV. Now there is one rule: **a mistake in your own code is an `IsoCryptoInputError`, and a message or signature that is wrong in any way is a failed decryption or `false`.**
-
-- `verifyHmac` and `verifyEd25519` resolve `false` for a signature whose text isn't valid in its encoding. A `catch` that handled it no longer runs, and you can remove it.
-- `decrypt`, `eccDecrypt` and `open` reject with an `IsoCryptoDecryptionError` for a message or IV whose text isn't valid in its encoding, and for an IV of the wrong size.
-
-Input of the wrong type, an unknown encoding name, and anything wrong with your own secret, key or options are still an `IsoCryptoInputError`. To answer malformed text differently from a signature that doesn't match, decode it yourself:
-
-```ts
-import { decode, verifyHmac } from 'iso-crypto';
-
-const check = async (data: string, secret: string, text: string) => {
-    const signature = decode({ text, encoding: 'base64' }); // Throws an `IsoCryptoInputError` if it isn't base64
-    return verifyHmac({ data, secret, signature });
-};
-```
-
-### Text and bytes have to be valid UTF-8
-
-Text cut by its length can end in half of an emoji, which has no UTF-8 (a lone surrogate, to JavaScript). It was read with U+FFFD (`�`) in its place, so two passwords that differed only there gave the same key. `encode(bytes)` wrote U+FFFD in the same way for bytes that aren't UTF-8. Either way, what was there got lost without an error. Both now throw an `IsoCryptoInputError`. You are affected if you:
-
-- cut text before you pass it in. `hash(title.slice(0, 100))` throws for a title with an emoji in just that place, and works for every other, so your tests may not have a case of it. Look for `slice`, `substring` and length limits on text that reaches iso-crypto.
-- have a password, or any other stored text, that was cut like that.
-- call `encode` without an encoding on a hash, a key or encrypted data. The text it gave couldn't be turned back into the bytes, so use `'hex'` or `'base64'`.
-- call `encode` on what CBC or CTR decrypted with the wrong key, as when printing it.
-
-For text you cut, any of these works:
-
-```ts
-import { hash } from 'iso-crypto';
-
-const title = 'Party 🎉 tonight';
-await hash([...title].slice(0, 7).join('')); // Cut between code points, so the emoji stays whole
-
-const cut = title.slice(0, 7); // Half of the emoji
-await hash(cut.toWellFormed()); // The same hash as iso-crypto 4 gave
-await hash({ text: cut, encoding: 'unsafe-lossy-utf8' }); // Also the same hash
-```
-
-The encoding `'unsafe-lossy-utf8'` does what `'utf8'` did in iso-crypto 4, for every input and for the output of `encode`. `decodeObject` and `encodeObject` take it too. With it, a password gives the same key as before, so what it encrypted still decrypts:
-
-<!-- twoslash
-declare const encrypted: Uint8Array<ArrayBuffer>;
-declare const iv: Uint8Array<ArrayBuffer>;
-declare const password: string;
--->
-```ts
-import { decrypt } from 'iso-crypto';
-
-const secret = { text: password, encoding: 'unsafe-lossy-utf8' } as const;
-await decrypt({ encrypted, iv, secret });
-```
-
-It is `unsafe` because different text can be the same bytes, and different bytes the same text.
-
-### Base64 has to be padded right, or not at all
-
-`decode` accepted any number of `=`, and ignored bits set beyond the last whole byte, so `q8E=`, `q8E` and `q8F===` were all the same two bytes. That is a problem where the text itself is compared or stored: a revoked token could be changed to another text of the same bytes, and no longer be found in the list. Now `q8E=` and `q8E` are accepted, and `q8F===` throws an `IsoCryptoInputError`.
-
-Everything `encode` wrote, in any version, is still accepted. You are affected if you read base64 from another system that pads it wrongly, or text that was cut short or edited by hand, whether it is data or a key. As a signature, or as a message to decrypt, it is just [a wrong one](#a-wrong-message-or-signature-isnt-an-input-error).
-
-The encoding `'unsafe-loose-base64'` reads it as the same bytes as before, in either alphabet, for any input of any function. `encode` never writes such text, so it doesn't take that encoding. If you have some stored, read it once and write it back:
-
-```ts
-import { encode } from 'iso-crypto';
-
-const stored = 'q8F===';
-const strict = encode({ text: stored, encoding: 'unsafe-loose-base64' }, 'base64'); // 'q8E='
-```
-
-### Hex needs an even number of characters
-
-A byte is two hex characters, but `hex` used to accept any number of them, and read `abc` as `0abc`. Text of an odd length has nearly always lost a character, and every byte then comes out wrong. Such text now throws an `IsoCryptoInputError`. Upper and lower case are both still accepted.
-
-`encode` always writes two characters per byte, so its output is not affected. `number.toString(16)` isn't padded, so it can have an odd length: about 1 time in 16 for a private key of p256. Pad it, as in `key.toString(16).padStart(64, '0')`.
-
-The encoding `'unsafe-loose-hex'` reads such text as before, with a `0` in front, for any input of any function. `encode` doesn't take it:
-
-```ts
-import { decode } from 'iso-crypto';
-
-decode({ text: 'abc', encoding: 'unsafe-loose-hex' }); // The bytes 0a and bc
-```
-
-### An uncompressed public key has to be on the curve
-
-A compressed key holds only x, and whether y is odd or even. So `compressEccPublicKey` turned an uncompressed key with a wrong y, such as one with a damaged byte, into a valid key that belongs to someone else, or to no one. Both functions now throw an `IsoCryptoInputError` for an uncompressed key that isn't a point on the curve. `eccEncrypt` and `eccDecrypt` always refused such a key, and so did `seal`.
-
-A key that `compressEccPublicKey` gets compressed already is returned as it is, without a check. To check one, decompress it.
-
-### An empty secret is refused
-
-`encrypt`, `decrypt` and `deriveKey` used to accept an empty secret, unlike `hmac`. It is nearly always a setting that is missing in one environment, and everything encrypted there could be read by anyone, since the key of an empty secret is the same for everyone. Now all three reject with an `IsoCryptoInputError`.
-
-If this stops an environment that seemed to work, its data was never protected. To read it, pass `unsafeEmptySecret: true`, then encrypt it again with a real secret:
-
-<!-- twoslash
-declare const encrypted: Uint8Array<ArrayBuffer>;
-declare const iv: Uint8Array<ArrayBuffer>;
--->
-```ts
-import { decrypt } from 'iso-crypto';
-
-await decrypt({ encrypted, iv, secret: '' }, { unsafeEmptySecret: true });
-```
-
-### CBC and CTR need a key that fits
-
-AES-256 takes a key of 32 bytes. With CBC and CTR, `encrypt` used to take a raw key of any size and make it fit: a key of 1 byte became 31 zeros and that byte, which anyone can guess, and a key that was too long lost its first bytes without a word. A SHA1 hash, of 20 bytes, was filled up with zeros too. GCM always refused such keys. Now CBC and CTR do as well, with an `IsoCryptoInputError`.
-
-Nothing changes with the default encryption, which is GCM, or with a hash at least as long as the key, as the default SHA256 always is. `eccEncrypt` and `eccDecrypt` make their own key and need no option.
-
-To read data already encrypted with such a key, pass `unsafeFitKey: true`, then encrypt it again with a key that fits, from `deriveKey` for example. GCM refuses the option.
-
-<!-- twoslash
-declare const encrypted: Uint8Array<ArrayBuffer>;
-declare const iv: Uint8Array<ArrayBuffer>;
-declare const secret: Uint8Array<ArrayBuffer>;
--->
-```ts
-import { decrypt } from 'iso-crypto';
-
-await decrypt(
-    { encrypted, iv, secret },
-    { encryption: { cipher: 'AES', size: 256, mode: 'CTR' }, hash: 'raw', unsafeFitKey: true }
-);
-```
-
-### `randomBytes` needs a whole number
-
-`randomBytes(4.5)` used to round down and give 4 bytes. A fraction there is nearly always a mistake in a calculation, and rounding hid that the result is shorter than was asked for. It now rejects with an `IsoCryptoInputError`. To round down as before, write `randomBytes(Math.floor(size))`.
-
-### `deriveKey` refuses an option its algorithm doesn't use
-
-`info` is for HKDF, and PBKDF2 ignored it, so `info: 'a'` and `info: 'b'` gave the same key where you'd expect two. `iterations` is for PBKDF2, and HKDF ignored it, so a password was no harder to guess for it. Each now rejects with an `IsoCryptoInputError`, and TypeScript reports it too. `undefined` still counts as left out.
-
-Leave the option out to get the key you had. For several keys from one password, derive one with PBKDF2, and pass that to `deriveKey` with `algorithm: 'HKDF'` and an `info` for each.
-
-### `deriveKey` with PBKDF2 needs `iterations`
-
-PBKDF2 is slow on purpose, and `iterations` says how slow. You need the same number to derive the same key again, so it is part of your data, but the default hid that. It also couldn't be raised: advice goes up over the years, and a new default would have locked everyone out of what they had encrypted. So PBKDF2, still the default algorithm, now rejects without `iterations`. HKDF doesn't use it.
-
-`600_000` gives every key iso-crypto 4 derived without a number, whatever the `hash`:
-
-<!-- twoslash
-declare const password: string;
-declare const salt: Uint8Array<ArrayBuffer>;
--->
-```ts
-import { deriveKey } from 'iso-crypto';
-
-const key = await deriveKey({ secret: password, salt }, { iterations: 600_000 });
-```
-
-Store the number beside the salt from now on. Then you can [raise it for new keys](#derivekeyparams--secret-inputtext-salt-inputtext--options-pbkdf2options--hkdfoptions), and still read the old ones.
-
-## Upgrading to 4.0
-
-- **Errors are iso-crypto's own classes** (see [Errors](#errors)). They used to be whatever Node.js or Web Crypto threw, which differed between the two, so code that checks an error's class or message needs updating. The platform's error, where there was one, is now the `cause`. The [changelog](https://github.com/JacobLey/leyman/blob/main/tools/iso-crypto/CHANGELOG.md#400) lists what each failure used to throw.
-
-  To keep iso-crypto 3's errors while you migrate, import from `iso-crypto/unsafe-legacy-errors` instead of `iso-crypto`. It has the same exports, and its functions throw iso-crypto 3's errors. Where its two builds differed, they throw what Node.js threw, so a `RangeError` for input iso-crypto 3 accepted in the browser. An option outside its type, which iso-crypto 3 didn't check, throws a `TypeError`. For what [iso-crypto 5 refuses](#upgrading-to-50), they throw a `RangeError` for a key, secret or number, and a `TypeError` for the rest. Functions iso-crypto 3 didn't have (`seal`, `open` and those for Ed25519) throw an `IsoCryptoError` from there too. Its outputs are plain `Uint8Array`s:
-
-  ```ts
-  import { decrypt, encrypt } from 'iso-crypto/unsafe-legacy-errors';
-  ```
-
-  It changes only the modules that import it, not another package's use of iso-crypto. It is `unsafe` because those errors differ between Node.js and browsers, so code that relies on them behaves differently on each. It is meant for migrating, not for new code.
-
-The [changelog](https://github.com/JacobLey/leyman/blob/main/tools/iso-crypto/CHANGELOG.md#300) has the notes for 3.0, which changed the default encryption.
 
 ## Implementation Details
 
@@ -827,9 +617,9 @@ Returns both the `encrypted` data as a Uint8Array, as well as the internally gen
 
 Both of these properties will need to be provided to the `decrypt` method in order to decrypt the original data.
 
-The key has to fit: with `hash: 'raw'` the secret must be exactly as long as the key (32 bytes for AES-256), and a hash must be at least that long, so SHA1 only does for AES-128. Anything else rejects with an `IsoCryptoInputError`. For CBC and CTR, the option `unsafeFitKey: true` fits the key instead, as [iso-crypto 4 did](#cbc-and-ctr-need-a-key-that-fits).
+The key has to fit: with `hash: 'raw'` the secret must be exactly as long as the key (32 bytes for AES-256), and a hash must be at least that long, so SHA1 only does for AES-128. Anything else rejects with an `IsoCryptoInputError`. For CBC and CTR, the option `unsafeFitKey: true` fits the key instead: it puts zeros in front of one that is too short, and drops the first bytes of one that is too long. It is `unsafe` because such a key can be easy to guess, so only use it to read data that was encrypted with one.
 
-An empty secret [is refused](#an-empty-secret-is-refused), here and in `decrypt` and `deriveKey`, unless you pass `unsafeEmptySecret: true`.
+An empty secret is refused, here and in `decrypt` and `deriveKey`, unless you pass `unsafeEmptySecret: true`. That is only for reading data that was encrypted without a secret, which anyone can read.
 
 ### decrypt(params: { encrypted: InputText; iv: InputText; secret: InputText }, options?: { hash?: Hash; encryption?: Encryption })
 
@@ -982,7 +772,7 @@ Type used to represent allowed text/data input.
 
 `string | Uint8Array<ArrayBuffer> | { text: string; encoding: 'hex' | 'base64' | 'base64url' | 'utf8' } | { text: Uint8Array<ArrayBuffer>; encoding: 'raw' }`.
 
-Text can also have the encoding `unsafe-lossy-utf8`, `unsafe-loose-base64` or `unsafe-loose-hex` (see [Upgrading to 5.0](#upgrading-to-50)). `InputEncoding` is every encoding text can have, and `OutputEncoding` every one `encode` writes. `Encoding` is the four that aren't unsafe.
+Text can also have the encoding `unsafe-lossy-utf8`, `unsafe-loose-base64` or `unsafe-loose-hex` (see [Usage](#usage)). `InputEncoding` is every encoding text can have, and `OutputEncoding` every one `encode` writes. `Encoding` is the four that aren't unsafe.
 
 `Uint8ArrayBuffer` is the `Uint8Array<ArrayBuffer>` member.
 
@@ -1008,7 +798,7 @@ Type used to represent a specific symmetric encryption algorithm.
 
 A `size` of 192 is deprecated, see [Symmetric Encryption](#symmetric-encryption).
 
-Defaults to `{ cipher: 'AES', size: 256, mode: 'GCM' }`. `unsafeLegacyEncryption` is the default before iso-crypto 3, `{ cipher: 'AES', size: 256, mode: 'CTR' }`.
+Defaults to `{ cipher: 'AES', size: 256, mode: 'GCM' }`. `unsafeLegacyEncryption` is `{ cipher: 'AES', size: 256, mode: 'CTR' }`. It is `unsafe` because CTR doesn't notice when an encrypted message was changed.
 
 ### Curve
 

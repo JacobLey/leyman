@@ -22,7 +22,6 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
   - [loadAndPopulateFiles](#loadandpopulatefilesparams-options)
 - [Types](#types)
   - [PopulateFileParams](#populatefileparams)
-- [Upgrading to 3.0](#upgrading-to-30)
 - [Also See](#also-see)
 
 ## Install
@@ -30,6 +29,8 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 ```sh
 npm i load-populate-files
 ```
+
+If you come from an older version, [UPGRADING.md](https://github.com/JacobLey/leyman/blob/main/apps/populate-files/load-populate-files/UPGRADING.md) lists what changed in each major version, and what to do about it.
 
 ## Example
 
@@ -99,17 +100,17 @@ The CLI prints a `LoadPopulateFilesError`, or a file it won't overwrite without 
 
 Options are passed through to the underlying `populateFiles()` call. They are also available as CLI flags.
 
-| Property              | CLI flag                                              | Type            | Default                          | Description                                                                                                                                                                                                                                                              |
-| --------------------- | ----------------------------------------------------- | --------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `check`               | `--write` for `false`, `--check` or `--ci` for `true` | `boolean`       | `true`, or `false` with `dryRun` | If `true`, writes nothing, and fails if a file is missing or its content would change. Only `false` writes files. `--no-check` and `--no-ci` are the same as `--write`, which can't be combined with `--check` or `--ci`.                                                |
-| `unsafeCheckInCi`     | `--unsafe-check-in-ci`                                | `boolean`       | `false`                          | If `true`, checks in CI, as [`ci-info`](https://www.npmjs.com/package/ci-info) detects it, and writes anywhere else. Fails with any of the flags for `check`. See [Upgrading to 3.0](#upgrading-to-30).                                                                  |
-| `dryRun`              | `--dry-run`                                           | `boolean`       | `false`                          | If `true`, writes nothing and doesn't fail on files that are out of date. The command prints each one, and why. With `check: true` it still fails.                                                                                                                       |
-| `cwd`                 | `--cwd`                                               | `string \| URL` | `process.cwd()`                  | Used as the current working directory for `filePath` and the `targetDir` and `manifest` paths. Must be an existing directory.                                                                                                                                            |
-| `targetDir`           | `--target-dir`, `-t`                                  | `string`        | `'.'`                            | Target directory for resolving output file paths. Resolved relative to `cwd`.                                                                                                                                                                                            |
-| `clean`               | `--clean`                                             | `boolean`       | `false`                          | If `true`, removes the files the previous `manifest` lists that are no longer generated. With `check`, fails instead of removing. Without a `manifest`, fails unless `unsafeCleanUnlisted`.                                                                              |
-| `unsafeCleanUnlisted` | `--unsafe-clean-unlisted`                             | `boolean`       | `false`                          | With `clean` and no `manifest`, removes every file in `targetDir` that was not generated, hand-written or not. Fails without `clean` or with a `manifest`. See [`populate-files`](https://www.npmjs.com/package/populate-files#migrating-from-clean-without-a-manifest). |
-| `force`               | `--force`                                             | `boolean`       | `false`                          | Applies to `signed` files and the `manifest`. If `true`, overwrites files that were edited, are not signed or not listed, or are malformed. See [`populate-files`](https://www.npmjs.com/package/populate-files#signed-files).                                           |
-| `manifest`            | `--manifest`                                          | `string`        | —                                | Path of a manifest (relative to `cwd`) recording the generated files, to detect edits to any file type and `clean` only files it lists. See [`populate-files`](https://www.npmjs.com/package/populate-files#manifest).                                                   |
+| Property              | CLI flag                                              | Type            | Default                          | Description                                                                                                                                                                                                                                    |
+| --------------------- | ----------------------------------------------------- | --------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check`               | `--write` for `false`, `--check` or `--ci` for `true` | `boolean`       | `true`, or `false` with `dryRun` | If `true`, writes nothing, and fails if a file is missing or its content would change. Only `false` writes files. `--no-check` and `--no-ci` are the same as `--write`, which can't be combined with `--check` or `--ci`.                      |
+| `unsafeCheckInCi`     | `--unsafe-check-in-ci`                                | `boolean`       | `false`                          | If `true`, checks in CI, as [`ci-info`](https://www.npmjs.com/package/ci-info) detects it, and writes anywhere else. Fails with any of the flags for `check`. It is `unsafe` because what the same command does then depends on where it runs. |
+| `dryRun`              | `--dry-run`                                           | `boolean`       | `false`                          | If `true`, writes nothing and doesn't fail on files that are out of date. The command prints each one, and why. With `check: true` it still fails.                                                                                             |
+| `cwd`                 | `--cwd`                                               | `string \| URL` | `process.cwd()`                  | Used as the current working directory for `filePath` and the `targetDir` and `manifest` paths. Must be an existing directory.                                                                                                                  |
+| `targetDir`           | `--target-dir`, `-t`                                  | `string`        | `'.'`                            | Target directory for resolving output file paths. Resolved relative to `cwd`.                                                                                                                                                                  |
+| `clean`               | `--clean`                                             | `boolean`       | `false`                          | If `true`, removes the files the previous `manifest` lists that are no longer generated. With `check`, fails instead of removing. Without a `manifest`, fails unless `unsafeCleanUnlisted`.                                                    |
+| `unsafeCleanUnlisted` | `--unsafe-clean-unlisted`                             | `boolean`       | `false`                          | With `clean` and no `manifest`, removes every file in `targetDir` that was not generated, hand-written or not. Fails without `clean` or with a `manifest`. See [`populate-files`](https://www.npmjs.com/package/populate-files#manifest).      |
+| `force`               | `--force`                                             | `boolean`       | `false`                          | Applies to `signed` files and the `manifest`. If `true`, overwrites files that were edited, are not signed or not listed, or are malformed. See [`populate-files`](https://www.npmjs.com/package/populate-files#signed-files).                 |
+| `manifest`            | `--manifest`                                          | `string`        | —                                | Path of a manifest (relative to `cwd`) recording the generated files, to detect edits to any file type and `clean` only files it lists. See [`populate-files`](https://www.npmjs.com/package/populate-files#manifest).                         |
 
 ## Types
 
@@ -129,20 +130,6 @@ export default {
 This type can also be imported directly from [`populate-files`](https://www.npmjs.com/package/populate-files).
 
 Configs may set `signed: true` (with string content) to sign the file and keep its manual sections. See [signed files](https://www.npmjs.com/package/populate-files#signed-files).
-
-## Upgrading to 3.0
-
-Files are only written with `--write`, or `check: false` from code. Checking used to be the default only in CI, and is now the default everywhere, so a command that writes files on your machine fails there until you add `--write`. The error says so.
-
-In CI, a command without a flag keeps checking, and one with `--no-ci` or `--no-check` keeps writing, as those flags still work. The exception is `--dry-run` without `--check`, which used to check in CI. It now writes nothing and passes, so add `--check` if CI relied on it.
-
-For one command that does both, see [Usage](#usage). `--unsafe-check-in-ci` (`unsafeCheckInCi: true`) brings back the old default. It is meant for migrating, and is `unsafe` because what the same command does then depends on where it runs.
-
-The other changes in 3.0 are in [UPGRADING.md](https://github.com/JacobLey/leyman/blob/main/apps/populate-files/load-populate-files/UPGRADING.md).
-
-## Migrating from `--clean` without `--manifest`
-
-Before 2.0, `--clean` without `--manifest` removed every file in `--target-dir` that wasn't generated, which with the default `--target-dir` of `.` meant the whole project. It now fails. Add `--manifest` so `--clean` only removes files it wrote, or pass `--unsafe-clean-unlisted` to keep the old behavior on a directory that holds nothing but generated files.
 
 ## Also See
 

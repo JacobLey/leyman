@@ -37,7 +37,6 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 - [CLI](#cli)
   - [explain](#explain)
   - [Errors](#errors)
-- [Upgrading to 2.0](#upgrading-to-20)
 - [Compared to alternatives](#compared-to-alternatives)
 
 ## Install
@@ -54,6 +53,8 @@ npm i -D nx-lifecycle nx @nx/devkit
 Both take the same [stages](#stages) and [bindings](#bindings). Requires Node.js 24 or later, and Nx 22, 23 or 24. `nx` and `@nx/devkit` are peer dependencies, so `nx-lifecycle` runs with the Nx of your workspace. Keep the two at the same version, as Nx asks of all its packages.
 
 The package ships a skill for coding agents, `skills/nx-lifecycle/SKILL.md`, which explains how the workspace orders its targets and how to add one without breaking the wiring. pnpm (12.11 or later) links it into your agent's skills once you approve it, with `pnpm approve` or `nx-lifecycle: { skills: true }` under `permissions` in `pnpm-workspace.yaml`.
+
+If you come from an older version, [UPGRADING.md](https://github.com/JacobLey/leyman/blob/main/apps/nx-lifecycle/UPGRADING.md) lists what changed in each major version, and what to do about it.
 
 ## Plugin
 
@@ -453,17 +454,6 @@ To update them, run the same command with --write
 ```
 
 The executor fails with the same messages, except that files are updated with `--no-check`.
-
-## Upgrading to 2.0
-
-The executor and the command only write files when asked to. Checking used to be the default only in CI, and is now the default everywhere, so a target or command that writes files on your machine fails there until it says to write. The plugin is unaffected, since it writes no files.
-
-- With the executor, run it with `--no-check`, or set `"check": false`. `"unsafeCheckInCi": true` in its options, or in the config file, keeps the old default.
-- With the command, add `--write`. For one command that writes on your machine and checks in CI, end it with `$(test -n "$CI" || echo --write)` in a POSIX shell. `--unsafe-check-in-ci` keeps the old default.
-
-In CI, a run that doesn't say keeps checking, and one with `check: false`, `--no-check` or `--no-ci` keeps writing. The exception is `dryRun: true` (`--dry-run`) without `check`, which used to check in CI. It now lists the files it would write, and passes, so add `check: true` (`--check`) if CI relied on it.
-
-The other changes in 2.0 are in [UPGRADING.md](https://github.com/JacobLey/leyman/blob/main/apps/nx-lifecycle/UPGRADING.md).
 
 ## Compared to alternatives
 

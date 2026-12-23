@@ -35,7 +35,6 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
   - [Errors](#errors)
 - [Signed files](#signed-files)
 - [Manifest](#manifest)
-- [Upgrading to 3.0](#upgrading-to-30)
 - [Also See](#also-see)
 
 ## Install
@@ -43,6 +42,8 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 ```sh
 npm i populate-files
 ```
+
+If you come from an older version, [UPGRADING.md](https://github.com/JacobLey/leyman/blob/main/apps/populate-files/ts/UPGRADING.md) lists what changed in each major version, and what to do about it.
 
 ## Example
 
@@ -128,7 +129,7 @@ Typed as `PopulateOptions`.
 | Property              | Type            | Default                          | Description                                                                                                                                                                                                                                                                                                       |
 | --------------------- | --------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `check`               | `boolean`       | `true`, or `false` with `dryRun` | If `true`, writes nothing, and fails if the file is missing or its content would change. Only `false` writes files.                                                                                                                                                                                               |
-| `unsafeCheckInCi`     | `boolean`       | `false`                          | If `true`, checks in CI, as [`ci-info`](https://www.npmjs.com/package/ci-info) detects it, and writes anywhere else. Throws a `TypeError` when `check` is given too. See [Upgrading to 3.0](#upgrading-to-30).                                                                                                    |
+| `unsafeCheckInCi`     | `boolean`       | `false`                          | If `true`, checks in CI, as [`ci-info`](https://www.npmjs.com/package/ci-info) detects it, and writes anywhere else. Throws a `TypeError` when `check` is given too. It is `unsafe` because what the same call does then depends on where it runs.                                                                |
 | `dryRun`              | `boolean`       | `false`                          | If `true`, writes nothing and doesn't fail on files that are out of date, so the result says what would be written. With `check: true` it still fails.                                                                                                                                                            |
 | `cwd`                 | `string \| URL` | `process.cwd()`                  | Used as the current working directory when `params.filePath` is a relative path, and where the formatter config for object `content` and the manifest is found from. A path must be an existing directory.                                                                                                        |
 | `targetDir`           | `string`        | `'.'`                            | Directory used to resolve relative `filePath`s in params. Resolved relative to `cwd`.                                                                                                                                                                                                                             |
@@ -227,23 +228,6 @@ await populateFiles(
 - The manifest is a generated file too, and it lists exactly this run's files. `check` fails if it would change, and `dryRun` doesn't write it. `populateFile` updates only its own file's entry, keeping the others. Calls writing the same manifest must not run concurrently, so write those files in one `populateFiles` call instead.
 - Paths are recorded exactly as given, relative to the manifest, with no Unicode normalization. Files named with a decomposed `é` and a precomposed `é` are two files on Linux, so they get two entries. Git on macOS commits names precomposed anyway, and normalizing would rewrite manifests that are already written. A manifest that lists one file by two paths, like `a.json` and `./a.json`, can only come from a hand edit, so it throws `GeneratedSignatureManifestError` naming both.
 - `manifestInputs` on a file records hashes of what produced it (such as source files and the generator's version), so a generator can tell its output is up to date without regenerating.
-
-### Migrating from `clean` without a manifest
-
-Before 2.0, `clean` without a `manifest` removed every file in `targetDir` that a run didn't write, which with the default `targetDir` of `.` meant the whole project. It now throws a `TypeError`. Add a `manifest` so `clean` only removes files it wrote (the first run adopts the files that are already up to date, without `force`), or pass `unsafeCleanUnlisted: true` to keep the old behavior on a directory that holds nothing but generated files.
-
-## Upgrading to 3.0
-
-Files are only written with `check: false`. `check` used to default to whether the script runs in CI, and is now on everywhere, so a script that writes files on your machine fails there with a `PopulateFilesCheckError` until it says when to write:
-
-- `check: isCI` keeps what it did, with `isCI` from [`ci-info`](https://www.npmjs.com/package/ci-info), as in [Usage](#usage).
-- `check: false` always writes, for a script that never runs in CI, or has to write there.
-
-`unsafeCheckInCi: true` also keeps the old default, without importing anything. It is meant for migrating, and is `unsafe` because what the same call does then depends on where it runs.
-
-In CI, a script that doesn't pass `check` keeps checking, and one that passes `check: false` keeps writing. The exception is `dryRun: true` without `check`, which used to check in CI. It now only returns what would be written, and passes, so add `check: true` if CI relied on it.
-
-The other changes in 3.0 are in [UPGRADING.md](https://github.com/JacobLey/leyman/blob/main/apps/populate-files/ts/UPGRADING.md).
 
 ## Also See
 

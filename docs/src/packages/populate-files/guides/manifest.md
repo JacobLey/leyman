@@ -64,10 +64,6 @@ A manifest can be changed by a merge or a pull request, so what it lists isn't t
 
 Without a manifest, `clean` throws a `TypeError`. `unsafeCleanUnlisted: true` (`--unsafe-clean-unlisted`) makes it remove every file in `targetDir` that this run didn't write instead, hand-written or not, so only use it on a directory that holds nothing but generated files.
 
-### Migrating from `clean` without a manifest
-
-Before populate-files 2.0 (load-populate-files 2.0, and 0.2.0 of the Go module), `clean` without a manifest removed every other file in `targetDir`, which with the default `targetDir` of `.` meant the whole project. Add a `manifest`: the first run adopts every file that is already up to date, with no `force`, and from then on `clean` only removes files it wrote. Or pass `unsafeCleanUnlisted: true` to keep the old behavior.
-
 ## The manifest is generated too
 
 - It lists exactly the files of the last run, and is rewritten after it. With `check`, a manifest that would change fails the check like any other file. `dryRun` doesn't write it.

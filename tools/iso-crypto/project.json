@@ -14,6 +14,7 @@
       "inputs": [
         "test-source",
         "{projectRoot}/README.md",
+        "{projectRoot}/UPGRADING.md",
         "^dependency-files",
         {
           "env": "MOCHA_TIMEOUT"

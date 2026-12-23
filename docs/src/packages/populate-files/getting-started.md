@@ -71,25 +71,15 @@ await populateFiles(
 
 Run it in CI, and a file that someone forgot to regenerate fails the build. To have the command say what it does instead, set `check: !process.argv.includes('--write')`, and run the script with `--write` to update the files.
 
-### Upgrading to 3.0
-
-Files are only written with `check: false`, or `--write` on the command line. Before populate-files 3.0 (and load-populate-files 3.0), `check` defaulted to whether the script runs in CI. It is now on everywhere, so a script or command that writes files on your machine fails there until it says when to write:
-
-- `check: isCI`, as above, keeps what it did.
-- `check: false` always writes, for a script that never runs in CI, or has to write there.
-- `load-populate-files` takes `--write`. For [one command that does both](/packages/populate-files/reference/cli), add it only outside of CI.
-
-`unsafeCheckInCi: true` (`--unsafe-check-in-ci`) also keeps the old default, without importing anything. It is meant for migrating, and is `unsafe` because what the same call or command does then depends on where it runs. It can't be combined with `check` or its flags.
-
-In CI, a script or command that doesn't say keeps checking, and one with `check: false`, `--no-check` or `--no-ci` keeps writing. The exception is `dryRun: true` (`--dry-run`) without `check`, which used to check in CI. It now only returns what would be written, and passes, so add `check: true` (`--check`) if CI relied on it.
-
-The other changes in 3.0 are in [UPGRADING.md](https://github.com/JacobLey/leyman/blob/main/apps/populate-files/ts/UPGRADING.md).
-
 ## Remove files that are no longer generated
 
 With `clean: true` and a [manifest](/packages/populate-files/guides/manifest), `populateFiles` also removes the files a previous run wrote that this one doesn't, so renaming or dropping a file doesn't leave the old one behind. Removed files are reported after the written ones, sorted by path. In `check` mode, a file it would remove fails the check (`Reason: stale-file`).
 
 `clean` without a `manifest` throws a `TypeError`, since nothing would tell generated files from the rest of `targetDir`. On a directory that holds nothing but generated files, `unsafeCleanUnlisted: true` removes every file in it that the run didn't write instead.
+
+## Upgrading
+
+If you come from an older version, the UPGRADING.md of [populate-files](https://github.com/JacobLey/leyman/blob/main/apps/populate-files/ts/UPGRADING.md) and of [load-populate-files](https://github.com/JacobLey/leyman/blob/main/apps/populate-files/load-populate-files/UPGRADING.md) list what changed in each major version, and what to do about it.
 
 ## Next steps
 

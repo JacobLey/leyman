@@ -24,7 +24,6 @@ If no formatter is installed, or the formatter ignores or doesn't support a file
   - [formatText](#formattextcontent-options)
   - [FormatFileError](#formatfileerror)
   - [FormatterNotInstalledError](#formatternotinstallederror)
-- [Migrating from 1.x](#migrating-from-1x)
 
 ## Install
 
@@ -38,6 +37,8 @@ Both `@biomejs/biome` and `prettier` are optional peer dependencies. Install at 
 npm i @biomejs/biome   # recommended (default in this monorepo)
 npm i prettier
 ```
+
+If you come from an older version, [UPGRADING.md](https://github.com/JacobLey/leyman/blob/main/tools/format-file/UPGRADING.md) lists what changed in each major version, and what to do about it.
 
 ## Example
 
@@ -99,11 +100,11 @@ await formatFile('src/generated.ts', { cwd: projectRoot });
 
 Exported as a type: `import type { FileFormatterOptions } from 'format-file'`.
 
-| Option           | Type                                 | Default         | Description                                                                                                                                                                          |
-| ---------------- | ------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `formatter`      | `'biome' \| 'prettier' \| 'inherit'` | `'inherit'`     | Formatter to use. `'inherit'` uses the most preferred installed formatter, or none (see [Usage](#usage)). A named one must be installed.                                             |
-| `cwd`            | `string`                             | `process.cwd()` | Directory the formatter's config is found from (in it or above), where Biome runs, and which relative paths resolve from. Pass the project's root when formatting it from elsewhere. |
-| `unsafeFallback` | `boolean`                            | `false`         | Try the next formatter when one fails, and resolve even if they all fail. Only for the 1.x behavior (see [Migrating](#migrating-from-1x)).                                           |
+| Option           | Type                                 | Default         | Description                                                                                                                                                                                                             |
+| ---------------- | ------------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `formatter`      | `'biome' \| 'prettier' \| 'inherit'` | `'inherit'`     | Formatter to use. `'inherit'` uses the most preferred installed formatter, or none (see [Usage](#usage)). A named one must be installed.                                                                                |
+| `cwd`            | `string`                             | `process.cwd()` | Directory the formatter's config is found from (in it or above), where Biome runs, and which relative paths resolve from. Pass the project's root when formatting it from elsewhere.                                    |
+| `unsafeFallback` | `boolean`                            | `false`         | Try the next formatter when one fails, and resolve even if they all fail, or the `formatter` named isn't installed. It is `unsafe` because a failure goes unnoticed, and files can end up in another formatter's style. |
 
 ---
 
@@ -202,9 +203,3 @@ try {
 | ------------- | -------------------------------- | ------------------------------ |
 | `formatter`   | `'biome' \| 'prettier'`          | The formatter that was named.  |
 | `packageName` | `'@biomejs/biome' \| 'prettier'` | The package to install for it. |
-
-## Migrating from 1.x
-
-Version 1 tried the next formatter whenever one failed, and resolved even if all of them failed. Biome writes the files it can before it exits with an error, so one syntax error had Prettier reformat the whole batch in its own style. A file the project excluded with Biome's `files.includes` was formatted by Prettier instead.
-
-Version 2 runs only the most preferred formatter, leaves ignored and unsupported files unchanged, and rejects with a `FormatFileError` when the formatter fails. To keep formatting best-effort, catch the error. Passing `unsafeFallback: true` restores the old behavior exactly, including leaving content unchanged when the `formatter` named isn't installed, but it is not recommended.

@@ -47,7 +47,6 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
   - [Disposing containers](#disposing-containers)
   - [Debugging a container](#debugging-a-container)
   - [Typescript configuration](#typescript-configuration)
-- [Upgrading to 2.0](#upgrading-to-20)
 - [API](#api)
 - [Compared to alternatives](#compared-to-alternatives)
 - [Also See](#also-see)
@@ -61,6 +60,8 @@ npm i haywire
 Haywire is an ESM package for Node.js 24 or later. It _must_ be imported; from CommonJS, use a dynamic import: `const { bind } = await import('haywire');`.
 
 It works in plain JavaScript with no build step, though the compile-time checks need TypeScript. It has one runtime dependency (`p-defer`) and no peer dependencies. With TypeScript, turn on `strict` and `exactOptionalPropertyTypes` (see [Typescript configuration](#typescript-configuration)).
+
+If you come from an older version, [Upgrading to 2.0](https://jacobley.github.io/leyman/packages/haywire/upgrading) lists what changed, and what to do about it.
 
 ## Example
 
@@ -387,17 +388,13 @@ See [Disposal](https://jacobley.github.io/leyman/packages/haywire/guides/disposa
 
 ### Debugging a container
 
-Errors name the bindings involved: which ones need a missing id, the chain from a sync supplier to the async value, and the path from the id you requested to the provider that failed. `container.toMermaid()` draws the dependency graph as a [Mermaid](https://mermaid.js.org/) flowchart, and `container.describe()` returns it as data. See [Debugging](https://jacobley.github.io/leyman/packages/haywire/guides/debugging).
+Errors name the bindings involved: which ones need a missing id, the chain from a sync supplier to the async value, and the path from the id you requested to the provider that failed. `container.toMermaid()` draws the dependency graph as a [Mermaid](https://mermaid.js.org/) flowchart, and `container.describe()` returns it as data. An error that a provider throws is wrapped in a `HaywireProviderError`, with the original as its `cause`. See [Debugging](https://jacobley.github.io/leyman/packages/haywire/guides/debugging).
 
 ### Typescript configuration
 
 Haywire's checks are only tested with [`strict`](https://www.typescriptlang.org/tsconfig/#strict) and [`exactOptionalPropertyTypes`](https://www.typescriptlang.org/tsconfig/#exactOptionalPropertyTypes) on. Looser settings may work.
 
 Let TypeScript infer the types of bindings, modules and containers. Their generics track what is bound, and aren't part of the API. Only `identifier<T>()` and the [exported types](https://jacobley.github.io/leyman/packages/haywire/reference/api#types) are meant to be written out.
-
-## Upgrading to 2.0
-
-An error thrown by a provider is now wrapped in a `HaywireProviderError`, with the original as its `cause`. Code that catches a provider's error by its type must check the `cause`, or create the container with `{ unsafeRawProviderErrors: true }` to keep the old behavior. See [Upgrading to 2.0](https://jacobley.github.io/leyman/packages/haywire/upgrading).
 
 ## API
 
