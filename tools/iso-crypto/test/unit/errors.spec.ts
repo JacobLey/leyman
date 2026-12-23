@@ -783,6 +783,20 @@ const failures: readonly Failure[] = [
         run: build => build.common.compressEccPublicKey(Uint8Array.from({ length: 33 }, () => 6)),
         outcomes: both(own(Error, { message: notAPublicKey })),
     },
+    ...(['compressEccPublicKey', 'decompressEccPublicKey'] as const).map(
+        (name): Failure => ({
+            name: `An uncompressed public key with a damaged last byte, to ${name}`,
+            error: IsoCryptoInputError,
+            message: 'Public key is not a point on the curve',
+            run: build => {
+                const damaged = IsoCrypto.decompressEccPublicKey(publicKey);
+                // The same parity, so it would compress to the original key
+                damaged[64]! ^= 2;
+                return build.common[name](damaged);
+            },
+            outcomes: both(own(Error, { message: 'Public key is not a point on the curve' })),
+        })
+    ),
     {
         name: 'A public key of neither length, to compress',
         error: IsoCryptoInputError,

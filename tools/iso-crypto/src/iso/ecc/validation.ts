@@ -2,6 +2,7 @@ import type { Curve, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
 import { encode } from '#encode';
 import { IsoCryptoInputError, ownError, platformError } from '#internal/iso/lib/errors.js';
 import { curves, isOnCurve, NOT_ON_CURVE } from '#internal/iso/lib/math.js';
+import { checkCurve } from '#internal/iso/lib/options.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 
 const EVEN_KEY_PREFIX = 2;
@@ -83,6 +84,27 @@ export const isPublicKeyOnCurve = (publicKey: Uint8ArrayBuffer, curve: Curve): b
         y: BigInt(`0x${encode(publicKey.subarray(bytes + 1), 'hex')}`),
     };
     return isOnCurve(point, curves[curve]);
+};
+
+/**
+ * Check a public key that the caller compresses or decompresses. An uncompressed key off the curve would compress to
+ * the key of another point, as only the parity of y is kept.
+ *
+ * The coordinates of a compressed key aren't checked, which takes a square root: decompressing it does so.
+ *
+ * @param publicKey - public key, decoded
+ * @param curve - curve the key is for
+ * @returns `publicKey`, compressed, or uncompressed and on the curve
+ * @throws {IsoCryptoInputError} for a curve other than p256, p384 or p521, a key that isn't a compressed or uncompressed
+ * key for it, or an uncompressed key that isn't a point on it
+ */
+export const checkedPublicKey = (publicKey: Uint8ArrayBuffer, curve: Curve): Uint8ArrayBuffer => {
+    checkCurve(curve);
+    const form = publicKeyForm(publicKey, eccMeta(curve).bytes);
+    if (form === 'uncompressed' && !isPublicKeyOnCurve(publicKey, curve)) {
+        throw invalidPublicKey(NOT_ON_CURVE);
+    }
+    return publicKey;
 };
 
 /**

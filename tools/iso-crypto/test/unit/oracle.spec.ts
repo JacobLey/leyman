@@ -12,6 +12,7 @@ import {
     createECDH,
     createHash,
     createHmac,
+    ECDH,
     hkdf,
     pbkdf2,
 } from 'node:crypto';
@@ -621,4 +622,50 @@ suite('Oracle', () => {
             });
         });
     }
+
+    test('Compressing and decompressing ECC public keys, whole or damaged', () => {
+        const convert = (key: Uint8Array, curve: CurveName, form: 'compressed' | 'uncompressed') =>
+            // Typed as text too, for the encoding it isn't given
+            hex(
+                new Uint8Array(
+                    ECDH.convertKey(
+                        key,
+                        curves[curve].openssl,
+                        undefined,
+                        undefined,
+                        form
+                    ) as Buffer
+                )
+            );
+        const attempt = (convertKey: () => string): string => {
+            try {
+                return convertKey();
+            } catch {
+                return 'refused';
+            }
+        };
+        fc.assert(
+            fc.property(
+                privateKey,
+                fc.nat(),
+                fc.integer({ min: 0, max: 255 }),
+                ({ curve, key }, index, damage) => {
+                    const ecdh = createECDH(curves[curve].openssl);
+                    ecdh.setPrivateKey(keyBytes(key, curve));
+                    const publicKey = new Uint8Array(ecdh.getPublicKey());
+                    // Any byte but the prefix, or none
+                    publicKey[1 + (index % (publicKey.length - 1))]! ^= damage;
+                    for (const [form, run] of [
+                        ['compressed', compressEccPublicKey],
+                        ['uncompressed', decompressEccPublicKey],
+                    ] as const) {
+                        expect(attempt(() => hex(run(publicKey, curve)))).to.equal(
+                            attempt(() => convert(publicKey, curve, form))
+                        );
+                    }
+                }
+            ),
+            options
+        );
+    });
 });

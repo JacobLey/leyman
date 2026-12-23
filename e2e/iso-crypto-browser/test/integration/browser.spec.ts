@@ -715,6 +715,20 @@ const failures: readonly Failure[] = [
         },
     },
     {
+        name: 'An uncompressed public key with a damaged last byte, to compress',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'Error',
+        run: async iso => {
+            const publicKey = iso.decompressEccPublicKey(
+                iso.generateEccPublicKey(new Uint8Array([8]))
+            );
+            // The same parity, so it would compress to the original key
+            publicKey[64] = (publicKey[64]! + 2) % 256;
+            return iso.compressEccPublicKey(publicKey);
+        },
+    },
+    {
         name: 'A public key of neither length, to compress',
         error: 'IsoCryptoInputError',
         cause: null,

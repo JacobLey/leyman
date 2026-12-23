@@ -483,19 +483,20 @@ Options are checked even where TypeScript didn't, as in untyped code or after a 
 
 ## Upgrading to 5.0
 
-Everything iso-crypto 4 encrypted, hashed, signed or encoded can still be read. The changes that are easiest to miss come first:
+Everything iso-crypto 4 encrypted, hashed, signed or encoded can still be read. The changes that are easiest to miss come first, here and in the sections below:
 
-| What changed                                                                                                                    | Who notices                                                                                                 | The way back                                   |
-| ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| [Outputs are plain `Uint8Array`s](#outputs-are-plain-uint8arrays)                                                               | On Node.js, `result.toString('hex')`, which gives `1,2,3`                                                   | Import from `iso-crypto/unsafe-buffer-outputs` |
-| [A wrong message or signature is never an `IsoCryptoInputError`](#a-wrong-message-or-signature-is-never-an-isocryptoinputerror) | A `catch` around `verifyHmac` or `decrypt` that answers bad input                                           | Call `decode` first, which throws              |
-| [Text and bytes have to be valid UTF-8](#text-and-bytes-have-to-be-valid-utf-8)                                                 | Text cut inside an emoji, and `encode` of a hash without an encoding                                        | The encoding `unsafe-lossy-utf8`               |
-| [Base64 has to be padded right, or not at all](#base64-has-to-be-padded-right-or-not-at-all)                                    | Base64 from another system that pads it wrongly, or that was cut short                                      | The encoding `unsafe-loose-base64`             |
-| [Hex needs an even number of characters](#hex-needs-an-even-number-of-characters)                                               | Hex that was cut short, and `number.toString(16)`                                                           | The encoding `unsafe-loose-hex`                |
-| [An empty secret is refused](#an-empty-secret-is-refused)                                                                       | `secret: process.env.KEY ?? ''` where `KEY` isn't set                                                       | The option `unsafeEmptySecret: true`           |
-| [AES-CBC and AES-CTR need a key that fits](#aes-cbc-and-aes-ctr-need-a-key-that-fits)                                           | Keys passed with `hash: 'raw'` that aren't the key's size, and SHA1 with a larger key, both with CBC or CTR | The option `unsafeFitKey: true`                |
-| [`randomBytes` needs a whole number](#randombytes-needs-a-whole-number)                                                         | `randomBytes(length / 2)` where `length` is odd                                                             | `Math.floor`                                   |
-| [`deriveKey` refuses an option its algorithm doesn't use](#derivekey-refuses-an-option-its-algorithm-doesnt-use)                | `info` with PBKDF2, or `iterations` with HKDF                                                               | Leave the option out: the key is the same      |
+| What changed                                            | Who notices                                                            | The way back                                   |
+| ------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
+| Outputs are plain `Uint8Array`s                         | On Node.js, `result.toString('hex')`, which gives `1,2,3`              | Import from `iso-crypto/unsafe-buffer-outputs` |
+| A wrong message or signature isn't an input error       | A `catch` around `verifyHmac` or `decrypt` that answers bad input      | Call `decode` first, which throws              |
+| Text and bytes have to be valid UTF-8                   | Text cut inside an emoji, and `encode` of a hash without an encoding   | The encoding `unsafe-lossy-utf8`               |
+| Base64 has to be padded right, or not at all            | Base64 from another system that pads it wrongly, or that was cut short | The encoding `unsafe-loose-base64`             |
+| Hex needs an even number of characters                  | Hex that was cut short, and `number.toString(16)`                      | The encoding `unsafe-loose-hex`                |
+| An uncompressed public key has to be on the curve       | `compressEccPublicKey` of a damaged or made-up key                     | None: such a key never worked                  |
+| An empty secret is refused                              | `secret: process.env.KEY ?? ''` where `KEY` isn't set                  | The option `unsafeEmptySecret: true`           |
+| CBC and CTR need a key that fits                        | CBC or CTR with a `raw` key of another size, or with SHA1              | The option `unsafeFitKey: true`                |
+| `randomBytes` needs a whole number                      | `randomBytes(length / 2)` where `length` is odd                        | `Math.floor`                                   |
+| `deriveKey` refuses an option its algorithm doesn't use | `info` with PBKDF2, or `iterations` with HKDF                          | Leave the option out: the key is the same      |
 
 ### Outputs are plain `Uint8Array`s
 
@@ -526,7 +527,7 @@ import { hash } from 'iso-crypto/unsafe-buffer-outputs';
 
 It returns a `Buffer` on Node.js for each output that was one in iso-crypto 4, and is the same as `iso-crypto` in the browser. That is why it is `unsafe`: code that relies on it only works on Node.js. For one result, `Buffer.from(result.buffer)` makes a `Buffer` on the same memory.
 
-### A wrong message or signature is never an `IsoCryptoInputError`
+### A wrong message or signature isn't an input error
 
 A signature that wasn't valid hex or base64 made `verifyHmac` and `verifyEd25519` throw, so a webhook sent by anyone could end as a server error unless you had a `catch` for it. `decrypt` threw the class meant for your own mistakes when someone else's message had a bad IV. Now there is one rule: **a mistake in your own code is an `IsoCryptoInputError`, and a message or signature that is wrong in any way is a failed decryption or `false`.**
 
@@ -586,7 +587,7 @@ It is `unsafe` because different text can be the same bytes, and different bytes
 
 `decode` accepted any number of `=`, and ignored bits set beyond the last whole byte, so `q8E=`, `q8E` and `q8F===` were all the same two bytes. That is a problem where the text itself is compared or stored: a revoked token could be changed to another text of the same bytes, and no longer be found in the list. Now `q8E=` and `q8E` are accepted, and `q8F===` throws an `IsoCryptoInputError`.
 
-Everything `encode` wrote, in any version, is still accepted. You are affected if you read base64 from another system that pads it wrongly, or text that was cut short or edited by hand, whether it is data or a key. As a signature, or as a message to decrypt, it is just [a wrong one](#a-wrong-message-or-signature-is-never-an-isocryptoinputerror).
+Everything `encode` wrote, in any version, is still accepted. You are affected if you read base64 from another system that pads it wrongly, or text that was cut short or edited by hand, whether it is data or a key. As a signature, or as a message to decrypt, it is just [a wrong one](#a-wrong-message-or-signature-isnt-an-input-error).
 
 The encoding `'unsafe-loose-base64'` reads it as the same bytes as before, in either alphabet, for any input of any function. `encode` never writes such text, so it doesn't take that encoding. If you have some stored, read it once and write it back:
 
@@ -611,6 +612,12 @@ import { decode } from 'iso-crypto';
 decode({ text: 'abc', encoding: 'unsafe-loose-hex' }); // The bytes 0a and bc
 ```
 
+### An uncompressed public key has to be on the curve
+
+A compressed key holds only x, and whether y is odd or even. So `compressEccPublicKey` turned an uncompressed key with a wrong y, such as one with a damaged byte, into a valid key that belongs to someone else, or to no one. Both functions now throw an `IsoCryptoInputError` for an uncompressed key that isn't a point on the curve. `eccEncrypt` and `eccDecrypt` always refused such a key, and so did `seal`.
+
+A key that `compressEccPublicKey` gets compressed already is returned as it is, without a check. To check one, decompress it.
+
 ### An empty secret is refused
 
 `encrypt`, `decrypt` and `deriveKey` used to accept an empty secret, unlike `hmac`. It is nearly always a setting that is missing in one environment, and everything encrypted there could be read by anyone, since the key of an empty secret is the same for everyone. Now all three reject with an `IsoCryptoInputError`.
@@ -627,7 +634,7 @@ import { decrypt } from 'iso-crypto';
 await decrypt({ encrypted, iv, secret: '' }, { unsafeEmptySecret: true });
 ```
 
-### AES-CBC and AES-CTR need a key that fits
+### CBC and CTR need a key that fits
 
 AES-256 takes a key of 32 bytes. With CBC and CTR, `encrypt` used to take a raw key of any size and make it fit: a key of 1 byte became 31 zeros and that byte, which anyone can guess, and a key that was too long lost its first bytes without a word. A SHA1 hash, of 20 bytes, was filled up with zeros too. GCM always refused such keys. Now CBC and CTR do as well, with an `IsoCryptoInputError`.
 
@@ -800,7 +807,7 @@ Returns both the `encrypted` data as a Uint8Array, as well as the internally gen
 
 Both of these properties will need to be provided to the `decrypt` method in order to decrypt the original data.
 
-The key has to fit: with `hash: 'raw'` the secret must be exactly as long as the key (32 bytes for AES-256), and a hash must be at least that long, so SHA1 only does for AES-128. Anything else rejects with an `IsoCryptoInputError`. For CBC and CTR, the option `unsafeFitKey: true` fits the key instead, as [iso-crypto 4 did](#aes-cbc-and-aes-ctr-need-a-key-that-fits).
+The key has to fit: with `hash: 'raw'` the secret must be exactly as long as the key (32 bytes for AES-256), and a hash must be at least that long, so SHA1 only does for AES-128. Anything else rejects with an `IsoCryptoInputError`. For CBC and CTR, the option `unsafeFitKey: true` fits the key instead, as [iso-crypto 4 did](#cbc-and-ctr-need-a-key-that-fits).
 
 An empty secret [is refused](#an-empty-secret-is-refused), here and in `decrypt` and `deriveKey`, unless you pass `unsafeEmptySecret: true`.
 
@@ -878,7 +885,7 @@ Calculates the corresponding compressed public key for the provided public key.
 
 Returns a copy if the public key is already compressed (idempotent).
 
-Generally available for convenience. All public keys outputted by ecc methods are compressed by default, and accept both forms as input. Throws an `IsoCryptoInputError` for a key that isn't a compressed or uncompressed key for the curve, such as one in hybrid form (see [Implementation](#implementation)). It doesn't check that the key is a point on the curve.
+Generally available for convenience. All public keys outputted by ecc methods are compressed by default, and accept both forms as input. Throws an `IsoCryptoInputError` for an uncompressed key that isn't a point on the curve, and for a key that isn't a compressed or uncompressed key for the curve, such as one in hybrid form (see [Implementation](#implementation)). A key that is already compressed isn't checked against the curve: `decompressEccPublicKey` does that.
 
 ### decompressEccPublicKey(publicKey: InputText, curve?: Curve)
 
@@ -886,7 +893,7 @@ Calculate the corresponding uncompressed public key for the provided public key.
 
 Returns a copy if the public key is already uncompressed (idempotent).
 
-Throws an `IsoCryptoInputError` if a compressed key isn't a point on the curve, or for a key that isn't a compressed or uncompressed key for the curve, such as one in hybrid form. In the browser, `eccEncrypt` and `eccDecrypt` decompress the `publicKey` they're given, so they reject such keys the same way.
+Throws an `IsoCryptoInputError` for a key that isn't a point on the curve, or for a key that isn't a compressed or uncompressed key for the curve, such as one in hybrid form. In the browser, `eccEncrypt` and `eccDecrypt` decompress the `publicKey` they're given, so they reject such keys the same way.
 
 ### eccEncrypt(params: { data: InputText; privateKey: InputText; publicKey: InputText }, options?: { curve?: Curve; encryption?: Encryption })
 
