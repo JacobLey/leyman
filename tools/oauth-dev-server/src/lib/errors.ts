@@ -20,6 +20,16 @@ export class DevAuthorizationServerNotLocalError extends DevAuthorizationError {
 }
 
 /**
+ * The dev authorization server's options contradict each other, or no request to it could work.
+ */
+export class DevAuthorizationServerOptionsError extends DevAuthorizationError {
+    public constructor(message: string, options?: ErrorOptions) {
+        super(message, options);
+        this.name = 'DevAuthorizationServerOptionsError';
+    }
+}
+
+/**
  * The dev authorization flow didn't reach the client's redirect URI.
  */
 export class DevAuthorizationFlowError extends DevAuthorizationError {

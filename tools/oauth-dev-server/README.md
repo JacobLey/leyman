@@ -126,7 +126,7 @@ It checks only that the issuer names this machine, not where your server listens
 
 **Returns** `Promise<DevAuthorizationServer>`: `{ issuer, listener }`.
 
-**Rejects** with `DevAuthorizationServerNotLocalError` when the issuer isn't this machine.
+**Rejects** with `DevAuthorizationServerNotLocalError` when the issuer isn't this machine, and with `DevAuthorizationServerOptionsError` when the options can't work, such as a client id used twice, a redirect URI that isn't one, or a `subjectAudience` that isn't in `resources`.
 
 #### Options
 
@@ -154,7 +154,7 @@ Signs a user in through the whole authorization code flow with PKCE, as a native
 | `redirectUri` | `string`              | —           | Required. One of the client's redirect URIs; a loopback one may name any port.                                        |
 | `resource`    | `string`              | —           | Required. A registered resource's URL: the token's `aud`.                                                             |
 | `scope`       | `string`              | —           | Required. Space-separated scopes. At least one: `openid` alone gets a token for the resource with none of its scopes. |
-| `user`        | `string`              | `accountId` | Who signs in (`login_hint`).                                                                                          |
+| `user`        | `string`              | `accountId` | Who signs in (`login_hint`). Without it, whoever `cookies` are signed in as, or else `accountId`.                     |
 | `cookies`     | `Map<string, string>` | a new jar   | As for `followAuthorization`.                                                                                         |
 
 **Returns** `Promise<UserTokens>`: the token endpoint's response, `{ access_token, token_type, expires_in, scope?, refresh_token? }` (a refresh token unless the client opted out).
@@ -165,11 +165,11 @@ Signs a user in through the whole authorization code flow with PKCE, as a native
 
 Plays the user's browser for an authorization request: follows the server's redirects, keeping its cookies, through the dev login and consent, until it redirects to the client's redirect URI. That redirect isn't fetched.
 
-| Parameter          | Type                  | Default   | Description                                                                                                                                                                                                 |
-| ------------------ | --------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `authorizationUrl` | `string \| URL`       | —         | Required. Where the client sends the user, with its `client_id`, PKCE challenge and `resource`.                                                                                                             |
-| `redirectUri`      | `string \| URL`       | —         | Required. The client's redirect URI. Only its origin and path are compared.                                                                                                                                 |
-| `options.cookies`  | `Map<string, string>` | a new jar | The browser's cookies, kept like a browser profile: a second authorization resumes the session (no login) and extends its grant, as when a client steps up to more scopes. Updated as the server sets them. |
+| Parameter          | Type                  | Default   | Description                                                                                                                                                                                                                                                                              |
+| ------------------ | --------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `authorizationUrl` | `string \| URL`       | —         | Required. Where the client sends the user, with its `client_id`, PKCE challenge and `resource`.                                                                                                                                                                                          |
+| `redirectUri`      | `string \| URL`       | —         | Required. The client's redirect URI. Only its origin and path are compared.                                                                                                                                                                                                              |
+| `options.cookies`  | `Map<string, string>` | a new jar | The browser's cookies, kept like a browser profile: a second authorization resumes the session (no login) and extends its grant, as when a client steps up to more scopes. One that asks for another user (`login_hint`) signs in as that user instead. Updated as the server sets them. |
 
 **Returns** `Promise<URL>`: the redirect, with `code`, `state` and `iss` (or `error`) in its query.
 
@@ -237,7 +237,7 @@ The same applies when a tool call needs more scopes (`403 insufficient_scope`): 
 | ------------- | --------------------- | ----------- | ---------------------------------------------------------------------------------------------------- |
 | `clientId`    | `string`              | —           | Required. A registered public client.                                                                |
 | `redirectUri` | `string`              | —           | Required. One of its redirect URIs; a loopback one may name any port. Nothing needs to listen there. |
-| `user`        | `string`              | `accountId` | Who signs in (`login_hint`).                                                                         |
+| `user`        | `string`              | `accountId` | Who signs in (`login_hint`). Without it, whoever `cookies` are signed in as, or else `accountId`.    |
 | `cookies`     | `Map<string, string>` | a new jar   | The browser's cookies, kept across the provider's authorizations.                                    |
 
 | Member           | Description                                                                                                                                                    |
@@ -253,6 +253,7 @@ Every error extends `DevAuthorizationError`. The types `ListenOptions`, `Listeni
 | Error                                 | When                                                                                                   |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `DevAuthorizationServerNotLocalError` | It would serve where other machines can reach it. Has `hostname`.                                      |
+| `DevAuthorizationServerOptionsError`  | The server's options can't work. The message names the client or resource.                             |
 | `DevAuthorizationFlowError`           | `userTokens`, `followAuthorization` or `approveDevice` didn't finish. Has `url`, the last URL fetched. |
 
 ## Clients
@@ -283,19 +284,19 @@ A name under `localhost` (`app.localhost`) counts as this machine. It always res
 ## What's real
 
 - Discovery, with metadata at `/.well-known/oauth-authorization-server` (RFC 8414) and `/.well-known/openid-configuration`.
-- The authorization code flow with PKCE, S256 only, required for every client.
+- The authorization code flow with PKCE, S256 only, required for every client. It's the only `response_type` the metadata offers.
 - Resource indicators (RFC 8707). A client sends the server a token is for in the authorization and the token request. There is no default audience, so no token is valid everywhere.
 - JWT access tokens (RFC 9068, `typ: at+jwt`), with `aud`, `scope` and `client_id`, signed with an ES256 key generated at startup. A resource server verifies them against the issuer's JWKS, without calling back.
 - `iss` in authorization responses (RFC 9207), so a client can tell which server answered.
 - Refresh tokens for native apps, and the client credentials grant for services.
 - The device authorization grant (RFC 8628), for native apps that opt in. The user approves at `/device` on another device, confirming the code the device shows, and the response sets the poll `interval`.
-- Token exchange (RFC 8693), for a service that is itself a resource. It trades a user's token issued for it for one for a resource it calls, as the same user (`sub`), with `act` identifying the service (§4.1). The new token has at most the scopes the user granted, the resource understands and the service may have. It doesn't outlive the token it came from, and is signed like every other token, so a resource server can't tell them apart. A token issued for anything but the service itself is refused (`invalid_grant`).
+- Token exchange (RFC 8693), for a service that is itself a resource. It trades a user's token issued for it for one for a resource it calls, as the same user (`sub`), with `act` identifying the service (§4.1). The new token has at most the scopes the user granted, the resource understands and the service may have. It doesn't outlive the token it came from, and is signed like every other token, so a resource server can't tell them apart. A token issued for anything but the service itself is refused (`invalid_request`, §2.2.2).
 - Revocation (RFC 7009) of refresh tokens. Revoking one revokes the grant it came from, and every refresh token issued under it, and a client can revoke only its own. Access tokens can't be revoked (`unsupported_token_type`), because they're JWTs that resource servers check without calling back, so a revoked login's access tokens stay good until they expire.
 - Scopes per resource. A token carries only scopes its resource understands, and a service's token only those the service is registered for (asking for more is `invalid_scope`).
 
 ## What's fake
 
-- There's no login page. The interaction route signs in as the account given in the authorization request (`login_hint`), or else `accountId`, and grants what was asked for. Signing in as any account is what tests of per-user data need, and it is why the server must never be reachable from other machines.
+- There's no login page. The interaction route signs in as the account given in the authorization request (`login_hint`), or else `accountId`, and grants what was asked for. A browser already signed in as someone else is signed in again, as the account asked for, and the first account's tokens stay good. Signing in as any account is what tests of per-user data need, and it is why the server must never be reachable from other machines.
 - Everything is stored in memory, and dropped once it expires. Restarting the server loses every grant and refresh token.
 - A login (its session, grant and refresh tokens) lasts a day, and has 10 minutes to finish (an interaction, or approving a device's code). An access token or ID token lasts `accessTokenTtl`.
 - The keys and the cookie secret are generated at startup.
@@ -318,6 +319,8 @@ Building it on oidc-provider ran into a few things worth knowing for anyone conf
 
 - It signs ID tokens with RS256 by default, and refuses a client when the only key is ES256, so `clientDefaults.id_token_signed_response_alg` has to say ES256.
 - Its interaction route is Koa middleware. Answering there (`provider.use`) rather than in front of its listener means an error (an expired interaction, a missing cookie) is rendered the way oidc-provider renders its own, e.g. a 400.
+- Signing in as another account while a browser has a session makes it log the first one out, on a page with a form that posts itself, and that revokes the first account's refresh tokens. So this server's login takes the browser's session cookie away first.
+- It reads a static client's metadata when a request first names the client, so a mistake there isn't an error at startup. `provider.Client.find(id)` for each client makes it one.
 - Client credentials asking for a scope the client isn't registered for fails (`invalid_scope`), where the authorization code flow drops the scopes a resource doesn't understand.
 - A token from client credentials has a `sub`, which is the client's id (RFC 9068).
 - It has no token exchange, but it can register custom grants (`registerGrantType`). It authenticates the client, checks that the client is allowed the grant, and resolves `resource` (refusing one it doesn't know) before the handler runs. A grant type the client isn't allowed is `unauthorized_client`, as RFC 6749 says.

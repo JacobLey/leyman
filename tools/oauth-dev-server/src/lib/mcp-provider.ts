@@ -24,7 +24,7 @@ export interface DevOAuthClientProviderOptions {
     /**
      * Who signs in (`login_hint`).
      *
-     * @default the server's `accountId`
+     * @default whoever `cookies` are signed in as, else the server's `accountId`
      */
     readonly user?: string | undefined;
     /**

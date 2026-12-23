@@ -12,6 +12,7 @@ import {
     createDevAuthorizationServer,
     DevAuthorizationFlowError,
     DevAuthorizationServerNotLocalError,
+    DevAuthorizationServerOptionsError,
     followAuthorization,
     listenDevAuthorizationServer,
     userTokens,
@@ -202,6 +203,10 @@ suite('Dev authorization server', () => {
             const body = (await response.json()) as Metadata;
 
             expect(body.issuer).to.equal(server.issuer);
+        });
+
+        withServer.test('Offers only the code flow', ({ metadata }) => {
+            expect(metadata.response_types_supported).to.deep.equal(['code']);
         });
 
         withServer.test('Has no logout', ({ metadata }) => {
@@ -635,6 +640,61 @@ suite('Dev authorization server', () => {
         });
     });
 
+    suite('A browser signed in already', () => {
+        const withBrowser = withServer.beforeEach(async ({ server }) => {
+            const cookies = new Map<string, string>();
+            const signIn = async (user?: string): ReturnType<typeof userTokens> =>
+                userTokens({
+                    clientId,
+                    redirectUri,
+                    resource,
+                    cookies,
+                    user,
+                    issuer: server.issuer,
+                    scope: 'notes:read',
+                });
+            const signInSubject = async (user?: string): Promise<string | undefined> => {
+                const tokens = await signIn(user);
+                return decodeJwt(tokens.access_token).sub;
+            };
+            return { signIn, signInSubject, alice: await signIn('alice') };
+        });
+
+        for (const user of ['alice', undefined]) {
+            withBrowser.test(
+                `Stays signed in when asked for ${user ?? 'no one'}`,
+                async ({ signInSubject }) => {
+                    expect(await signInSubject(user)).to.equal('alice');
+                }
+            );
+        }
+
+        withBrowser.test(
+            'Signs in as another account when asked for',
+            async ({ signInSubject }) => {
+                expect(await signInSubject('bob')).to.equal('bob');
+                expect(await signInSubject()).to.equal('bob');
+                expect(await signInSubject('alice')).to.equal('alice');
+            }
+        );
+
+        withBrowser.test(
+            "Leaves the first account's tokens as they are",
+            async ({ signIn, alice, metadata }) => {
+                await signIn('bob');
+
+                const { status, body } = await exchange(metadata, {
+                    grant_type: 'refresh_token',
+                    refresh_token: alice.refresh_token!,
+                    redirect_uri: undefined,
+                });
+
+                expect(status).to.equal(200);
+                expect(decodeJwt(body.access_token as string).sub).to.equal('alice');
+            }
+        );
+    });
+
     suite('Token exchange', () => {
         /**
          * Asks to exchange a token, as a service.
@@ -748,15 +808,19 @@ suite('Dev authorization server', () => {
                 });
 
                 expect(status).to.equal(400);
-                expect(body.error).to.equal('invalid_grant');
+                expect(body.error).to.equal('invalid_request');
             }
         );
 
-        withServer.test('Refuses a token that is not one', async ({ metadata }) => {
+        withServer.test('Refuses a token that is not one, saying so', async ({ metadata }) => {
             const { status, body } = await exchangeToken(metadata, { subject_token: 'forged' });
 
             expect(status).to.equal(400);
-            expect(body.error).to.equal('invalid_grant');
+            // RFC 8693 §2.2.2
+            expect(body).to.deep.equal({
+                error: 'invalid_request',
+                error_description: `subject_token is not a valid access token for ${resource}`,
+            });
         });
 
         for (const [name, params] of [
@@ -820,6 +884,75 @@ suite('Dev authorization server', () => {
             });
 
             expect(response.status).to.equal(400);
+        });
+    });
+
+    suite('Options that can not work', () => {
+        const valid = {
+            resources: [{ url: resource, scopes: ['notes:read'] }],
+            clients: [{ clientId, redirectUris: [registeredRedirectUri] }],
+            services: [],
+            accountId: 'dev-user',
+        };
+        for (const [name, options, message] of [
+            [
+                'a resource that is not a URL',
+                { resources: [{ url: 'api', scopes: [] }] },
+                'resources: api is not an absolute URL without a fragment',
+            ],
+            [
+                'a resource with a fragment',
+                { resources: [{ url: `${resource}#notes`, scopes: [] }] },
+                `resources: ${resource}#notes is not an absolute URL without a fragment`,
+            ],
+            [
+                'a resource listed twice',
+                { resources: [...valid.resources, ...valid.resources] },
+                `resources: ${resource} is listed twice`,
+            ],
+            [
+                'a client id used twice',
+                { services: [{ ...service, clientId }] },
+                `clientId: ${clientId} is used twice`,
+            ],
+            [
+                'a redirect URI that is not one',
+                { clients: [{ clientId, redirectUris: ['callback'] }] },
+                `${clientId}: redirect_uris must only contain valid uris`,
+            ],
+            [
+                'an audience that is not a resource',
+                {
+                    services: [{ ...exchanger, tokenExchange: { subjectAudience: otherResource } }],
+                },
+                `${exchanger.clientId}: ${otherResource} (subjectAudience) is not in resources`,
+            ],
+        ] as const) {
+            test(`Rejects ${name}`, async () => {
+                await expect(
+                    createDevAuthorizationServer({
+                        ...valid,
+                        ...options,
+                        issuer: 'http://127.0.0.1:1',
+                    })
+                ).to.be.rejectedWith(DevAuthorizationServerOptionsError, message);
+            });
+        }
+
+        test('Leave nothing listening', async () => {
+            const server = await listenDevAuthorizationServer(valid);
+            const { port } = new URL(server.issuer);
+            await server.close();
+
+            await expect(
+                listenDevAuthorizationServer({
+                    ...valid,
+                    port: Number(port),
+                    clients: [...valid.clients, ...valid.clients],
+                })
+            ).to.be.rejectedWith(DevAuthorizationServerOptionsError);
+
+            await expect(fetch(server.issuer)).to.be.rejectedWith(TypeError, 'fetch failed');
         });
     });
 

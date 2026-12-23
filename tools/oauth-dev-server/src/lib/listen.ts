@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { assertLocal, createDevAuthorizationServer } from './provider.js';
 
 /**
- * @import { DevAuthorizationServerNotLocalError } from './errors.js'
+ * @import { DevAuthorizationServerNotLocalError, DevAuthorizationServerOptionsError } from './errors.js'
  */
 
 export interface ListenOptions extends Omit<DevAuthorizationServerOptions, 'issuer'> {
@@ -35,6 +35,7 @@ export interface ListeningAuthorizationServer {
  * @param options - As `createDevAuthorizationServer`, plus where to listen
  * @returns Its issuer, and how to stop it
  * @rejects {DevAuthorizationServerNotLocalError} When the hostname isn't this machine, and that wasn't asked for
+ * @rejects {DevAuthorizationServerOptionsError} When the options can't work. Nothing is left listening
  */
 export const listenDevAuthorizationServer = async (
     options: ListenOptions
@@ -48,24 +49,28 @@ export const listenDevAuthorizationServer = async (
     const server = createServer();
     server.listen(port, address);
     await once(server, 'listening');
+    const close = async (): Promise<void> =>
+        new Promise((resolve, reject) => {
+            server.close(error => {
+                if (error) {
+                    reject(error);
+                } else {
+                    resolve();
+                }
+            });
+            server.closeAllConnections();
+        });
+    // Only listening says which port the issuer has
     const { port: listening } = server.address() as AddressInfo;
-    const { issuer, listener } = await createDevAuthorizationServer({
-        ...rest,
-        issuer: `http://${host}:${listening}`,
-    });
-    server.on('request', listener);
-    return {
-        issuer,
-        close: async () =>
-            new Promise((resolve, reject) => {
-                server.close(error => {
-                    if (error) {
-                        reject(error);
-                    } else {
-                        resolve();
-                    }
-                });
-                server.closeAllConnections();
-            }),
-    };
+    try {
+        const { issuer, listener } = await createDevAuthorizationServer({
+            ...rest,
+            issuer: `http://${host}:${listening}`,
+        });
+        server.on('request', listener);
+        return { issuer, close };
+    } catch (error) {
+        await close();
+        throw error;
+    }
 };

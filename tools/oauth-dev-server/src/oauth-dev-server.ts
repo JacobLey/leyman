@@ -8,6 +8,7 @@ export {
     DevAuthorizationError,
     DevAuthorizationFlowError,
     DevAuthorizationServerNotLocalError,
+    DevAuthorizationServerOptionsError,
 } from './lib/errors.js';
 export {
     type ListeningAuthorizationServer,

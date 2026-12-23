@@ -2,9 +2,12 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ClientMetadata, Configuration, KoaContextWithOIDC } from 'oidc-provider';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair } from 'jose';
-import OidcProvider, { errors } from 'oidc-provider';
+import OidcProvider, { errors, interactionPolicy } from 'oidc-provider';
 import { memoryAdapter } from './adapter.js';
-import { DevAuthorizationServerNotLocalError } from './errors.js';
+import {
+    DevAuthorizationServerNotLocalError,
+    DevAuthorizationServerOptionsError,
+} from './errors.js';
 import { tokenExchange, tokenExchangeGrantType, tokenExchangeParameters } from './exchange.js';
 
 /**
@@ -104,7 +107,8 @@ export interface DevAuthorizationServerOptions {
     readonly proxy?: boolean | undefined;
     /**
      * The account a login signs in as, unless the authorization request names another (`login_hint`). A stand-in
-     * for a real login page, so there are no passwords: a request is signed in as whichever account it asks for.
+     * for a real login page, so there are no passwords: a request is signed in as whichever account it asks for, even
+     * from a browser signed in as another.
      */
     readonly accountId: string;
     /**
@@ -154,6 +158,71 @@ export const assertLocal = (hostname: string, isNonLocalAllowed = false): void =
     }
 };
 
+/**
+ * Refuses resources and services that no request could use.
+ *
+ * @param options - The server's
+ * @throws {DevAuthorizationServerOptionsError} Naming the first mistake
+ */
+const assertResources = (
+    options: Pick<DevAuthorizationServerOptions, 'resources' | 'services'>
+): void => {
+    const urls = new Set<string>();
+    for (const { url } of options.resources) {
+        // RFC 8707 §2
+        if (!URL.canParse(url) || url.includes('#')) {
+            throw new DevAuthorizationServerOptionsError(
+                `resources: ${url} is not an absolute URL without a fragment`
+            );
+        }
+        if (urls.has(url)) {
+            throw new DevAuthorizationServerOptionsError(`resources: ${url} is listed twice`);
+        }
+        urls.add(url);
+    }
+    for (const { clientId, tokenExchange: exchange } of options.services) {
+        if (exchange && !urls.has(exchange.subjectAudience)) {
+            throw new DevAuthorizationServerOptionsError(
+                `${clientId}: ${exchange.subjectAudience} (subjectAudience) is not in resources`
+            );
+        }
+    }
+};
+
+const assertUniqueClients = (clients: readonly ClientMetadata[]): void => {
+    const ids = new Set<string>();
+    for (const { client_id: id } of clients) {
+        if (ids.has(id)) {
+            throw new DevAuthorizationServerOptionsError(`clientId: ${id} is used twice`);
+        }
+        ids.add(id);
+    }
+};
+
+/**
+ * Oidc-provider reads a client's metadata when it's first asked for, so a mistake in it would only be an error of the
+ * first request.
+ *
+ * @param provider - With the clients
+ * @param clients - To check
+ * @rejects {DevAuthorizationServerOptionsError} Naming the client, with oidc-provider's description of its mistake
+ */
+const assertClients = async (
+    provider: OidcProvider,
+    clients: readonly ClientMetadata[]
+): Promise<void> => {
+    for (const { client_id: id } of clients) {
+        try {
+            await provider.Client.find(id);
+        } catch (error) {
+            const { error_description: description } = error as errors.InvalidClientMetadata;
+            throw new DevAuthorizationServerOptionsError(`${id}: ${String(description)}`, {
+                cause: error,
+            });
+        }
+    }
+};
+
 export interface DevAuthorizationServer {
     readonly issuer: string;
     /**
@@ -163,6 +232,8 @@ export interface DevAuthorizationServer {
 }
 
 const statusOk = 200;
+
+const millisecondsPerSecond = 1000;
 
 /**
  * Oidc-provider's device authorization endpoint (`routes.device_authorization`, left as its default).
@@ -225,8 +296,31 @@ const cookieKeyBytes = 32;
 interface InteractionContext {
     readonly req: IncomingMessage;
     readonly res: ServerResponse;
+    readonly cookies: { readonly set: (name: string, value: null) => unknown };
     readonly redirect: (url: string) => void;
 }
+
+/**
+ * Oidc-provider's prompts, with one more reason to log in: the browser is signed in, but the request asks for another
+ * account. Without it, `login_hint` would only be a hint, and the tokens those of whoever signed in first.
+ *
+ * @returns The prompts
+ */
+const promptPolicy = (): interactionPolicy.DefaultPolicy => {
+    const policy = interactionPolicy.base();
+    const login = policy.get('login')!;
+    login.checks.add(
+        new interactionPolicy.Check(
+            'login_hint',
+            'The account asked for is not the one signed in',
+            ({ oidc }) => {
+                const hint = oidc.params?.login_hint;
+                return typeof hint === 'string' && oidc.session?.accountId !== hint;
+            }
+        )
+    );
+    return policy;
+};
 
 /**
  * Finishes a login or consent prompt without asking anyone: signs in as the account the request hints at
@@ -243,16 +337,22 @@ const approve = async (
     ctx: InteractionContext
 ): Promise<void> => {
     const { req: request, res: response } = ctx;
-    const { prompt, params, grantId, session } = await provider.interactionDetails(
-        request,
-        response
-    );
+    const interaction = await provider.interactionDetails(request, response);
+    const { prompt, params, grantId, session } = interaction;
     if (prompt.name === 'login') {
         const { login_hint: hint } = params;
+        const next = typeof hint === 'string' ? hint : accountId;
+        if (session && session.accountId !== next) {
+            // Leaves the browser with no session, so it gets one of its own for this account. Resuming with the other
+            // account's session would log that one out, which revokes the refresh tokens it was given
+            delete interaction.session;
+            await interaction.save(
+                interaction.exp - Math.floor(Date.now() / millisecondsPerSecond)
+            );
+            ctx.cookies.set(provider.cookieName('session'), null);
+        }
         ctx.redirect(
-            await provider.interactionResult(request, response, {
-                login: { accountId: typeof hint === 'string' ? hint : accountId },
-            })
+            await provider.interactionResult(request, response, { login: { accountId: next } })
         );
         return;
     }
@@ -305,12 +405,15 @@ const approve = async (
  * @param options - Issuer, resources, clients and the dev account
  * @returns The server's listener
  * @rejects {DevAuthorizationServerNotLocalError} When the issuer isn't this machine, and that wasn't asked for
+ * @rejects {DevAuthorizationServerOptionsError} When the options can't work: a client id used twice, say, or a redirect
+ * URI that isn't one
  */
 export const createDevAuthorizationServer = async (
     options: DevAuthorizationServerOptions
 ): Promise<DevAuthorizationServer> => {
     const issuer = new URL(options.issuer);
     assertLocal(issuer.hostname, options.dangerouslyAllowNonLocal);
+    assertResources(options);
     const { privateKey, publicKey } = await generateKeyPair('ES256', { extractable: true });
     const kid = randomUUID();
     const signingKey = {
@@ -364,9 +467,12 @@ export const createDevAuthorizationServer = async (
             })
         ),
     ];
+    assertUniqueClients(clients);
 
     const configuration: Configuration = {
         clients,
+        // The one flow OAuth 2.1 leaves, and the only one its clients may use
+        responseTypes: ['code'],
         // Kept in this process, like everything else here
         adapter: memoryAdapter,
         jwks: { keys: [signingKey] },
@@ -380,6 +486,7 @@ export const createDevAuthorizationServer = async (
         findAccount: (_ctx, sub) => ({ accountId: sub, claims: () => ({ sub }) }),
         scopes: [...new Set(options.resources.flatMap(resource => resource.scopes))],
         interactions: {
+            policy: promptPolicy(),
             // Under the issuer's path, wherever it's served
             url: (_ctx, interaction) => `${issuerPath}/interaction/${interaction.uid}`,
         },
@@ -477,6 +584,8 @@ export const createDevAuthorizationServer = async (
         }),
         tokenExchangeParameters
     );
+    // After every grant a client may name is registered
+    await assertClients(provider, clients);
     // Oidc-provider names no `interval`, which then means 5 seconds
     provider.use(async (ctx, downstream: () => Promise<void>) => {
         await downstream();

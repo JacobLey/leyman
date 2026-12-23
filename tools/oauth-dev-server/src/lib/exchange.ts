@@ -95,7 +95,8 @@ export const tokenExchange =
             }));
         } catch {
             // Checked against the server's own key: nothing to reach, so any failure is the token's
-            throw new errors.InvalidGrant(
+            // RFC 8693 §2.2.2 has it answered with `invalid_request`
+            throw new errors.InvalidRequest(
                 `subject_token is not a valid access token for ${subjectAudience}`
             );
         }
