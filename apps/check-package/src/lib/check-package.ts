@@ -9,6 +9,7 @@ import { parseCwd } from 'parse-cwd';
 import { declarationProblems } from './declarations.js';
 import { CheckPackageDirectoryError } from './errors.js';
 import { floorProblems } from './floor.js';
+import { importProblems } from './imports.js';
 import { lintProblems } from './lint.js';
 import { pack } from './pack.js';
 import { peerProblems } from './peers.js';
@@ -170,9 +171,10 @@ const readPackage = async (
 
 /**
  * Checks a package exactly as it would be published. Packs it with the workspace's package manager, then runs publint
- * and Are The Types Wrong on the tarball, type checks its published declarations strictly, checks its support floor
- * against `@types/node` and its runtime dependencies, checks each peer range fits inside its runtime dependencies'
- * ranges for the same peer, and checks every top-level path is either published or known not to be.
+ * and Are The Types Wrong on the tarball, checks that what its code imports is published or installed with it, type
+ * checks its published declarations strictly, checks its support floor against `@types/node` and its runtime
+ * dependencies, checks each peer range fits inside its runtime dependencies' ranges for the same peer, and checks every
+ * top-level path is either published or known not to be.
  *
  * A package with no entry point (no `main`, `exports`, `bin` or types) is checked as files only:
  * publint, the published files and its peer ranges, plus its runtime dependencies against
@@ -235,6 +237,7 @@ export const checkPackage = async (
                 ...published,
                 ...lint.problems,
                 ...typesResolution,
+                ...(isFilesOnly ? [] : importProblems(tarball)),
                 ...declarations,
             ],
             suggestions: [...lint.suggestions, ...peers.notes],

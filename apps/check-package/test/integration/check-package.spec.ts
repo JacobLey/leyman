@@ -193,6 +193,20 @@ suite('checkPackage', () => {
         });
     });
 
+    withWorkspace.test('Reports an import that is not installed', async ({ cwd, writeFiles }) => {
+        await writeFiles({
+            ...goodPackage({ devDependencies: { local: '^1' } }),
+            'pkg/dist/index.js': "import { number } from 'local';\nexport const answer = number;\n",
+            'pkg/node_modules/local/package.json': JSON.stringify({ name: 'local' }),
+        });
+
+        const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+        expect(problems).to.deep.equal([
+            'imports: "local" isn\'t in "dependencies", "peerDependencies" or "optionalDependencies", but dist/index.js:1 imports it.',
+        ]);
+    });
+
     withWorkspace.test('Names the entry point a problem is in', async ({ cwd, writeFiles }) => {
         await writeFiles(
             goodPackage({ exports: { '.': './dist/index.js', './missing': './dist/missing.js' } })

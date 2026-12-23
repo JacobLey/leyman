@@ -53,7 +53,7 @@ suite('cli', () => {
                 ]);
 
                 expect(result.stdout).to.equal(
-                    'pkg: publint, attw, the floor, the peer ranges, the published files and tsc found no problems\n'
+                    'pkg: publint, attw, the floor, the peer ranges, the published files, the imports and tsc found no problems\n'
                 );
                 expect(result.stderr).to.equal('');
             }
