@@ -212,7 +212,8 @@ const describeWrite = (
 };
 
 /**
- * Dee files the document in the folder above with `update()`, then, from where it was, with `updateMany()`.
+ * Dee files the document in the folder above with `update()`, then, from where it was, with `updateMany()`. The model's
+ * `post-update` rule checks the row each leaves.
  *
  * @param context - where it runs
  * @returns what each did, and the document's folder after each
@@ -257,7 +258,7 @@ const writeHides = async ({ small }: CaseContext): Promise<Outcome> => {
         };
     });
     return {
-        text: `${describeWrite('update()', result.update)}; ${describeWrite('updateMany()', result.updateMany)}`,
+        text: `With a \`post-update\` rule on the model, which checks the row as written: ${describeWrite('update()', result.update)}; ${describeWrite('updateMany()', result.updateMany)}`,
         result,
     };
 };

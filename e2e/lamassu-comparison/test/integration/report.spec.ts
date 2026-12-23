@@ -65,7 +65,10 @@ suite('createReport', () => {
         const report = await createReport({ ...options, libraries: [lamassuLibrary] });
         const { results, cells } = report.libraries[0]!;
 
-        expect(results['raw-join']).to.deep.equal({ returned: ['Workspace note 1'] });
+        expect(results['raw-join']).to.deep.equal({
+            returned: ['Workspace note 1'],
+            filterReturned: ['Board minutes 1'],
+        });
         expect(results['deny-fact']).to.deep.equal({
             loaderThrows: 'Error: legal_holds timed out',
             keyUnanswered: `LamassuLoaderError: Loader document.legalHold: didn't answer key {"id":${documents.held}} (null is an answer; a missing one fails closed)`,

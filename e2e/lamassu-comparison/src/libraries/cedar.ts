@@ -253,7 +253,7 @@ const writeHides = async ({ small }: CaseContext): Promise<Outcome> => {
     return {
         text: either(
             result.file === 'allow',
-            `Allows: it decides on the entity as it is. Whether the writer can read it after (${result.readAfter}) is a second request the app makes, or doesn’t`,
+            `Allows: it decides on the entity as it is. Whether the writer can read it after (${result.readAfter}) is a second request, on the entity as it will be, or a rule on the new folder passed in the request’s context: either is the app’s to write`,
             `Decides “${result.file}”`
         ),
         result,

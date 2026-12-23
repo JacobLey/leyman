@@ -1,7 +1,8 @@
 // The demo's tables, as far as the cases read them, with the demo policy's rules that the cases reach: a document's
 // author, members of its workspace, holders of a share of it for its envelope and holders of a share of its folder
 // read it, unless it is archived or under a legal hold; and the same, but sharees, may update it. Org admins, share
-// expiry and folder trees are left out: no case reaches them. Generated into `schema.ts` by
+// expiry and folder trees are left out: no case reaches them. An update must leave the document one its writer reads by
+// the same rules, as the write case's op does with `keepsVisible`. Generated into `schema.ts` by
 // `nx run @leyman/e2e-lamassu-comparison:zenstack-generate`.
 
 datasource db {
@@ -79,6 +80,7 @@ model Document {
     @@allow('read', createdBy == auth().id || workspace.members?[userId == auth().id] || shares?[userId == auth().id && has(views, 'envelope')] || folder.shares?[userId == auth().id])
     @@deny('read', archivedAt != null || hold != null)
     @@allow('update', createdBy == auth().id || workspace.members?[userId == auth().id] || folder.shares?[userId == auth().id])
+    @@allow('post-update', createdBy == auth().id || workspace.members?[userId == auth().id] || shares?[userId == auth().id && has(views, 'envelope')] || folder.shares?[userId == auth().id])
 }
 
 model DocShare {

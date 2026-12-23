@@ -13,7 +13,7 @@ Every night, a [workflow](https://github.com/JacobLey/leyman/blob/main/.github/w
 - [Cerbos](https://www.cerbos.dev), a policy decision point the app calls over HTTP.
 - [OpenFGA](https://openfga.dev), a relationship store the app writes tuples to and asks.
 
-Each one is [set up](https://github.com/JacobLey/leyman/tree/main/e2e/lamassu-comparison/src/libraries) the way that is fair to it, which the list below the table spells out: row-level security runs as a role that neither owns the tables nor has `BYPASSRLS`, Cedar validates every request against a schema, and Cerbos enforces a schema that requires every attribute its policy reads. The policy is [the documents demo's](https://github.com/JacobLey/leyman/tree/main/demos/lamassu-documents): orgs, workspaces, folders, documents and shares, with legal holds that hide a document from everyone. Each tool holds the rules the cases reach.
+Each one is [set up](https://github.com/JacobLey/leyman/tree/main/e2e/lamassu-comparison/src/libraries) the way that is fair to it, which the list below the table spells out: row-level security runs as a role that neither owns the tables nor has `BYPASSRLS`, ZenStack's model has a `post-update` rule for the row a write leaves, Cedar validates every request against a schema, and Cerbos enforces a schema that requires every attribute its policy reads. The policy is [the documents demo's](https://github.com/JacobLey/leyman/tree/main/demos/lamassu-documents): orgs, workspaces, folders, documents and shares, with legal holds that hide a document from everyone. Each tool holds the rules the cases reach.
 
 Only lamassu's results are tested, and none of its times: the rest are what each tool did in this run, at the version shown. Some tools have nothing to run for a case, because they leave that part to the app; their cell is a note saying so, in italics, rather than a result.
 
@@ -30,6 +30,7 @@ The search row is where the policy's place matters most. With the policy in row-
 
 - The other tools do things lamassu doesn't: Cedar and Cerbos ship policy languages with their own tooling, Cerbos and OpenFGA run as services that many apps in many languages share, OpenFGA answers relationship questions across a whole graph, and ZenStack is a full ORM.
 - Whether a tool can write the policy at all: each can write the rules the cases reach, as its adapter shows, so the report has no row for it.
+- Every way to model the legal hold. The report shows two for CASL and Cedar, one that fails open when the hold isn't loaded and one that doesn't. OpenFGA's hold is a tuple, which reads as no hold when it isn't written; passed as the parameter of a [condition](https://openfga.dev/blog/conditional-tuples-announcement) instead, a check without it is an error.
 - [Why lamassu](./why) covers what the cases can't, with the versions inspected.
 
 To run the comparison yourself, from a checkout of the repository, with [Dagger](https://dagger.io):

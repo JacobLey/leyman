@@ -66,7 +66,7 @@ export const writePolicy = buildPolicy(documentsSchema, {
                 target: 'envelope',
                 // Any folder: a reference runs only for a new folder that isn't null, so this holds for every one. The
                 // demo's restricts it to folders the writer sees; here the move is left to `keepsVisible` alone, as
-                // ZenStack and row-level security leave it to whether the writer can still read the row
+                // ZenStack's `post-update` rule and row-level security's policy check the row as written
                 references: {
                     folderId: {
                         allow: [$.rule('anyFolder', withFolder)],

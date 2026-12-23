@@ -695,6 +695,76 @@ export class SchemaType implements SchemaDef {
                         },
                     ],
                 },
+                {
+                    name: '@@allow',
+                    args: [
+                        { name: 'operation', value: ExpressionUtils.literal('post-update') },
+                        {
+                            name: 'condition',
+                            value: ExpressionUtils.binary(
+                                ExpressionUtils.binary(
+                                    ExpressionUtils.binary(
+                                        ExpressionUtils.binary(
+                                            ExpressionUtils.field('createdBy'),
+                                            '==',
+                                            ExpressionUtils.member(ExpressionUtils.call('auth'), [
+                                                'id',
+                                            ])
+                                        ),
+                                        '||',
+                                        ExpressionUtils.binary(
+                                            ExpressionUtils.member(
+                                                ExpressionUtils.field('workspace'),
+                                                ['members']
+                                            ),
+                                            '?',
+                                            ExpressionUtils.binary(
+                                                ExpressionUtils.field('userId'),
+                                                '==',
+                                                ExpressionUtils.member(
+                                                    ExpressionUtils.call('auth'),
+                                                    ['id']
+                                                )
+                                            )
+                                        )
+                                    ),
+                                    '||',
+                                    ExpressionUtils.binary(
+                                        ExpressionUtils.field('shares'),
+                                        '?',
+                                        ExpressionUtils.binary(
+                                            ExpressionUtils.binary(
+                                                ExpressionUtils.field('userId'),
+                                                '==',
+                                                ExpressionUtils.member(
+                                                    ExpressionUtils.call('auth'),
+                                                    ['id']
+                                                )
+                                            ),
+                                            '&&',
+                                            ExpressionUtils.call('has', [
+                                                ExpressionUtils.field('views'),
+                                                ExpressionUtils.literal('envelope'),
+                                            ])
+                                        )
+                                    )
+                                ),
+                                '||',
+                                ExpressionUtils.binary(
+                                    ExpressionUtils.member(ExpressionUtils.field('folder'), [
+                                        'shares',
+                                    ]),
+                                    '?',
+                                    ExpressionUtils.binary(
+                                        ExpressionUtils.field('userId'),
+                                        '==',
+                                        ExpressionUtils.member(ExpressionUtils.call('auth'), ['id'])
+                                    )
+                                )
+                            ),
+                        },
+                    ],
+                },
             ] as readonly AttributeApplication[],
             idFields: ['id'],
             uniqueFields: {

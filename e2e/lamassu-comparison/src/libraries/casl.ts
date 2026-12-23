@@ -65,7 +65,7 @@ const rawJoin = async ({ small }: CaseContext): Promise<Outcome> => {
 
 /**
  * The held document, with its hold copied on, and with none copied on, as when the app's load of holds failed or was
- * never written.
+ * never written: with the hold as a `cannot`, and as a condition of the `can`.
  *
  * @param context - where it runs
  * @returns whether each was allowed
@@ -76,14 +76,19 @@ const denyFact = async ({ small }: CaseContext): Promise<Outcome> => {
         [documents.held]
     );
     const ability = abilityOf(ada);
+    const { can, build } = new AbilityBuilder(createMongoAbility);
+    can('read', 'Document', { workspaceId: { $in: [...ada.workspaces] }, legalHold: false });
+    const requiring = build();
     const result = {
         holdLoaded: ability.can('read', subject('Document', { ...rows[0], legalHold: true })),
         holdMissing: ability.can('read', subject('Document', { ...rows[0] })),
+        holdMissingRequired: requiring.can('read', subject('Document', { ...rows[0] })),
     };
+    const required = either(result.holdMissingRequired, 'allows', 'denies');
     return {
         text: either(
             result.holdMissing,
-            'Allows: a missing `legalHold` doesn’t match `cannot(…, { legalHold: true })`',
+            `Allows: a missing \`legalHold\` doesn’t match \`cannot(…, { legalHold: true })\`. With \`legalHold: false\` a condition of the \`can\` instead, which every \`can\` must then repeat, it ${required}`,
             'Denies'
         ),
         result,
@@ -114,7 +119,7 @@ const writeHides = async ({ small }: CaseContext): Promise<Outcome> => {
     return {
         text: either(
             result.fileAllowed,
-            `Allows: it checks the row as it is. Whether the writer can read it after (${either(result.readAfter, 'yes', 'no')}) is a second call the app makes, or doesn’t`,
+            `Allows: it checks the row as it is. Whether the writer can read it after (${either(result.readAfter, 'yes', 'no')}) is a second call, on the row as it will be, which is the app’s to make`,
             'Denies'
         ),
         result,

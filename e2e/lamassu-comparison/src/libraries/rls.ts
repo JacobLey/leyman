@@ -219,7 +219,8 @@ const searchQuery = (where: string): string =>
 
 /**
  * Each persona searches for each word, newest 20 matches first, with the policy in RLS, and the same predicate in
- * the query, run by the owner, which RLS doesn't apply to.
+ * the query, run by the owner, which RLS doesn't apply to. They take turns to go first, since the first of two finds
+ * fewer of the pages it reads in memory.
  *
  * @param context - where it runs
  * @returns the median time of each, and how many searches returned different rows
@@ -246,8 +247,14 @@ const search = async ({ scaled }: CaseContext): Promise<Outcome> => {
             await asApp(database, persona, ['SELECT'], async app => {
                 // Each persona searches for each word
                 for (const word of scaled.words) {
-                    const rls = await timed(app, searchQuery(''), word);
-                    const own = await timed(owner, searchQuery(` AND (${predicate})`), word);
+                    const run = {
+                        rls: async () => timed(app, searchQuery(''), word),
+                        own: async () => timed(owner, searchQuery(` AND (${predicate})`), word),
+                    };
+                    const isRlsFirst = underRls.length % 2 === 0;
+                    const first = await run[isRlsFirst ? 'rls' : 'own']();
+                    const second = await run[isRlsFirst ? 'own' : 'rls']();
+                    const [rls, own] = isRlsFirst ? [first, second] : [second, first];
                     underRls.push(rls.ms);
                     inQuery.push(own.ms);
                     mismatches += Number(rls.ids !== own.ids);

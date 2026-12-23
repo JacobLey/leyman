@@ -73,7 +73,8 @@ const classAndMessage = (error: unknown): string => {
 
 /**
  * A raw join hands the gate a visible document's key with a hidden document's title. `fromKeys`, the call for rows a
- * query returned without the gate's say over what it selected, reads only the keys and loads each row itself.
+ * query returned without the gate's say over what it selected, reads only the keys and loads each row itself. `filter`,
+ * the call for rows the app's own query read whole, decides on the row it is handed.
  *
  * @param context - where it runs
  * @returns what the caller got
@@ -86,11 +87,16 @@ const rawJoin = async ({ small }: CaseContext): Promise<Outcome> => {
         views: ['envelope'],
         mode: 'filter',
     });
+    const filtered = await gate.filter('document', rows, { views: ['envelope'] });
     const outcome = joinOutcome(
         visible.map(row => row.title),
         rows[0]!.title
     );
-    return { text: `${outcome.text}: \`fromKeys\` reads only the key`, result: outcome.result };
+    const filterReturned = filtered.visible.map(row => row.title);
+    return {
+        text: `${outcome.text}: \`fromKeys\` reads only the key. \`filter\`, which is for rows read whole and trusts the one it is handed, ${either(filterReturned.includes(rows[0]!.title), 'returns the hidden title', 'doesn’t return the hidden title')}`,
+        result: { returned: visible.map(row => row.title), filterReturned },
+    };
 };
 
 /**

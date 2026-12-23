@@ -56,7 +56,7 @@ export interface Services {
      */
     readonly openfga: Service | null;
     /**
-     * Cerbos's HTTP API, with its admin API on, such as `http://cerbos:3592`.
+     * Cerbos's HTTP API, such as `http://cerbos:3592`.
      */
     readonly cerbos: Service | null;
 }

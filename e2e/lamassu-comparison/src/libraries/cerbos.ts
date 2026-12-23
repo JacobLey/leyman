@@ -60,7 +60,7 @@ const selectDocument = `SELECT id, workspace_id AS "workspaceId", created_by AS 
     archived_at::float8 AS "archivedAt" FROM documents WHERE id = $1`;
 
 /**
- * Cerbos's PDP over HTTP, with schema enforcement set to reject, and the policies loaded through its admin API.
+ * Cerbos's PDP over HTTP, with schema enforcement set to reject, and the policies in `cerbos/` read from disk.
  */
 export const cerbosLibrary: Library = {
     name: 'Cerbos',
@@ -177,7 +177,7 @@ export const cerbosLibrary: Library = {
             return {
                 text:
                     result.file === true
-                        ? `Allows: it decides on the resource as it is. Whether the writer can read it after (${readAfter}) is a second check the app makes, or doesn’t`
+                        ? `Allows: it decides on the resource as it is. Whether the writer can read it after (${readAfter}) is a second check, on the resource as it will be, or a rule on the new folder passed as an attribute: either is the app’s to write`
                         : 'Denies',
                 result,
             };
