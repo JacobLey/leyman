@@ -425,7 +425,7 @@ The CLI exits with code 1, and prints a message naming the file and what to chan
 
 - the config file is missing, isn't JSON, or doesn't match the schema;
 - its stages and bindings can't work together, or a `project.json` target has the name of a lifecycle target;
-- `--cwd` doesn't exist;
+- `--cwd` doesn't exist, or is passed twice;
 - `nx.json` or a `project.json` isn't valid, or can't be read.
 
 Without `--write`, files out of date are an error too. The message lists each one, and ends with how to update them:

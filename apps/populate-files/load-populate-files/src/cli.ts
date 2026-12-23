@@ -1,5 +1,6 @@
 import yargs from 'yargs';
 import { EntryScript, ExpectedError } from 'entry-script';
+import { parseCwd } from 'parse-cwd';
 import { PopulateFilesCheckError, PopulateFilesOwnershipError } from 'populate-files';
 import { LoadPopulateFilesError } from './lib/errors.js';
 import { loadAndPopulateFiles } from './lib/load-populate-files.js';
@@ -145,13 +146,19 @@ export default class Cli extends EntryScript {
                         .conflicts('unsafeCheckInCi', ['write', 'check'])
                         .strict(),
                 async options => {
+                    let cwd: string;
+                    try {
+                        cwd = await parseCwd(options.cwd);
+                    } catch (error) {
+                        throw new ExpectedError('Invalid --cwd', { cause: error });
+                    }
                     try {
                         await loadAndPopulateFiles(
                             {
                                 filePath: options.filePath,
                             },
                             {
-                                cwd: options.cwd,
+                                cwd,
                                 targetDir: options.targetDir,
                                 check: options.write === true ? false : options.check,
                                 unsafeCheckInCi: options.unsafeCheckInCi,

@@ -163,6 +163,20 @@ suite('cli', () => {
                     );
                 }
 
+                withStaleFile.test('Refuses --cwd passed twice', async ({ contents, run }) => {
+                    // `run` passes it too
+                    const thrown: unknown = await expect(
+                        run('--write --cwd .', withoutCi)
+                    ).to.be.rejectedWith(Error);
+
+                    expect(thrown)
+                        .to.have.property('stderr')
+                        .that.matches(
+                            /^Invalid --cwd\nCaused by: TypeError: cwd must be a path or a URL, not \[ '.+', '\.' \]\n$/v
+                        );
+                    expect(await contents()).to.equal('old');
+                });
+
                 test('Says how to write a file that is missing', async () => {
                     const { stderr } = await execFailure(
                         './bin.mjs --file-path ./dist-test/data/not-populated.js'

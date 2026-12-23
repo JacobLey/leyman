@@ -188,6 +188,32 @@ suite('cli', () => {
                     }
                 );
 
+                withStaleFile.test('Refuses --cwd passed twice', async ({ read, run }) => {
+                    // `run` passes it too
+                    const thrown: unknown = await expect(
+                        run('--write --cwd .', withoutCi)
+                    ).to.be.rejectedWith(Error);
+
+                    expect(thrown)
+                        .to.have.property('stderr')
+                        .that.matches(
+                            /^Invalid --cwd\nCaused by: TypeError: cwd must be a path or a URL, not \[ '.+', '\.' \]\n$/v
+                        );
+                    expect(await read('index.ts')).to.equal(HEADER);
+                });
+
+                test('A missing --cwd fails without a stack', async () => {
+                    const thrown: unknown = await expect(
+                        execAsync('./bin.mjs --cwd /not/found')
+                    ).to.be.rejectedWith(Error);
+
+                    expect(thrown)
+                        .to.have.property('stderr')
+                        .that.matches(
+                            /^Invalid --cwd\nCaused by: Error: Directory not found: \/not\/found\nCaused by: Error: ENOENT.+\n$/v
+                        );
+                });
+
                 for (const flags of [
                     '--write --check',
                     '--write --ci',

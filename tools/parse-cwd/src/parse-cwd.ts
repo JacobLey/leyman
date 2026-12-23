@@ -25,13 +25,15 @@ const isUrl = (value: unknown): value is URL =>
  * @param cwd - path to resolve to cwd, optionally as an object { cwd: '/path...' }
  * @returns full path to cwd
  * @rejects {Error} if the directory doesn't exist
- * @rejects {TypeError} if `cwd` is something else, such as a number
+ * @rejects {TypeError} if `cwd` is something else, such as a number or an array
  * @rejects {Error} the error from `stat` for any other failure, such as permission denied
  */
 export const parseCwd: ParseCwd = async (
     cwd?: Directory | { cwd?: Directory }
 ): Promise<string> => {
-    const rawCwd = typeof cwd === 'object' && cwd && !isUrl(cwd) ? cwd.cwd : cwd;
+    // An array is no options object without a `cwd`: a command line parser gives one for an option passed twice
+    const rawCwd =
+        typeof cwd === 'object' && cwd && !isUrl(cwd) && !Array.isArray(cwd) ? cwd.cwd : cwd;
 
     if (rawCwd === null || rawCwd === undefined) {
         return process.cwd();

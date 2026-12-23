@@ -488,6 +488,22 @@ suite('Nx workspace', () => {
         );
 
         withConfig.test(
+            'Refuses --cwd passed twice',
+            async function (this: Context, { lifecycle }) {
+                this.timeout(60_000);
+
+                const thrown: unknown = await expect(
+                    lifecycle(['--write', '--cwd', 'packages/a', '--cwd', 'packages/b'])
+                ).to.be.rejectedWith(Error);
+
+                expect(thrown).to.have.property(
+                    'stderr',
+                    "cwd must be a path or a URL, not [ 'packages/a', 'packages/b' ]. Set cwd (--cwd) to the directory the config file is in\n"
+                );
+            }
+        );
+
+        withConfig.test(
             'Leaves an unexpected error uncaught',
             async function (this: Context, { root, lifecycle }) {
                 this.timeout(60_000);

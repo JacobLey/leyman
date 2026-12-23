@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- nx-lifecycle`, never by hand.
-3ff8519f22f3dac0bf1360b90522bc92d62e1b6337034c91e3c77b4b1cf88013  apps/nx-lifecycle/README.md
+e271958115d28a16021a2ec65f76dce9ad786e5be7490bf63b03c5140b01e47e  apps/nx-lifecycle/README.md
 abba5bf08749d2416e6d52a0f2a0f2a7d8889707f3d89acc25062cc9ec17bbce  apps/nx-lifecycle/WHY-NX-LIFECYCLE.md
 db438a8a3b2dddbcb64c8c65e58c3a0fe2826fe45a44d8caf483cee35af293d0  apps/nx-lifecycle/dist/lifecycle/normalizer.d.ts
 a2a7aac16f2b63578eac46187c2fefba920eb3561b2cd82b288fb97a38ae33a9  apps/nx-lifecycle/dist/lifecycle/processor.d.ts

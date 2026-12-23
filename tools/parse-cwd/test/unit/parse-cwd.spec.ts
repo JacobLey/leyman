@@ -90,6 +90,7 @@ suite('parseCwd', () => {
         for (const { name, cwd } of [
             { name: 'A number', cwd: 123 },
             { name: 'False', cwd: false },
+            { name: 'An array', cwd: ['a', 'b'] },
             { name: 'An option that is a number', cwd: { cwd: 123 } },
         ]) {
             test(`${name} is refused, rather than taken as process.cwd()`, async () => {
