@@ -281,8 +281,8 @@ func (g *generator) resolve(typ *model.Type) *model.Type {
 	return typ
 }
 
-// includesNull reports whether a type's values include null, through references too. An intersection includes null
-// when each of its members does, such as a schema without a type (any value) beside an `anyOf`.
+// includesNull reports whether a type's values include null, through references too. A union includes null when any of
+// its members does, and an intersection when each does, such as a schema without a type (any value) beside an `anyOf`.
 func (g *generator) includesNull(typ *model.Type) bool {
 	return g.holdsNull(typ, map[string]bool{})
 }
@@ -304,9 +304,11 @@ func (g *generator) holdsNull(typ *model.Type, within map[string]bool) bool {
 		return !slices.ContainsFunc(typ.Members, func(member *model.Type) bool { return !g.holdsNull(member, within) })
 	}
 
-	_, nullable := splitNull(typ)
+	if typ.Kind == model.KindUnion {
+		return slices.ContainsFunc(typ.Members, func(member *model.Type) bool { return g.holdsNull(member, within) })
+	}
 
-	return nullable || typ.Is(model.Null) || typ.Is(model.Unknown)
+	return typ.Is(model.Null) || typ.Is(model.Unknown)
 }
 
 // declareNamed writes a named type of the document.

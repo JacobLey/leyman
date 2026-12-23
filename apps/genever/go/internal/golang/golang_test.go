@@ -942,6 +942,19 @@ func TestRecursiveAliases(t *testing.T) {
 	}
 }
 
+// An optional property of a union that is null only through a named type keeps a null apart from no property.
+func TestOptionalNullByReference(t *testing.T) {
+	t.Parallel()
+
+	pkg, _ := compile(t, []convert.NamedType{
+		named("Schema", object(prop("a", model.Union(ref("Maybe"), model.StringType), true), prop("b", ref("Either"), true))),
+		named("Maybe", model.Union(model.NumberType, model.NullType)),
+		named("Either", model.Union(ref("Maybe"), ref("Either"), model.StringType)),
+	})
+
+	expectFields(t, fields(t, pkg, "Schema"), map[string]string{"A": "Optional[SchemaA]", "B": "Optional[Either]"})
+}
+
 func TestIdentifier(t *testing.T) {
 	t.Parallel()
 
