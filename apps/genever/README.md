@@ -2,7 +2,7 @@
 
 Generate types from JSON Schema files and OpenAPI documents, with strict schema checks.
 
-genever reads a schema the way a validator does, and writes the narrowest types that still hold every value the schema accepts (in TypeScript, an object that allows other keys holds them only with `openObjects`). Each implementation behaves the same way, whatever language it writes:
+genever reads a schema the way a validator does, and writes the narrowest types that still hold every value the schema accepts (in TypeScript, an object that allows other keys holds them only with `openObjects`, and an OpenAPI `discriminator`'s `mapping` narrows the branches it names to the values mapped to them). Each implementation reads and checks a schema the same way, whatever language it writes:
 
 - Strict mode fails on schemas that are valid but most likely mistakes (an unknown keyword, `required` naming a property that isn't declared, `nullable` outside OpenAPI 3.0), at the JSON Pointer of the mistake. It can be turned off, and the types then follow what a validator accepts.
 - An invalid or unsupported schema fails with the same kind of error, at the same pointer, whichever implementation reads it.
@@ -17,4 +17,4 @@ genever reads a schema the way a validator does, and writes the narrowest types 
 | [`ts`](./ts/) | TypeScript, the same types Juniper infers | Published to npm as [`genever`](https://www.npmjs.com/package/genever) |
 | [`go`](./go/) | Go structs, with the JSON code unions and tuples need | Released as the Go module `github.com/JacobLey/leyman/apps/genever/go` |
 
-Each implementation runs the shared [test vectors](./test-vectors/): Juniper's fixtures with sample values every generated type must accept, and the schemas genever rejects, with the pointer of each error. A language's types can be wider than another's where the language can't say more (Go has no union types), but they still hold every value the schema accepts.
+Each implementation runs the shared [test vectors](./test-vectors/): Juniper's fixtures with sample values every generated type must accept, and the schemas genever rejects, with the pointer of each error. A language's types can be wider than another's where the language can't say more (Go has no union types), but they still hold every value the schema accepts. The one type that can be narrower is TypeScript's for a `discriminator` with a `mapping`, which Go's types don't use.
