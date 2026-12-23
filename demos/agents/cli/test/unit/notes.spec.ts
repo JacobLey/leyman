@@ -9,7 +9,7 @@ import { SessionStore } from '@leyman/demo-agents-cli';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
 import { NotesCliError, NotesCliLoginError } from '#internal/lib/errors.js';
-import { connect } from '#internal/lib/notes.js';
+import { connect, sessionFetch } from '#internal/lib/notes.js';
 
 /**
  * A store where another command saves a session (a refreshed login, or a new one) while this one waits for the lock,
@@ -236,6 +236,25 @@ suite('connect', () => {
 
             expect(result.status).to.equal(401);
             expect(tokens).to.deep.equal(['Bearer fresh']);
+        }
+    );
+
+    withApi.test(
+        "Sends no token to another origin than the session's API",
+        async ({ api: elsewhere, directory, tokens }) => {
+            const fetch = sessionFetch(new SessionStore(directory), {
+                api: 'http://127.0.0.1:1',
+                issuer: 'http://127.0.0.1:1',
+                clientId: 'client',
+                loginId: 'login',
+                accessToken: 'secret',
+                refreshToken: null,
+                expiresAt: null,
+            });
+
+            await fetch(elsewhere);
+
+            expect(tokens).to.deep.equal([undefined]);
         }
     );
 });

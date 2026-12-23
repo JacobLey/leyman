@@ -42,18 +42,13 @@ export interface Notes {
 }
 
 /**
- * Connects to the API the session is for.
+ * How requests to the session's API are sent: with its token, renewed as `Notes` says, which goes to that API alone.
  *
  * @param store - Where the session is
- * @returns The API
- * @rejects {NotesCliLoginError} When nobody is logged in. Its `call` rejects with it too when the login has to be
- * refreshed after `notes logout` forgot it, and with a `NotesCliError` when `notes login` replaced it
+ * @param session - From it, as it was when the command started
+ * @returns What `NotesClient` sends with
  */
-export const connect = async (store: SessionStore): Promise<Notes> => {
-    const session = await store.load();
-    if (session === null) {
-        throw new NotesCliLoginError(notLoggedIn);
-    }
+export const sessionFetch = (store: SessionStore, session: Session): typeof fetch => {
     let current: Session = session;
     let hasRenewed = false;
     const renew = async (): Promise<void> => {
@@ -80,11 +75,10 @@ export const connect = async (store: SessionStore): Promise<Notes> => {
             return fresh;
         });
     };
-    return new NotesClient({
-        baseUrl: session.api,
-        fetch: compose(
-            [
-                bearer({
+    return compose(
+        [
+            bearer(
+                {
                     token: async () => {
                         if (current.expiresAt !== null && current.expiresAt <= Date.now()) {
                             await renew();
@@ -100,22 +94,39 @@ export const connect = async (store: SessionStore): Promise<Notes> => {
                         await renew();
                         return current.accessToken;
                     },
-                }),
-            ],
-            kySend({
-                timeout: apiAttemptTimeoutMs,
-                retry: {
-                    limit: 2,
-                    statusCodes: retryStatuses,
-                    afterStatusCodes: retryAfterStatuses,
-                    maxRetryAfter: maxRetryAfterMs,
-                    jitter: true,
-                    // Only requests safe to send twice are retried, and an attempt that timed out may still be running
-                    retryOnTimeout: true,
                 },
-            })
-        ),
-    });
+                { origin: session.api }
+            ),
+        ],
+        kySend({
+            timeout: apiAttemptTimeoutMs,
+            retry: {
+                limit: 2,
+                statusCodes: retryStatuses,
+                afterStatusCodes: retryAfterStatuses,
+                maxRetryAfter: maxRetryAfterMs,
+                jitter: true,
+                // Only requests safe to send twice are retried, and an attempt that timed out may still be running
+                retryOnTimeout: true,
+            },
+        })
+    );
+};
+
+/**
+ * Connects to the API the session is for.
+ *
+ * @param store - Where the session is
+ * @returns The API
+ * @rejects {NotesCliLoginError} When nobody is logged in. Its `call` rejects with it too when the login has to be
+ * refreshed after `notes logout` forgot it, and with a `NotesCliError` when `notes login` replaced it
+ */
+export const connect = async (store: SessionStore): Promise<Notes> => {
+    const session = await store.load();
+    if (session === null) {
+        throw new NotesCliLoginError(notLoggedIn);
+    }
+    return new NotesClient({ baseUrl: session.api, fetch: sessionFetch(store, session) });
 };
 
 /**
