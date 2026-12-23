@@ -10,7 +10,7 @@ import {
 } from '@leyman/demo-webhook-receiver';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite, test } from 'mocha-chain';
-import { createQueue, dynamoDbKeys, sqs } from '#test/helpers/aws.js';
+import { createQueue, dynamoDbKeys, sqs, useAws } from '#test/helpers/aws.js';
 
 const key = new Uint8Array(32);
 key.fill(1);
@@ -150,6 +150,8 @@ const failingAfterClaim = (error: Error): IdempotencyKeys => {
 };
 
 suite('createWebhookReceiver', () => {
+    useAws();
+
     test('The SDK client fits the connection as is', () => {
         expectTypeOf<SQS>().toExtend<SqsConnection>();
     });

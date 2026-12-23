@@ -126,10 +126,10 @@ The receiver cuts duplicates, but some still reach the queue. If the process die
 
 ## Testing
 
-The tests run against AWS Emulator, started once per test process through [aws-emulator-launch](../../tools/aws-emulator-launch/ts), which the devcontainer and Dagger's test container install. SQS and DynamoDB are real; nothing is mocked.
+The tests run against AWS Emulator, started for the suite through [aws-emulator-launch](../../tools/aws-emulator-launch/ts), which the devcontainer and Dagger's test container install. SQS and DynamoDB are real; nothing is mocked.
 
 - [`test/helpers/aws.ts`](./test/helpers/aws.ts) holds every call to the launcher and every SDK client. Clients are built from the emulator's endpoint, region, keys and certificate authority only, never the default credential chain.
-- The run creates one idempotency table, and each test a queue of its own and event ids of its own, so tests never see each other's messages.
+- The suite creates one idempotency table, and each test a queue of its own and event ids of its own, so tests never see each other's messages.
 - The clock is injected, so the timestamp window is tested at its exact edges without waiting. The signature tests also check Standard Webhooks' published test vector.
 - The concurrent duplicate is ordered, not raced: an SQS client wrapped by the test holds the first delivery inside `SendMessage` while the second arrives, so the second gets `409` every time, and a retry after the first finishes replays.
 - SQS refusing is a real refusal: a queue URL that doesn't exist, and a body with U+FFFF, which the emulator refuses as `InvalidMessageContents` like SQS.

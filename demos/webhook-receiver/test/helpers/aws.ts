@@ -31,7 +31,7 @@ const startEmulator = async (): Promise<AwsEmulator> => {
 };
 
 /**
- * How the SDK's waiter polls a new table, in seconds: often, as the emulator makes one active within seconds (the
+ * How the SDK's waiter polls a new table, in seconds: often, as the emulator makes one active in about 3 s (the
  * waiter's own minimum delay is 20 s), and only so long, so a table that never becomes active fails the run.
  */
 const tableWaiter = { minDelay: 0.1, maxDelay: 0.5, maxWaitTime: 30 };
@@ -45,30 +45,34 @@ interface AwsContext {
 const shared: { context?: AwsContext } = {};
 
 /**
- * The emulator's clients and the run's table. At the top level of a module, a hook applies to every test: a root
- * hook, run once per process. The emulator keeps everything in memory, so it starts empty; tests share the table,
- * each on event ids of its own, and create queues of their own.
+ * Runs an emulator with a table for the suite it's called in. It keeps everything in memory, so it starts empty; the
+ * suite's tests share the table, each on event ids of its own, and create queues of their own.
  */
-const withAws = before(async () => {
-    const emulator = await startEmulator();
-    // Nothing from the environment or `~/.aws`: requests signed with this run's keys, HTTPS trusting only its CA
-    const sqs = new SQS(awsClientConfig(emulator));
-    const dynamodb = new DynamoDB(awsClientConfig(emulator));
-    const table = `webhook_receiver_${randomUUID()}`;
-    await dynamodb.createTable(createTableInput(table));
-    // As on AWS, a new table takes a few seconds to be ready
-    await waitUntilTableExists({ client: dynamodb, ...tableWaiter }, { TableName: table });
-    shared.context = { sqs, dynamodb, table };
-    return { emulator, sqs, dynamodb };
-});
-withAws.after(async ({ emulator, sqs, dynamodb }) => {
-    sqs.destroy();
-    dynamodb.destroy();
-    await emulator.stop();
-});
+export const useAws = (): void => {
+    const withEmulator = before(async () => ({ emulator: await startEmulator() }));
+    // Nothing from the environment or `~/.aws`: requests signed with its own keys, HTTPS trusting only its CA
+    const withClients = withEmulator.before(({ emulator }) => ({
+        sqs: new SQS(awsClientConfig(emulator)),
+        dynamodb: new DynamoDB(awsClientConfig(emulator)),
+    }));
+    withClients.after(({ sqs, dynamodb }) => {
+        sqs.destroy();
+        dynamodb.destroy();
+    });
+    withEmulator.after(async ({ emulator }) => {
+        await emulator.stop();
+    });
+    withClients.before(async ({ sqs, dynamodb }) => {
+        const table = `webhook_receiver_${randomUUID()}`;
+        await dynamodb.createTable(createTableInput(table));
+        // The emulator takes about 3 s to make a table active
+        await waitUntilTableExists({ client: dynamodb, ...tableWaiter }, { TableName: table });
+        shared.context = { sqs, dynamodb, table };
+    });
+};
 
 /**
- * The SQS client.
+ * The SQS client, in a suite that called {@link useAws}.
  *
  * @returns The client
  */
@@ -87,7 +91,7 @@ export const createQueue = async (): Promise<string> => {
 };
 
 /**
- * Idempotency keys on the run's DynamoDB table.
+ * Idempotency keys on the suite's DynamoDB table.
  *
  * @param options - Durations, as the receiver's README sets them unless given
  * @returns The idempotency keys
