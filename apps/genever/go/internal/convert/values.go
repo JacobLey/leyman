@@ -273,6 +273,8 @@ func typeOfValue(value jsonv.Value) jsonType {
 		return typeNull
 	case []jsonv.Value:
 		return typeArray
+	case int64:
+		return typeInteger
 	case float64:
 		// JSON Schema integers include those too large to be exact, e.g. `1e20`
 		if !math.IsInf(value, 0) && value == math.Trunc(value) {

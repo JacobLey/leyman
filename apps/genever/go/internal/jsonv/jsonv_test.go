@@ -92,6 +92,25 @@ func TestParseNumbers(t *testing.T) {
 	}
 }
 
+// An integer a float64 would round keeps its digits, and any other number has one value however it is written.
+func TestParseIntegers(t *testing.T) {
+	t.Parallel()
+
+	value, err := jsonv.Parse([]byte(`[9007199254740993, 9007199254740992, 1, 1.0, 100000000000000000001, -9223372036854775807]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	expected := []jsonv.Value{int64(9007199254740993), 9007199254740992.0, 1.0, 1.0, 1e20, int64(-9223372036854775807)}
+	if !jsonv.Equal(value, expected) {
+		t.Errorf("got %v", value)
+	}
+
+	if got := jsonv.Stringify(value); got != "[9007199254740993,9007199254740992,1,1,100000000000000000000,-9223372036854775807]" {
+		t.Errorf("got %s", got)
+	}
+}
+
 func TestParseErrors(t *testing.T) {
 	t.Parallel()
 

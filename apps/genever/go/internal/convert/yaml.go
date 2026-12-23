@@ -460,7 +460,7 @@ func scalarValue(node *yaml.Node, pointer string) (any, error) {
 		return text, nil
 	}
 
-	if math.IsInf(number, 0) || math.IsNaN(number) {
+	if float, _ := jsonv.Float(number); math.IsInf(float, 0) || math.IsNaN(float) {
 		return nil, gerr.Invalid("YAML number "+text+" has no JSON equivalent", pointer)
 	}
 
@@ -499,7 +499,7 @@ func coreBool(text string) (bool, bool) {
 
 // coreNumber is the value of a number of the core schema with a tag, and whether text is one. `.inf` and `.nan` are
 // NaN.
-func coreNumber(text, tag string) (float64, bool) {
+func coreNumber(text, tag string) (any, bool) {
 	switch {
 	case tag == tagInt && coreInt.MatchString(text):
 		return coreIntValue(text), true
@@ -510,12 +510,12 @@ func coreNumber(text, tag string) (float64, bool) {
 	case tag == tagFloat && coreSpecialFloat.MatchString(text):
 		return math.NaN(), true
 	default:
-		return 0, false
+		return nil, false
 	}
 }
 
 // coreIntValue is the value of an integer of the core schema: decimal, octal (`0o`), or hexadecimal (`0x`).
-func coreIntValue(text string) float64 {
+func coreIntValue(text string) any {
 	digits, base := text, 10
 
 	switch {
@@ -526,7 +526,6 @@ func coreIntValue(text string) float64 {
 	}
 
 	value, _ := new(big.Int).SetString(strings.TrimPrefix(digits, "+"), base)
-	number, _ := new(big.Float).SetInt(value).Float64()
 
-	return number
+	return jsonv.Integer(value)
 }

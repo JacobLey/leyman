@@ -68,7 +68,7 @@ func TestYAMLCoreSchema(t *testing.T) {
 	expectYAML(t, "version: 2024-01-01\n", `{"version": "2024-01-01"}`)
 	expectYAML(t, "[2024-01-01T10:00:00Z, <<, 2024-1-1]", `["2024-01-01T10:00:00Z", "<<", "2024-1-1"]`)
 	expectYAML(t, "{1: a, null: b, true: c}", `{"1": "a", "null": "b", "true": "c"}`)
-	expectYAML(t, "x: 9007199254740993\n", `{"x": 9007199254740992}`)
+	expectYAML(t, "x: 9007199254740993\n", `{"x": 9007199254740993}`)
 }
 
 func TestYAMLAliases(t *testing.T) {

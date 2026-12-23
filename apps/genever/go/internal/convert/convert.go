@@ -616,7 +616,7 @@ func isConstrained(family jsonType, member *model.Type) bool {
 	switch member.Literal.(type) {
 	case string:
 		return family == typeString
-	case float64:
+	case float64, int64:
 		return family == typeNumber
 	default:
 		return false

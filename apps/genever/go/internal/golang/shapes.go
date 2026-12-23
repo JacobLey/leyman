@@ -67,7 +67,7 @@ func (s *shapes) of(typ *model.Type, hint string) string {
 		return s.basic(shapeString)
 	case model.KindIntersection:
 		if !s.g.isObjectish(typ) {
-			return s.class(s.g.classOf(typ))
+			return s.class(typ)
 		}
 	case model.KindObject, model.KindArray, model.KindTuple, model.KindUnion, model.KindLiteral:
 	}
@@ -114,22 +114,33 @@ func keywordShape(keyword model.Keyword) string {
 }
 
 // class is the shape of a type written as classType writes it.
-func (s *shapes) class(class model.Class) string {
-	switch class {
-	case model.ClassString:
-		return s.basic(shapeString)
-	case model.ClassNumber:
-		return s.basic(shapeNumber)
-	case model.ClassBoolean:
-		return s.basic(shapeBoolean)
-	case model.ClassArray:
+func (s *shapes) class(typ *model.Type) string {
+	if s.g.classOf(typ) == model.ClassArray {
 		return s.of(model.Array(model.UnknownType), "array")
-	case model.ClassNull:
-		return s.basic(shapeNull)
-	case model.ClassObject, model.ClassNone:
 	}
 
-	return s.basic(shapeAny)
+	return s.basic(s.scalar(typ))
+}
+
+// scalar is the name of the basic shape of a type's class.
+func (s *shapes) scalar(typ *model.Type) string {
+	switch s.g.classOf(typ) {
+	case model.ClassString:
+		return shapeString
+	case model.ClassNumber:
+		if s.g.isInteger(typ) {
+			return shapeInteger
+		}
+
+		return shapeNumber
+	case model.ClassBoolean:
+		return shapeBoolean
+	case model.ClassNull:
+		return shapeNull
+	case model.ClassArray, model.ClassObject, model.ClassNone:
+	}
+
+	return shapeAny
 }
 
 // entry writes the shape of a type that has one of its own.
@@ -174,23 +185,19 @@ func (s *shapes) variants(typ *model.Type, name string) string {
 func (s *shapes) literals(literals []*model.Type) string {
 	values := make([]string, len(literals))
 	for i, literal := range literals {
-		values[i] = taggedLiteral(literal.Literal)
+		values[i] = exactLiteral(literal.Literal)
 	}
 
-	return basicShapes[s.classNameOf(literals[0])] + ", literals: []any{" + strings.Join(values, ", ") + "}"
+	return basicShapes[s.scalar(model.Union(literals...))] + ", literals: []any{" + strings.Join(values, ", ") + "}"
 }
 
-func (s *shapes) classNameOf(literal *model.Type) string {
-	switch literal.Class() {
-	case model.ClassNumber:
-		return shapeNumber
-	case model.ClassBoolean:
-		return shapeBoolean
-	// Literals are strings, numbers or booleans
-	case model.ClassString, model.ClassNone, model.ClassNull, model.ClassArray, model.ClassObject:
+// exactLiteral writes a literal value as geneverPick compares it: a number a float64 would round is an int64.
+func exactLiteral(value any) string {
+	if _, ok := value.(int64); ok {
+		return goInteger + "(" + goLiteral(value) + ")"
 	}
 
-	return shapeString
+	return taggedLiteral(value)
 }
 
 func (s *shapes) tuple(typ *model.Type, name string) string {

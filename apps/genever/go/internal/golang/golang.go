@@ -11,6 +11,7 @@ import (
 	"go/format"
 	"go/token"
 	"maps"
+	"math"
 	"slices"
 	"sort"
 	"strconv"
@@ -460,7 +461,7 @@ func (g *generator) keywordType(keyword model.Keyword) string {
 	case model.Number:
 		return goFloat
 	case model.Integer:
-		return "int64"
+		return goInteger
 	case model.String:
 		return goString
 	case model.AnyObject:
@@ -476,7 +477,48 @@ func (g *generator) literalType(typ *model.Type) string {
 		return goBool
 	}
 
+	return g.numberType(typ)
+}
+
+// numberType is the type of a type of numbers: int64, which keeps every digit, if each is an integer it can hold.
+func (g *generator) numberType(typ *model.Type) string {
+	if g.isInteger(typ) {
+		return goInteger
+	}
+
 	return goFloat
+}
+
+// isInteger reports whether every value of a type of numbers is an integer in the range of int64.
+func (g *generator) isInteger(typ *model.Type) bool {
+	switch typ.Kind {
+	case model.KindLiteral:
+		return isInt64(typ.Literal)
+	case model.KindUnion:
+		return !slices.ContainsFunc(typ.Members, func(member *model.Type) bool { return !g.isInteger(member) })
+	case model.KindIntersection:
+		return slices.ContainsFunc(typ.Members, g.isInteger)
+	case model.KindReference:
+		if g.resolving[typ.Name] {
+			return false
+		}
+
+		g.resolving[typ.Name] = true
+		defer delete(g.resolving, typ.Name)
+
+		return g.isInteger(g.named[typ.Name])
+	case model.KindKeyword, model.KindObject, model.KindArray, model.KindTuple, model.KindTemplate:
+	}
+
+	return typ.Is(model.Integer)
+}
+
+// isInt64 reports whether a literal is an integer in the range of int64.
+func isInt64(literal any) bool {
+	number, isFloat := literal.(float64)
+	_, isInteger := literal.(int64)
+
+	return isInteger || (isFloat && number == math.Trunc(number) && number >= math.MinInt64 && number < math.MaxInt64)
 }
 
 // classType is the type of the values of a type Go can't write as it is, such as an intersection of patterns: the type
@@ -486,7 +528,7 @@ func (g *generator) classType(typ *model.Type) string {
 	case model.ClassString:
 		return goString
 	case model.ClassNumber:
-		return goFloat
+		return g.numberType(typ)
 	case model.ClassBoolean:
 		return goBool
 	case model.ClassArray:

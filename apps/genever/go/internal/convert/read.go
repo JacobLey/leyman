@@ -84,7 +84,7 @@ func readCount(schema *jsonv.Object, keyword, pointer string) (float64, error) {
 	}
 
 	// Any size, not only safe integers: Juniper writes an unlimited count as `1e308`
-	number, isNumber := value.(float64)
+	number, isNumber := jsonv.Float(value)
 	if !isNumber || number < 0 || math.Mod(number, 1) != 0 {
 		return 0, gerr.Invalid("Must be a non-negative integer", childPointer(pointer, keyword))
 	}
@@ -112,7 +112,7 @@ func readBound(schema *jsonv.Object, keyword, pointer string, isBooleanAllowed b
 		return bound{value: 0, isNumber: false, isBoolean: true, boolean: boolean}, nil
 	}
 
-	if number, isNumber := value.(float64); isNumber && !math.IsInf(number, 0) {
+	if number, isNumber := jsonv.Float(value); isNumber && !math.IsInf(number, 0) {
 		return bound{value: number, isNumber: true, isBoolean: false, boolean: false}, nil
 	}
 

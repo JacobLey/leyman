@@ -186,7 +186,7 @@ var precision = map[string]map[string]string{
 		"Schema":             "= *SchemaValue",
 		"SchemaValue":        "{Value SchemaValueVariant}",
 		"SchemaValueBoolean": "bool",
-		"SchemaValueNumber":  "float64",
+		"SchemaValueNumber":  "int64",
 		"SchemaValueNumber1": "const SchemaValueNumber 1",
 		"SchemaValueString":  "string",
 		"SchemaValueStringA": "const SchemaValueString \"a\"",

@@ -85,7 +85,7 @@ The root schema is a type named `--name`, and each definition in its `$defs` (or
 | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `string`, `boolean`, `integer`, `number`                       | `string`, `bool`, `int64`, `float64`                                                                                                                     |
 | `null`                                                         | `Null`                                                                                                                                                   |
-| string or number `enum`, string `const`                        | a `string` or `float64` type, with a constant per value                                                                                                  |
+| string or number `enum`, string `const`                        | a `string`, `int64` (only integers) or `float64` type, with a constant per value                                                                         |
 | object with `properties`                                       | a struct; a required property is a field, an optional one a pointer, or `Optional[T]` where a pointer can't tell absent from `null`                      |
 | other properties (`additionalProperties`, `patternProperties`) | an `AdditionalProperties` map on the struct. Without any (`additionalProperties: false`, or `{ "not": {} }`), an object with another key fails to decode |
 | array                                                          | a slice; a tuple (`prefixItems`) is a struct written as a JSON array                                                                                     |
@@ -102,7 +102,7 @@ In a schema whose `$schema` is draft-04, draft-06 or draft-07, or inside one, an
 
 A value of a `oneOf` or `anyOf` decodes into the variant of its kind. Of several objects, a property each requires with values of its own, such as a `kind`, names the variant. Where nothing does, it is the one the value's shape fits, at any depth: with every required key, no key a closed object doesn't declare, a `null` only where the schema has one, and only an `enum`'s or `const`'s values. Of the variants that fit, it is the one that declares the most of an object's keys, or the first of those. So of `{ "anyOf": [{ "properties": { "a": { "type": "string" } }, "additionalProperties": false }, { "properties": { "b": { "type": "number" } } }] }`, `{"a": 1}` is the second. A value that fits none fails, with a JSON Pointer to what doesn't fit the closest one. A `oneOf` is read as an `anyOf`: a value two variants hold goes to the one picked first.
 
-An `integer` is an `int64`, so a value outside its range (from -2^63 to 2^63 - 1), such as `1e20`, fails to decode, as does one written with a fraction or exponent, such as `1.0` or `1e2`, though JSON Schema counts each as an integer. Such a value is never rounded.
+An `integer` is an `int64`, so a value outside its range (from -2^63 to 2^63 - 1), such as `1e20`, fails to decode, as does one written with a fraction or exponent, such as `1.0` or `1e2`, though JSON Schema counts each as an integer. Such a value is never rounded. So is a type narrowed from an `integer`, such as `{ "$ref": "#/$defs/Id", "minimum": 1 }`, and an `enum` or `const` of only integers in that range.
 
 ### Operations
 

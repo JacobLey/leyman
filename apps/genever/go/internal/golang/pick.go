@@ -11,7 +11,7 @@ type geneverShape struct {
 	kind byte
 	// isInteger is whether a number has to be an int64.
 	isInteger bool
-	// literals are the only values, unless there are none.
+	// literals are the only values, unless there are none. A number is a float64, or an int64 if that would round it.
 	literals []any
 	// fields are the properties of an object.
 	fields []geneverField
@@ -152,10 +152,14 @@ func (n *geneverNode) misfit(name string) string {
 		if err != nil {
 			return " is out of the range of a float64"
 		}
-		if _, err := number.Int64(); shape.isInteger && err != nil {
+		scalar = float
+		integer, err := number.Int64()
+		if err == nil && (float >= 1<<63 || int64(float) != integer) {
+			scalar = integer
+		}
+		if err != nil && shape.isInteger {
 			return " is not an int64"
 		}
-		scalar = float
 	}
 	if len(shape.literals) > 0 && !slices.Contains(shape.literals, scalar) {
 		return " is not one of the values of the schema"

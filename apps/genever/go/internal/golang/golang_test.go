@@ -356,7 +356,7 @@ func untaggedCases() []testCase {
 
 func allCases() []testCase {
 	return slices.Concat(
-		[]testCase{objectCase(), namedCase()}, caseCases(), valueCases(), mixedReferenceCases(), shapeCases(), tupleCases(), unionCases(), shapedUnionCases(),
+		[]testCase{objectCase(), namedCase()}, caseCases(), valueCases(), mixedReferenceCases(), shapeCases(), tupleCases(), unionCases(), shapedUnionCases(), integerCases(),
 		untaggedCases(),
 	)
 }
@@ -406,6 +406,40 @@ func valueCases() []testCase {
 			reject: nil,
 		},
 	}
+}
+
+// Where only integers are valid, a number has every digit of an int64: beyond 2^53, a float64 would round it.
+func integerCases() []testCase {
+	const big = int64(9007199254740993)
+
+	narrowed := model.Intersection(ref("Id"), model.IntegerType)
+	optional := func(name string, typ *model.Type) model.Property { return prop(name, typ, true) }
+
+	return []testCase{{
+		name: "exactintegers",
+		types: []convert.NamedType{
+			named("Schema", object(
+				optional("narrowed", narrowed), optional("either", model.Union(lit(0.5), model.IntegerType)),
+				optional("enum", model.Union(lit(1.0), lit(big))), optional("const", lit(big)), optional("mixed", ref("Mixed")),
+				optional("only", model.Intersection(ref("Enum"), model.NumberType)), optional("huge", lit(1e20)),
+				optional("objects", model.Union(
+					object(prop("id", lit(big), false)), object(prop("id", lit(float64(big-1)), false)),
+					object(prop("id", narrowed, false), prop("a", model.NumberType, true)),
+				)),
+				optional("loop", model.Intersection(ref("Loop"), model.NumberType)),
+			)),
+			named("Id", model.IntegerType), named("Mixed", model.Union(lit(1.0), lit(2.5))),
+			named("Enum", model.Union(lit(3.0), lit(big))), named("Loop", model.Intersection(ref("Loop"), ref("Id"))),
+		},
+		accept: []string{
+			`{"narrowed": 9007199254740993, "either": 9007199254740993, "enum": 9007199254740993, "const": 9007199254740993}`,
+			`{"only": 9007199254740993, "mixed": 2.5, "either": 0.5, "huge": 1e20, "loop": 9007199254740993}`,
+			`{"objects": {"id": 9007199254740993}}`, `{"objects": {"id": 9007199254740992}}`,
+			`{"objects": {"id": 9007199254740991, "a": 1}}`, `{"objects": {"id": -9223372036854775808}}`,
+			`{"objects": {"id": 9223372036854775807}}`,
+		},
+		reject: []string{`{"narrowed": 1.5}`, `{"narrowed": 1e2}`, `{"const": 1.5}`, `{"objects": {"id": 1.5}}`},
+	}}
 }
 
 // Unions whose variants only the shape of a value tells apart.
@@ -747,7 +781,7 @@ func TestNamedTypes(t *testing.T) {
 
 	for name, expected := range map[string]string{
 		"Text": "string", "Count": "int64", "Yes": "bool", "Half": "float64", "Choice": "string", "Only": "string",
-		"Prefixed": "string", "Both": "string", "NumberBoth": "float64", "BoolBoth": "bool", "List": "[]json.RawMessage",
+		"Prefixed": "string", "Both": "string", "NumberBoth": "int64", "BoolBoth": "bool", "List": "[]json.RawMessage",
 	} {
 		object := lookup(t, pkg, name)
 		if got := typeString(pkg, object.Type().Underlying()); object.IsAlias() || got != expected {
@@ -926,10 +960,38 @@ func TestIdentifier(t *testing.T) {
 const harness = `package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"reflect"
 {{imports}})
+
+// exact is a JSON value, its numbers with every digit.
+func exact(data []byte) any {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	var value any
+	_ = decoder.Decode(&value)
+	return exactNumbers(value)
+}
+
+func exactNumbers(value any) any {
+	switch value := value.(type) {
+	case json.Number:
+		number, _ := new(big.Rat).SetString(value.String())
+		return "number " + number.String()
+	case []any:
+		for i, item := range value {
+			value[i] = exactNumbers(item)
+		}
+	case map[string]any:
+		for key, item := range value {
+			value[key] = exactNumbers(item)
+		}
+	}
+	return value
+}
 
 func check[T any](name string, accept, reject []string) {
 	for _, sample := range accept {
@@ -939,9 +1001,7 @@ func check[T any](name string, accept, reject []string) {
 			continue
 		}
 		out, err := json.Marshal(value)
-		var before, after any
-		_ = json.Unmarshal([]byte(sample), &before)
-		if err != nil || json.Unmarshal(out, &after) != nil || !reflect.DeepEqual(before, after) {
+		if err != nil || !reflect.DeepEqual(exact([]byte(sample)), exact(out)) {
 			fmt.Printf("%s: %s came back as %s (%v)\n", name, sample, out, err)
 		}
 	}

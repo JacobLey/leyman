@@ -27,7 +27,7 @@ const (
 	KindArray
 	// KindIntersection is a value of every one of Members.
 	KindIntersection
-	// KindLiteral is exactly the value Literal: a bool, float64 or string.
+	// KindLiteral is exactly the value Literal: a bool, string or number, a float64 or, if that would round it, an int64.
 	KindLiteral
 	// KindReference is the named type Name.
 	KindReference
@@ -231,7 +231,7 @@ func Array(element *Type) *Type {
 	return t
 }
 
-// Literal returns the type of exactly one value: a bool, float64 or string.
+// Literal returns the type of exactly one value: a bool, string or number, a float64 or, if that would round it, an int64.
 func Literal(value any) *Type {
 	t := newType(KindLiteral)
 	t.Literal = value
@@ -305,7 +305,7 @@ func literalClass(value any) Class {
 	switch value.(type) {
 	case bool:
 		return ClassBoolean
-	case float64:
+	case float64, int64:
 		return ClassNumber
 	default:
 		return ClassString
@@ -439,6 +439,8 @@ func literalKey(value any) string {
 		return strconv.FormatBool(value)
 	case float64:
 		return strconv.FormatFloat(value, 'g', -1, 64)
+	case int64:
+		return strconv.FormatInt(value, 10)
 	default:
 		text, _ := value.(string)
 

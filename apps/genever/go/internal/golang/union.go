@@ -283,7 +283,7 @@ func (g *generator) declareLiterals(name string, doc *model.Doc, class model.Cla
 	case model.ClassString:
 		g.declareEnum(name, doc, goString, literals)
 	case model.ClassNumber:
-		g.declareEnum(name, doc, goFloat, literals)
+		g.declareEnum(name, doc, g.numberType(model.Union(literals...)), literals)
 	// Literals are strings, numbers or booleans
 	case model.ClassBoolean, model.ClassNone, model.ClassNull, model.ClassArray, model.ClassObject:
 		g.defined[name] = true
@@ -310,29 +310,20 @@ func (g *generator) declareEnum(name string, doc *model.Doc, base string, litera
 }
 
 func constantSuffix(value any) string {
-	if number, ok := value.(float64); ok {
-		replacer := strings.NewReplacer("-", "Minus", ".", "Point", "+", "", "e", "E")
-
-		return replacer.Replace(jsonv.FormatNumber(number))
+	if text, isString := value.(string); isString {
+		return Identifier(text, "Empty")
 	}
 
-	text, _ := value.(string)
-
-	return Identifier(text, "Empty")
+	return strings.NewReplacer("-", "Minus", ".", "Point", "+", "", "e", "E").Replace(jsonv.Stringify(value))
 }
 
 // goLiteral writes a literal value as a Go constant expression.
 func goLiteral(value any) string {
-	switch value := value.(type) {
-	case float64:
-		return jsonv.FormatNumber(value)
-	case bool:
-		return strconv.FormatBool(value)
-	default:
-		text, _ := value.(string)
-
+	if text, isString := value.(string); isString {
 		return strconv.Quote(text)
 	}
+
+	return jsonv.Stringify(value)
 }
 
 // discriminator finds a property every object member of a union requires, with literal values that tell them apart.
@@ -371,11 +362,11 @@ func (g *generator) tagsOf(objects []*model.Type, name string) map[*model.Type][
 		}
 
 		for _, value := range members(g.resolve(properties[index].Type)) {
-			if value.Kind != model.KindLiteral || seen[goLiteral(value.Literal)] {
+			if value.Kind != model.KindLiteral || seen[taggedLiteral(value.Literal)] {
 				return nil
 			}
 
-			seen[goLiteral(value.Literal)] = true
+			seen[taggedLiteral(value.Literal)] = true
 			tags[object] = append(tags[object], value.Literal)
 		}
 	}
@@ -498,7 +489,7 @@ func stringSlice(items []string) string {
 
 // taggedLiteral writes a discriminator value as it decodes into `any`: numbers are float64.
 func taggedLiteral(value any) string {
-	if number, ok := value.(float64); ok {
+	if number, ok := jsonv.Float(value); ok {
 		return "float64(" + jsonv.FormatNumber(number) + ")"
 	}
 

@@ -12,6 +12,7 @@ const (
 	goString   = "string"
 	goBool     = "bool"
 	goFloat    = "float64"
+	goInteger  = "int64"
 	importJSON = "encoding/json"
 	importFmt  = "fmt"
 

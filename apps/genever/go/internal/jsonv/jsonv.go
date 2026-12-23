@@ -13,14 +13,37 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"math/big"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf16"
 )
 
-// A Value is a decoded JSON value: nil, bool, float64, string, []Value or *Object.
+// A Value is a decoded JSON value: nil, bool, float64, string, []Value or *Object, or an int64 for an integer that a
+// float64 would round, so that a number is the same Value however it is written.
 type Value = any
+
+// Integer is the value of an integer.
+func Integer(value *big.Int) any {
+	float, accuracy := new(big.Float).SetInt(value).Float64()
+	if accuracy != big.Exact && value.IsInt64() {
+		return value.Int64()
+	}
+
+	return float
+}
+
+// Float is a value as a float64, rounded, and whether it is a number.
+func Float(value Value) (float64, bool) {
+	if integer, ok := value.(int64); ok {
+		return float64(integer), true
+	}
+
+	float, ok := value.(float64)
+
+	return float, ok
+}
 
 // An Object is a JSON object, with its keys in the order a JavaScript object keeps them (ECMA-262's
 // OrdinaryOwnPropertyKeys, https://tc39.es/ecma262/#sec-ordinaryownpropertykeys): array indices, such as "0" and "12"
@@ -182,6 +205,9 @@ func escapedUnit(data []byte, offset int) (rune, bool) {
 	return rune(unit), true
 }
 
+// decimal is the base of JSON's numbers.
+const decimal = 10
+
 func parseValue(decoder *json.Decoder) (any, error) {
 	token, err := decoder.Token()
 	if err != nil {
@@ -196,6 +222,10 @@ func parseValue(decoder *json.Decoder) (any, error) {
 
 		return parseObject(decoder)
 	case json.Number:
+		if integer, ok := new(big.Int).SetString(token.String(), decimal); ok {
+			return Integer(integer), nil
+		}
+
 		// Out of range is an infinity, which JSON.parse gives too
 		number, _ := strconv.ParseFloat(token.String(), 64)
 
@@ -272,6 +302,8 @@ func stringify(builder *strings.Builder, value Value) {
 	switch value := value.(type) {
 	case bool:
 		builder.WriteString(strconv.FormatBool(value))
+	case int64:
+		builder.WriteString(strconv.FormatInt(value, decimal))
 	case float64:
 		builder.WriteString(FormatNumber(value))
 	case string:
