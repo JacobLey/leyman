@@ -15,6 +15,8 @@
 - A nil slice or map of a type without `null` is written as `[]` or `{}`, where `encoding/json` writes a `null` the schema doesn't accept, such as for a list without rows. A union without a value fails to encode, instead of being `null`, and so does an additional property with the key of a field, which was written twice.
 - A body or response of a media type with the suffix `+json`, such as the `application/problem+json` of an error, or with parameters, such as `application/json; charset=utf-8`, has a type, as one of `application/json` does. `UnmarshalResponse` dropped it.
 - Strict mode allows OpenAPI's number formats: `int32`, `int64`, `float` and `double`. They don't change the type.
+- Strict mode allows a `required` key that any schema of the same value declares: a `$ref`, a member of `allOf`, `anyOf` or `oneOf`, a pattern of `patternProperties`, or an `additionalProperties` schema. So `{ "allOf": [{ "$ref": "#/$defs/User" }, { "required": ["id"] }] }` passes, if `User` has an `id`. A keyword without a `type` beside it, as that `required`, has the type the `$ref` or `allOf` says.
+- A key required beside an `additionalProperties` schema, or a pattern matching it, has the type those give it. It was a `json.RawMessage`.
 - OpenAPI 3.0's `nullable: true` allows null in an `enum`, or in a schema of `allOf`, as `{ "type": "string", "nullable": true, "enum": ["a", null] }` does, which failed. An `enum` or `const` without null has none, as it lists every value, and is an error in strict mode.
 - An `--output` that is the input, or a file it refers to, fails as the new `ErrOutput` instead of replacing the schema with Go code.
 - `--help` prints to stdout, so it can be piped.

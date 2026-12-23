@@ -309,6 +309,10 @@ func (c *converter) types(schema, known *jsonv.Object, pointer string, inherited
 		types = inherited.types
 	}
 
+	if types == nil {
+		types = c.impliedTypes(known, pointer, inherited.schemas)
+	}
+
 	hasFamily := false
 
 	for _, keyword := range schema.SortedKeys() {

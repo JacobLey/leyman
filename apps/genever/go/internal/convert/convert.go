@@ -23,11 +23,14 @@ type scope struct {
 	// item in between, so it applies to the same value: the named type being converted, and any schema inlined into
 	// it. A `$ref` back to one of them never matches anything a terminating validator could accept.
 	unguarded []string
+	// schemas are this schema and its parents, which apply to the same value, without the keywords their dialects
+	// ignore (see inDialect).
+	schemas []located
 }
 
 // emptyScope is the scope of a schema applied to a property or item, which inherits nothing.
 func emptyScope() scope {
-	return scope{properties: map[string]*model.Type{}, types: nil, unguarded: nil}
+	return scope{properties: map[string]*model.Type{}, types: nil, unguarded: nil, schemas: nil}
 }
 
 // pendingType is a schema to generate as a named type.
@@ -164,7 +167,7 @@ func (c *converter) convertPending() ([]NamedType, error) {
 	// Converting may register more schemas, so the loop runs until none is left
 	for len(types) < len(c.pending) {
 		pending := c.pending[len(types)]
-		named := scope{properties: map[string]*model.Type{}, types: nil, unguarded: []string{pending.pointer}}
+		named := scope{properties: map[string]*model.Type{}, types: nil, unguarded: []string{pending.pointer}, schemas: nil}
 
 		converted, err := c.convert(pending.schema, pending.pointer, named)
 		if err != nil {
@@ -365,7 +368,12 @@ func (c *converter) subScope(
 	maps.Copy(properties, inherited.properties)
 	maps.Copy(properties, own)
 
-	return scope{properties: properties, types: types, unguarded: inherited.unguarded}, nil
+	return scope{
+		properties: properties,
+		types:      types,
+		unguarded:  inherited.unguarded,
+		schemas:    append(slices.Clip(inherited.schemas), located{value: schema, pointer: pointer}),
+	}, nil
 }
 
 // combine intersects the parts of a schema's type: its own type keywords, values, compositions and reference.

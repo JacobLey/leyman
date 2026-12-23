@@ -134,6 +134,7 @@ func (c *converter) reference(ref jsonv.Value, refPointer string, inherited scop
 			properties: map[string]*model.Type{},
 			types:      nil,
 			unguarded:  append(slices.Clip(inherited.unguarded), referenced.pointer),
+			schemas:    nil,
 		})
 	}
 

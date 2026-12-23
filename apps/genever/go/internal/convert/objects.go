@@ -1,6 +1,7 @@
 package convert
 
 import (
+	"regexp"
 	"slices"
 
 	"github.com/JacobLey/leyman/apps/genever/go/internal/jsonv"
@@ -49,7 +50,6 @@ func declaredProperties(schema *jsonv.Object) *jsonv.Object {
 //
 //nolint:cyclop,funlen // The steps of one object type, in the order they apply
 func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) (*model.Type, error) {
-	propertySchemas := declaredProperties(schema)
 	requiredValue, hasRequired := schema.Get("required")
 
 	required, err := readPropertyNames(requiredValue, hasRequired, childPointer(pointer, "required"))
@@ -57,7 +57,7 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 		return nil, err
 	}
 
-	properties, err := c.properties(propertySchemas, pointer, required, sub)
+	properties, err := c.properties(schema, pointer, required, sub)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +71,7 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 		return c.contradiction(contradiction, pointer)
 	}
 
-	index, properties, err := c.patternProperties(schema, pointer, properties)
+	patterns, err := c.patternProperties(schema, pointer)
 	if err != nil {
 		return nil, err
 	}
@@ -90,6 +90,16 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 			return nil, err
 		}
 	}
+
+	// The properties only required here have no pointer. As the schema doesn't list them in `properties`, its other
+	// keywords apply to them
+	for i, property := range properties {
+		if property.Pointer == "" {
+			properties[i].Type = model.Intersection(property.Type, coveredType(property.Name, patterns, additionalType))
+		}
+	}
+
+	index, properties := patternKeys(patterns, properties)
 
 	unevaluated, _ := schema.Get(keywordUnevaluatedProperties)
 	// An `additionalProperties` no value is valid for closes the object: `false`, or any schema converted to never,
@@ -260,8 +270,9 @@ func evaluatesOthers(schema *jsonv.Object) bool {
 
 // properties lists an object's properties: those it declares, then those it requires that a parent declares.
 func (c *converter) properties(
-	propertySchemas *jsonv.Object, pointer string, required []string, sub scope,
+	schema *jsonv.Object, pointer string, required []string, sub scope,
 ) ([]model.Property, error) {
+	propertySchemas := declaredProperties(schema)
 	properties := make([]model.Property, 0, propertySchemas.Len())
 
 	for _, name := range propertySchemas.Keys() {
@@ -283,12 +294,14 @@ func (c *converter) properties(
 		// Declared by a parent schema, e.g. `required` in an `allOf` member
 		propertyType, ok := sub.properties[name]
 		if !ok {
+			propertyType = model.UnknownType
+		}
+
+		if !ok && !c.isDeclared(schema, pointer, name, sub.schemas) {
 			message := "Required property " + quote(name) + ` is not in "properties"`
 			if err := c.strictError(message, childPointer(pointer, "required")); err != nil {
 				return nil, err
 			}
-
-			propertyType = model.UnknownType
 		}
 
 		properties = append(properties, model.Property{
@@ -461,7 +474,7 @@ func (c *converter) propertyNameKeys(schema *jsonv.Object, pointer string) ([]*m
 	}
 
 	names, err := c.convert(value, childPointer(pointer, "propertyNames"), scope{
-		properties: map[string]*model.Type{}, types: []jsonType{typeString}, unguarded: nil,
+		properties: map[string]*model.Type{}, types: []jsonType{typeString}, unguarded: nil, schemas: nil,
 	})
 	if err != nil {
 		return nil, err
@@ -498,59 +511,76 @@ func nameKey(member *model.Type) *model.Type {
 	}
 }
 
-// patternProperties converts `patternProperties` to index signatures, and a pattern matching exactly one key to an
-// optional property, added to properties.
-func (c *converter) patternProperties(
-	schema *jsonv.Object, pointer string, properties []model.Property,
-) ([]model.Index, []model.Property, error) {
+// A keyPattern is a key of `patternProperties`, with the type of the values of the keys it matches.
+type keyPattern struct {
+	// expression is as keyExpression reads it.
+	expression *regexp.Regexp
+	key        *model.Type
+	value      *model.Type
+	pointer    string
+}
+
+// patternProperties converts `patternProperties`, in the schema's order.
+func (c *converter) patternProperties(schema *jsonv.Object, pointer string) ([]keyPattern, error) {
 	value, ok := schema.Get("patternProperties")
 	if !ok {
-		return nil, properties, nil
+		return nil, nil
 	}
 
 	patternPointer := childPointer(pointer, "patternProperties")
 
-	patterns, err := readObject(value, patternPointer)
+	schemas, err := readObject(value, patternPointer)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	// Visited in the order of SortedKeys, and added in the schema's order
-	values := make(map[string]*model.Type, patterns.Len())
+	converted := make(map[string]keyPattern, schemas.Len())
 
-	for _, pattern := range patterns.SortedKeys() {
+	for _, pattern := range schemas.SortedKeys() {
 		keyPointer := childPointer(patternPointer, pattern)
 
 		if _, err := readPattern(pattern, keyPointer); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 
-		patternSchema, _ := patterns.Get(pattern)
+		patternSchema, _ := schemas.Get(pattern)
 
-		values[pattern], err = c.convert(patternSchema, keyPointer, emptyScope())
+		value, err := c.convert(patternSchema, keyPointer, emptyScope())
 		if err != nil {
-			return nil, nil, err
+			return nil, err
+		}
+
+		converted[pattern] = keyPattern{
+			expression: keyExpression(pattern), key: patternType(pattern), value: value, pointer: keyPointer,
 		}
 	}
 
+	patterns := make([]keyPattern, 0, schemas.Len())
+	for _, pattern := range schemas.Keys() {
+		patterns = append(patterns, converted[pattern])
+	}
+
+	return patterns, nil
+}
+
+// patternKeys are the index signatures of patterns. One matching exactly one key is an optional property instead, added
+// to properties.
+func patternKeys(patterns []keyPattern, properties []model.Property) ([]model.Index, []model.Property) {
 	var index []model.Index
 
-	for _, pattern := range patterns.Keys() {
-		keyPointer := childPointer(patternPointer, pattern)
-		key := patternType(pattern)
-		propertyValue := values[pattern]
-
-		if key.Kind == model.KindLiteral {
-			name, _ := key.Literal.(string)
+	for _, pattern := range patterns {
+		if pattern.key.Kind == model.KindLiteral {
+			name, _ := pattern.key.Literal.(string)
 			properties = append(properties, model.Property{
-				Doc: nil, Name: name, Optional: true, Pointer: keyPointer, Type: propertyValue,
+				Doc: nil, Name: name, Optional: true, Pointer: pattern.pointer, Type: pattern.value,
 			})
 		} else {
-			index = append(index, model.Index{Key: key, Value: propertyValue})
+			index = append(index, model.Index{Key: pattern.key, Value: pattern.value})
 		}
 	}
 
-	return index, properties, nil
+	return index, properties
 }
 
 // anyKeys is the index of an object that allows any other key, of any value.
@@ -568,7 +598,8 @@ func (c *converter) dependents(
 ) ([]*model.Type, error) {
 	var dependents []*model.Type
 
-	objectScope := scope{properties: sub.properties, types: []jsonType{typeObject}, unguarded: sub.unguarded}
+	objectScope := sub
+	objectScope.types = []jsonType{typeObject}
 
 	for _, keyword := range []string{keywordDependentRequired, keywordDependentSchemas, keywordDependencies} {
 		value, ok := schema.Get(keyword)
