@@ -301,6 +301,16 @@
       "why": "tests the shared Nx cache's server against stand-ins for the hosted cache and GitHub"
     },
     {
+      "path": "leyman/main/scripts/report-scheduled-run.sh",
+      "when": "ci",
+      "why": "keeps an issue open while a scheduled workflow fails, run by the last job of each"
+    },
+    {
+      "path": "leyman/main/test/report-scheduled-run.test.mjs",
+      "when": "ci",
+      "why": "tests report-scheduled-run.sh against a stand-in for gh"
+    },
+    {
       "path": "leyman/main/scripts/visible-files.mjs",
       "why": "lists the files Git would see from the .gitignore files, for the checks that read the workspace"
     },

@@ -2,7 +2,7 @@ name: Adoption audits
 
 # Proves the two ways another repository adopts this setup by running them, from the registry (see `fork-manifest-audit`
 # and `starter-audit` in the nx-tasks-reference skill). They report rather than gate: what they catch comes from new
-# releases upstream as much as from changes here. `report` keeps an issue open while the scheduled runs fail.
+# releases upstream as much as from changes here. `report-failure` keeps an issue open while the scheduled runs fail.
 #
 # - `fork-manifest`: applies `leyman/main/fork-manifest.json`, as a fork copies files. `check-fork-manifest` catches a
 #   wrong classification on every PR; this catches what only shows up when a fork actually runs.
@@ -62,44 +62,24 @@ jobs:
           args: starter-audit
 
   # Opens an issue when a scheduled run fails, comments on it for each one that fails after, and closes it once one
-  # passes. A run started by hand reports nothing: whoever started it is watching.
-  report:
+  # passes. A run started by hand reports nothing: whoever started it is watching
+  report-failure:
     needs: [fork-manifest, starter]
     if: ${{ !cancelled() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       issues: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Report
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           NEEDS: ${{ toJSON(needs) }}
-          REPOSITORY: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           TITLE: The adoption audits fail
-        run: |
-          # Every result but `success`: a job stopped by its timeout is `cancelled`
-          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "- `\(.key)`: \(.value.result)"' <<< "$NEEDS")
-          # Only this workflow's own issue, since anyone can open one with the same title
-          open=$(gh api --method GET --paginate "repos/$REPOSITORY/issues" \
-            -f state=open -f creator='github-actions[bot]' \
-            --jq '.[] | select(.title == env.TITLE and .pull_request == null) | .number')
-          read -r issue <<< "$open" || true
-
-          if [ -z "$failed" ]; then
-            if [ -n "$issue" ]; then
-              gh issue close "$issue" --repo "$REPOSITORY" --comment "[This run]($RUN_URL) passed."
-            fi
-          elif [ -n "$issue" ]; then
-            gh issue comment "$issue" --repo "$REPOSITORY" --body "[This run]($RUN_URL) failed:
-
-          $failed"
-          else
-            gh issue create --repo "$REPOSITORY" --title "$TITLE" --body "[This run]($RUN_URL) failed:
-
-          $failed
-
-          The log of the failed job says why. While the scheduled runs keep failing, each one comments here. The next one that passes closes this issue."
-          fi
+        run: leyman/main/scripts/report-scheduled-run.sh

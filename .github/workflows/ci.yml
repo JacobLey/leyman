@@ -75,6 +75,10 @@ jobs:
       # Here for the same reason, and before this job starts that server
       - name: Test Nx cache server
         run: node --test leyman/main/test/nx-cache-server.test.mjs
+
+      # Here because the toolchain Dagger tests with has no `jq`
+      - name: Test CI's scripts
+        run: node --test leyman/main/test/report-scheduled-run.test.mjs
       # fork-manifest:end
 
       # Here for the same reason, and because it lists files with git, which that source also leaves out
@@ -211,6 +215,29 @@ jobs:
         run: |
           cat "$RUNNER_TEMP/nx-cache-server.log"
           sed -n 's/^\(Writing .* upstream failed.*\)$/::warning title=Nx cache upload failed::\1/p' "$RUNNER_TEMP/nx-cache-server.log"
+
+  # Opens an issue when a nightly run fails, comments on it for each one that fails after, and closes it once one
+  # passes. Never on a push, whose author is watching, and no job waits for it
+  report-failure:
+    needs: [test, floors]
+    if: ${{ !cancelled() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          TITLE: The nightly CI run fails
+        run: leyman/main/scripts/report-scheduled-run.sh
 
   # Opens (or updates) a "Version Packages" PR applying pending changesets. Waits for `floors`, so the PR stops moving
   # while a release is blocked

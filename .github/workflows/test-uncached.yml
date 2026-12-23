@@ -41,3 +41,26 @@ jobs:
           # Only for Dagger Cloud traces, as in `ci.yml`
           cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
           args: ${{ matrix.pipeline }}
+
+  # Opens an issue when a scheduled run fails, comments on it for each one that fails after, and closes it once one
+  # passes. A run started by hand reports nothing: whoever started it is watching
+  report-failure:
+    needs: [test-uncached]
+    if: ${{ !cancelled() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          TITLE: The weekly run with no cache fails
+        run: leyman/main/scripts/report-scheduled-run.sh

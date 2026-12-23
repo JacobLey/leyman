@@ -109,3 +109,25 @@ jobs:
             echo "::error::lamassu's search on the bench dataset returned $mismatches pages that differ from the expected ones"
             exit 1
           fi
+
+  # As in `adoption-audits.yml`: an issue stays open while the scheduled runs fail
+  report-failure:
+    needs: [report, publish]
+    if: ${{ !cancelled() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          TITLE: The comparison report fails
+        run: leyman/main/scripts/report-scheduled-run.sh
