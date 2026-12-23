@@ -11,6 +11,7 @@ export {
     HaywireListResponseError,
     HaywireModuleValidationError,
     HaywireMultiError,
+    HaywireNotCreatedYetError,
     HaywireNullResponseError,
     HaywireProviderError,
     HaywireProviderMissingError,

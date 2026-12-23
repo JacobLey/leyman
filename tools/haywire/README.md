@@ -611,7 +611,9 @@ const eggBinding = bind(Egg).withDependencies([identifier(Chicken).deferred()]).
 
 Deferred dependencies can be mixed with suppliers, and enjoy the benefits of both. In this case, it will be a promise that resolves to a supplier.
 
-`container.check()` only accepts a cycle with at least one `.deferred()` dependency: a supplier alone doesn't break a cycle. A cycle that also closes through a supplier must reuse a value the request already built: a singleton on the cycle, or a request-scoped binding with every supplier on the cycle propagating scope. A supplier called while that value's deferred dependencies are still being built gets the value as soon as its provider has returned, in async containers as in sync ones. Any other request for it waits until its deferred dependencies are built, so it never gets a value whose deferred dependency then fails.
+`container.check()` only accepts a cycle with at least one `.deferred()` dependency: a supplier alone doesn't break a cycle. A cycle that also closes through a supplier must reuse a value the request already built: a singleton on the cycle, or a request-scoped binding with every supplier on the cycle propagating scope.
+
+A value is handed out as soon as its provider has returned, which can be before its deferred dependencies are built. A second dependent, a concurrent request for the same singleton, or a supplier called at that moment may all get it then. `getAsync()` waits before it returns for every deferred dependency its value relies on, including one that another request is building, so it rejects rather than return a value whose deferred dependency fails. A supplier doesn't wait, since it may be called while building the very thing it would wait for: the deferred promise in what it returns can still reject. When a deferred dependency fails, the value it was for isn't kept, nor is anything built from it, and the next request builds them again.
 
 ** **NOTE!!** ** The promise passed to provider _will not_ resolve before the provider returns. You should _never_ block the provider on the result of a deferred promise. This will end up blocking the promise resolution infinitely. Since this issue is in provider implementation, it is not possible for Haywire to detect these kinds of issues at either build or execution time.
 
@@ -634,7 +636,7 @@ const eggBinding = bind(Egg).withDependencies([identifier(Chicken).deferred()]).
 });
 ```
 
-The promise passed to the provider _will_ resolve before the request returns to the caller. However it is recommended to not expect all promises to be fully resolved at this point, since the actual callback execution of chained `.then()`s is not guaranteed to have finished by then, especially for synchronous requests.
+The promise passed to the provider _will_ resolve before `get()` or `getAsync()` returns to the caller. However it is recommended to not expect all promises to be fully resolved at this point, since the actual callback execution of chained `.then()`s is not guaranteed to have finished by then, especially for synchronous requests.
 
 An oversimplified look at how the container handles deferred dependencies internally:
 <!-- twoslash
@@ -1596,6 +1598,7 @@ Every specific error is exported too, with the details of the failure as propert
 | `HaywireUndefinedResponseError`  | `HaywireInstanceValidationError`  | `undefined` for an id that isn't `.undefinable()`                       | `outputId`, `requestPath`                                                 |
 | `HaywireInstanceOfResponseError` | `HaywireInstanceValidationError`  | A value that isn't an instance of the id's class                        | `outputId`, `value`, `requestPath`                                        |
 | `HaywireListResponseError`       | `HaywireInstanceValidationError`  | A `list('multi')` provider that doesn't return an array                 | `outputId`, `value`, `requestPath`                                        |
+| `HaywireNotCreatedYetError`      | `HaywireInstanceValidationError`  | A sync supplier called before the eager value it needs is created       | `outputId`, `requestPath`                                                 |
 | `HaywireProviderError`           | `HaywireInstanceValidationError`  | A provider throwing, unless the container has `unsafeRawProviderErrors` | `cause` (the thrown value), `outputId`, `requestPath`                     |
 | `HaywireMultiError`              | `HaywireInstanceValidationError`  | Several dependencies failing at once                                    | `causes`                                                                  |
 

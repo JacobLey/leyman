@@ -443,6 +443,32 @@ export class HaywireProviderError extends HaywireInstanceValidationError {
 }
 
 /**
+ * Thrown when a sync supplier is called before an async value it takes is there: an eager value that is itself still being
+ * created, e.g. by an eager singleton's provider that calls the supplier while the container preloads.
+ *
+ * Call the supplier after the provider has returned, or make it an async supplier, which waits for the value.
+ */
+export class HaywireNotCreatedYetError extends HaywireInstanceValidationError {
+    public readonly outputId: GenericHaywireId;
+    /**
+     * Ids followed from the requested id to the missing value, each as its dependent declared it.
+     * Not enumerable, see {@link hideRequestPath}.
+     */
+    declare public readonly requestPath: readonly GenericHaywireId[];
+    public constructor(
+        outputId: GenericHaywireId,
+        requestPath: HaywireNotCreatedYetError['requestPath'] = []
+    ) {
+        super(
+            `Sync supplier called before the async value it needs was created: ${outputId.toString()}${requestedVia(requestPath)}`
+        );
+        this.name = 'HaywireNotCreatedYetError';
+        this.outputId = outputId;
+        hideRequestPath(this, requestPath);
+    }
+}
+
+/**
  * Thrown when multiple providers fail to generate the required value.
  * These errors may have been thrown explicitly by the provider itself, or as part of other validations
  * that are `HaywireInstanceValidationError`.

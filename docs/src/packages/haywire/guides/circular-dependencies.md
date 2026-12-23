@@ -53,7 +53,7 @@ const getChicken = () => {
 };
 ```
 
-The promise resolves before the request returns. Callbacks chained on it with `.then()` may not have run yet, so don't rely on them having finished.
+The promise resolves before `get()` or `getAsync()` returns. Callbacks chained on it with `.then()` may not have run yet, so don't rely on them having finished.
 
 A deferred id can also be a [supplier](/packages/haywire/guides/suppliers): a promise that resolves to the supplier.
 
@@ -87,7 +87,16 @@ const container = createContainer(
 const parent = await container.getAsync(Parent);
 ```
 
-A supplier called while that value's deferred dependencies are still being built, like `getParent()` here, gets the value as soon as its provider has returned, in async containers as in sync ones. Any other request for it waits until its deferred dependencies are built, so it never gets a value whose deferred dependency then fails.
+`getParent()` is called here while the parent's deferred dependency is still being built, and gets the parent anyway: a supplier doesn't wait for deferred dependencies.
+
+## When a deferred dependency fails
+
+A value is handed out as soon as its provider has returned, which can be before its deferred dependencies are built. A second dependent, a concurrent request for the same singleton, or a supplier called at that moment may all get it then.
+
+- `getAsync()` waits before it returns for every deferred dependency its value relies on, including one that another request is building. If one fails, it rejects.
+- A supplier doesn't wait, since it may be called while building the very thing it would wait for. The deferred promise in what it returns can still reject.
+
+When a deferred dependency fails, the value it was for isn't kept, nor is anything built from it, and the next request builds them again.
 
 ::: danger Never wait for a deferred dependency in its provider
 The promise resolves only after the provider returns, so a provider that awaits it never

@@ -11,7 +11,7 @@ const cycleHint =
 suite('errors', () => {
     test('Every error class is exported', () => {
         const errorClasses = Object.entries(errors).filter(([name]) => name.startsWith('Haywire'));
-        expect(errorClasses).to.have.length(17);
+        expect(errorClasses).to.have.length(18);
         for (const [name, errorClass] of errorClasses) {
             expect(publicErrors).to.have.property(name, errorClass);
         }
@@ -27,6 +27,7 @@ suite('errors', () => {
             HaywireProviderMissingError: new errors.HaywireProviderMissingError([a]),
             HaywireDisposerScopeError: new errors.HaywireDisposerScopeError([a]),
             HaywireContainerDisposedError: new errors.HaywireContainerDisposedError(),
+            HaywireNotCreatedYetError: new errors.HaywireNotCreatedYetError(a),
             HaywireNullResponseError: new errors.HaywireNullResponseError(a),
             HaywireUndefinedResponseError: new errors.HaywireUndefinedResponseError(a),
             HaywireInstanceOfResponseError: new errors.HaywireInstanceOfResponseError(a, 1),

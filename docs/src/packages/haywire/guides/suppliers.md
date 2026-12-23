@@ -62,7 +62,7 @@ A binding scoped with `isolatedRequestScope` opts out: it, and everything that d
 
 ## Sync suppliers of async values
 
-A sync supplier can't wait for a promise, so everything it builds must be synchronous, or already built by an [eager scope](/packages/haywire/guides/scopes#eager-scopes).
+A sync supplier can't wait for a promise, so everything it builds must be synchronous, or already built by an [eager scope](/packages/haywire/guides/scopes#eager-scopes). Calling one before that value is built, as another eager value's provider could, throws a `HaywireNotCreatedYetError`.
 
 ::: warning Not checked by types
 Types can't tell whether a sync supplier can be built synchronously. `container.check()` can, so

@@ -1,0 +1,505 @@
+import type { Binding, Container, GenericHaywireId, Module } from 'haywire';
+import { setImmediate } from 'node:timers/promises';
+import { expect } from '@leyman/expect';
+import {
+    bind,
+    createContainer,
+    createModule,
+    eagerRequestScope,
+    eagerSingletonScope,
+    identifier,
+    isolatedRequestScope,
+    requestScope,
+    singletonScope,
+    transientScope,
+} from 'haywire';
+
+const scopes = {
+    transient: transientScope,
+    request: requestScope,
+    'eager-request': eagerRequestScope,
+    singleton: singletonScope,
+    'eager-singleton': eagerSingletonScope,
+    isolated: isolatedRequestScope,
+} as const;
+type ScopeName = keyof typeof scopes;
+const scopeNames = Object.keys(scopes) as ScopeName[];
+
+/**
+ * Whether a dependency is on a supplier, and which.
+ */
+type Supplier = { readonly propagateScope: boolean; readonly sync: boolean } | null;
+
+interface Edge {
+    /**
+     * Index of the node depended on.
+     */
+    readonly to: number;
+    readonly isDeferred: boolean;
+    readonly supplier: Supplier;
+}
+
+interface NodeBinding {
+    readonly name: string;
+    /**
+     * Index of the node it is for.
+     */
+    readonly node: number;
+    readonly scope: ScopeName;
+    readonly isAsync: boolean;
+    /**
+     * Turns of the event loop an async provider takes, so providers finish in a random order.
+     */
+    readonly turns: number;
+    /**
+     * Which call of the provider throws, `0` for none.
+     */
+    readonly failsOnCall: number;
+    readonly edges: readonly Edge[];
+}
+
+/**
+ * An id: one binding, or a list with one or more.
+ */
+interface GraphNode {
+    readonly isList: boolean;
+    readonly bindings: readonly NodeBinding[];
+}
+
+export type Graph = readonly GraphNode[];
+
+/**
+ * What every provider returns: which binding it is of, and what it was given.
+ */
+export interface Instance {
+    readonly binding: NodeBinding;
+    readonly parameters: readonly unknown[];
+}
+
+export interface GraphOptions {
+    /**
+     * Whether a node can depend on itself and on earlier ones, rather than only on later ones.
+     */
+    readonly isCyclic: boolean;
+    /**
+     * Whether some providers throw once.
+     */
+    readonly canFail: boolean;
+}
+
+/**
+ * Random integers from a seed (Lehmer's generator).
+ *
+ * @param seed - positive integer
+ * @returns function that returns an integer from 0 up to, not including, `limit`
+ */
+const createRandom = (seed: number): ((limit: number) => number) => {
+    const modulus = 2 ** 31 - 1;
+    let state = seed;
+    const advance = (): number => {
+        state = (state * 48_271) % modulus;
+        return state;
+    };
+    // The first numbers of small seeds are close together
+    for (let skipped = 0; skipped < 4; ++skipped) {
+        advance();
+    }
+    return limit => Math.floor((advance() / modulus) * limit);
+};
+
+const randomGraph = (seed: number, { isCyclic, canFail }: GraphOptions): Graph => {
+    const random = createRandom(seed);
+    const pick = <T>(values: readonly T[]): T => values[random(values.length)]!;
+    const nodeCount = 2 + random(5);
+    const asyncOutOfTen = pick([0, 3, 6]);
+
+    const randomEdge = (from: number): Edge => {
+        const to = isCyclic ? random(nodeCount) : from + 1 + random(nodeCount - from - 1);
+        return {
+            to,
+            isDeferred: random(10) < 3,
+            supplier:
+                random(10) < 4 ? { sync: random(2) === 0, propagateScope: random(2) === 0 } : null,
+        };
+    };
+
+    return Array.from({ length: nodeCount }, (_node, node) => {
+        const isList = random(5) === 0;
+        const isLeaf = !isCyclic && node === nodeCount - 1;
+        const bindings = Array.from({ length: isList ? 1 + random(3) : 1 }, (_binding, index) => ({
+            node,
+            name: isList ? `${node}[${index}]` : String(node),
+            scope: pick(scopeNames),
+            isAsync: random(10) < asyncOutOfTen,
+            turns: random(3),
+            failsOnCall: canFail && random(4) === 0 ? 1 + random(2) : 0,
+            edges: Array.from({ length: isLeaf ? 0 : random(4) }, () => randomEdge(node)),
+        }));
+        return { isList, bindings };
+    });
+};
+
+/**
+ * Await a promise, failing if it never settles. Counts turns of the event loop, which is all that providers wait for.
+ *
+ * @param promise - promise of a request
+ * @returns its value
+ * @rejects {Error} when it hasn't settled, or with its own reason
+ */
+export const settle = async <T>(promise: Promise<T>): Promise<T> => {
+    const outOfTurns = Symbol('out of turns');
+    const stop = new AbortController();
+    const waitTurns = async (): Promise<typeof outOfTurns> => {
+        for (let turn = 0; turn < 500 && !stop.signal.aborted; ++turn) {
+            await setImmediate();
+        }
+        return outOfTurns;
+    };
+    try {
+        const result = await Promise.race([promise, waitTurns()]);
+        if (result === outOfTurns) {
+            throw new Error('Never settled');
+        }
+        return result;
+    } finally {
+        stop.abort();
+    }
+};
+
+/**
+ * Only known at runtime which node a binding is for, so its type promises nothing.
+ */
+type GraphBinding = Binding<any, [], boolean>;
+
+/**
+ * A container built from a graph, recording what it creates and disposes.
+ */
+export class BuiltGraph {
+    readonly #container: Container<never>;
+    readonly #ids: readonly GenericHaywireId[];
+    readonly #created: Instance[] = [];
+    /**
+     * Singletons in the order they were disposed.
+     */
+    public readonly disposed: Instance[] = [];
+
+    public constructor(graph: Graph, { isSync }: { readonly isSync: boolean }) {
+        this.#ids = graph.map(({ isList }, node) => {
+            const id = identifier<Instance>(`node ${node}`);
+            return isList ? id.list() : id;
+        });
+        const [first, ...others] = graph
+            .flatMap(({ bindings }) => bindings)
+            .map(binding => this.#bind(binding, binding.isAsync && !isSync));
+        let module: Module<any, any, any, boolean> = createModule(first!);
+        for (const binding of others) {
+            module = module.addBinding(binding);
+        }
+        this.#container = createContainer(module as never);
+    }
+
+    /**
+     * Every singleton created so far.
+     *
+     * @returns instances of singleton bindings
+     */
+    public get singletons(): readonly Instance[] {
+        return this.#created.filter(({ binding }) => binding.scope.endsWith('singleton'));
+    }
+
+    public isAccepted(): boolean {
+        try {
+            this.#container.check();
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    public async get(node: number): Promise<unknown> {
+        return settle(this.#container.getAsync(this.#ids[node] as never));
+    }
+
+    /**
+     * Request every node at once, again and again until every request succeeds. Each provider throws at most once, so
+     * that ends.
+     *
+     * @returns the value of every node, from the same round, and the errors of the rounds before
+     */
+    public async getAllWithRetries(): Promise<{ errors: unknown[]; values: unknown[] }> {
+        const errors: unknown[] = [];
+        while (true) {
+            const requests = await Promise.allSettled(
+                this.#ids.keys().map(async node => this.get(node))
+            );
+            const failures = requests.filter(request => request.status === 'rejected');
+            if (failures.length === 0) {
+                const successes = requests.filter(request => request.status === 'fulfilled');
+                return { errors, values: successes.map(({ value }) => value) };
+            }
+            errors.push(...failures.map(({ reason }): unknown => reason));
+        }
+    }
+
+    public async dispose(): Promise<void> {
+        await settle(this.#container.disposeAsync());
+    }
+
+    #bind(binding: NodeBinding, isAsync: boolean): GraphBinding {
+        let calls = 0;
+        const create = (parameters: readonly unknown[]): AsyncDisposable & Instance => {
+            ++calls;
+            if (calls === binding.failsOnCall) {
+                throw new Error(`${binding.name} failed`);
+            }
+            const instance = {
+                binding,
+                parameters,
+                [Symbol.asyncDispose]: async () => {
+                    this.disposed.push(instance);
+                },
+            };
+            this.#created.push(instance);
+            return instance;
+        };
+
+        const builder = bind(this.#ids[binding.node]!).withDependencies(
+            binding.edges.map(({ to, isDeferred, supplier }) => {
+                const plain = this.#ids[to]!;
+                // Overloaded by whether it is sync, which is random here
+                const id: GenericHaywireId = supplier ? plain.supplier(supplier as never) : plain;
+                return isDeferred ? id.deferred() : id;
+            })
+        );
+        const provided = isAsync
+            ? builder.withAsyncProvider(async (...parameters) => {
+                  for (let turn = 0; turn < binding.turns; ++turn) {
+                      await setImmediate();
+                  }
+                  return create(parameters);
+              })
+            : builder.withProvider((...parameters) => create(parameters));
+        return provided.scoped(scopes[binding.scope]) as unknown as GraphBinding;
+    }
+}
+
+type Cache = Map<NodeBinding, Instance>;
+
+/**
+ * What a graph's container does, by its rules alone: each scope keeps a value for as long as it lasts, and eager values are
+ * created first.
+ *
+ * Deferred dependencies are created right away, which only makes a difference in a cycle, and a model without promises
+ * can't have those.
+ */
+export class GraphModel {
+    readonly #graph: Graph;
+    readonly #singletons: Cache = new Map();
+
+    public constructor(graph: Graph) {
+        this.#graph = graph;
+        const request: Cache = new Map();
+        const eagerSingletons = graph
+            .flatMap(({ bindings }) => bindings)
+            .filter(({ scope }) => scope === 'eager-singleton');
+        for (const binding of eagerSingletons) {
+            this.#createEager([binding], request);
+            this.#create(binding, request, request);
+        }
+    }
+
+    public get(node: number): unknown {
+        const request: Cache = new Map();
+        this.#createEager(this.#graph[node]!.bindings, request);
+        return this.#createNode(node, request, request);
+    }
+
+    #create(binding: NodeBinding, request: Cache, isolated: Cache): Instance {
+        const caches: Record<ScopeName, Cache> = {
+            request,
+            isolated,
+            'eager-request': request,
+            singleton: this.#singletons,
+            'eager-singleton': this.#singletons,
+            transient: new Map(),
+        };
+        const cache = caches[binding.scope];
+        const existing = cache.get(binding);
+        if (existing) {
+            return existing;
+        }
+        const instance: Instance = {
+            binding,
+            parameters: binding.edges.map(({ to, supplier }) => {
+                if (!supplier) {
+                    return this.#createNode(to, request, isolated);
+                }
+                const shared = binding.scope === 'isolated' ? isolated : request;
+                return supplier.propagateScope
+                    ? () => this.#createNode(to, shared, new Map())
+                    : () => this.get(to);
+            }),
+        };
+        cache.set(binding, instance);
+        return instance;
+    }
+
+    #createNode(node: number, request: Cache, isolated: Cache): unknown {
+        const { isList, bindings } = this.#graph[node]!;
+        const instances = bindings.map(binding => this.#create(binding, request, isolated));
+        return isList ? instances : instances[0];
+    }
+
+    /**
+     * Create the eager request values that a request can reach, also through suppliers that share it.
+     *
+     * @param bindings - requested bindings
+     * @param request - values of the request, added to
+     */
+    #createEager(bindings: readonly NodeBinding[], request: Cache): void {
+        const eager = new Set<NodeBinding>();
+        const collect = (binding: NodeBinding): void => {
+            const shared = binding.edges.filter(
+                ({ supplier }) => supplier?.propagateScope !== false
+            );
+            const dependencies = shared.flatMap(({ to }) => this.#graph[to]!.bindings);
+            for (const dependency of dependencies) {
+                eager.add(dependency);
+                collect(dependency);
+            }
+        };
+        for (const binding of bindings) {
+            collect(binding);
+        }
+        for (const binding of eager) {
+            if (binding.scope === 'eager-request') {
+                this.#create(binding, request, request);
+            }
+        }
+    }
+}
+
+/**
+ * Describes values with everything reachable from them, awaiting deferred dependencies. Each instance gets a number when it is
+ * first seen, so two descriptions are only equal when the same instances are shared in the same places.
+ */
+export class ValueDescriber {
+    readonly #graph: Graph;
+    readonly #numbers = new Map<unknown, number>();
+    #supplierCalls: number;
+
+    /**
+     * Start with no instance seen.
+     *
+     * @param graph - graph the values were created from
+     * @param supplierCalls - how many suppliers to call, each twice. What they return has suppliers too, so it has to end.
+     */
+    public constructor(graph: Graph, supplierCalls: number) {
+        this.#graph = graph;
+        this.#supplierCalls = supplierCalls;
+    }
+
+    public async describe(value: unknown, node: number): Promise<string> {
+        const { isList, bindings } = this.#graph[node]!;
+        const values = isList ? (value as unknown[]) : [value];
+        expect(values).to.have.length(bindings.length);
+        const described: string[] = [];
+        for (const [index, binding] of bindings.entries()) {
+            described.push(await this.#describeInstance(values[index], binding));
+        }
+        return described.join(' + ');
+    }
+
+    async #describeInstance(value: unknown, binding: NodeBinding): Promise<string> {
+        const existing = this.#numbers.get(value);
+        if (existing !== undefined) {
+            return `#${existing}`;
+        }
+        expect(value).to.have.property('binding', binding);
+        const number = this.#numbers.size;
+        this.#numbers.set(value, number);
+
+        const { parameters } = value as Instance;
+        const described: string[] = [];
+        for (const [index, { to, supplier }] of binding.edges.entries()) {
+            const parameter = await settle(Promise.resolve(parameters[index]));
+            if (!supplier) {
+                described.push(await this.describe(parameter, to));
+            } else if (this.#supplierCalls > 0) {
+                --this.#supplierCalls;
+                const supply = parameter as () => unknown;
+                for (let call = 0; call < 2; ++call) {
+                    const supplied = await settle(Promise.resolve(supply()));
+                    described.push(await this.describe(supplied, to));
+                }
+            }
+        }
+        return `${binding.name}#${number}(${described.join(', ')})`;
+    }
+}
+
+const describeBinding = ({ name, scope, isAsync, failsOnCall, edges }: NodeBinding): string => {
+    const details = [scope, isAsync && 'async', failsOnCall > 0 && `fails on call ${failsOnCall}`];
+    const dependencies = edges.map(({ to, isDeferred, supplier }) =>
+        [to, isDeferred && 'deferred', supplier && `supplier ${JSON.stringify(supplier)}`]
+            .filter(part => part !== false && part !== null)
+            .join(' ')
+    );
+    return `${name}: ${details.filter(Boolean).join(', ')} (${dependencies.join(', ')})`;
+};
+
+/**
+ * Check containers of random graphs. A failure names the seed, and prints its graph. A promise that rejects with nothing
+ * handling it is one too, since it ends a process that doesn't run tests.
+ *
+ * @param options - which graphs
+ * @param options.seeds - how many, from seed 1
+ * @param options.isSync - whether providers that could be async are sync instead
+ * @param check - checks a graph's container
+ * @returns how many graphs `container.check()` accepted, which are the ones checked
+ * @rejects {Error} for the first graph `check` fails for
+ */
+export const forEachGraph = async (
+    {
+        seeds,
+        isSync,
+        ...options
+    }: GraphOptions & { readonly isSync: boolean; readonly seeds: number },
+    check: (graph: Graph, built: BuiltGraph) => Promise<void>
+): Promise<number> => {
+    let accepted = 0;
+    for (let seed = 1; seed <= seeds; ++seed) {
+        const graph = randomGraph(seed, options);
+        const built = new BuiltGraph(graph, { isSync });
+        if (!built.isAccepted()) {
+            continue;
+        }
+
+        ++accepted;
+        const describeFailure = (cause: unknown): Error => {
+            const bindings = graph.flatMap(node => node.bindings);
+            return new Error(
+                [
+                    `Seed ${seed}: ${(cause as Error).message}`,
+                    ...bindings.map(binding => describeBinding(binding)),
+                ].join('\n    '),
+                { cause }
+            );
+        };
+        // Uncaught, so it fails the test that is running. First, to name the seed before another listener throws.
+        const onUnhandled = (reason: unknown): void => {
+            throw describeFailure(reason);
+        };
+        process.prependListener('unhandledRejection', onUnhandled);
+        try {
+            await check(graph, built);
+            // Node.js looks for unhandled rejections once per turn
+            await setImmediate();
+        } catch (err) {
+            throw describeFailure(err);
+        } finally {
+            process.off('unhandledRejection', onUnhandled);
+        }
+    }
+    return accepted;
+};

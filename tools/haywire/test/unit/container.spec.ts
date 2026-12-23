@@ -3762,10 +3762,9 @@ suite('container', () => {
                     );
 
                     for (let j = 0; j < 2; ++j) {
-                        rejectionExpectations.push(
-                            expect(aSupplier()).to.be.rejectedWith(CustomError),
-                            expect(dSupplier()).to.be.rejectedWith(CustomError)
-                        );
+                        // One at a time, as a supplier doesn't wait for what another request is creating
+                        await expect(aSupplier()).to.be.rejectedWith(CustomError);
+                        await expect(dSupplier()).to.be.rejectedWith(CustomError);
                     }
                     await Promise.all(rejectionExpectations);
                 }
