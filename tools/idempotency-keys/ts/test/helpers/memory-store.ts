@@ -29,10 +29,15 @@ const roundTrip = async (): Promise<void> =>
 /**
  * A store in one process's memory, as an example of the store contract. Each record is kept as JSON, as an external
  * store would hold it, so nothing is shared by reference, and each operation first waits a few milliseconds, as a
- * round trip would. Every time is this process's clock.
+ * round trip would. Every time is this process's clock, which a test may replace.
  */
 export class MemoryStore implements IdempotencyStore {
     readonly #records = new Map<string, string>();
+    readonly #now: () => number;
+
+    public constructor(now = Date.now) {
+        this.#now = now;
+    }
 
     public async claim({
         identity,
@@ -43,7 +48,7 @@ export class MemoryStore implements IdempotencyStore {
     }: ClaimParams): Promise<ClaimResult> {
         await roundTrip();
         // Nothing awaits from here to the write, so no other operation runs in between: the claim is atomic
-        const now = Date.now();
+        const now = this.#now();
         const record = this.#read(identity, now);
         const isTakeover =
             record?.state === 'running' &&
@@ -69,7 +74,7 @@ export class MemoryStore implements IdempotencyStore {
         { status, headers, body }: StoredResponse
     ): Promise<boolean> {
         await roundTrip();
-        const record = this.#read(identity, Date.now());
+        const record = this.#read(identity, this.#now());
         if (record?.state !== 'running' || record.token !== token) {
             return false;
         }
@@ -81,7 +86,7 @@ export class MemoryStore implements IdempotencyStore {
 
     public async release(identity: string, token: string): Promise<boolean> {
         await roundTrip();
-        const record = this.#read(identity, Date.now());
+        const record = this.#read(identity, this.#now());
         if (record?.state !== 'running' || record.token !== token) {
             return false;
         }
@@ -91,7 +96,7 @@ export class MemoryStore implements IdempotencyStore {
 
     public async renew({ identity, token, leaseMs, ttlMs }: RenewParams): Promise<boolean> {
         await roundTrip();
-        const now = Date.now();
+        const now = this.#now();
         const record = this.#read(identity, now);
         if (record?.state !== 'running' || record.token !== token) {
             return false;

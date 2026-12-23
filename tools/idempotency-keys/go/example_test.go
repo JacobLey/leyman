@@ -26,14 +26,15 @@ type memoryRecord struct {
 // memoryStore is a store written to the spec's store contract, as an example of one, renewal included: it keeps
 // records in one process, so it serves a single server, and loses them when it exits. One mutex makes each operation
 // atomic, each record is kept as JSON so nothing is shared by reference, and it uses the server's clock, as it has
-// none of its own.
+// none of its own, which a test may replace.
 type memoryStore struct {
+	now     func() time.Time
 	records map[string][]byte
 	mutex   sync.Mutex
 }
 
 func newMemoryStore() *memoryStore {
-	return &memoryStore{records: map[string][]byte{}, mutex: sync.Mutex{}}
+	return &memoryStore{now: time.Now, records: map[string][]byte{}, mutex: sync.Mutex{}}
 }
 
 func (s *memoryStore) Claim(_ context.Context, params idempotencykeys.ClaimParams) (idempotencykeys.ClaimResult, error) {
@@ -122,7 +123,7 @@ func (s *memoryStore) lock() {
 
 // read reads a record unless it expired, as an expired record counts as absent.
 func (s *memoryStore) read(identity string) (*memoryRecord, time.Time, error) {
-	now := time.Now()
+	now := s.now()
 
 	data, found := s.records[identity]
 	if !found {

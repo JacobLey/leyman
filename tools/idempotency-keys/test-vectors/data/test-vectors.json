@@ -1146,7 +1146,7 @@
     {
       "description": "a waiting duplicate replays the response once stored",
       "options": {
-        "waitMs": 5000
+        "waitMs": 30000
       },
       "requests": {
         "a": {
@@ -1221,7 +1221,7 @@
     {
       "description": "a waiting duplicate runs once the key is released",
       "options": {
-        "waitMs": 5000
+        "waitMs": 30000
       },
       "requests": {
         "a": {
@@ -1289,7 +1289,7 @@
     {
       "description": "a key reused on another request is a 422, while running and once completed, and never waits",
       "options": {
-        "waitMs": 5000
+        "waitMs": 30000
       },
       "requests": {
         "a": {
@@ -1529,7 +1529,6 @@
     {
       "description": "a crashed holder is taken over once its lease runs out, and its late response is not stored",
       "options": {
-        "leaseMs": 200,
         "waitMs": 0
       },
       "requests": {
@@ -1559,7 +1558,7 @@
           "expect": "run"
         },
         {
-          "sleep": 300
+          "advance": 60000
         },
         {
           "begin": "mismatch",
@@ -1639,8 +1638,7 @@
     {
       "description": "a waiting duplicate takes over once the lease runs out",
       "options": {
-        "leaseMs": 300,
-        "waitMs": 5000
+        "waitMs": 30000
       },
       "requests": {
         "a": {
@@ -1660,17 +1658,23 @@
           "expect": "run"
         },
         {
-          "begin": "waiter",
-          "request": "a",
+          "start": "waiter",
+          "request": "a"
+        },
+        {
+          "sleep": 100
+        },
+        {
+          "advance": 60000
+        },
+        {
+          "await": "waiter",
           "expect": "run"
         }
       ]
     },
     {
       "description": "a holder whose lease ran out still completes when nobody took over",
-      "options": {
-        "leaseMs": 200
-      },
       "requests": {
         "a": {
           "scope": "user_1",
@@ -1689,7 +1693,7 @@
           "expect": "run"
         },
         {
-          "sleep": 300
+          "advance": 60000
         },
         {
           "respond": "slow",
@@ -1921,7 +1925,7 @@
     {
       "description": "every waiting duplicate replays the stored response",
       "options": {
-        "waitMs": 5000
+        "waitMs": 30000
       },
       "requests": {
         "a": {
@@ -2021,10 +2025,6 @@
     },
     {
       "description": "an expired key is forgotten, so another request may use it",
-      "options": {
-        "leaseMs": 100,
-        "ttlMs": 400
-      },
       "requests": {
         "a": {
           "scope": "user_1",
@@ -2074,7 +2074,7 @@
           "expect": "stored"
         },
         {
-          "sleep": 500
+          "advance": 86400000
         },
         {
           "begin": "later",
@@ -2086,7 +2086,6 @@
     {
       "description": "a renewed lease is not taken over",
       "options": {
-        "leaseMs": 800,
         "waitMs": 0
       },
       "requests": {
@@ -2107,14 +2106,14 @@
           "expect": "run"
         },
         {
-          "sleep": 500
+          "advance": 40000
         },
         {
           "renew": "long",
           "expect": true
         },
         {
-          "sleep": 500
+          "advance": 40000
         },
         {
           "begin": "duplicate",
@@ -2148,7 +2147,6 @@
     {
       "description": "a holder whose lease ran out still renews when nobody took over",
       "options": {
-        "leaseMs": 200,
         "waitMs": 0
       },
       "requests": {
@@ -2169,7 +2167,7 @@
           "expect": "run"
         },
         {
-          "sleep": 300
+          "advance": 60000
         },
         {
           "renew": "slow",
@@ -2207,7 +2205,6 @@
     {
       "description": "a holder that was taken over can't renew",
       "options": {
-        "leaseMs": 200,
         "waitMs": 0
       },
       "requests": {
@@ -2228,7 +2225,7 @@
           "expect": "run"
         },
         {
-          "sleep": 300
+          "advance": 60000
         },
         {
           "begin": "takeover",
@@ -2363,8 +2360,6 @@
     {
       "description": "a renewal keeps the key from expiring",
       "options": {
-        "leaseMs": 100,
-        "ttlMs": 800,
         "waitMs": 0
       },
       "requests": {
@@ -2394,14 +2389,14 @@
           "expect": "run"
         },
         {
-          "sleep": 500
+          "advance": 50000000
         },
         {
           "renew": "long",
           "expect": true
         },
         {
-          "sleep": 500
+          "advance": 50000000
         },
         {
           "begin": "mismatch",

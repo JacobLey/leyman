@@ -91,12 +91,23 @@ func newStore(t *testing.T, db postgres.Querier, table string) *postgres.Store {
 	return store
 }
 
-func claimParams(fingerprint, token string, lease time.Duration) idempotencykeys.ClaimParams {
+// advance makes a table's records older, as if that long had gone by, so no test waits for a lease or a key to run out.
+func advance(t *testing.T, table string, by time.Duration) {
+	t.Helper()
+
+	update := "UPDATE " + pgx.Identifier{table}.Sanitize() +
+		" SET lease_expires_at = lease_expires_at - $1::interval, expires_at = expires_at - $1::interval"
+	if _, err := pool.Exec(t.Context(), update, by); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func claimParams(fingerprint, token string) idempotencykeys.ClaimParams {
 	return idempotencykeys.ClaimParams{
 		Identity:    identity,
 		Fingerprint: fingerprint,
 		Token:       token,
-		Lease:       lease,
+		Lease:       time.Minute,
 		TTL:         time.Hour,
 	}
 }
@@ -175,9 +186,9 @@ func TestStoreClaimsRunsAndCompletesARecord(t *testing.T) {
 	store := newTestStore(t)
 	running := idempotencykeys.ClaimResult{Response: nil, State: idempotencykeys.ClaimRunning, Fingerprint: fingerprint}
 
-	expectClaim(t, store, claimParams(fingerprint, "t1", time.Minute), claimed())
-	expectClaim(t, store, claimParams(fingerprint, "t2", time.Minute), running)
-	expectClaim(t, store, claimParams(other, "t2", time.Minute), running)
+	expectClaim(t, store, claimParams(fingerprint, "t1"), claimed())
+	expectClaim(t, store, claimParams(fingerprint, "t2"), running)
+	expectClaim(t, store, claimParams(other, "t2"), running)
 
 	response := idempotencykeys.StoredResponse{
 		Headers: [][2]string{{"content-type", "application/octet-stream"}, {"x-name", "caf\xe9"}},
@@ -187,7 +198,7 @@ func TestStoreClaimsRunsAndCompletesARecord(t *testing.T) {
 
 	expectChanged(t, "completed with another token", false)(store.Complete(t.Context(), identity, "t2", response))
 	expectChanged(t, "completed", true)(store.Complete(t.Context(), identity, "t1", response))
-	expectClaim(t, store, claimParams(other, "t3", time.Minute), idempotencykeys.ClaimResult{
+	expectClaim(t, store, claimParams(other, "t3"), idempotencykeys.ClaimResult{
 		Response:    &response,
 		State:       idempotencykeys.ClaimCompleted,
 		Fingerprint: fingerprint,
@@ -199,7 +210,7 @@ func TestStoreReleasesOnlyWithTheToken(t *testing.T) {
 	t.Parallel()
 
 	store := newTestStore(t)
-	claim(t, store, claimParams(fingerprint, "t1", time.Minute))
+	claim(t, store, claimParams(fingerprint, "t1"))
 
 	if released, err := store.Release(t.Context(), identity, "t2"); err != nil || released {
 		t.Fatalf("got %v, %v", released, err)
@@ -209,7 +220,7 @@ func TestStoreReleasesOnlyWithTheToken(t *testing.T) {
 		t.Fatalf("got %v, %v", released, err)
 	}
 
-	if result := claim(t, store, claimParams(other, "t3", time.Minute)); result.State != idempotencykeys.ClaimClaimed {
+	if result := claim(t, store, claimParams(other, "t3")); result.State != idempotencykeys.ClaimClaimed {
 		t.Fatalf("got %+v", result)
 	}
 }
@@ -217,15 +228,16 @@ func TestStoreReleasesOnlyWithTheToken(t *testing.T) {
 func TestStoreTakesOverALeaseThatRanOutOnlyWithTheSameFingerprint(t *testing.T) {
 	t.Parallel()
 
-	store := newTestStore(t)
-	claim(t, store, claimParams(fingerprint, "t1", 50*time.Millisecond))
-	time.Sleep(100 * time.Millisecond)
+	table := newTable(t)
+	store := newStore(t, pool, table)
+	claim(t, store, claimParams(fingerprint, "t1"))
+	advance(t, table, time.Minute)
 
-	if result := claim(t, store, claimParams(other, "t2", time.Minute)); result.State != idempotencykeys.ClaimRunning {
+	if result := claim(t, store, claimParams(other, "t2")); result.State != idempotencykeys.ClaimRunning {
 		t.Fatalf("got %+v", result)
 	}
 
-	if result := claim(t, store, claimParams(fingerprint, "t3", time.Minute)); result.State != idempotencykeys.ClaimClaimed {
+	if result := claim(t, store, claimParams(fingerprint, "t3")); result.State != idempotencykeys.ClaimClaimed {
 		t.Fatalf("got %+v", result)
 	}
 
@@ -237,15 +249,16 @@ func TestStoreTakesOverALeaseThatRanOutOnlyWithTheSameFingerprint(t *testing.T) 
 func TestStoreRenewsOnlyWithTheToken(t *testing.T) {
 	t.Parallel()
 
-	store := newTestStore(t)
-	claim(t, store, claimParams(fingerprint, "t1", 50*time.Millisecond))
+	table := newTable(t)
+	store := newStore(t, pool, table)
+	claim(t, store, claimParams(fingerprint, "t1"))
 
 	expectChanged(t, "renewed with another token", false)(store.Renew(t.Context(), identity, "t2", time.Minute, time.Hour))
-	time.Sleep(100 * time.Millisecond)
+	advance(t, table, time.Minute)
 	expectChanged(t, "renewed once the lease ran out", true)(store.Renew(t.Context(), identity, "t1", time.Minute, time.Hour))
 
 	running := idempotencykeys.ClaimResult{Response: nil, State: idempotencykeys.ClaimRunning, Fingerprint: fingerprint}
-	expectClaim(t, store, claimParams(fingerprint, "t3", time.Minute), running)
+	expectClaim(t, store, claimParams(fingerprint, "t3"), running)
 
 	response := idempotencykeys.StoredResponse{Headers: nil, Body: nil, Status: 200}
 	expectChanged(t, "completed", true)(store.Complete(t.Context(), identity, "t1", response))
@@ -255,11 +268,10 @@ func TestStoreRenewsOnlyWithTheToken(t *testing.T) {
 func TestStoreForgetsAnExpiredKeyAndDeletesIt(t *testing.T) {
 	t.Parallel()
 
-	store := newTestStore(t)
-	expiring := claimParams(fingerprint, "t1", 50*time.Millisecond)
-	expiring.TTL = 100 * time.Millisecond
-	claim(t, store, expiring)
-	time.Sleep(150 * time.Millisecond)
+	table := newTable(t)
+	store := newStore(t, pool, table)
+	claim(t, store, claimParams(fingerprint, "t1"))
+	advance(t, table, time.Hour)
 
 	if done, err := store.Complete(t.Context(), identity, "t1", idempotencykeys.StoredResponse{Headers: nil, Body: nil, Status: 200}); err != nil || done {
 		t.Fatalf("completed an expired key: %v, %v", done, err)
@@ -275,7 +287,7 @@ func TestStoreForgetsAnExpiredKeyAndDeletesIt(t *testing.T) {
 		t.Fatalf("got %d, %v", deleted, err)
 	}
 
-	if result := claim(t, store, claimParams(other, "t2", time.Minute)); result.State != idempotencykeys.ClaimClaimed {
+	if result := claim(t, store, claimParams(other, "t2")); result.State != idempotencykeys.ClaimClaimed {
 		t.Fatalf("got %+v", result)
 	}
 
@@ -289,7 +301,7 @@ func TestStoreClaimsAgainWhenTheRecordGoesBetweenTheClaimAndTheRead(t *testing.T
 
 	table := newTable(t)
 	store := newStore(t, pool, table)
-	claim(t, store, claimParams(fingerprint, "t1", time.Minute))
+	claim(t, store, claimParams(fingerprint, "t1"))
 
 	reads := 0
 	racing := newStore(t, hookedDB{Querier: pool, beforeRead: func(ctx context.Context) {
@@ -301,7 +313,7 @@ func TestStoreClaimsAgainWhenTheRecordGoesBetweenTheClaimAndTheRead(t *testing.T
 		}
 	}}, table)
 
-	if result := claim(t, racing, claimParams(other, "t2", time.Minute)); result.State != idempotencykeys.ClaimClaimed || reads != 1 {
+	if result := claim(t, racing, claimParams(other, "t2")); result.State != idempotencykeys.ClaimClaimed || reads != 1 {
 		t.Fatalf("got %+v after %d reads", result, reads)
 	}
 }
@@ -311,13 +323,13 @@ func TestStoreReadsACompletedRowWrittenWithoutABody(t *testing.T) {
 
 	table := newTable(t)
 	store := newStore(t, pool, table)
-	claim(t, store, claimParams(fingerprint, "t1", time.Minute))
+	claim(t, store, claimParams(fingerprint, "t1"))
 
 	if _, err := pool.Exec(t.Context(), "UPDATE "+pgx.Identifier{table}.Sanitize()+` SET status = 204, headers = '[]', token = NULL`); err != nil {
 		t.Fatal(err)
 	}
 
-	result := claim(t, store, claimParams(fingerprint, "t2", time.Minute))
+	result := claim(t, store, claimParams(fingerprint, "t2"))
 	if result.State != idempotencykeys.ClaimCompleted || result.Response.Body == nil || len(result.Response.Body) != 0 {
 		t.Fatalf("got %+v", result)
 	}
@@ -328,13 +340,13 @@ func TestStoreRejectsHeadersNoImplementationWrites(t *testing.T) {
 
 	table := newTable(t)
 	store := newStore(t, pool, table)
-	claim(t, store, claimParams(fingerprint, "t1", time.Minute))
+	claim(t, store, claimParams(fingerprint, "t1"))
 
 	if _, err := pool.Exec(t.Context(), "UPDATE "+pgx.Identifier{table}.Sanitize()+` SET status = 200, headers = '{"a":1}', body = ''`); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := store.Claim(t.Context(), claimParams(fingerprint, "t2", time.Minute)); !errors.Is(err, idempotencykeys.ErrStoredRecord) {
+	if _, err := store.Claim(t.Context(), claimParams(fingerprint, "t2")); !errors.Is(err, idempotencykeys.ErrStoredRecord) {
 		t.Fatalf("got %v", err)
 	}
 }
@@ -345,7 +357,7 @@ func TestStoreFailsWhenPostgresDoes(t *testing.T) {
 	store := newStore(t, failingDB{}, "")
 	response := idempotencykeys.StoredResponse{Headers: nil, Body: nil, Status: 200}
 
-	_, claimErr := store.Claim(t.Context(), claimParams(fingerprint, "t1", time.Minute))
+	_, claimErr := store.Claim(t.Context(), claimParams(fingerprint, "t1"))
 	_, completeErr := store.Complete(t.Context(), identity, "t1", response)
 	_, releaseErr := store.Release(t.Context(), identity, "t1")
 	_, renewErr := store.Renew(t.Context(), identity, "t1", time.Minute, time.Hour)
@@ -353,9 +365,9 @@ func TestStoreFailsWhenPostgresDoes(t *testing.T) {
 
 	// A claim that returns no row, then a read that fails
 	table := newTable(t)
-	claim(t, newStore(t, pool, table), claimParams(fingerprint, "t1", time.Minute))
+	claim(t, newStore(t, pool, table), claimParams(fingerprint, "t1"))
 	_, readErr := newStore(t, readFailingDB{Querier: pool}, table).Claim(
-		t.Context(), claimParams(fingerprint, "t2", time.Minute),
+		t.Context(), claimParams(fingerprint, "t2"),
 	)
 
 	for _, err := range []error{claimErr, completeErr, releaseErr, renewErr, deleteErr, readErr} {
@@ -371,10 +383,10 @@ func TestStoreRejectsAnIdentityOrFingerprintThatIsntHex(t *testing.T) {
 	store := newTestStore(t)
 	response := idempotencykeys.StoredResponse{Headers: nil, Body: nil, Status: 200}
 
-	badIdentity := claimParams(fingerprint, "t1", time.Minute)
+	badIdentity := claimParams(fingerprint, "t1")
 	badIdentity.Identity = "zz"
 	_, identityErr := store.Claim(t.Context(), badIdentity)
-	_, fingerprintErr := store.Claim(t.Context(), claimParams("zz", "t1", time.Minute))
+	_, fingerprintErr := store.Claim(t.Context(), claimParams("zz", "t1"))
 	_, completeErr := store.Complete(t.Context(), "zz", "t1", response)
 	_, releaseErr := store.Release(t.Context(), "zz", "t1")
 	_, renewErr := store.Renew(t.Context(), "zz", "t1", time.Minute, time.Hour)

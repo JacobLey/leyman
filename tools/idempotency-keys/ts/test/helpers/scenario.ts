@@ -52,8 +52,13 @@ const check = (
  *
  * @param scenario - Scenario to run
  * @param keys - Built with the scenario's options, on a store of its own
+ * @param advance - Makes the store's records older by some milliseconds
  */
-export const runScenario = async (scenario: Scenario, keys: IdempotencyKeys): Promise<void> => {
+export const runScenario = async (
+    scenario: Scenario,
+    keys: IdempotencyKeys,
+    advance: (ms: number) => Promise<void>
+): Promise<void> => {
     const attempts = new Map<string, IdempotencyAttempt>();
     const started = new Map<string, Promise<BeginResult>>();
 
@@ -77,6 +82,8 @@ export const runScenario = async (scenario: Scenario, keys: IdempotencyKeys): Pr
     for (const step of scenario.steps) {
         if ('sleep' in step) {
             await setTimeout(step.sleep);
+        } else if ('advance' in step) {
+            await advance(step.advance);
         } else if ('start' in step) {
             started.set(step.start, (async () => record(step.start, await begin(step.request)))());
         } else if ('begin' in step) {

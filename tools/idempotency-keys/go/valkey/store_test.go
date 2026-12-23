@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"strconv"
 	"testing"
 	"time"
 
@@ -61,8 +62,26 @@ func newStore(client valkeystore.Client) *valkeystore.Store {
 	return valkeystore.NewStore(client, valkeystore.StoreOptions{Prefix: uniqueName("idempotency-keys-test:")})
 }
 
-func claimParams(fingerprint, token string, lease time.Duration) idempotencykeys.ClaimParams {
-	return idempotencykeys.ClaimParams{Identity: identity, Fingerprint: fingerprint, Token: token, Lease: lease, TTL: time.Hour}
+// advanceScript makes every record under a prefix older. A key given an expiry in the past is deleted.
+const advanceScript = `for _, key in ipairs(redis.call('KEYS', ARGV[1])) do
+    if redis.call('HEXISTS', key, 'lease') == 1 then
+        redis.call('HINCRBY', key, 'lease', -ARGV[2])
+    end
+    redis.call('PEXPIRE', key, redis.call('PTTL', key) - ARGV[2])
+end`
+
+// advance makes a store's records older, as if that long had gone by, so no test waits for a lease to run out.
+func advance(t *testing.T, prefix string, by time.Duration) {
+	t.Helper()
+
+	command := client.B().Eval().Script(advanceScript).Numkeys(0).Arg(prefix+":*", strconv.FormatInt(by.Milliseconds(), 10)).Build()
+	if err := client.Do(t.Context(), command).Error(); err != nil && !valkey.IsValkeyNil(err) {
+		t.Fatal(err)
+	}
+}
+
+func claimParams(fingerprint, token string) idempotencykeys.ClaimParams {
+	return idempotencykeys.ClaimParams{Identity: identity, Fingerprint: fingerprint, Token: token, Lease: time.Minute, TTL: time.Hour}
 }
 
 func claimed() idempotencykeys.ClaimResult {
@@ -136,7 +155,7 @@ func TestStoreRejectsReplies(t *testing.T) {
 			t.Parallel()
 
 			_, err := newStore(replyClient{Client: client, script: script}).Claim(
-				t.Context(), claimParams(fingerprint, "t1", time.Minute),
+				t.Context(), claimParams(fingerprint, "t1"),
 			)
 			if !errors.Is(err, idempotencykeys.ErrStoredRecord) {
 				t.Fatalf("got %v", err)
@@ -169,9 +188,9 @@ func TestStoreClaimsRunsAndCompletesARecord(t *testing.T) {
 	store := newTestStore()
 	running := idempotencykeys.ClaimResult{Response: nil, State: idempotencykeys.ClaimRunning, Fingerprint: fingerprint}
 
-	expectClaim(t, store, claimParams(fingerprint, "t1", time.Minute), claimed())
-	expectClaim(t, store, claimParams(fingerprint, "t2", time.Minute), running)
-	expectClaim(t, store, claimParams(other, "t2", time.Minute), running)
+	expectClaim(t, store, claimParams(fingerprint, "t1"), claimed())
+	expectClaim(t, store, claimParams(fingerprint, "t2"), running)
+	expectClaim(t, store, claimParams(other, "t2"), running)
 
 	response := idempotencykeys.StoredResponse{
 		Headers: [][2]string{{"content-type", "application/octet-stream"}, {"x-name", "caf\xe9"}},
@@ -181,7 +200,7 @@ func TestStoreClaimsRunsAndCompletesARecord(t *testing.T) {
 
 	expectChanged(t, "completed with another token", false)(store.Complete(t.Context(), identity, "t2", response))
 	expectChanged(t, "completed", true)(store.Complete(t.Context(), identity, "t1", response))
-	expectClaim(t, store, claimParams(other, "t3", time.Minute), idempotencykeys.ClaimResult{
+	expectClaim(t, store, claimParams(other, "t3"), idempotencykeys.ClaimResult{
 		Response:    &response,
 		State:       idempotencykeys.ClaimCompleted,
 		Fingerprint: fingerprint,
@@ -193,7 +212,7 @@ func TestStoreReleasesOnlyWithTheToken(t *testing.T) {
 	t.Parallel()
 
 	store := newTestStore()
-	claim(t, store, claimParams(fingerprint, "t1", time.Minute))
+	claim(t, store, claimParams(fingerprint, "t1"))
 
 	if released, err := store.Release(t.Context(), identity, "t2"); err != nil || released {
 		t.Fatalf("got %v, %v", released, err)
@@ -203,7 +222,7 @@ func TestStoreReleasesOnlyWithTheToken(t *testing.T) {
 		t.Fatalf("got %v, %v", released, err)
 	}
 
-	if result := claim(t, store, claimParams(other, "t3", time.Minute)); result.State != idempotencykeys.ClaimClaimed {
+	if result := claim(t, store, claimParams(other, "t3")); result.State != idempotencykeys.ClaimClaimed {
 		t.Fatalf("got %+v", result)
 	}
 }
@@ -211,15 +230,16 @@ func TestStoreReleasesOnlyWithTheToken(t *testing.T) {
 func TestStoreRenewsOnlyWithTheToken(t *testing.T) {
 	t.Parallel()
 
-	store := newTestStore()
-	claim(t, store, claimParams(fingerprint, "t1", 50*time.Millisecond))
+	prefix := uniqueName("idempotency-keys-test:")
+	store := valkeystore.NewStore(client, valkeystore.StoreOptions{Prefix: prefix})
+	claim(t, store, claimParams(fingerprint, "t1"))
 
 	expectChanged(t, "renewed with another token", false)(store.Renew(t.Context(), identity, "t2", time.Minute, time.Hour))
-	time.Sleep(100 * time.Millisecond)
+	advance(t, prefix, time.Minute)
 	expectChanged(t, "renewed once the lease ran out", true)(store.Renew(t.Context(), identity, "t1", time.Minute, time.Hour))
 
 	running := idempotencykeys.ClaimResult{Response: nil, State: idempotencykeys.ClaimRunning, Fingerprint: fingerprint}
-	expectClaim(t, store, claimParams(fingerprint, "t3", time.Minute), running)
+	expectClaim(t, store, claimParams(fingerprint, "t3"), running)
 
 	response := idempotencykeys.StoredResponse{Headers: nil, Body: nil, Status: 200}
 	expectChanged(t, "completed", true)(store.Complete(t.Context(), identity, "t1", response))
@@ -229,15 +249,16 @@ func TestStoreRenewsOnlyWithTheToken(t *testing.T) {
 func TestStoreTakesOverALeaseThatRanOutOnlyWithTheSameFingerprint(t *testing.T) {
 	t.Parallel()
 
-	store := newTestStore()
-	claim(t, store, claimParams(fingerprint, "t1", 50*time.Millisecond))
-	time.Sleep(100 * time.Millisecond)
+	prefix := uniqueName("idempotency-keys-test:")
+	store := valkeystore.NewStore(client, valkeystore.StoreOptions{Prefix: prefix})
+	claim(t, store, claimParams(fingerprint, "t1"))
+	advance(t, prefix, time.Minute)
 
-	if result := claim(t, store, claimParams(other, "t2", time.Minute)); result.State != idempotencykeys.ClaimRunning {
+	if result := claim(t, store, claimParams(other, "t2")); result.State != idempotencykeys.ClaimRunning {
 		t.Fatalf("got %+v", result)
 	}
 
-	if result := claim(t, store, claimParams(fingerprint, "t3", time.Minute)); result.State != idempotencykeys.ClaimClaimed {
+	if result := claim(t, store, claimParams(fingerprint, "t3")); result.State != idempotencykeys.ClaimClaimed {
 		t.Fatalf("got %+v", result)
 	}
 }
@@ -246,7 +267,7 @@ func TestStoreUsesTheDefaultPrefix(t *testing.T) {
 	t.Parallel()
 
 	store := valkeystore.NewStore(client, valkeystore.StoreOptions{Prefix: ""})
-	params := claimParams(fingerprint, "t1", time.Minute)
+	params := claimParams(fingerprint, "t1")
 	params.Identity = uniqueName("")
 	claim(t, store, params)
 
@@ -267,7 +288,7 @@ func TestStoreFailsWhenValkeyDoes(t *testing.T) {
 		newStore(failingClient{Client: client}),
 		newStore(replyClient{Client: client, script: "return redis.error_reply('boom')"}),
 	} {
-		_, claimErr := store.Claim(t.Context(), claimParams(fingerprint, "t1", time.Minute))
+		_, claimErr := store.Claim(t.Context(), claimParams(fingerprint, "t1"))
 		_, completeErr := store.Complete(t.Context(), identity, "t1", idempotencykeys.StoredResponse{Headers: nil, Body: nil, Status: 200})
 		_, releaseErr := store.Release(t.Context(), identity, "t1")
 		_, renewErr := store.Renew(t.Context(), identity, "t1", time.Minute, time.Hour)

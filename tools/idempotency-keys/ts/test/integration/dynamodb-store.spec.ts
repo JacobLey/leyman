@@ -1,11 +1,11 @@
 import type { DynamoDB } from '@aws-sdk/client-dynamodb';
 import type { DynamoDbConnection, DynamoDbUpdateItemInput } from 'idempotency-keys/dynamodb';
 import { randomBytes } from 'node:crypto';
-import { setTimeout } from 'node:timers/promises';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import { createTableInput, DynamoDbStore, updateTimeToLiveInput } from 'idempotency-keys/dynamodb';
 import { suite, test } from 'mocha-chain';
+import { advanceDynamoDb } from '#test/helpers/advance.js';
 import { withDynamoDb } from '#test/helpers/dynamodb.js';
 import { readSpec } from '#test/helpers/vectors.js';
 
@@ -22,7 +22,6 @@ const response = {
 } as const;
 
 const longTimes = { leaseMs: 60_000, ttlMs: 86_400_000 };
-const shortTimes = { leaseMs: 1, ttlMs: 2 };
 
 const claim = async (
     store: DynamoDbStore,
@@ -164,10 +163,14 @@ suite('DynamoDbStore', () => {
         expect([claimed, released]).to.deep.equal([null, null]);
     });
 
-    const withStore = withDynamoDb.beforeEach(({ dynamodb, table }) => ({
-        store: new DynamoDbStore({ connection: dynamodb, table }),
-        identity: randomBytes(32).toString('hex'),
-    }));
+    const withStore = withDynamoDb.beforeEach(({ dynamodb, table }) => {
+        const identity = randomBytes(32).toString('hex');
+        return {
+            store: new DynamoDbStore({ connection: dynamodb, table }),
+            advance: async (ms: number) => advanceDynamoDb({ dynamodb, table }, identity, ms),
+            identity,
+        };
+    });
 
     withStore.test(
         'Writes a running item, then a completed one, as the spec describes',
@@ -292,9 +295,9 @@ suite('DynamoDbStore', () => {
 
     withStore.test(
         'Takes over a running item of the same fingerprint whose lease ran out',
-        async ({ store, identity }) => {
-            await claim(store, identity, '1'.repeat(32), { leaseMs: 1, ttlMs: 60_000 });
-            await setTimeout(10);
+        async ({ store, advance, identity }) => {
+            await claim(store, identity, '1'.repeat(32));
+            await advance(longTimes.leaseMs);
             expect(await claim(store, identity, '2'.repeat(32))).to.deep.equal({
                 state: 'claimed',
             });
@@ -307,9 +310,9 @@ suite('DynamoDbStore', () => {
 
     withStore.test(
         'Keeps a running item of another fingerprint whose lease ran out',
-        async ({ store, identity }) => {
-            await claim(store, identity, '1'.repeat(32), { leaseMs: 1, ttlMs: 60_000 });
-            await setTimeout(10);
+        async ({ store, advance, identity }) => {
+            await claim(store, identity, '1'.repeat(32));
+            await advance(longTimes.leaseMs);
             expect(
                 await claim(store, identity, '2'.repeat(32), longTimes, otherFingerprint)
             ).to.deep.equal({ state: 'running', fingerprint });
@@ -318,11 +321,10 @@ suite('DynamoDbStore', () => {
 
     withStore.test(
         'Writes over an expired item of another fingerprint',
-        async ({ store, identity }) => {
-            // Long enough to complete before it expires, so the item is an expired completed one
-            await claim(store, identity, '1'.repeat(32), { leaseMs: 200, ttlMs: 200 });
+        async ({ store, advance, identity }) => {
+            await claim(store, identity, '1'.repeat(32));
             expect(await store.complete(identity, '1'.repeat(32), response)).to.equal(true);
-            await setTimeout(250);
+            await advance(longTimes.ttlMs);
             expect(
                 await claim(store, identity, '2'.repeat(32), longTimes, otherFingerprint)
             ).to.deep.equal({ state: 'claimed' });
@@ -333,17 +335,20 @@ suite('DynamoDbStore', () => {
         }
     );
 
-    withStore.test('Stores nothing once the key expired', async ({ store, identity }) => {
-        await claim(store, identity, '1'.repeat(32), shortTimes);
-        await setTimeout(10);
+    withStore.test('Stores nothing once the key expired', async ({ store, advance, identity }) => {
+        await claim(store, identity, '1'.repeat(32));
+        await advance(longTimes.ttlMs);
         expect(await store.complete(identity, '1'.repeat(32), response)).to.equal(false);
     });
 
-    withStore.test('Releases nothing once the key expired', async ({ store, identity }) => {
-        await claim(store, identity, '1'.repeat(32), shortTimes);
-        await setTimeout(10);
-        expect(await store.release(identity, '1'.repeat(32))).to.equal(false);
-    });
+    withStore.test(
+        'Releases nothing once the key expired',
+        async ({ store, advance, identity }) => {
+            await claim(store, identity, '1'.repeat(32));
+            await advance(longTimes.ttlMs);
+            expect(await store.release(identity, '1'.repeat(32))).to.equal(false);
+        }
+    );
 
     withStore.test('Completes and releases only with the token', async ({ store, identity }) => {
         await claim(store, identity, '1'.repeat(32));
@@ -353,9 +358,9 @@ suite('DynamoDbStore', () => {
         expect(await claim(store, identity, '3'.repeat(32))).to.deep.equal({ state: 'claimed' });
     });
 
-    withStore.test('Renews nothing once the key expired', async ({ store, identity }) => {
-        await claim(store, identity, '1'.repeat(32), shortTimes);
-        await setTimeout(10);
+    withStore.test('Renews nothing once the key expired', async ({ store, advance, identity }) => {
+        await claim(store, identity, '1'.repeat(32));
+        await advance(longTimes.ttlMs);
         expect(await store.renew({ identity, token: '1'.repeat(32), ...longTimes })).to.equal(
             false
         );

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -33,6 +34,7 @@ type vectorRequest struct {
 
 // step is one of a scenario's steps, as the vectors' README describes them: the name of its kind is the field set.
 type step struct {
+	Advance  *int64          `json:"advance"`
 	Sleep    *int            `json:"sleep"`
 	Response *vectorResponse `json:"response"`
 	// Expect is an outcome, a respond result, or (for a release or renew) a boolean
@@ -253,23 +255,59 @@ func notifierCases() []notifierCase {
 
 // The stores every scenario runs on.
 type storeCase struct {
-	create func(t *testing.T) idempotencykeys.Store
+	create func(t *testing.T) (idempotencykeys.Store, advance)
 	name   string
 }
 
 func storeCases() []storeCase {
 	return []storeCase{
 		{
-			create: func(t *testing.T) idempotencykeys.Store {
+			create: func(t *testing.T) (idempotencykeys.Store, advance) {
 				t.Helper()
 
-				return testEnv.postgresStore(t)
+				return testEnv.clockedPostgresStore(t)
 			},
 			name: "Postgres store",
 		},
-		{create: func(*testing.T) idempotencykeys.Store { return testEnv.valkeyStore() }, name: "Valkey store"},
-		{create: func(*testing.T) idempotencykeys.Store { return testEnv.dynamodbStore() }, name: "DynamoDB store"},
-		{create: func(*testing.T) idempotencykeys.Store { return newMemoryStore() }, name: "example memory store"},
+		{create: func(*testing.T) (idempotencykeys.Store, advance) { return testEnv.clockedValkeyStore() }, name: "Valkey store"},
+		{create: func(*testing.T) (idempotencykeys.Store, advance) { return testEnv.clockedDynamodbStore() }, name: "DynamoDB store"},
+		{create: func(*testing.T) (idempotencykeys.Store, advance) { return clockedMemoryStore() }, name: "example memory store"},
+	}
+}
+
+func clockedMemoryStore() (*memoryStore, advance) {
+	var advanced atomic.Int64
+
+	store := newMemoryStore()
+	store.now = func() time.Time { return time.Now().Add(time.Duration(advanced.Load())) }
+
+	return store, func(_ *testing.T, by time.Duration) { advanced.Add(int64(by)) }
+}
+
+func TestStoresAnswerRunningToAClaimSentAgainAfterATakeover(t *testing.T) {
+	t.Parallel()
+
+	for _, storeCase := range storeCases() {
+		t.Run(storeCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			store, advance := storeCase.create(t)
+			expectState := func(token string, want idempotencykeys.ClaimState) {
+				t.Helper()
+
+				result, err := store.Claim(t.Context(), idempotencykeys.ClaimParams{
+					Identity: strings.Repeat("ab", 32), Fingerprint: strings.Repeat("cd", 32), Token: token, Lease: time.Minute, TTL: time.Hour,
+				})
+				if err != nil || result.State != want {
+					t.Fatalf("%s: got %s, %v; want %s", token, result.State, err, want)
+				}
+			}
+
+			expectState("t1", idempotencykeys.ClaimClaimed)
+			advance(t, time.Minute)
+			expectState("t2", idempotencykeys.ClaimClaimed)
+			expectState("t1", idempotencykeys.ClaimRunning)
+		})
 	}
 }
 
@@ -280,7 +318,7 @@ func TestStoresClaimARecordAgainWithTheTokenThatHoldsItAndNoOther(t *testing.T) 
 		t.Run(storeCase.name, func(t *testing.T) {
 			t.Parallel()
 
-			store := storeCase.create(t)
+			store, _ := storeCase.create(t)
 			identity, fingerprint, other := strings.Repeat("ab", 32), strings.Repeat("cd", 32), strings.Repeat("ef", 32)
 			expectState := func(token, fingerprint string, want idempotencykeys.ClaimState) {
 				t.Helper()
@@ -342,12 +380,14 @@ func TestScenarioVectors(t *testing.T) {
 								options = append(options, idempotencykeys.WithNotifier(created))
 							}
 
-							keys, err := idempotencykeys.New(store.create(t), options...)
+							created, advance := store.create(t)
+
+							keys, err := idempotencykeys.New(created, options...)
 							if err != nil {
 								t.Fatal(err)
 							}
 
-							runScenario(t, scenario, keys)
+							runScenario(t, scenario, keys, advance)
 						})
 					}
 				})
@@ -370,7 +410,7 @@ type started struct {
 }
 
 // runScenario runs a scenario's steps in order, as the vectors' README describes, checking every expectation.
-func runScenario(t *testing.T, scenario scenario, keys *idempotencykeys.Keys) {
+func runScenario(t *testing.T, scenario scenario, keys *idempotencykeys.Keys, advance advance) {
 	t.Helper()
 
 	attempts := map[string]*idempotencykeys.Attempt{}
@@ -380,6 +420,8 @@ func runScenario(t *testing.T, scenario scenario, keys *idempotencykeys.Keys) {
 		switch {
 		case step.Sleep != nil:
 			time.Sleep(time.Duration(*step.Sleep) * time.Millisecond)
+		case step.Advance != nil:
+			advance(t, time.Duration(*step.Advance)*time.Millisecond)
 		case step.Start != "":
 			done := make(chan started, 1)
 			pending[step.Start] = done
@@ -399,13 +441,19 @@ func runScenario(t *testing.T, scenario scenario, keys *idempotencykeys.Keys) {
 
 			attempts[step.Await] = done.result.Attempt
 		case step.Renew != "":
-			renewed, err := attempts[step.Renew].Renew(t.Context())
-			if err != nil || renewed != step.Expect {
-				t.Fatalf("renew %s: got %v, %v; want %v", step.Renew, renewed, err, step.Expect)
-			}
+			checkRenew(t, step, attempts[step.Renew])
 		default:
 			endAttempt(t, step, attempts)
 		}
+	}
+}
+
+func checkRenew(t *testing.T, step step, attempt *idempotencykeys.Attempt) {
+	t.Helper()
+
+	renewed, err := attempt.Renew(t.Context())
+	if err != nil || renewed != step.Expect {
+		t.Fatalf("renew %s: got %v, %v; want %v", step.Renew, renewed, err, step.Expect)
 	}
 }
 

@@ -1,9 +1,9 @@
 import type { PostgresQueryable } from 'idempotency-keys/postgres';
-import { setTimeout } from 'node:timers/promises';
 import { expect } from '@leyman/expect';
 import { computeIdentity, IdempotencyKeysOptionError } from 'idempotency-keys';
 import { createTableSql, PostgresStore } from 'idempotency-keys/postgres';
 import { suite, test } from 'mocha-chain';
+import { advancePostgres } from '#test/helpers/advance.js';
 import { withDatabase } from '#test/helpers/database.js';
 import { readSpec } from '#test/helpers/vectors.js';
 
@@ -144,9 +144,9 @@ suite('PostgresStore', () => {
 
     withStore.test(
         'Keeps a running row of another fingerprint whose lease ran out',
-        async ({ store, identity }) => {
-            await claim(store, identity, '1'.repeat(32), { leaseMs: 1, ttlMs: 60_000 });
-            await setTimeout(10);
+        async ({ pool, store, identity }) => {
+            await claim(store, identity, '1'.repeat(32));
+            await advancePostgres(pool, longTimes.leaseMs);
             const result = await store.claim({
                 identity,
                 fingerprint: otherFingerprint,
@@ -180,10 +180,10 @@ suite('PostgresStore', () => {
         }
     );
 
-    withStore.test('Deletes only expired rows', async ({ store }) => {
-        await claim(store, '1'.repeat(64), '1'.repeat(32), { leaseMs: 1, ttlMs: 2 });
+    withStore.test('Deletes only expired rows', async ({ pool, store }) => {
+        await claim(store, '1'.repeat(64), '1'.repeat(32));
+        await advancePostgres(pool, longTimes.ttlMs);
         await claim(store, '2'.repeat(64), '2'.repeat(32));
-        await setTimeout(10);
         expect(await store.deleteExpired()).to.equal(1);
         expect(await claim(store, '2'.repeat(64), '3'.repeat(32))).to.deep.equal({
             state: 'running',
@@ -207,15 +207,15 @@ suite('PostgresStore', () => {
         expect(rows).to.deep.equal([{ count: 1 }]);
     });
 
-    withStore.test('Stores nothing once the key expired', async ({ store, identity }) => {
-        await claim(store, identity, '1'.repeat(32), { leaseMs: 1, ttlMs: 2 });
-        await setTimeout(10);
+    withStore.test('Stores nothing once the key expired', async ({ pool, store, identity }) => {
+        await claim(store, identity, '1'.repeat(32));
+        await advancePostgres(pool, longTimes.ttlMs);
         expect(await store.complete(identity, '1'.repeat(32), response)).to.equal(false);
     });
 
-    withStore.test('Releases nothing once the key expired', async ({ store, identity }) => {
-        await claim(store, identity, '1'.repeat(32), { leaseMs: 1, ttlMs: 2 });
-        await setTimeout(10);
+    withStore.test('Releases nothing once the key expired', async ({ pool, store, identity }) => {
+        await claim(store, identity, '1'.repeat(32));
+        await advancePostgres(pool, longTimes.ttlMs);
         expect(await store.release(identity, '1'.repeat(32))).to.equal(false);
     });
 
@@ -248,9 +248,9 @@ suite('PostgresStore', () => {
         }
     );
 
-    withStore.test('Renews nothing once the key expired', async ({ store, identity }) => {
-        await claim(store, identity, '1'.repeat(32), { leaseMs: 1, ttlMs: 2 });
-        await setTimeout(10);
+    withStore.test('Renews nothing once the key expired', async ({ pool, store, identity }) => {
+        await claim(store, identity, '1'.repeat(32));
+        await advancePostgres(pool, longTimes.ttlMs);
         expect(await store.renew({ identity, token: '1'.repeat(32), ...longTimes })).to.equal(
             false
         );

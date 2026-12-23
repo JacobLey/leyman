@@ -10,6 +10,7 @@ import {
 } from 'idempotency-keys';
 import { ValkeyStore } from 'idempotency-keys/valkey';
 import { beforeEach, suite } from 'mocha-chain';
+import { advanceValkey } from '#test/helpers/advance.js';
 import { attemptOf } from '#test/helpers/scenario.js';
 import { bufferConnection, closeValkey, valkeyContext } from '#test/helpers/valkey.js';
 
@@ -155,25 +156,27 @@ suite('IdempotencyKeys', () => {
         }
     );
 
-    withStore.test('Announces nothing it did not change', async ({ store, fingerprint }) => {
-        let publishes = 0;
-        const keys = new IdempotencyKeys({
-            store,
-            notifier: {
-                ...lossyNotifier,
-                publish: async () => {
-                    publishes++;
+    withStore.test(
+        'Announces nothing it did not change',
+        async ({ valkey, prefix, store, fingerprint }) => {
+            let publishes = 0;
+            const keys = new IdempotencyKeys({
+                store,
+                notifier: {
+                    ...lossyNotifier,
+                    publish: async () => {
+                        publishes++;
+                    },
                 },
-            },
-            leaseMs: 100,
-            waitMs: 0,
-        });
-        const crashed = attemptOf(await keys.begin({ ...request, fingerprint }));
-        await setTimeout(200);
-        attemptOf(await keys.begin({ ...request, fingerprint }));
-        expect(await crashed.respond(response)).to.equal('lost');
-        expect(publishes).to.equal(0);
-    });
+                waitMs: 0,
+            });
+            const crashed = attemptOf(await keys.begin({ ...request, fingerprint }));
+            await advanceValkey({ valkey, prefix }, 60_000);
+            attemptOf(await keys.begin({ ...request, fingerprint }));
+            expect(await crashed.respond(response)).to.equal('lost');
+            expect(publishes).to.equal(0);
+        }
+    );
 
     withStore.test('Reports no error without a notifier', async ({ store, fingerprint }) => {
         const errors: unknown[] = [];
@@ -214,10 +217,10 @@ suite('IdempotencyKeys', () => {
 
     withStore.test(
         'Answers lost when a released response comes after a takeover',
-        async ({ store, fingerprint }) => {
-            const keys = new IdempotencyKeys({ store, leaseMs: 100, waitMs: 0 });
+        async ({ valkey, prefix, store, fingerprint }) => {
+            const keys = new IdempotencyKeys({ store, waitMs: 0 });
             const crashed = attemptOf(await keys.begin({ ...request, fingerprint }));
-            await setTimeout(200);
+            await advanceValkey({ valkey, prefix }, 60_000);
             attemptOf(await keys.begin({ ...request, fingerprint }));
             expect(await crashed.respond({ ...response, status: 429 })).to.equal('lost');
         }

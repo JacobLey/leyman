@@ -6,10 +6,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
 	awsemulator "github.com/JacobLey/leyman/tools/aws-emulator-launch/go"
 	dynamodbstore "github.com/JacobLey/leyman/tools/idempotency-keys/go/dynamodb"
@@ -70,6 +72,41 @@ func (e *emulator) createTable(ctx context.Context, table string) error {
 	}).Wait(ctx, &dynamodb.DescribeTableInput{TableName: aws.String(table)}, tableTimeout)
 	if err != nil {
 		return fmt.Errorf("wait for table: %w", err)
+	}
+
+	return nil
+}
+
+// advanceItem makes an item older, as if that long had gone by, so no test waits for a lease or a key to run out.
+func (e *emulator) advanceItem(ctx context.Context, table, identity string, age time.Duration) error {
+	id, err := hex.DecodeString(identity)
+	if err != nil {
+		return fmt.Errorf("identity: %w", err)
+	}
+
+	key := map[string]types.AttributeValue{"identity": &types.AttributeValueMemberB{Value: id}}
+
+	item, err := e.client.GetItem(ctx, &dynamodb.GetItemInput{ //nolint:exhaustruct_v5 // The defaults
+		TableName: aws.String(table), Key: key, ConsistentRead: aws.Bool(true),
+	})
+	if err != nil {
+		return fmt.Errorf("get item: %w", err)
+	}
+
+	update := "SET expires_at = expires_at - :age"
+	// A completed item has no lease
+	if _, isRunning := item.Item["lease_expires_at"]; isRunning {
+		update += ", lease_expires_at = lease_expires_at - :age"
+	}
+
+	_, err = e.client.UpdateItem(ctx, &dynamodb.UpdateItemInput{ //nolint:exhaustruct_v5 // The defaults
+		TableName: aws.String(table), Key: key, UpdateExpression: aws.String(update),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":age": &types.AttributeValueMemberN{Value: strconv.FormatInt(age.Milliseconds(), 10)},
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("update item: %w", err)
 	}
 
 	return nil

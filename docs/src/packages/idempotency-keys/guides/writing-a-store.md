@@ -49,6 +49,8 @@ Finally, a store keeps the identity, fingerprint, token and response exactly as 
 
 Run your store through the test vectors' scenarios, as the package's [vector tests](https://github.com/JacobLey/leyman/blob/main/tools/idempotency-keys/ts/test/integration/vectors.spec.ts) do for every store: each scenario builds `IdempotencyKeys` on a fresh store with the scenario's options, then begins, responds, releases and renews as its steps say, checking every outcome. The scenarios cover concurrent claims, takeovers, renewals, expiry and mismatched fingerprints, which are where a store goes wrong.
 
+None of them waits for a lease to run out, since a short lease runs out early on a busy machine. A scenario's `advance` step makes the store's records older instead, by moving their times back, so your test needs to do that to your database, as [`advance.ts`](https://github.com/JacobLey/leyman/blob/main/tools/idempotency-keys/ts/test/helpers/advance.ts) does for each built-in store. This one takes its clock as a parameter.
+
 ## Sharing keys across languages
 
 How a store lays out its records is its own. A TypeScript server and a [Go](/packages/idempotency-keys/guides/go) server share keys through a store only if both write the same layout, which the specification pins byte for byte for Postgres, DynamoDB and Valkey. A store of your own is shared across languages once each language implements it.

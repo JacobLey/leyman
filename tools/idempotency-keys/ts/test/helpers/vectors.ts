@@ -23,6 +23,7 @@ export interface VectorRequest {
 export type Expectation = 'conflict' | 'mismatch' | 'replay' | 'run';
 
 export type Step =
+    | { readonly advance: number }
     | { readonly await: string; readonly expect: Expectation; readonly response?: VectorResponse }
     | {
           readonly begin: string;
