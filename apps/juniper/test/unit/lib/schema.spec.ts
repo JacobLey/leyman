@@ -1236,6 +1236,19 @@ suite('schema', () => {
         });
     });
 
+    test('Deeply nested compositions serialize in one pass over their branches', () => {
+        // Twice the work at each level would never finish
+        let schema = numberSchema().nullable();
+        for (let level = 0; level < 40; level++) {
+            schema = numberSchema()
+                .nullable()
+                .oneOf([schema])
+                .if(numberSchema().nullable(), { then: numberSchema().nullable() });
+        }
+
+        expect(schema.toJSON().type).to.deep.equal(['number', 'null']);
+    });
+
     suite('OpenAPI 3.0 never accepts less when it drops a keyword', () => {
         const openApi30 = { openApi30: true } as const;
         // Each accepts more in OpenAPI 3.0

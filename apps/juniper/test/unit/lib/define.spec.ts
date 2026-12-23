@@ -559,6 +559,37 @@ suite('define', () => {
             ).to.throw('Different schemas are defined with the same name: "TreeNode"');
         });
 
+        test('A composition with a recursive definition is nullable when the definition is', () => {
+            const link = defineRecursive<Record<string, unknown>>('Link', self =>
+                objectSchema({ properties: { next: self } })
+            );
+            const chain = defineRecursive<Record<string, unknown> | null>('Chain', self =>
+                objectSchema({ properties: { next: self } }).nullable()
+            );
+            const schema = objectSchema().nullable().allOf(chain);
+            const json = schema.toJSON();
+
+            expect(json).to.deep.include({
+                type: ['object', 'null'],
+                allOf: [{ $ref: '#/$defs/Chain' }],
+            });
+            expect(compile(json)(null)).to.equal(true);
+            expect(objectSchema().nullable().allOf(link).toJSON().type).to.equal('object');
+            expect(objectSchema().allOf(chain).toJSON().type).to.equal('object');
+        });
+
+        test('A recursive definition that is one of its own branches', () => {
+            const loop = defineRecursive<Record<string, unknown> | null>('Loop', self =>
+                mergeSchema().allOf(mergeSchema().anyOf([objectSchema(), self]))
+            );
+
+            // Unknown, so `null` stays allowed by the `type`, and the definition decides
+            expect(objectSchema().nullable().allOf(loop).toJSON()).to.deep.include({
+                type: ['object', 'null'],
+                allOf: [{ $ref: '#/$defs/Loop' }],
+            });
+        });
+
         test('Mutually recursive definitions', () => {
             interface Folder {
                 files: File[];

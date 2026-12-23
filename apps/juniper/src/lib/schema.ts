@@ -116,6 +116,14 @@ export type ConditionalResult<T, E = T> =
       };
 
 /**
+ * Whether a schema may accept `null`, and whether it surely does.
+ */
+interface Nullability {
+    isPossible: boolean;
+    isSure: boolean;
+}
+
+/**
  * A serialized reference to a definition, with the definitions it registered.
  */
 interface CachedReference {
@@ -1403,58 +1411,100 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
     }
 
     /**
+     * Whether `null` is added to the schema's `type` (or `nullable` for OpenAPI 3.0).
+     *
      * If a schema is declared nullable, but conditions require non-null,
      * do not flag it as nullable (easier to read + optimization).
-     *
-     * A composition counts its parts that accept `null` (e.g. `nullSchema()` in an `anyOf`), whether or not they are
-     * typed. Keeping `null` in a schema's `type` never accepts more than its compositions allow, so when a part is
-     * unknown (see {@link acceptsNull}) the schema keeps `null`. `not` and `if` invert or branch on their schema, so
-     * those are asked the opposite question: whether they surely accept `null`.
+     * Keeping `null` in a schema's `type` never accepts more than its compositions allow, so it is kept when a part is
+     * unknown (see {@link acceptsNull}).
      *
      * @param params - serialization params
-     * @param [isPossible] - whether the schema may accept `null` (the default), or (`false`) surely does
-     * @returns whether `null` is added to the schema's `type` (or `nullable` for OpenAPI 3.0)
+     * @returns whether the schema may accept `null`
      */
-    #getNullable(params: SerializationParams, isPossible = true): boolean {
+    #getNullable(params: SerializationParams): boolean {
+        return this.#getNullability(params).isPossible;
+    }
+
+    /**
+     * Whether the schema may accept `null`, and whether it surely does. They differ when a part is unknown.
+     *
+     * A composition counts its parts that accept `null` (e.g. `nullSchema()` in an `anyOf`), whether or not they are
+     * typed. `not` and `if` invert or branch on their schema, so need both answers. They are found together, as asking
+     * for each on its own would double the work at every level of nesting.
+     *
+     * @param params - serialization params
+     * @param [resolving] - recursive definitions being asked, as each contains itself
+     * @returns both answers
+     */
+    #getNullability(
+        params: SerializationParams,
+        resolving: ReadonlySet<unknown> = new Set()
+    ): Nullability {
         if (typeof params.composition?.type === 'string' && !params.composition.nullable) {
             const refSchema = this.#ref?.schema ?? null;
-            return (
-                refSchema !== null &&
-                refSchema.#getNullable(
-                    {
-                        openApi30: params.openApi30,
-                    },
-                    isPossible
-                )
-            );
+            return refSchema
+                ? refSchema.#getNullability({ openApi30: params.openApi30 }, resolving)
+                : { isPossible: false, isSure: false };
         }
-        const isPartNullable = (schema: AbstractSchema<SchemaGenerics<unknown>>): boolean =>
-            schema.#getNullable(params, isPossible);
-        return (
-            (this.acceptsNull() ?? isPossible) &&
-            this.#conditionals.every(predicate => {
-                const isThenNullable = !predicate.then || isPartNullable(predicate.then);
-                const isElseNullable = !predicate.else || isPartNullable(predicate.else);
-                const isIfPossiblyNullable = predicate.if.#getNullable(params, true);
-                if (isIfPossiblyNullable === predicate.if.#getNullable(params, false)) {
-                    return isIfPossiblyNullable ? isThenNullable : isElseNullable;
-                }
+        const recursive = this.#ref?.recursive;
+        if (recursive && !this.#nullable) {
+            return recursive.schema && !resolving.has(recursive)
+                ? recursive.schema.#getNullability(
+                      { openApi30: params.openApi30 },
+                      new Set([...resolving, recursive])
+                  )
+                : { isPossible: true, isSure: false };
+        }
+
+        const accepts = this.acceptsNull();
+        const all: Nullability[] = [{ isPossible: accepts ?? true, isSure: accepts ?? false }];
+        const ask = (schema: AbstractSchema<SchemaGenerics<unknown>>): Nullability =>
+            schema.#getNullability(params, resolving);
+
+        for (const condition of this.#conditionals) {
+            const whenIf = ask(condition.if);
+            const skipped = { isPossible: true, isSure: true };
+            const whenThen = condition.then ? ask(condition.then) : skipped;
+            const whenElse = condition.else ? ask(condition.else) : skipped;
+            if (whenIf.isPossible === whenIf.isSure) {
+                all.push(whenIf.isPossible ? whenThen : whenElse);
+            } else {
                 // Unknown which branch `null` takes
-                return isPossible
-                    ? isThenNullable || isElseNullable
-                    : isThenNullable && isElseNullable;
-            }) &&
-            // `not` of a nullable schema, or of `null` itself, rejects null
-            this.#nots.every(not => !not.#getNullable(params, !isPossible)) &&
-            this.#allOf.every(allOf => isPartNullable(allOf)) &&
-            this.#anyOf.every(anyOf => anyOf.some(any => isPartNullable(any))) &&
-            this.#oneOf.every(({ schemas }) => {
-                // `null` must match exactly one schema
-                const surely = schemas.filter(one => one.#getNullable(params, false)).length;
-                const maybe = schemas.filter(one => one.#getNullable(params, true)).length;
-                return isPossible ? surely <= 1 && maybe >= 1 : surely === 1 && maybe === 1;
-            })
-        );
+                all.push({
+                    isPossible: whenThen.isPossible || whenElse.isPossible,
+                    isSure: whenThen.isSure && whenElse.isSure,
+                });
+            }
+        }
+        for (const not of this.#nots) {
+            const { isPossible, isSure } = ask(not);
+            all.push({ isPossible: !isSure, isSure: !isPossible });
+        }
+        for (const allOf of this.#allOf) {
+            all.push(ask(allOf));
+        }
+        for (const schemas of this.#anyOf) {
+            const branches = schemas.map(schema => ask(schema));
+            all.push({
+                isPossible: branches.some(({ isPossible }) => isPossible),
+                isSure: branches.some(({ isSure }) => isSure),
+            });
+        }
+        for (const { schemas } of this.#oneOf) {
+            // `null` must match exactly one schema
+            const branches = schemas.map(schema => ask(schema));
+            const surely = branches.filter(({ isSure }) => isSure).length;
+            const maybe = branches.filter(({ isPossible }) => isPossible).length;
+            all.push({
+                isPossible: surely <= 1 && maybe >= 1,
+                isSure: surely === 1 && maybe === 1,
+            });
+        }
+
+        return {
+            isPossible: all.every(({ isPossible }) => isPossible),
+            isSure: all.every(({ isSure }) => isSure),
+        };
     }
 
     /**
