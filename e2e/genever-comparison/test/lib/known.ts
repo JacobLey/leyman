@@ -69,12 +69,6 @@ const prototypeMember = new RegExp(
  *   more, such as `1e20` of `{ "type": "integer" }`.
  * - `prototype member`: TypeScript gives an object literal the members of `Object.prototype`, so `{}` isn't a
  *   `{ constructor?: string }`, the type of `{ "properties": { "constructor": { "type": "string" } } }`.
- * - `pattern index`: the TypeScript genever types `patternProperties` as an index signature of every key (`string`,
- *   unless the pattern is a literal prefix), as Juniper does, which a declared property's value must match too, though
- *   the pattern may not apply to its key: `{ "properties": { "A": { "type": "number" } }, "patternProperties":
- *   { "^[a-z]+$": { "type": "string" } }, "additionalProperties": false }` is `{ A?: number } & Record<string, string>`,
- *   and `{ "A": 1 }` isn't one. Told apart only by the schema having `patternProperties`, so it may hide another
- *   finding there.
  *
  * @param finding - what a value-level batch found
  * @returns the known discrepancy's name, or `null`
@@ -86,14 +80,11 @@ export const classifyKnownValue = (finding: Finding): string | null => {
     if (finding.signature === 'go rejected a valid value' && hasLargeInteger(finding.value)) {
         return 'int64 range';
     }
-    if (finding.signature === 'ts rejects a valid value') {
-        const schema = JSON.stringify(finding.schema);
-        if (prototypeMember.test(schema)) {
-            return 'prototype member';
-        }
-        if (schema.includes('"patternProperties":')) {
-            return 'pattern index';
-        }
+    if (
+        finding.signature === 'ts rejects a valid value' &&
+        prototypeMember.test(JSON.stringify(finding.schema))
+    ) {
+        return 'prototype member';
     }
     return null;
 };

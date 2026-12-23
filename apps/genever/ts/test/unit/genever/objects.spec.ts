@@ -1,6 +1,6 @@
 /* eslint-disable no-template-curly-in-string -- expected types are TypeScript source, with template literal types */
 import { expect } from '@leyman/expect';
-import { genever, GeneverInvalidSchemaError } from 'genever';
+import { genever, GeneverInvalidSchemaError, GeneverStrictModeError } from 'genever';
 import { suite, test } from 'mocha-chain';
 import { expectGenerated } from '#test/lib/expect-generated.js';
 import { jsDoc } from '#test/lib/js-doc.js';
@@ -15,6 +15,227 @@ suite('objects', () => {
                 required: ['a'],
             },
             { Schema: '{ a: string; b?: number }' }
+        );
+    });
+
+    suite('a required key may be declared by any schema of the same value', () => {
+        const base = {
+            type: 'object',
+            properties: { id: { type: 'string' }, note: { type: 'string' } },
+        };
+        const tightened = '{ id: string; note?: string }';
+
+        test('by a $ref in an allOf beside it', () => {
+            expectGenerated(
+                {
+                    allOf: [
+                        { $ref: '#/$defs/Base' },
+                        {
+                            type: 'object',
+                            properties: { a: { type: 'number' } },
+                            required: ['id', 'a'],
+                        },
+                    ],
+                    $defs: { Base: base },
+                },
+                {
+                    Schema: '{ id: string; note?: string; a: number }',
+                    Base: '{ id?: string; note?: string }',
+                }
+            );
+        });
+
+        test('by a $ref beside it, which also gives the type', () => {
+            for (const schema of [
+                { $ref: '#/$defs/Base', required: ['id'] },
+                { allOf: [{ $ref: '#/$defs/Base' }, { required: ['id'] }] },
+                { allOf: [{ required: ['id'] }, { $ref: '#/$defs/Base' }] },
+                { allOf: [{ $ref: '#/$defs/Base' }], required: ['id'] },
+                { allOf: [{ allOf: [{ $ref: '#/$defs/Base' }] }, { allOf: [{ required: ['id'] }] }] },
+            ]) {
+                expectGenerated(
+                    { ...schema, $defs: { Base: base } },
+                    { Schema: tightened, Base: '{ id?: string; note?: string }' }
+                );
+            }
+        });
+
+        test('by a member of an anyOf or oneOf, which give the type together', () => {
+            for (const keyword of ['anyOf', 'oneOf']) {
+                expectGenerated(
+                    {
+                        [keyword]: [
+                            { type: 'object', properties: { id: { type: 'string' } } },
+                            { type: 'object', properties: { id: { type: 'number' } } },
+                        ],
+                        required: ['id'],
+                    },
+                    { Schema: '{ id: string } | { id: number }' }
+                );
+            }
+        });
+
+        test('by a then or else', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    properties: { kind: { type: 'string' } },
+                    required: ['kind', 'id'],
+                    if: { properties: { kind: { const: 'a' } } },
+                    then: { properties: { id: { type: 'string' } } },
+                    else: { properties: { id: { type: 'number' } } },
+                },
+                { Schema: '{ kind: "a"; id: string } | { kind: string; id: number }' }
+            );
+        });
+
+        test('by an additionalProperties schema', () => {
+            expectGenerated(
+                { type: 'object', additionalProperties: { type: 'string' }, required: ['a'] },
+                { Schema: '{ a: string } & Record<string, string>' }
+            );
+        });
+
+        test('by the patternProperties that match it', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    patternProperties: {
+                        '^x-': { type: ['string', 'number'] },
+                        '^x-[a-z]+$': { type: ['number', 'null'] },
+                        '^y$': { type: 'boolean' },
+                    },
+                    additionalProperties: { type: 'null' },
+                    required: ['x-a', 'y', 'z'],
+                },
+                {
+                    Schema: '{ "x-a": number; y: boolean; z: null } & Record<`x-${string}`, string | number> & Record<string, string | number | boolean | null>',
+                }
+            );
+        });
+
+        test('by a pattern of a schema in allOf', () => {
+            const generated = genever({
+                type: 'object',
+                allOf: [{ patternProperties: { '^x-': { type: 'string' } } }],
+                required: ['x-a'],
+            });
+            for (const [value, errorCount] of [
+                [{ 'x-a': 'a' }, 0],
+                [{ 'x-a': 1 }, 1],
+                [{ 'x-b': 'b' }, 1],
+            ] as const) {
+                const errors = typeCheck({
+                    'generated.ts': generated,
+                    'value.ts': [
+                        "import type { Schema } from './generated.js';",
+                        `export const value: Schema = ${JSON.stringify(value)};`,
+                    ].join('\n'),
+                });
+                expect(errors).to.have.lengthOf(errorCount);
+            }
+        });
+
+        test('unless nothing declares it', () => {
+            for (const schema of [
+                { $ref: '#/$defs/Base' },
+                { allOf: [{ $ref: '#/$defs/Base' }] },
+                { patternProperties: { '^x-': true } },
+                { additionalProperties: true },
+                { additionalProperties: {} },
+                // Declared, but only for values that don't have to be valid
+                { not: { properties: { b: true } } },
+                { if: { properties: { b: true } } },
+                // It allows only its own keys
+                {
+                    additionalProperties: false,
+                    allOf: [{ properties: { b: { type: 'string' } } }],
+                },
+            ]) {
+                expect(() =>
+                    genever({ type: 'object', required: ['b'], ...schema, $defs: { Base: base } })
+                ).to.throw(
+                    GeneverStrictModeError,
+                    'Required property "b" is not in "properties" (at #/required)'
+                );
+            }
+        });
+
+        test('of a schema that refers to itself', () => {
+            expect(() =>
+                genever({
+                    $ref: '#/$defs/A',
+                    $defs: {
+                        A: { type: 'object', anyOf: [{ $ref: '#/$defs/B' }], required: ['b'] },
+                        B: { anyOf: [{ $ref: '#/$defs/A' }, { $ref: '#/$defs/Base' }] },
+                        Base: base,
+                    },
+                })
+            ).to.throw(GeneverStrictModeError, 'Required property "b" is not in "properties"');
+        });
+
+        test('unless what would declare it is invalid', () => {
+            for (const schema of [
+                { patternProperties: { '(': true } },
+                { allOf: [{ $ref: '#/$defs/Missing' }] },
+            ]) {
+                expect(() => genever({ type: 'object', required: ['b'], ...schema })).to.throw(
+                    GeneverStrictModeError,
+                    'Required property "b" is not in "properties" (at #/required)'
+                );
+            }
+        });
+    });
+
+    suite('a keyword without a type has that of a reference beside it', () => {
+        test('of several', () => {
+            expectGenerated(
+                {
+                    allOf: [{ $ref: '#/$defs/A' }, { minLength: 1 }],
+                    $defs: { A: { type: ['string', 'null'] } },
+                },
+                { Schema: 'string | null', A: 'string | null' }
+            );
+        });
+
+        test('nullable included', () => {
+            expectGenerated(
+                {
+                    allOf: [{ $ref: '#/$defs/A' }, { minLength: 1 }],
+                    $defs: { A: { type: 'string', nullable: true } },
+                },
+                { Schema: 'string | null', A: 'string | null' },
+                { openApi30: true }
+            );
+        });
+
+        test('unless the reference has none', () => {
+            for (const referenced of [
+                { description: 'Any value' },
+                { type: 'text' },
+                { type: [] },
+                { $ref: '#/$defs/A' },
+                { anyOf: [{ type: 'string' }, true] },
+            ]) {
+                expect(() =>
+                    genever({ $ref: '#/$defs/A', minLength: 1, $defs: { A: referenced } })
+                ).to.throw(
+                    GeneverStrictModeError,
+                    '"minLength" only applies to type "string", but the schema has no type (at #/minLength)'
+                );
+            }
+        });
+    });
+
+    test('a pattern of every key applies to the keys propertyNames lists', () => {
+        expectGenerated(
+            {
+                type: 'object',
+                propertyNames: { enum: ['a', 'b'] },
+                patternProperties: { '.*': { type: 'string' } },
+                additionalProperties: { type: 'number' },
+            },
+            { Schema: '{ a?: string; b?: string }' }
         );
     });
 
@@ -136,11 +357,109 @@ suite('objects', () => {
             );
         });
 
-        test('any pattern', () => {
+        test('any pattern, beside other keys, which may hold anything', () => {
             expectGenerated(
                 { type: 'object', patternProperties: { '^[a-z]+$': { type: 'string' } } },
+                { Schema: 'Record<string, unknown>' }
+            );
+            expectGenerated(
+                {
+                    type: 'object',
+                    properties: { A: { type: 'number' } },
+                    patternProperties: { '^[a-z]+$': { type: 'string' } },
+                },
+                { Schema: '{ A?: number; [key: string]: unknown }' }
+            );
+        });
+
+        test('any pattern, with no other keys allowed', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    patternProperties: { '^[a-z]+$': { type: 'string' } },
+                    additionalProperties: false,
+                },
                 { Schema: 'Record<string, string>' }
             );
+        });
+
+        test('any pattern also allows the values of the other keys', () => {
+            // TypeScript applies its index signature to them too
+            expectGenerated(
+                {
+                    type: 'object',
+                    properties: { name: { type: 'string' } },
+                    required: ['name'],
+                    patternProperties: {
+                        '^[a-z]+_id$': { type: 'integer' },
+                        '^[a-z]+_on$': { type: 'boolean' },
+                        '^x-': { type: 'null' },
+                        '^_[a-z]*$': false,
+                    },
+                    additionalProperties: false,
+                },
+                {
+                    Schema: '{ name: string } & Record<`x-${string}`, null> & Record<string, string | number | boolean | null>',
+                }
+            );
+        });
+
+        test('any pattern, closed by unevaluatedProperties', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    properties: { name: { type: 'string' } },
+                    patternProperties: { '^[a-z]+_id$': { type: 'integer' } },
+                    unevaluatedProperties: false,
+                },
+                { Schema: '{ name?: string } & Record<string, string | number>' }
+            );
+        });
+
+        suite('a pattern of every key leaves no other keys', () => {
+            for (const pattern of ['', '^', '.*', '^.*$', '.+', '^.+$', '^.*', '.*$', '$']) {
+                test(`"${pattern}"`, () => {
+                    for (const options of [{}, { openObjects: true }]) {
+                        expectGenerated(
+                            {
+                                type: 'object',
+                                properties: { a: { type: 'string' } },
+                                patternProperties: {
+                                    [pattern]: { type: ['string', 'number'] },
+                                    'x+': { type: 'number' },
+                                },
+                            },
+                            { Schema: '{ a?: string } & Record<string, string | number>' },
+                            options
+                        );
+                    }
+                });
+            }
+
+            test('unlike one of only the empty key', () => {
+                expectGenerated(
+                    { type: 'object', patternProperties: { '^$': { type: 'string' } } },
+                    { Schema: 'Record<string, unknown>' }
+                );
+            });
+
+            test('false allows no keys', () => {
+                expectGenerated(
+                    { type: 'object', patternProperties: { '.*': false } },
+                    { Schema: 'Record<string, never>' }
+                );
+            });
+
+            test('with an additionalProperties schema', () => {
+                expectGenerated(
+                    {
+                        type: 'object',
+                        patternProperties: { '.*': { type: 'string' } },
+                        additionalProperties: { type: 'number' },
+                    },
+                    { Schema: 'Record<string, string>' }
+                );
+            });
         });
 
         test('any pattern with an additionalProperties schema', () => {

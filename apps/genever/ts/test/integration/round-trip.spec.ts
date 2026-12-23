@@ -170,6 +170,16 @@ suite('round trip', () => {
             expectGenerated(fixtures.neverAdditional.toJSON(), { Schema: '{ a: string }' });
         });
 
+        test('a pattern of some keys leaves the values of the others', () => {
+            // Juniper gives every key the pattern's type too, so no object with `A` has its type
+            const schema = objectSchema({ properties: { A: numberSchema() } }).patternProperties(
+                '^[a-z]+$',
+                stringSchema()
+            );
+
+            expectGenerated(schema.toJSON(), { Schema: '{ A?: number; [key: string]: unknown }' });
+        });
+
         test('a dependent of a closed object adds no key it rejects', () => {
             // Juniper's type also allows `b`, which `additionalProperties: false` rejects, as it only reads the
             // `properties` beside it

@@ -106,6 +106,23 @@ suite('options', () => {
             );
         });
 
+        test('an object of only keys that dependents do not name is assignable', () => {
+            const generated = genever(
+                { type: 'object', dependentRequired: { b: ['a'], c: ['a'] } },
+                openObjects
+            );
+            expect(
+                typeCheck({
+                    'generated.ts': generated,
+                    'value.ts': [
+                        "import type { Schema } from './generated.js';",
+                        'const value = { d: 1 };',
+                        'export const schema: Schema = value;',
+                    ].join('\n'),
+                })
+            ).to.deep.equal([]);
+        });
+
         test('any pattern gives way to the index signature of other keys', () => {
             expectGenerated(
                 { type: 'object', patternProperties: { '^[a-z]+$': { type: 'string' } } },

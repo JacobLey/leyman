@@ -29,6 +29,11 @@ export interface TsProperty {
      * Not part of the type: two properties differing only in this are the same.
      */
     readonly pointer?: string;
+    /**
+     * Whether another member of the intersection it is in declares its type, and this one only that it is required. So
+     * it is `unknown` here, but for `undefined`, which TypeScript allows an optional property.
+     */
+    readonly isDeclaredElsewhere?: boolean;
     readonly type: TsType;
 }
 

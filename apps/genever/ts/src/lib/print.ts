@@ -109,6 +109,8 @@ const printPropertyName = (name: string): string =>
 const escapeTemplateText = (text: string): string =>
     text.replaceAll('\\', '\\\\').replaceAll('`', '\\`').replaceAll('${', '\\${');
 
+const isUnknown = (type: TsType): boolean => type.kind === 'keyword' && type.keyword === 'unknown';
+
 /**
  * Index signatures whose value is not `unknown` are printed as separate objects, intersected with the properties.
  * Within one object, TypeScript would require every property to match the index signature,
@@ -119,7 +121,7 @@ const escapeTemplateText = (text: string): string =>
  */
 const splitObject = (type: TsType & { kind: 'object' }): (TsType & { kind: 'object' })[] => {
     const unknownIndex = type.index.filter(
-        index => index.value.kind === 'keyword' && index.value.keyword === 'unknown'
+        index => isUnknown(index.value)
     );
     // One of each key, as TypeScript rejects a duplicate index signature (`patternProperties` and an
     // `additionalProperties` that both allow anything, under any key)
@@ -163,7 +165,10 @@ const printObject = (type: TsType & { kind: 'object' }, indent: string, print: P
                     : { names: [{ name, pointer: property.pointer, start: 0 }], text: name },
                 property.optional ? '?' : '',
                 ': ',
-                print(property.type, inner),
+                // Unlike `unknown`, `{}` leaves `undefined` out of the optional property it is intersected with
+                property.isDeclaredElsewhere === true && isUnknown(property.type)
+                    ? '{} | null'
+                    : print(property.type, inner),
                 ';',
             ]);
         }),

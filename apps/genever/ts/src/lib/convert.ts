@@ -20,10 +20,11 @@ import {
 import { TypeNames } from './names.js';
 import { operationHelpers } from './operation-helpers.js';
 import { operationTypes } from './operations.js';
-import { patternType } from './pattern.js';
+import { canMatchEveryKey, patternType } from './pattern.js';
 import { childPointer, decodeSegment } from './pointer.js';
 import {
     isFalseSchema,
+    isJsonType,
     isSchemaObject,
     jsonLiteral,
     readBound,
@@ -164,9 +165,21 @@ interface Scope {
      * into it. A `$ref` back to one of them never matches anything a terminating validator could accept.
      */
     readonly unguarded: readonly string[];
+    /**
+     * This schema and its parents, which apply to the same value.
+     */
+    readonly schemas: readonly LocatedSchema[];
 }
 
-const emptyScope: Scope = { properties: new Map(), types: null, unguarded: [] };
+/**
+ * A schema, and the JSON Pointer to it.
+ */
+interface LocatedSchema {
+    readonly pointer: string;
+    readonly schema: unknown;
+}
+
+const emptyScope: Scope = { properties: new Map(), types: null, unguarded: [], schemas: [] };
 
 /**
  * Keywords whose subschemas apply to the same value as their schema, rather than to a property or item:
@@ -472,6 +485,38 @@ const groupKeywords = new Set([
     'description',
     'title',
 ]);
+
+/**
+ * Whether a key of `patternProperties` matches a property name.
+ *
+ * @param pattern - regular expression
+ * @param name - property name
+ * @returns true if it does, or false for an invalid expression, which converting `patternProperties` reports
+ */
+const canMatch = (pattern: string, name: string): boolean => {
+    try {
+        const expression = new RegExp(pattern, 'u');
+        return expression.test(name);
+    } catch {
+        return false;
+    }
+};
+
+/**
+ * The schemas a keyword lists, in an array or by key.
+ *
+ * @param schema - schema object
+ * @param pointer - JSON Pointer to the schema
+ * @param keyword - keyword of a collection of schemas
+ * @returns each schema, or none if the keyword is absent, or invalid, which converting it reports
+ */
+const subschemas = (schema: SchemaObject, pointer: string, keyword: string): LocatedSchema[] =>
+    typeof schema[keyword] === 'object' && schema[keyword] !== null
+        ? Object.entries(schema[keyword]).map(([key, subschema]) => ({
+              pointer: childPointer(childPointer(pointer, keyword), key),
+              schema: subschema as unknown,
+          }))
+        : [];
 
 /**
  * Whether a schema only groups other definitions, and so is not a type of its own.
@@ -956,6 +1001,168 @@ export class Converter {
         );
     }
 
+    /**
+     * Types for the type specific keywords of a schema without a `type` of its own or of a parent to apply to, which the
+     * schemas applied beside it say: its `$ref`, or a schema its parents combine it with.
+     *
+     * @param schema - schema object
+     * @param pointer - JSON Pointer to the schema
+     * @param scope - context inherited from parent schemas
+     * @returns types of the nearest that says, or `null` if none do, or no keyword needs them
+     */
+    #impliedTypes(
+        schema: SchemaObject,
+        pointer: string,
+        scope: Scope
+    ): readonly JsonType[] | null {
+        if (Object.keys(schema).every(keyword => !typeKeywords.has(keyword))) {
+            return null;
+        }
+        for (const applied of [...scope.schemas, { schema, pointer }].toReversed()) {
+            const types = this.#appliedTypes(
+                applied.schema as SchemaObject,
+                applied.pointer,
+                new Set()
+            );
+            if (types !== null) {
+                return types;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Types every valid value of a schema has, as the schemas it applies say: its `$ref`, a member of `allOf`, or all
+     * members of `anyOf` or `oneOf`.
+     *
+     * @param schema - schema object
+     * @param pointer - JSON Pointer to the schema
+     * @param seen - schemas already checked, to stop at cycles
+     * @returns types of the first that says, or `null` if none do
+     */
+    #appliedTypes(
+        schema: SchemaObject,
+        pointer: string,
+        seen: ReadonlySet<string>
+    ): readonly JsonType[] | null {
+        const object = this.#inDialect(schema, pointer);
+        const next = new Set([...seen, pointer]);
+        const typesOf = (applied: LocatedSchema): readonly JsonType[] | null => {
+            if (!isSchemaObject(applied.schema) || next.has(applied.pointer)) {
+                return null;
+            }
+            const { type } = this.#inDialect(applied.schema, applied.pointer);
+            if (type === undefined) {
+                return this.#appliedTypes(applied.schema, applied.pointer, next);
+            }
+            const types: unknown[] = Array.isArray(type) ? type : [type];
+            // Converting that schema reports an invalid type
+            return types.length > 0 && types.every(name => isJsonType(name))
+                ? [
+                      ...types,
+                      ...(applied.schema.nullable === true &&
+                      this.#dialectOf(applied.pointer) === 'openapi-3.0'
+                          ? (['null'] as const)
+                          : []),
+                  ]
+                : null;
+        };
+        for (const applied of [
+            ...this.#referenced(object, pointer),
+            ...subschemas(object, pointer, 'allOf'),
+        ]) {
+            const types = typesOf(applied);
+            if (types !== null) {
+                return types;
+            }
+        }
+        for (const keyword of ['anyOf', 'oneOf'] as const) {
+            const branches = subschemas(object, pointer, keyword).map(branch => typesOf(branch));
+            if (branches.length > 0 && branches.every(types => types !== null)) {
+                return [...new Set(branches.flat())];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The schema a `$ref` refers to, if there is one. Converting the `$ref` reports one that can't be resolved.
+     *
+     * @param schema - schema object
+     * @param pointer - JSON Pointer to the schema
+     * @returns the schema, or none
+     */
+    #referenced(schema: SchemaObject, pointer: string): LocatedSchema[] {
+        if (schema.$ref === undefined) {
+            return [];
+        }
+        try {
+            return [this.#resolve(schema.$ref, childPointer(pointer, '$ref'))];
+        } catch {
+            return [];
+        }
+    }
+
+    /**
+     * Whether a schema says what a property is, itself or by a schema it applies to the same value: in `properties`, by
+     * a pattern of `patternProperties`, or by an `additionalProperties` schema. Neither the lack of
+     * `additionalProperties` nor `true` does, as they allow any property without saying so.
+     *
+     * @param located - schema to check
+     * @param property - property name
+     * @param seen - schemas already checked, to stop at cycles. Those this checks are added
+     * @returns true if it declares the property
+     */
+    #declares(
+        { pointer, schema: applied }: LocatedSchema,
+        property: string,
+        seen: Set<string>
+    ): boolean {
+        if (!isSchemaObject(applied) || seen.has(pointer)) {
+            return false;
+        }
+        seen.add(pointer);
+        const schema = this.#inDialect(applied, pointer);
+        const { additionalProperties, patternProperties, properties } = schema;
+        if (
+            (isSchemaObject(properties) && Object.hasOwn(properties, property)) ||
+            (isSchemaObject(patternProperties) &&
+                Object.keys(patternProperties).some(pattern => canMatch(pattern, property))) ||
+            (isSchemaObject(additionalProperties) && Object.keys(additionalProperties).length > 0)
+        ) {
+            return true;
+        }
+        // It allows no other property, whatever the schemas beside it declare
+        if (isFalseSchema(additionalProperties)) {
+            return false;
+        }
+        return [
+            ...this.#referenced(schema, pointer),
+            ...['allOf', 'anyOf', 'oneOf', 'dependentSchemas', 'dependencies'].flatMap(keyword =>
+                subschemas(schema, pointer, keyword)
+            ),
+            ...['then', 'else'].map(keyword => ({
+                pointer: childPointer(pointer, keyword),
+                schema: schema[keyword],
+            })),
+        ].some(subschema => this.#declares(subschema, property, seen));
+    }
+
+    /**
+     * Whether a schema or its parents declare a property, as {@link #declares} says.
+     *
+     * @param schemas - the parents, then the schema
+     * @param property - property name
+     * @returns true if one declares it
+     */
+    #isDeclared(schemas: readonly LocatedSchema[], property: string): boolean {
+        const own = schemas.at(-1)!;
+        const seen = new Set<string>();
+        return isFalseSchema((own.schema as SchemaObject).additionalProperties)
+            ? this.#declares(own, property, seen)
+            : schemas.toReversed().some(schema => this.#declares(schema, property, seen));
+    }
+
     #strictError(message: string, pointer: string): void {
         if (this.#options.strict) {
             throw new GeneverStrictModeError(message, { pointer });
@@ -977,7 +1184,9 @@ export class Converter {
             readTypes(
                 this.#isBesideRef(schema, 'type', pointer) ? undefined : schema.type,
                 pointer
-            ) ?? scope.types;
+            ) ??
+            scope.types ??
+            this.#impliedTypes(schema, pointer, scope);
         let hasTypeKeyword = false;
 
         for (const keyword of visitOrder(schema)) {
@@ -1194,6 +1403,7 @@ export class Converter {
             properties: new Map([...scope.properties, ...this.#propertyTypes(object, pointer)]),
             unguarded: scope.unguarded,
             types: valueTypeNames,
+            schemas: [...scope.schemas, { schema: object, pointer }],
         };
 
         // Without type specific keywords, a subschema adds nothing to the types it inherits
@@ -1538,26 +1748,37 @@ export class Converter {
                 type: scope.properties.get(name)!,
             })
         );
-        for (const name of required) {
-            if (Object.hasOwn(propertySchemas, name)) {
-                continue;
-            }
+        const undeclared = [...new Set(required)].filter(
+            name => !Object.hasOwn(propertySchemas, name)
+        );
+        for (const name of undeclared) {
             // Declared by a parent schema, e.g. `required` in an `allOf` member
             const type = scope.properties.get(name);
-            if (!type) {
+            const isDeclaredElsewhere = !type && this.#isDeclared(scope.schemas, name);
+            if (!type && !isDeclaredElsewhere) {
                 this.#strictError(
                     `Required property "${name}" is not in "properties"`,
                     childPointer(pointer, 'required')
                 );
             }
-            properties.push({ name, doc: null, optional: false, type: type ?? unknownType });
+            properties.push({
+                name,
+                doc: null,
+                optional: false,
+                ...(isDeclaredElsewhere && { isDeclaredElsewhere }),
+                type: type ?? unknownType,
+            });
         }
         const contradiction = objectContradiction(schema, pointer, required, scope);
         if (contradiction !== null) {
             return this.#contradiction(contradiction, pointer);
         }
 
-        const index = this.#patternProperties(schema, pointer, properties);
+        const { index, everyKey, someKeys, typeOfKey } = this.#patternProperties(
+            schema,
+            pointer,
+            properties
+        );
         // `unevaluatedProperties: false` (or `{ "not": {} }`, the same) closes it as `additionalProperties: false` does,
         // where the keys other keywords evaluate are known statically: the other parts of the intersection keep the
         // properties they declare. Its schema is otherwise never read, so only `isFalseSchema` decides
@@ -1565,15 +1786,17 @@ export class Converter {
         // Absent, it allows any other key, as JSON Schema's default does. With `openObjects`, a type that declares keys
         // has an index signature for the rest, so a valid value always type-checks, where a type of only optional
         // properties would reject a value holding none of them (TypeScript's weak type check). Otherwise it has none,
-        // as Juniper infers. One that declares none is `Record<string, unknown>` below
+        // as Juniper infers. One that declares none is `Record<string, unknown>` below. Beside a pattern that isn't a
+        // template, it has the signature either way: TypeScript would apply one of the pattern's values to every key
         const absentAdditional =
-            this.#options.openObjects && (properties.length > 0 || index.length > 0)
+            someKeys.length > 0 ||
+            (this.#options.openObjects && (properties.length > 0 || index.length > 0))
                 ? true
                 : undefined;
         const additionalProperties =
             schema.additionalProperties ?? (isClosedUnevaluated ? false : absentAdditional);
         const nameKeys = this.#propertyNameKeys(schema, pointer);
-        const value =
+        const others =
             additionalProperties === undefined
                 ? null
                 : this.#convert(
@@ -1581,28 +1804,36 @@ export class Converter {
                       childPointer(pointer, 'additionalProperties'),
                       emptyScope
                   );
+        // A pattern of every key leaves none for `additionalProperties`
+        const value = everyKey ?? others;
         // An `additionalProperties` no value is valid for allows no other key, as `false` does, which behaves the same
         // as `{ "not": {} }` (https://json-schema.org/draft/2020-12/json-schema-core#section-4.3.2). So does a schema
         // whose keywords contradict each other. An index signature of `never` would take the properties' types instead
-        const isClosed = value !== null && isNever(value);
+        const isClosed = value !== null && isNever(value) && everyKey === null;
         const closedReason = isClosed ? closedContradiction(schema, pointer) : null;
         if (closedReason !== null) {
             return this.#contradiction(closedReason, pointer);
+        }
+        for (const [i, property] of properties.entries()) {
+            const own = undeclared.includes(property.name)
+                ? (typeOfKey(property.name) ?? (isClosed ? null : others))
+                : null;
+            if (own !== null) {
+                properties[i] = { ...property, type: intersection([property.type, own]) };
+            }
         }
         if (value !== null && !isClosed) {
             // TypeScript applies an index signature to every key it matches, where the schema only
             // applies `additionalProperties` to keys nothing else covers. So it also allows their
             // values, or no object with one of those keys could have this type
-            const indexValue = union([
-                value,
-                ...properties.map(property => property.type),
-                ...index.map(signature => signature.value),
-            ]);
-            const patterns = index.splice(0);
-            // A pattern that isn't a template is keyed by any string, so TypeScript would apply it to every key, where
-            // other keys have `additionalProperties`. The index signatures and properties of the keys `propertyNames`
-            // allows already allow its values
-            index.push(...patterns.filter(signature => !isStringKeyword(signature.key)));
+            const patterns = [...index, ...someKeys];
+            const indexValue =
+                everyKey ??
+                union([
+                    value,
+                    ...properties.map(property => property.type),
+                    ...patterns.map(signature => signature.value),
+                ]);
             for (const key of nameKeys) {
                 if (key.kind !== 'literal') {
                     index.push({ key, value: indexValue });
@@ -1617,13 +1848,25 @@ export class Converter {
                         optional: true,
                         type: union([
                             value,
-                            ...patterns
+                            ...(everyKey === null ? patterns : [])
                                 .filter(signature => canMatchPattern(signature.key, name))
                                 .map(signature => signature.value),
                         ]),
                     });
                 }
             }
+        } else if (someKeys.length > 0) {
+            // The only other keys are those of the properties and the other patterns, and those the other parts of the
+            // intersection declare where `unevaluatedProperties` allows them, which aren't known here
+            index.push({
+                key: stringType,
+                value: isOwnKeys(schema)
+                    ? union([
+                          ...properties.map(property => property.type),
+                          ...[...index, ...someKeys].map(signature => signature.value),
+                      ])
+                    : unknownType,
+            });
         }
 
         // `additionalProperties` reads only `properties` and `patternProperties` of the same schema
@@ -1661,6 +1904,17 @@ export class Converter {
                 ...dependents,
             ]);
         }
+        if (!isClosed && dependents.length > 0 && this.#options.openObjects) {
+            // As above: the dependents declare keys, so with none of them an object needs the signature
+            return intersection([
+                {
+                    kind: 'object',
+                    properties: [],
+                    index: [{ key: stringType, value: unknownType }],
+                },
+                ...dependents,
+            ]);
+        }
         const noProperties: TsType = {
             kind: 'object',
             closed: 'own',
@@ -1686,9 +1940,8 @@ export class Converter {
             return [stringType];
         }
         const names = this.#convert(schema.propertyNames, childPointer(pointer, 'propertyNames'), {
-            properties: new Map(),
+            ...emptyScope,
             types: ['string'],
-            unguarded: [],
         });
         const members = names.kind === 'union' ? names.members : [names];
         return members.flatMap(member => {
@@ -1708,18 +1961,32 @@ export class Converter {
     }
 
     /**
-     * `patternProperties`, as index signatures. A pattern matching exactly one key is added as that property.
+     * `patternProperties`, by how well a type can say which keys each pattern matches. A pattern matching exactly one
+     * key is added as that property.
      *
      * @param schema - schema with `patternProperties`
      * @param pointer - JSON Pointer to the schema
      * @param properties - properties of the schema, which exact patterns are added to
-     * @returns index signatures
+     * @returns the index signatures of patterns that are template literals; the type every key has, from the patterns all
+     * keys match, or `null` without one; the signatures of the rest, keyed by `string`, which match only some keys; and
+     * the type the patterns give a key, or `null` if none match it
      */
-    #patternProperties(schema: SchemaObject, pointer: string, properties: TsProperty[]): TsIndex[] {
+    #patternProperties(
+        schema: SchemaObject,
+        pointer: string,
+        properties: TsProperty[]
+    ): {
+        readonly index: TsIndex[];
+        readonly everyKey: TsType | null;
+        readonly someKeys: readonly TsIndex[];
+        readonly typeOfKey: (name: string) => TsType | null;
+    } {
         if (schema.patternProperties === undefined) {
-            return [];
+            return { index: [], everyKey: null, someKeys: [], typeOfKey: () => null };
         }
         const index: TsIndex[] = [];
+        const everyKey: TsType[] = [];
+        const someKeys: TsIndex[] = [];
         const patternPointer = childPointer(pointer, 'patternProperties');
         const entries = visitEntries(
             readObject(schema.patternProperties, patternPointer),
@@ -1733,20 +2000,45 @@ export class Converter {
                 };
             }
         );
-        for (const [, { key, keyPointer, value }] of entries) {
-            if (key.kind === 'literal') {
-                properties.push({
-                    name: key.value as string,
-                    doc: null,
-                    optional: true,
-                    pointer: keyPointer,
-                    type: value,
-                });
+        for (const [pattern, { key, keyPointer, value }] of entries) {
+            if (canMatchEveryKey(pattern)) {
+                everyKey.push(value);
+            } else if (isStringKeyword(key)) {
+                someKeys.push({ key, value });
+            } else if (key.kind === 'literal') {
+                const name = key.value as string;
+                const declared = properties.findIndex(property => property.name === name);
+                if (declared === -1) {
+                    properties.push({
+                        name,
+                        doc: null,
+                        optional: true,
+                        pointer: keyPointer,
+                        type: value,
+                    });
+                } else {
+                    const property = properties[declared]!;
+                    properties[declared] = {
+                        pointer: keyPointer,
+                        ...property,
+                        type: intersection([property.type, value]),
+                    };
+                }
             } else {
                 index.push({ key, value });
             }
         }
-        return index;
+        return {
+            index,
+            someKeys,
+            everyKey: everyKey.length > 0 ? intersection(everyKey) : null,
+            typeOfKey: name => {
+                const values = entries
+                    .filter(([pattern]) => canMatch(pattern, name))
+                    .map(([, { value }]) => value);
+                return values.length > 0 ? intersection(values) : null;
+            },
+        };
     }
 
     /**

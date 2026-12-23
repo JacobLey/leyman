@@ -45,6 +45,21 @@ const parseLiteral = (source: string): string | null => {
 };
 
 /**
+ * Patterns written for a string of any characters. `.+` doesn't match an empty string, and `^.*$` one with a line break,
+ * but they are read as they are meant.
+ */
+const anyString = /^(?:\^?(?:\.[*+]\$?)?|\$)$/v;
+
+/**
+ * Whether a key of `patternProperties` is a pattern every key matches, such as `.*`, so no other keys are left for
+ * `additionalProperties`.
+ *
+ * @param pattern - regular expression
+ * @returns true if it matches every key
+ */
+export const canMatchEveryKey = (pattern: string): boolean => anyString.test(pattern);
+
+/**
  * Type of a string matching a `pattern`.
  *
  * Juniper writes `startsWith`, `endsWith` and `contains` as patterns, such as `^abc`.

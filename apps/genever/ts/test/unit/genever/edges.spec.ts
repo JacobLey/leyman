@@ -414,6 +414,19 @@ suite('edges', () => {
             );
         });
 
+        test('a pattern of some keys leaves those of a $ref as they are', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    unevaluatedProperties: false,
+                    patternProperties: { '^[a-z]{2}$': { type: 'number' } },
+                    $ref: '#/$defs/A',
+                    $defs: { A: { type: 'object', properties: a } },
+                },
+                { Schema: '{ a?: string; [key: string]: unknown }', A: '{ a?: string }' }
+            );
+        });
+
         test('leaves a $ref with patternProperties as it is', () => {
             expectGenerated(
                 {

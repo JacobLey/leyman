@@ -127,7 +127,7 @@ export const readBound = (
     );
 };
 
-const isJsonType = (value: unknown): value is JsonType => jsonTypes.has(value);
+export const isJsonType = (value: unknown): value is JsonType => jsonTypes.has(value);
 
 /**
  * Read the `type` keyword.
