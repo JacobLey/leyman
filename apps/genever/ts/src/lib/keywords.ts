@@ -14,48 +14,57 @@ export const jsonTypes: ReadonlySet<unknown> = new Set<JsonType>([
 ]);
 
 /**
- * Keywords that only apply to values of one type, e.g. `maxLength` only constrains strings.
- * `integer` shares the keywords of `number`.
+ * A type with keywords of its own. `integer` shares those of `number`.
  */
-export const typeKeywords: ReadonlyMap<string, 'array' | 'number' | 'object' | 'string'> = new Map([
+export type TypeFamily = 'array' | 'number' | 'object' | 'string';
+
+/**
+ * Keywords that only apply to values of some types, e.g. `maxLength` only constrains strings.
+ */
+export const typeKeywords: ReadonlyMap<string, readonly TypeFamily[]> = new Map<
+    string,
+    readonly TypeFamily[]
+>([
+    // JSON Schema's own formats are of strings, and OpenAPI's `int32`, `int64`, `float` and `double` of numbers:
+    // https://spec.openapis.org/oas/v3.1.0#data-types
+    ['format', ['string', 'number']],
     // String
-    ['contentEncoding', 'string'],
-    ['contentMediaType', 'string'],
-    ['contentSchema', 'string'],
-    ['format', 'string'],
-    ['maxLength', 'string'],
-    ['minLength', 'string'],
-    ['pattern', 'string'],
+    ['contentEncoding', ['string']],
+    ['contentMediaType', ['string']],
+    ['contentSchema', ['string']],
+    ['maxLength', ['string']],
+    ['minLength', ['string']],
+    ['pattern', ['string']],
     // Number
-    ['exclusiveMaximum', 'number'],
-    ['exclusiveMinimum', 'number'],
-    ['maximum', 'number'],
-    ['minimum', 'number'],
-    ['multipleOf', 'number'],
+    ['exclusiveMaximum', ['number']],
+    ['exclusiveMinimum', ['number']],
+    ['maximum', ['number']],
+    ['minimum', ['number']],
+    ['multipleOf', ['number']],
     // Object
-    ['additionalProperties', 'object'],
-    ['dependencies', 'object'],
-    ['dependentRequired', 'object'],
-    ['dependentSchemas', 'object'],
-    ['maxProperties', 'object'],
-    ['minProperties', 'object'],
-    ['patternProperties', 'object'],
-    ['properties', 'object'],
-    ['propertyNames', 'object'],
-    ['required', 'object'],
-    ['unevaluatedProperties', 'object'],
+    ['additionalProperties', ['object']],
+    ['dependencies', ['object']],
+    ['dependentRequired', ['object']],
+    ['dependentSchemas', ['object']],
+    ['maxProperties', ['object']],
+    ['minProperties', ['object']],
+    ['patternProperties', ['object']],
+    ['properties', ['object']],
+    ['propertyNames', ['object']],
+    ['required', ['object']],
+    ['unevaluatedProperties', ['object']],
     // Array
-    ['additionalItems', 'array'],
-    ['contains', 'array'],
-    ['items', 'array'],
-    ['maxContains', 'array'],
-    ['maxItems', 'array'],
-    ['minContains', 'array'],
-    ['minItems', 'array'],
-    ['prefixItems', 'array'],
-    ['unevaluatedItems', 'array'],
-    ['uniqueItems', 'array'],
-] as const);
+    ['additionalItems', ['array']],
+    ['contains', ['array']],
+    ['items', ['array']],
+    ['maxContains', ['array']],
+    ['maxItems', ['array']],
+    ['minContains', ['array']],
+    ['minItems', ['array']],
+    ['prefixItems', ['array']],
+    ['unevaluatedItems', ['array']],
+    ['uniqueItems', ['array']],
+]);
 
 /**
  * Keywords that apply to values of any type.

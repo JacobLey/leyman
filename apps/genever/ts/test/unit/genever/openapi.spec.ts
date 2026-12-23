@@ -43,6 +43,78 @@ suite('OpenAPI documents', () => {
         );
     });
 
+    suite('nullable', () => {
+        const expectNullable = (schema: Record<string, unknown>, expected: string): void => {
+            expectGenerated(document('3.0.3', { Value: schema }), { Value: expected });
+        };
+
+        test('an enum with null', () => {
+            expectNullable(
+                { type: 'string', nullable: true, enum: ['a', 'b', null] },
+                '"a" | "b" | null'
+            );
+        });
+
+        test('an enum with null in an allOf member', () => {
+            expectNullable(
+                { type: 'string', nullable: true, allOf: [{ enum: ['a', null] }] },
+                '"a" | null'
+            );
+        });
+
+        test('a keyword of the type in an allOf member', () => {
+            expectNullable(
+                { type: 'string', nullable: true, allOf: [{ pattern: '^a' }] },
+                // eslint-disable-next-line no-template-curly-in-string -- A template literal type, as TypeScript source
+                '`a${string}` | null'
+            );
+        });
+
+        test('an enum or const without null does not allow it', () => {
+            for (const values of [{ enum: ['a'] }, { const: 'a' }]) {
+                const schema = document('3.0.3', {
+                    Value: { type: 'string', nullable: true, ...values },
+                });
+
+                expectGenerated(schema, { Value: '"a"' }, { strict: false });
+                expect(() => genever(schema)).to.throw(
+                    GeneverStrictModeError,
+                    '"nullable" has no effect, as the enum or const does not include null (at #/components/schemas/Value/nullable)'
+                );
+            }
+        });
+
+        test('null in an enum that is not nullable is never valid', () => {
+            expect(() =>
+                genever(
+                    document('3.0.3', {
+                        Value: { type: 'string', nullable: false, enum: ['a', null] },
+                    })
+                )
+            ).to.throw(GeneverStrictModeError, 'null is never valid');
+        });
+    });
+
+    test('number formats', () => {
+        for (const version of ['3.0.3', '3.1.0']) {
+            expectGenerated(
+                document(version, {
+                    Pet: {
+                        type: 'object',
+                        properties: {
+                            id: { type: 'integer', format: 'int64' },
+                            age: { type: 'integer', format: 'int32' },
+                            weight: { type: 'number', format: 'float' },
+                            height: { type: 'number', format: 'double' },
+                        },
+                        required: ['id', 'age', 'weight', 'height'],
+                    },
+                }),
+                { Pet: '{ id: number; age: number; weight: number; height: number }' }
+            );
+        }
+    });
+
     test('OpenAPI keywords', () => {
         expectGenerated(
             document('3.1.0', {

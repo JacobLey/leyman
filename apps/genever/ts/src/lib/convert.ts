@@ -1,4 +1,4 @@
-import type { Dialect, JsonType } from './keywords.js';
+import type { Dialect, JsonType, TypeFamily } from './keywords.js';
 import type { SchemaObject } from './read-keyword.js';
 import type { DocumentIndex, OpenApiFile, Target } from './resources.js';
 import type { TsDoc, TsIndex, TsProperty, TsType } from './ts-type.js';
@@ -213,13 +213,6 @@ const primitiveTypes: Readonly<Partial<Record<JsonType, TsType>>> = {
 };
 
 /**
- * Sort by code point, so the order is the same in every locale.
- *
- * @param a - type to compare
- * @param b - other type to compare
- * @returns negative if `a` sorts first, positive if `b` does
- */
-/**
  * Every JSON type. `integer` is left out, as `number` includes it.
  */
 const everyType: readonly JsonType[] = ['array', 'boolean', 'null', 'number', 'object', 'string'];
@@ -294,8 +287,15 @@ const numberBound = (
         direction
     );
 
+/**
+ * Sort by code unit, so the order is the same in every locale.
+ *
+ * @param a - type to compare
+ * @param b - other type to compare
+ * @returns negative if `a` sorts first, positive if `b` does
+ */
 const compareNames = (a: NamedType, b: NamedType): number =>
-    // eslint-disable-next-line sonarjs/strings-comparison -- By code unit, so the order doesn't depend on the locale
+    // eslint-disable-next-line sonarjs/strings-comparison -- See above
     a.name < b.name ? -1 : Number(a.name > b.name);
 
 /**
@@ -305,7 +305,7 @@ const compareNames = (a: NamedType, b: NamedType): number =>
  * @param type - JSON type
  * @returns true if the keyword constrains values of the type
  */
-const isApplicable = (family: string, type: JsonType): boolean =>
+const isApplicable = (family: JsonType, type: JsonType): boolean =>
     type === family || (type === 'integer' && family === 'number');
 
 const isStringKeyword = (type: TsType): boolean =>
@@ -358,8 +358,8 @@ const isExact = (schema: unknown, members: readonly TsType[]): boolean =>
         if (approximateKeywords.has(keyword)) {
             return false;
         }
-        const family = typeKeywords.get(keyword);
-        return family === undefined || members.every(member => !isConstrained(family, member));
+        const families = typeKeywords.get(keyword) ?? [];
+        return families.every(family => members.every(member => !isConstrained(family, member)));
     });
 
 /**
@@ -830,7 +830,6 @@ export class Converter {
      * @param refPointer - JSON Pointer to the `$ref` keyword
      * @param scope - context of the schema with the `$ref`
      * @returns type of the referenced schema
-     * @throws {GeneverStrictModeError} if it refers back to a schema it is part of, in strict mode
      */
     #reference(ref: unknown, refPointer: string, scope: Scope): TsType {
         const target = this.#resolve(ref, refPointer);
@@ -861,7 +860,6 @@ export class Converter {
      *
      * @param schema - schema with a `discriminator`
      * @param pointer - JSON Pointer to the schema
-     * @throws {GeneverStrictModeError} if the discriminator can't apply, in strict mode
      */
     #checkDiscriminatorUse(schema: SchemaObject, pointer: string): void {
         const discriminatorPointer = childPointer(pointer, 'discriminator');
@@ -972,7 +970,6 @@ export class Converter {
      * @param scope - context inherited from parent schemas
      * @returns types of the schema, or `null` if it may be any type
      * @throws {GeneverInvalidSchemaError} if `type` is invalid
-     * @throws {GeneverStrictModeError} if a keyword is unknown, does not apply or is ignored, in strict mode
      * @throws {GeneverUnsupportedError} if a keyword is not supported
      */
     #types(schema: SchemaObject, pointer: string, scope: Scope): readonly JsonType[] | null {
@@ -981,18 +978,17 @@ export class Converter {
                 this.#isBesideRef(schema, 'type', pointer) ? undefined : schema.type,
                 pointer
             ) ?? scope.types;
-        const families = new Set<'array' | 'number' | 'object' | 'string'>();
+        let hasTypeKeyword = false;
 
         for (const keyword of visitOrder(schema)) {
-            const family = this.#checkKeyword(schema, keyword, pointer, types);
-            if (family) {
-                families.add(family);
+            if (this.#checkKeyword(schema, keyword, pointer, types)) {
+                hasTypeKeyword = true;
             }
         }
 
         // A schema without a type accepts every type. Its keywords constrain only their own,
         // so (outside strict mode, which requires a type) list every type for them to apply to
-        return types ?? (families.size > 0 ? everyType : null);
+        return types ?? (hasTypeKeyword ? everyType : null);
     }
 
     /**
@@ -1003,8 +999,7 @@ export class Converter {
      * @param keyword - keyword to check
      * @param pointer - JSON Pointer to the schema
      * @param types - types of the schema, or `null` if any
-     * @returns the type the keyword applies to, if it is a type keyword the dialect reads
-     * @throws {GeneverStrictModeError} if the keyword is unknown, does not apply or is ignored, in strict mode
+     * @returns true if it is a keyword of some types, which the dialect reads
      * @throws {GeneverUnsupportedError} if the keyword is not supported
      */
     #checkKeyword(
@@ -1012,7 +1007,7 @@ export class Converter {
         keyword: string,
         pointer: string,
         types: readonly JsonType[] | null
-    ): 'array' | 'number' | 'object' | 'string' | undefined {
+    ): boolean {
         const keywordPointer = childPointer(pointer, keyword);
         if (this.#isBesideRef(schema, keyword, pointer)) {
             if (!keyword.startsWith('x-') && !besideRefKeywords.has(keyword)) {
@@ -1021,25 +1016,25 @@ export class Converter {
                     keywordPointer
                 );
             }
-            return undefined;
+            return false;
         }
         if (unsupportedKeywords.has(keyword)) {
             throw new GeneverUnsupportedError(`"${keyword}" is not supported`, {
                 pointer: keywordPointer,
             });
         }
-        const family = typeKeywords.get(keyword);
+        const families = typeKeywords.get(keyword);
         if (
             this.#lacksNewer(keyword, pointer) ||
-            (!family && !this.#isKnownKeyword(keyword, pointer))
+            (!families && !this.#isKnownKeyword(keyword, pointer))
         ) {
             this.#strictError(`Unknown keyword "${keyword}"`, keywordPointer);
-            return undefined;
+            return false;
         }
-        if (family) {
-            this.#checkFamily(keyword, family, types, keywordPointer);
+        if (families) {
+            this.#checkFamilies(keyword, families, types, keywordPointer);
         }
-        return family;
+        return families !== undefined;
     }
 
     /**
@@ -1048,7 +1043,6 @@ export class Converter {
      * @param schema - schema with the keywords
      * @param pointer - JSON Pointer to the schema
      * @param types - types of the schema, or `null` if any
-     * @throws {GeneverStrictModeError} if a value can never be valid, in strict mode
      */
     #checkValues(schema: SchemaObject, pointer: string, types: readonly JsonType[] | null): void {
         if (!types) {
@@ -1162,16 +1156,17 @@ export class Converter {
         );
     }
 
-    #checkFamily(
+    #checkFamilies(
         keyword: string,
-        family: string,
+        families: readonly TypeFamily[],
         types: readonly JsonType[] | null,
         pointer: string
     ): void {
-        const expected = `"${keyword}" only applies to type "${family}"`;
+        const names = families.map(family => `"${family}"`).join(' or ');
+        const expected = `"${keyword}" only applies to type ${names}`;
         if (!types) {
             this.#strictError(`${expected}, but the schema has no type`, pointer);
-        } else if (types.every(type => !isApplicable(family, type))) {
+        } else if (types.every(type => families.every(family => !isApplicable(family, type)))) {
             const actual = types.map(type => `"${type}"`).join(', ');
             this.#strictError(`${expected}, not ${actual}`, pointer);
         }
@@ -1187,7 +1182,10 @@ export class Converter {
         const read = readObject(schema, pointer);
         const types = this.#types(read, pointer, scope);
         const object = this.#inDialect(read, pointer);
-        this.#checkValues(object, pointer, types);
+        const isNullable = this.#isNullable(object, pointer);
+        // Types of every value of the schema, which `enum`, `const` and subschemas constrain
+        const valueTypeNames = types && isNullable ? [...types, 'null' as const] : types;
+        this.#checkValues(object, pointer, valueTypeNames);
         if (object.discriminator !== undefined) {
             checkDiscriminator(object.discriminator, childPointer(pointer, 'discriminator'));
             this.#checkDiscriminatorUse(object, pointer);
@@ -1195,7 +1193,7 @@ export class Converter {
         const subScope: Scope = {
             properties: new Map([...scope.properties, ...this.#propertyTypes(object, pointer)]),
             unguarded: scope.unguarded,
-            types,
+            types: valueTypeNames,
         };
 
         // Without type specific keywords, a subschema adds nothing to the types it inherits
@@ -1227,7 +1225,7 @@ export class Converter {
         if (object.not !== undefined) {
             type = this.#not(type, object.not, childPointer(pointer, 'not'), subScope);
         }
-        return this.#nullable(object, pointer, type);
+        return isNullable ? this.#nullable(object, pointer, type) : type;
     }
 
     /**
@@ -1305,24 +1303,48 @@ export class Converter {
     }
 
     /**
-     * OpenAPI 3.0 `nullable`.
+     * Whether a schema has OpenAPI 3.0's `nullable: true`, which adds `null` to its types.
      *
-     * @param schema - schema with the keyword
+     * @param schema - schema object
      * @param pointer - JSON Pointer to the schema
-     * @param type - type of the schema
-     * @returns type, or the type or `null` if nullable
+     * @returns true if it is nullable
      * @throws {GeneverInvalidSchemaError} if `nullable` is not a boolean
      */
-    #nullable(schema: SchemaObject, pointer: string, type: TsType): TsType {
+    #isNullable(schema: SchemaObject, pointer: string): boolean {
         if (this.#dialectOf(pointer) !== 'openapi-3.0' || schema.nullable === undefined) {
-            return type;
+            return false;
         }
         if (typeof schema.nullable !== 'boolean') {
             throw new GeneverInvalidSchemaError('nullable must be a boolean', {
                 pointer: childPointer(pointer, 'nullable'),
             });
         }
-        return schema.nullable ? union([type, nullType]) : type;
+        return schema.nullable;
+    }
+
+    /**
+     * Add `null` to the type of a nullable schema. An `enum` (or `const`) lists every value, so without `null` it
+     * leaves `nullable` no effect, which is a strict mode error, as OpenAPI clarifies
+     * (https://github.com/OAI/OpenAPI-Specification/blob/3.0.3/proposals/003_Clarify-Nullable.md).
+     *
+     * @param schema - schema with `nullable: true`
+     * @param pointer - JSON Pointer to the schema
+     * @param type - what its values other than `null` are
+     * @returns type of all its values
+     */
+    #nullable(schema: SchemaObject, pointer: string, type: TsType): TsType {
+        const isListed = [
+            ...(Array.isArray(schema.enum) ? [(schema.enum as unknown[]).includes(null)] : []),
+            ...(Object.hasOwn(schema, 'const') ? [schema.const === null] : []),
+        ].every(Boolean);
+        if (isListed) {
+            return union([type, nullType]);
+        }
+        this.#strictError(
+            '"nullable" has no effect, as the enum or const does not include null',
+            childPointer(pointer, 'nullable')
+        );
+        return type;
     }
 
     /**
@@ -1353,7 +1375,6 @@ export class Converter {
      * @param message - why no value can match
      * @param pointer - JSON Pointer to the schema
      * @returns `never`
-     * @throws {GeneverStrictModeError} in strict mode
      */
     #contradiction(message: string, pointer: string): TsType {
         this.#strictError(`${message}, so no value is valid`, pointer);
@@ -1740,7 +1761,6 @@ export class Converter {
      * @param scope - context of the schema, including its own properties
      * @param isAllowed - whether the closed object allows a key, or `null` if it isn't closed to its own keys
      * @returns types to intersect with the object
-     * @throws {GeneverStrictModeError} if a dependent requires a key the object doesn't allow, in strict mode
      */
     #dependents(
         schema: SchemaObject,

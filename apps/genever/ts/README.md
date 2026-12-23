@@ -274,6 +274,7 @@ Keywords that do nothing:
 - A type specific keyword (e.g. `maxLength`) in a schema without a `type`, or whose `type` it doesn't apply to (e.g. `maxLength` on a number). Subschemas inherit their parent's type.
 - A `required` property that isn't in `properties`, of the schema or a parent.
 - `then` or `else` without `if`.
+- OpenAPI 3.0's `nullable: true` beside an `enum` (or `const`) without `null`, which lists every value, so `null` isn't one ([OpenAPI's clarification](https://github.com/OAI/OpenAPI-Specification/blob/3.0.3/proposals/003_Clarify-Nullable.md)). Add `null` to the `enum`. Without strict mode, the type is only the `enum`'s values.
 
 Schemas that accept nothing, or less than they declare:
 
