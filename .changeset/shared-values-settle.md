@@ -8,6 +8,6 @@ Requests that share a value whose deferred dependencies are still being created 
 - When a deferred dependency failed, a singleton built from the one that needed it stayed cached with a promise that had rejected. Everything built from it is now created again by the next request, in sync and async containers.
 - `preloadAsync()` waits for every singleton it started before it rejects, so `disposeAsync()` disposes them all.
 
-A value is now handed out as soon as its provider has returned. `getAsync()` still waits for every deferred dependency its value relies on, also one that a concurrent request is creating, and rejects if one fails. A supplier called at that moment doesn't wait, so the deferred promise in what it returns can still reject.
+**One guarantee is weaker.** A request that met a value still waiting for its deferred dependencies used to wait for them, so it never got a value whose deferred dependency then failed. Waiting in every request is what caused the hang. `getAsync()` still gives that guarantee, also for a dependency that a concurrent request is creating. A supplier no longer does: it gives the value as soon as the value's provider has returned, and a deferred promise in it can still reject. Handle that rejection where the promise is awaited.
 
 A sync supplier called before the async eager value it needs exists throws the new `HaywireNotCreatedYetError`, rather than returning a promise in place of the value.
