@@ -99,6 +99,11 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 		}
 	}
 
+	// A pattern of every key leaves none for `additionalProperties`, so its type is in place of theirs
+	if everyKey := everyKeyType(patterns); everyKey != nil {
+		additionalType, hasAdditional = everyKey, true
+	}
+
 	index, properties := patternKeys(patterns, properties)
 
 	unevaluated, _ := schema.Get(keywordUnevaluatedProperties)
@@ -518,6 +523,8 @@ type keyPattern struct {
 	key        *model.Type
 	value      *model.Type
 	pointer    string
+	// isEveryKey is whether it is a pattern every key matches, such as `.*`.
+	isEveryKey bool
 }
 
 // patternProperties converts `patternProperties`, in the schema's order.
@@ -553,6 +560,7 @@ func (c *converter) patternProperties(schema *jsonv.Object, pointer string) ([]k
 
 		converted[pattern] = keyPattern{
 			expression: keyExpression(pattern), key: patternType(pattern), value: value, pointer: keyPointer,
+			isEveryKey: anyString.MatchString(pattern),
 		}
 	}
 
@@ -564,10 +572,30 @@ func (c *converter) patternProperties(schema *jsonv.Object, pointer string) ([]k
 	return patterns, nil
 }
 
-// patternKeys are the index signatures of patterns. One matching exactly one key is an optional property instead, added
+// everyKeyType is the type of every key, by the patterns all of them match, or nil without one.
+func everyKeyType(patterns []keyPattern) *model.Type {
+	var types []*model.Type
+
+	for _, pattern := range patterns {
+		if pattern.isEveryKey {
+			types = append(types, pattern.value)
+		}
+	}
+
+	if types == nil {
+		return nil
+	}
+
+	return model.Intersection(types...)
+}
+
+// patternKeys are the index signatures of patterns, or none beside a pattern of every key, whose type (see
+// everyKeyType) the keys of the others have too. One matching exactly one key is an optional property instead, added
 // to properties.
 func patternKeys(patterns []keyPattern, properties []model.Property) ([]model.Index, []model.Property) {
 	var index []model.Index
+
+	hasEveryKey := slices.ContainsFunc(patterns, func(pattern keyPattern) bool { return pattern.isEveryKey })
 
 	for _, pattern := range patterns {
 		if pattern.key.Kind == model.KindLiteral {
@@ -575,7 +603,7 @@ func patternKeys(patterns []keyPattern, properties []model.Property) ([]model.In
 			properties = append(properties, model.Property{
 				Doc: nil, Name: name, Optional: true, Pointer: pattern.pointer, Type: pattern.value,
 			})
-		} else {
+		} else if !hasEveryKey {
 			index = append(index, model.Index{Key: pattern.key, Value: pattern.value})
 		}
 	}

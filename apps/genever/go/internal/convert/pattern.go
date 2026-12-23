@@ -2,6 +2,7 @@ package convert
 
 import (
 	"errors"
+	"regexp"
 	"regexp/syntax"
 	"slices"
 	"strconv"
@@ -28,6 +29,10 @@ const hexDigits = 2
 var ecmaOnly = []syntax.ErrorCode{
 	syntax.ErrInvalidPerlOp, syntax.ErrInvalidEscape, syntax.ErrInvalidRepeatSize, syntax.ErrInvalidNamedCapture,
 }
+
+// anyString are the patterns written for a string of any characters. `.+` doesn't match an empty string, and `^.*$` one
+// with a line break, but they are read as they are meant.
+var anyString = regexp.MustCompile(`^(?:\^?(?:\.[*+]\$?)?|\$)$`)
 
 // readPattern reads a `pattern` or `patternProperties` key, which must be a regular expression.
 func readPattern(value jsonv.Value, pointer string) (string, error) {
