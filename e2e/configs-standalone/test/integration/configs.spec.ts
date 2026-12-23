@@ -128,6 +128,76 @@ suite('@leyman/configs on its own', () => {
         });
     });
 
+    suite('mocharc.js', () => {
+        const runMocha = async (
+            root: string,
+            spec: string,
+            ...args: readonly string[]
+        ): Promise<{ code: number; output: string }> => {
+            await write(root, { 'test/index.spec.js': spec });
+            return run(root, bin('mocha'), [
+                '--config',
+                'node_modules/@leyman/configs/mocharc.js',
+                'test/index.spec.js',
+                ...args,
+            ]);
+        };
+
+        withPackage.test('Passes tests that pass', async ({ root }) => {
+            const { code, output } = await runMocha(
+                root,
+                "it('a', async () => { await Promise.reject(new Error('caught')).catch(() => {}); });\n"
+            );
+
+            expect(output).to.include('1 passing').and.not.include('ended before');
+            expect(code).to.equal(0);
+        });
+
+        // Each of these exits with 0 without the config
+        const passesWithoutTheConfig = {
+            'no tests': { spec: "describe('a', () => {});\n", message: 'No tests ran' },
+            'a test narrowed by .only': {
+                spec: "it.only('a', () => {});\nit('b', () => {});\n",
+                message: '`.only` forbidden',
+            },
+            'a rejection nothing handles': {
+                spec: "it('a', async () => {\n    void Promise.reject(new Error('lost'));\n    await new Promise(resolve => { setTimeout(resolve, 5); });\n});\n",
+                message: 'Uncaught Error: lost',
+            },
+            'a process.exit()': {
+                spec: "it('a', () => { process.exit(0); });\nit('b', () => {});\n",
+                message: 'The process ended before Mocha finished',
+            },
+            'an await that never settles': {
+                spec: "it('a', () => {});\nawait new Promise(() => {});\n",
+                message: 'The process ended before Mocha finished',
+            },
+        };
+        for (const [name, { spec, message }] of Object.entries(passesWithoutTheConfig)) {
+            withPackage.test(`Fails on ${name}`, async ({ root }) => {
+                const { code, output } = await runMocha(root, spec);
+
+                expect(output).to.include(message);
+                // Mocha itself exits with 7 when a test it already failed goes on to finish
+                expect(code).to.be.above(0);
+            });
+        }
+
+        withPackage.test('Fails on a --grep that matches nothing', async ({ root }) => {
+            const { code, output } = await runMocha(root, "it('a', () => {});\n", '--grep', 'b');
+
+            expect(output).to.include('No tests ran');
+            expect(code).to.equal(1);
+        });
+
+        withPackage.test('Keeps the exit code of a process that fails', async ({ root }) => {
+            const { code, output } = await runMocha(root, "it('a', () => { process.exit(3); });\n");
+
+            expect(output).to.not.include('ended before');
+            expect(code).to.equal(3);
+        });
+    });
+
     suite('Build', () => {
         const withSource = withPackage.beforeEach(async ({ root }) => {
             await write(root, {

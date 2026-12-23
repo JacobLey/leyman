@@ -66,6 +66,8 @@ export const integrationTimeout = 10_000;
 const suites = {
     'mocha-unit-test': [
         'node_modules/mocha/bin/mocha.js',
+        '--config',
+        'node_modules/@leyman/configs/mocharc.js',
         '--timeout',
         mochaTimeout(unitTimeout),
         '--recursive',
@@ -73,6 +75,8 @@ const suites = {
     ],
     'mocha-integration-test': [
         'node_modules/mocha/bin/mocha.js',
+        '--config',
+        'node_modules/@leyman/configs/mocharc.js',
         '--timeout',
         mochaTimeout(integrationTimeout),
         '--recursive',

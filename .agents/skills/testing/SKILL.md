@@ -5,7 +5,7 @@ description: Writing and running tests (Mocha, mocha-chain, Sinon, C8)
 
 # Testing
 
-> Config: [`../../../nx.json`](../../../nx.json) (targets: `mocha-unit-test`, `mocha-integration-test`, `vitest-unit-test`, `coverage-report`) · [`c8rc.json`](../../../leyman/configs/c8rc.json)
+> Config: [`../../../nx.json`](../../../nx.json) (targets: `mocha-unit-test`, `mocha-integration-test`, `vitest-unit-test`, `coverage-report`) · [`c8rc.json`](../../../leyman/configs/c8rc.json) · [`mocharc.js`](../../../leyman/configs/mocharc.js)
 
 ## Running
 
@@ -66,6 +66,15 @@ nx run haywire:mutation-test -- --mutate src/lib/identifier.ts   # one file, to 
 It prints each survivor as a diff and the paths of its HTML and JSON reports, under `$TMPDIR/leyman-mutation/<package>/reports/`. Triage each survivor: add the test that fails on it, remove the code if nothing can observe it (when that changes nothing public), or leave it as equivalent with the reason in the commit. The package's [README](../../../leyman/mutation/README.md#reading-the-results) explains the statuses and why a score can't be a threshold.
 
 <!-- fork-manifest:end -->
+
+## Suites that test nothing
+
+The Mocha targets run with [`mocharc.js`](../../../leyman/configs/mocharc.js), which fails a suite that Mocha alone would pass without having tested it:
+
+- **No tests**, such as a loop over cases that came out empty, or a `--grep` that matches none.
+- **A `.only`**, on a test or a suite. It fails locally too, as a pass is cached and shared. To run one test, pass its title: `nx run <project>:mocha-unit-test -- --grep "my test name"`, or run Mocha on the spec, as in the [debugging skill](../debugging/SKILL.md#running-a-single-test-file). The error's stack names the line with the `.only`.
+- **A promise that rejects with nothing handling it.** Await it, or handle it where it is made. A rejection handled only after a timer or I/O has run counts as unhandled, so attach the handler at once: `const failed = expect(promise).to.be.rejected;`, then `await failed` later.
+- **A process that ends before Mocha does**: a `process.exit()` in the code under test, or a top-level `await` in a spec that never settles.
 
 ## Layout
 

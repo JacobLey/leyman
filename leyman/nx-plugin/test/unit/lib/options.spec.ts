@@ -11,6 +11,7 @@ suite('resolveOptions', () => {
         expect(options.configs).to.deep.equal({
             swc: 'node_modules/@leyman/configs/swcrc.jsonc',
             c8: 'node_modules/@leyman/configs/c8rc.json',
+            mocha: 'node_modules/@leyman/configs/mocharc.js',
             vitest: 'node_modules/@leyman/configs/vitest.config.js',
         });
         expect(options.scripts).to.equal(undefined);
@@ -29,7 +30,7 @@ suite('resolveOptions', () => {
     test('Keeps what is given', () => {
         const options = resolveOptions({
             targets: { tsc: { name: 'build-ts' }, biome: false },
-            configs: { swc: 'a', c8: 'b', vitest: 'c' },
+            configs: { swc: 'a', c8: 'b', mocha: 'h', vitest: 'c' },
             scripts: 'd',
             coverage: { lines: 90 },
             checkPackage: { profile: 'esm-only', floorTsconfig: false, inputs: [] },
@@ -39,7 +40,7 @@ suite('resolveOptions', () => {
 
         expect(options.targets.tsc).to.deep.equal({ name: 'build-ts', include: [], exclude: [] });
         expect(options.targets.biome).to.equal(false);
-        expect(options.configs).to.deep.equal({ swc: 'a', c8: 'b', vitest: 'c' });
+        expect(options.configs).to.deep.equal({ swc: 'a', c8: 'b', mocha: 'h', vitest: 'c' });
         expect(options.scripts).to.equal('d');
         expect(options.coverage).to.deep.equal({ lines: 90 });
         expect(options.checkPackage).to.deep.equal({

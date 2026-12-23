@@ -2,7 +2,7 @@
 
 # @leyman/configs
 
-Strict TypeScript, SWC, c8, Biome and Vitest configs for TypeScript ESM packages, with a tsconfig for each Node.js support floor.
+Strict TypeScript, SWC, c8, Biome, Mocha and Vitest configs for TypeScript ESM packages, with a tsconfig for each Node.js support floor.
 
 [![npm package](https://badge.fury.io/js/@leyman%2Fconfigs.svg)](https://www.npmjs.com/package/@leyman/configs)
 [![License](https://img.shields.io/npm/l/@leyman/configs.svg)](https://github.com/JacobLey/leyman/blob/main/leyman/configs/LICENSE)
@@ -13,7 +13,7 @@ Strict TypeScript, SWC, c8, Biome and Vitest configs for TypeScript ESM packages
 
 There is a TypeScript config for each Node.js support floor. `tsconfig.node-22.json` and `tsconfig.node-24.json` only include the `lib` and `target` that Node.js version has, so code that uses a newer API fails to compile, rather than crashing for users on the oldest supported version. They all turn on strict type checking (`strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `noImplicitOverride` and more) and emit declarations for project references. `tsconfig.test.json` type-checks tests against the package's built declarations, the way a consumer sees them, without emitting anything. It sets `rootDir` to the test folder and `outDir` to `dist-test/` beside it, where tests are compiled, so a subpath import such as `"#test/*": "./dist-test/*"` type-checks against the test sources.
 
-The c8 config fails below 100% coverage of lines, statements, functions and branches. The Biome config formats TypeScript, JSON, Markdown and YAML, and leaves linting to ESLint (see [`@leyman/eslint-config`](https://www.npmjs.com/package/@leyman/eslint-config)).
+The c8 config fails below 100% coverage of lines, statements, functions and branches. The Mocha config fails the runs that pass without testing anything, such as an empty suite or one whose promise rejected with nothing awaiting it. The Biome config formats TypeScript, JSON, Markdown and YAML, and leaves linting to ESLint (see [`@leyman/eslint-config`](https://www.npmjs.com/package/@leyman/eslint-config)).
 
 Expect the configs to be strict, and to change between releases (see [Versioning](#versioning)).
 
@@ -32,7 +32,7 @@ The package also ships a skill for coding agents, `skills/principles/SKILL.md`, 
 npm i -D @leyman/configs
 ```
 
-The configs are written for TypeScript 6.0 or newer (the `ES2025` libs), Biome 2.6, c8 12, `@swc/core` 1.16 and Vitest 5. Install the tools you use; none is a dependency. For TypeScript, install the `typescript` package: `npm i -D typescript` installs TypeScript 7, whose `tsc` builds with every config, and `typescript@6` works too.
+The configs are written for TypeScript 6.0 or newer (the `ES2025` libs), Biome 2.6, c8 12, `@swc/core` 1.16, Mocha 12 and Vitest 5. Install the tools you use; none is a dependency. For TypeScript, install the `typescript` package: `npm i -D typescript` installs TypeScript 7, whose `tsc` builds with every config, and `typescript@6` works too.
 
 ## Usage
 
@@ -91,16 +91,19 @@ c8 reads `extends` as a path from the directory it runs in, not as a package nam
 
 Or pass it to c8 directly: `c8 -c node_modules/@leyman/configs/c8rc.json`. Either way, c8 exits with 1 when coverage is below 100%.
 
-### SWC and Vitest
+### SWC, Mocha and Vitest
 
-Neither extends a config from a package, so pass the installed file:
+Pass each the installed file:
 
 ```sh
 swc src -d dist --strip-leading-paths --config-file node_modules/@leyman/configs/swcrc.jsonc
+mocha --config node_modules/@leyman/configs/mocharc.js 'dist-test/unit/**/*.spec.js'
 vitest run --config node_modules/@leyman/configs/vitest.config.js --root .
 ```
 
 `--strip-leading-paths` writes `src/index.ts` to `dist/index.js`, beside the `dist/index.d.ts` that TypeScript writes with the `tsconfig.json` above; without it, SWC keeps the `src/` and writes `dist/src/index.js`. Tests compile the same way, with `swc test -d dist-test` and the same options, so the Vitest config finds `dist-test/unit/**/*.spec.js`.
+
+Given `--config`, Mocha reads no `.mocharc` file of the package's own. The options of a `mocha` key in `package.json` and of the command line still apply over it.
 
 ## Files
 
@@ -113,6 +116,8 @@ vitest run --config node_modules/@leyman/configs/vitest.config.js --root .
 | `swcrc.jsonc`           | TypeScript and TSX to `esnext` ESM (`nodenext` modules), with source maps, import attributes kept, React's automatic runtime and helpers inlined, so `@swc/helpers` is never a dependency.                                                                                  |
 | `c8rc.json`             | 100% thresholds on every metric, checked (`check-coverage`); HTML, lcov and summary reports; tests, configs and declarations excluded.                                                                                                                                      |
 | `biome.base.json`       | Formatting only: 4 spaces, single quotes, width 100 for JavaScript and TypeScript; 2 spaces for JSON; Markdown and YAML. Linting off. Follows `.gitignore`. Changelogs are left alone. Not named `biome.json`, which Biome would take as the config of the folder it is in. |
+| `mocharc.js`            | Fails a Mocha run with no tests, with a test narrowed by `.only`, or that `mocha-guard.js` fails. To run one test, pass `--grep` instead of `.only`.                                                                                                                        |
+| `mocha-guard.js`        | Loaded by `mocharc.js`. Fails the running test when a promise rejects unhandled, which Mocha otherwise drops, and fails a run whose process ends before Mocha does: a `process.exit()`, or a top-level `await` that never settles.                                          |
 | `vitest.config.js`      | Runs compiled tests from `dist-test/unit` in worker threads (so c8 sees their coverage), with hooks in registration order and native `import` instead of Vite's module runner.                                                                                              |
 
 ## Versioning

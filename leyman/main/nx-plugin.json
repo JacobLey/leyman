@@ -30,6 +30,8 @@
   "inputs": {
     "configs": [
       "{workspaceRoot}/leyman/configs/c8rc.json",
+      "{workspaceRoot}/leyman/configs/mocha-guard.js",
+      "{workspaceRoot}/leyman/configs/mocharc.js",
       "{workspaceRoot}/leyman/configs/swcrc.jsonc",
       "{workspaceRoot}/leyman/configs/tsconfig.*.json",
       "{workspaceRoot}/leyman/configs/vitest.config.js"

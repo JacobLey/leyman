@@ -213,8 +213,10 @@ suite('Nx workspace', () => {
                 return recorded.split('\n').slice(0, -1);
             };
             const c8Args = await argsOf(Path.join(root, 'bin/c8'));
-            expect(c8Args.slice(-8)).to.deep.equal([
+            expect(c8Args.slice(-10)).to.deep.equal([
                 'mocha',
+                '--config',
+                'node_modules/@leyman/configs/mocharc.js',
                 '--timeout',
                 '4321',
                 '--recursive',

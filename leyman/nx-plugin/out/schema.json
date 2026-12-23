@@ -398,6 +398,10 @@
           "type": "string",
           "default": "node_modules/@leyman/configs/c8rc.json"
         },
+        "mocha": {
+          "type": "string",
+          "default": "node_modules/@leyman/configs/mocharc.js"
+        },
         "vitest": {
           "type": "string",
           "default": "node_modules/@leyman/configs/vitest.config.js"

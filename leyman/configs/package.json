@@ -1,7 +1,7 @@
 {
   "name": "@leyman/configs",
   "version": "0.4.1",
-  "description": "Strict TypeScript, SWC, c8, Biome and Vitest configs for TypeScript ESM packages, with a tsconfig for each Node.js support floor.",
+  "description": "Strict TypeScript, SWC, c8, Biome, Mocha and Vitest configs for TypeScript ESM packages, with a tsconfig for each Node.js support floor.",
   "type": "module",
   "author": "JacobLey",
   "license": "MIT",
@@ -22,6 +22,7 @@
     "c8",
     "coverage",
     "biome",
+    "mocha",
     "vitest",
     "config",
     "strict",
@@ -30,6 +31,8 @@
   "files": [
     "biome.base.json",
     "c8rc.json",
+    "mocha-guard.js",
+    "mocharc.js",
     "skills",
     "swcrc.jsonc",
     "tsconfig.build.json",

@@ -43,6 +43,8 @@ That installs the plugin and runs its [`init`](#init) generator. Or install it y
 npm i -D @leyman/nx-plugin @leyman/configs
 ```
 
+The targets need `@leyman/configs` 0.5.0 or later. With an older one, Mocha fails with `Cannot find module 'node_modules/@leyman/configs/mocharc.js'`.
+
 Each project then installs what its targets run: `@swc/cli`, `@swc/core` and `typescript` to build, `mocha` or `vitest` and `c8` to test, `eslint`, and `@biomejs/biome` at the workspace root. `check-package` runs [`@leyman/check-package`](https://www.npmjs.com/package/@leyman/check-package), and `update-ts-references` needs `@nx/js`.
 
 The plugin is ESM only, for Nx 24 on Node.js 22.13 or later.
@@ -103,6 +105,8 @@ The test targets pass their `args` option, and any arguments after `--`, to the 
 
 A Mocha test or hook gets 2 seconds in `mocha-unit-test` and 10 in `mocha-integration-test`. Set `MOCHA_TIMEOUT` (milliseconds) to give both another: on a shared CI runner, where a test can take several times as long and by how much varies, a timeout of 30 seconds or so only catches a test that hangs, and stops a slow run from failing tests that are fine. The variable is an input of both targets, so a result under one timeout is never replayed under another. A `this.timeout()` in a test still wins.
 
+Mocha runs with [`@leyman/configs`' `mocharc.js`](https://www.npmjs.com/package/@leyman/configs), so a suite fails when it has no tests, when one is narrowed by `.only`, when a promise rejects with nothing handling it, and when the process ends before Mocha does. Mocha passes all of those by default. To run one test, pass `--grep` as above rather than `.only`. A package's own `.mocharc` file isn't read; to use another config, set `configs.mocha`.
+
 `biome` and `sync-injected` are never cached, so they run on every invocation (about 50 milliseconds each). `biome` rewrites the sources it reads rather than writing outputs, and a cache hit only restores outputs, so it couldn't replay the formatting. `sync-injected` writes into the dependents' injected copies in `node_modules`, which the cache doesn't restore either, so it runs after every build, including one restored from the cache.
 
 `tsc`, `tsc-test`, the test targets, `coverage-report`, `biome` and `sync-injected` run the package's scripts, as its bins:
@@ -133,6 +137,7 @@ All optional.
 | `targets.<target>`           | `{}`                                                                    | `false` to infer the target nowhere, or `{ name, include, exclude }`: its name, and roots of projects that always or never get it.           |
 | `configs.swc`                | `node_modules/@leyman/configs/swcrc.jsonc`                              | SWC config, relative to each project.                                                                                                        |
 | `configs.c8`                 | `node_modules/@leyman/configs/c8rc.json`                                | c8 config, relative to each project.                                                                                                         |
+| `configs.mocha`              | `node_modules/@leyman/configs/mocharc.js`                               | Mocha config, relative to each project.                                                                                                      |
 | `configs.vitest`             | `node_modules/@leyman/configs/vitest.config.js`                         | Vitest config, relative to each project.                                                                                                     |
 | `coverage`                   | —                                                                       | `{ branches, functions, lines, statements }`: thresholds passed to c8 over the c8 config's.                                                  |
 | `checkPackage.profile`       | check-package's, `strict`                                               | `strict`, `node16` or `esm-only`.                                                                                                            |

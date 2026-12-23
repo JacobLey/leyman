@@ -77,6 +77,10 @@ export interface NxPluginOptions {
          */
         readonly c8?: string;
         /**
+         * @default 'node_modules/@leyman/configs/mocharc.js'
+         */
+        readonly mocha?: string;
+        /**
          * @default 'node_modules/@leyman/configs/vitest.config.js'
          */
         readonly vitest?: string;
@@ -152,7 +156,12 @@ export interface ResolvedOptions {
             false | { name: string; include: readonly string[]; exclude: readonly string[] }
         >
     >;
-    readonly configs: { readonly swc: string; readonly c8: string; readonly vitest: string };
+    readonly configs: {
+        readonly swc: string;
+        readonly c8: string;
+        readonly mocha: string;
+        readonly vitest: string;
+    };
     readonly scripts: string | undefined;
     readonly coverage: NonNullable<NxPluginOptions['coverage']>;
     readonly checkPackage: {
@@ -189,6 +198,7 @@ export const resolveOptions = (options: NxPluginOptions = {}): ResolvedOptions =
     configs: {
         swc: options.configs?.swc ?? 'node_modules/@leyman/configs/swcrc.jsonc',
         c8: options.configs?.c8 ?? 'node_modules/@leyman/configs/c8rc.json',
+        mocha: options.configs?.mocha ?? 'node_modules/@leyman/configs/mocharc.js',
         vitest: options.configs?.vitest ?? 'node_modules/@leyman/configs/vitest.config.js',
     },
     scripts: options.scripts,

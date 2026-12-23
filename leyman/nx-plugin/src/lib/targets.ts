@@ -250,12 +250,12 @@ export const targetConfigurations = (
         },
         'mocha-unit-test': testTarget(
             'unit',
-            `mocha --timeout ${mochaTimeout(unitTimeout)} --recursive "$PWD/dist-test/unit/**/*.spec.*js"`,
+            `mocha --config ${quote(configs.mocha)} --timeout ${mochaTimeout(unitTimeout)} --recursive "$PWD/dist-test/unit/**/*.spec.*js"`,
             [mochaTimeoutInput]
         ),
         'mocha-integration-test': testTarget(
             'integration',
-            `mocha --timeout ${mochaTimeout(integrationTimeout)} --recursive "$PWD/dist-test/integration/**/*.spec.*js"`,
+            `mocha --config ${quote(configs.mocha)} --timeout ${mochaTimeout(integrationTimeout)} --recursive "$PWD/dist-test/integration/**/*.spec.*js"`,
             [mochaTimeoutInput]
         ),
         'vitest-unit-test': testTarget(

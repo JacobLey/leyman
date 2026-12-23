@@ -518,7 +518,7 @@ Runs the W3C XML Schema suite that `fetch-suites` downloaded through libxml2's x
 
 ### `mocha-unit-test`
 
-Clears its coverage directory, then runs Mocha unit tests from `./dist-test/unit/**/*.spec.*js` under C8 coverage instrumentation. A test or hook gets 2 seconds, or `MOCHA_TIMEOUT` milliseconds where that is set, as CI does (see the [testing skill](../testing/SKILL.md)); the variable is an input, so a result under one timeout isn't replayed under another.
+Clears its coverage directory, then runs Mocha unit tests from `./dist-test/unit/**/*.spec.*js` under C8 coverage instrumentation. A test or hook gets 2 seconds, or `MOCHA_TIMEOUT` milliseconds where that is set, as CI does (see the [testing skill](../testing/SKILL.md)); the variable is an input, so a result under one timeout isn't replayed under another. Mocha's config is the shared [`mocharc.js`](../../../leyman/configs/mocharc.js), so a suite that tested nothing fails (see the [testing skill](../testing/SKILL.md#suites-that-test-nothing)).
 
 **Add when:** The package has unit tests in `test/unit/`. Add to virtually all packages.
 
@@ -526,7 +526,7 @@ Clears its coverage directory, then runs Mocha unit tests from `./dist-test/unit
 
 ### `mocha-integration-test`
 
-Clears its coverage directory, then runs Mocha integration tests from `./dist-test/integration/**/*.spec.*js` under C8 coverage instrumentation. A test or hook gets 10 seconds, or `MOCHA_TIMEOUT` milliseconds as in `mocha-unit-test`.
+Clears its coverage directory, then runs Mocha integration tests from `./dist-test/integration/**/*.spec.*js` under C8 coverage instrumentation. A test or hook gets 10 seconds, or `MOCHA_TIMEOUT` milliseconds as in `mocha-unit-test`. The config is the same.
 
 **Add when:** The package has integration tests in `test/integration/`.
 

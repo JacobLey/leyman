@@ -50,6 +50,7 @@ const optionsProperties = {
         properties: {
             swc: stringSchema({ default: 'node_modules/@leyman/configs/swcrc.jsonc' }),
             c8: stringSchema({ default: 'node_modules/@leyman/configs/c8rc.json' }),
+            mocha: stringSchema({ default: 'node_modules/@leyman/configs/mocharc.js' }),
             vitest: stringSchema({ default: 'node_modules/@leyman/configs/vitest.config.js' }),
         },
         additionalProperties: false,
