@@ -271,7 +271,8 @@ const failures: readonly Failure[] = [
         error: 'IsoCryptoInputError',
         cause: null,
         legacy: 'RangeError',
-        run: async iso => iso.deriveKey({ secret: 'secret', salt: 'salt' }, { size: 12 }),
+        run: async iso =>
+            iso.deriveKey({ secret: 'secret', salt: 'salt' }, { iterations: 1, size: 12 }),
     },
     {
         name: 'An HKDF key longer than 255 blocks of its hash',
@@ -459,6 +460,13 @@ const failures: readonly Failure[] = [
                 algorithm: 'HKDF',
                 iterations: 1,
             } as never),
+    },
+    {
+        name: 'Key derivation without options',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => iso.deriveKey({ secret: 'secret', salt: 'salt' }, undefined as never),
     },
     {
         name: 'An unknown key derivation algorithm',

@@ -369,6 +369,14 @@ suite('Values from iso-crypto 4.1.0', () => {
             });
         }
 
+        test(`${buildName} derives the key of 4.1.0's default with 600,000 iterations`, async () => {
+            const params = { secret: 'password', salt: 'salt' };
+            const derived = await build.deriveKey(params, { iterations: 600_000 });
+            expect(encode(derived, 'hex')).to.equal(
+                '669cfe52482116fda1aa2cbe409b2f56c8e4563752b7a28f6eaab614ee005178'
+            );
+        });
+
         for (const { curve, encryption, encrypted, iv } of eccFixtures) {
             test(`${buildName} eccDecrypt reads AES-${encryption.size}-${encryption.mode} of ${curve} without an option`, async () => {
                 const decrypted = await build.eccDecrypt(

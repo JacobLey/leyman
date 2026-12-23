@@ -16,6 +16,11 @@ suite('Derive', () => {
 
         // Each option only with the algorithm that uses it
         expectTypeOf<{ iterations: number }>().toExtend<IsoCrypto.Pbkdf2Options>();
+        expectTypeOf<{ algorithm: 'PBKDF2' }>().not.toExtend<
+            IsoCrypto.HkdfOptions | IsoCrypto.Pbkdf2Options
+        >();
+        expectTypeOf<{ iterations: undefined }>().not.toExtend<IsoCrypto.Pbkdf2Options>();
+        expectTypeOf(IsoCrypto.deriveKey).parameter(1).not.toBeNullable();
         expectTypeOf<{ iterations: number; info: string }>().not.toExtend<
             IsoCrypto.HkdfOptions | IsoCrypto.Pbkdf2Options
         >();
@@ -120,15 +125,15 @@ suite('Derive', () => {
                 ).to.deep.equal(await source.deriveKey(params, { algorithm: 'HKDF' }));
             });
 
-            test('Defaults to 256 bit PBKDF2 with 600,000 iterations', async () => {
+            test('Defaults to a 256 bit key and PBKDF2 with SHA256', async () => {
                 const [defaults, explicit] = await Promise.all([
-                    source.deriveKey({ secret: 'password', salt: 'salt' }),
+                    source.deriveKey({ secret: 'password', salt: 'salt' }, { iterations: 2 }),
                     NodeDerive.deriveKey(
                         { secret: 'password', salt: 'salt' },
                         {
                             algorithm: 'PBKDF2',
                             hash: { algorithm: 'SHA2', size: 256 },
-                            iterations: 600_000,
+                            iterations: 2,
                             size: 256,
                         }
                     ),

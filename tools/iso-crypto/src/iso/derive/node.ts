@@ -14,7 +14,7 @@ const pbkdf2Async = promisify(pbkdf2);
 const hashAlgorithm = ({ algorithm, size }: HashAlgorithm): string =>
     algorithm === 'SHA1' ? 'sha1' : `sha${size}`;
 
-export const deriveKey: (typeof Derive)['deriveKey'] = async (params, options = {}) => {
+export const deriveKey: (typeof Derive)['deriveKey'] = async (params, options) => {
     const { secret, salt } = checkParams(params, "deriveKey's params");
     const derive = readDeriveOptions(options);
     const digest = hashAlgorithm(derive.hash);

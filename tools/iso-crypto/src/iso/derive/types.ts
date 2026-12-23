@@ -27,11 +27,12 @@ interface BaseDeriveOptions {
 export interface Pbkdf2Options extends BaseDeriveOptions {
     algorithm?: 'PBKDF2' | undefined;
     /**
-     * Number of iterations, defaults to 600,000 (OWASP's recommendation for PBKDF2 with SHA256) whatever the hash. It
-     * recommends 220,000 with SHA512, and 1,400,000 with SHA1.
-     * Higher is slower, for both you and an attacker.
+     * Number of iterations. Higher is slower, for both you and an attacker. In December 2026, OWASP recommended 600,000
+     * with SHA256, 220,000 with SHA512 and 1,400,000 with SHA1.
+     *
+     * The same number derives the same key, so store it alongside the salt, and raise it for new keys as advice changes.
      */
-    iterations?: number | undefined;
+    iterations: number;
     /**
      * HKDF only (throws for PBKDF2).
      */
@@ -63,11 +64,11 @@ export interface HkdfOptions extends BaseDeriveOptions {
  * @param params.secret - secret to derive the key from, such as a password
  * @param params.salt - random value stored alongside the result, so equal secrets derive different keys.
  * Use a new one (e.g. `randomBytes(16)`) per secret.
- * @param [options] - optional
+ * @param options - required for PBKDF2, for its `iterations`
  * @param [options.algorithm] - `PBKDF2` (default) for passwords, `HKDF` for high-entropy secrets
  * @param [options.hash] - hash algorithm, defaults to SHA256
  * @param [options.size] - size of the key in bits, defaults to 256
- * @param [options.iterations] - PBKDF2 only (throws for HKDF), defaults to 600,000
+ * @param [options.iterations] - required for PBKDF2 (throws for HKDF). Store it alongside the salt.
  * @param [options.info] - HKDF only (throws for PBKDF2), context for the key
  * @param [options.unsafeEmptySecret] - allow an empty secret, as iso-crypto 4 did
  * @returns derived key
@@ -83,5 +84,5 @@ export declare const deriveKey: (
          */
         salt: InputText;
     },
-    options?: HkdfOptions | Pbkdf2Options
+    options: HkdfOptions | Pbkdf2Options
 ) => Promise<Uint8ArrayBuffer>;

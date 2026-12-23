@@ -10,7 +10,7 @@ import {
     received,
 } from '#internal/iso/lib/options.js';
 import { defaultHash, Sizes } from '#internal/iso/lib/types.js';
-import { BITS_PER_BYTE, defaultIterations, defaultSize } from './defaults.js';
+import { BITS_PER_BYTE, defaultSize } from './defaults.js';
 
 /**
  * Most blocks of its hash that HKDF derives.
@@ -79,11 +79,19 @@ const hkdfKeySize = (size: number | undefined, hash: HashAlgorithm): number => {
  *
  * Web Crypto rounds a fractional count down, where `node:crypto` throws, so both builds throw instead.
  *
- * @param iterations - PBKDF2 iterations, defaults to 600,000
+ * There is no default, as the same count is needed to derive the key again: the caller has to know it, and store it.
+ *
+ * @param iterations - PBKDF2 iterations the caller passed, if any
  * @returns PBKDF2 iterations
- * @throws {IsoCryptoInputError} unless the count is a positive integer, at most 2,147,483,647
+ * @throws {IsoCryptoInputError} when there is no count, or unless it is a positive integer, at most 2,147,483,647
  */
-const pbkdf2Iterations = (iterations: number | undefined = defaultIterations): number => {
+const pbkdf2Iterations = (iterations: number | undefined): number => {
+    if (iterations === undefined) {
+        throw invalidOption(
+            'PBKDF2 needs iterations, and the same number each time you derive the key. 600_000 gives the keys iso-crypto 4 ' +
+                'derived without a number'
+        );
+    }
     if (!Number.isSafeInteger(iterations) || iterations <= 0) {
         throw ownError(
             IsoCryptoInputError,
@@ -157,12 +165,14 @@ export type DeriveOptions = BaseDeriveOptions &
  *
  * A default is for `undefined` alone, so `null` is refused like any other value outside the option's type.
  *
- * @param options - options the caller passed, or `{}` for none
+ * @param [options] - options the caller passed
  * @returns the options, with defaults
- * @throws {IsoCryptoInputError} for options that aren't an object, an option outside its type, or one that the algorithm doesn't
- * use
+ * @throws {IsoCryptoInputError} for options that aren't an object, an option outside its type, one that the algorithm doesn't
+ * use, or no `iterations` for PBKDF2
  */
-export const readDeriveOptions = (options: HkdfOptions | Pbkdf2Options): DeriveOptions => {
+export const readDeriveOptions = (
+    options: HkdfOptions | Partial<Pbkdf2Options> = {}
+): DeriveOptions => {
     checkOptions(options, "deriveKey's options");
     const {
         algorithm = 'PBKDF2',

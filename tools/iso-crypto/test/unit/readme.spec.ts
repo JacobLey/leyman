@@ -45,6 +45,9 @@ const given: Readonly<Record<string, string>> = {
             { data: 'data', secret: '' },
             { unsafeEmptySecret: true }
         );`,
+    '`deriveKey` with PBKDF2 needs `iterations`': `
+        const password = 'correct horse battery staple';
+        const salt = new Uint8Array(16);`,
     'Additional authenticated data': `
         const data = 'data';
         const secret = 'secret';

@@ -265,9 +265,10 @@ const customAlgDecrypted = encode(await decrypt(
 ```ts
 import { decrypt, deriveKey, encrypt, randomBytes } from 'iso-crypto';
 
-// Store the salt alongside the encrypted data
+// Store both alongside the encrypted data, as only the same ones derive the key again
 const salt = await randomBytes(16);
-const key = await deriveKey({ secret: 'correct horse battery staple', salt });
+const iterations = 600_000;
+const key = await deriveKey({ secret: 'correct horse battery staple', salt }, { iterations });
 
 // The key is already the right size, so skip hashing it
 const encrypted = await encrypt({ data: 'This is my message', secret: key }, { hash: 'raw' });
@@ -431,7 +432,7 @@ await encrypt(
 );
 ```
 
-Any method that performs symmetric encryption can take the encryption algorithm as an option. The default algorithm is `aes-256-gcm` (`{ cipher: 'AES', size: 256, mode: 'GCM' }`). Before iso-crypto 3 it was `aes-256-ctr`, see [Upgrading to 3.0](#upgrading-to-30).
+Any method that performs symmetric encryption can take the encryption algorithm as an option. The default algorithm is `aes-256-gcm` (`{ cipher: 'AES', size: 256, mode: 'GCM' }`). Before iso-crypto 3 it was `aes-256-ctr`, see the [changelog](https://github.com/JacobLey/leyman/blob/main/tools/iso-crypto/CHANGELOG.md#300).
 
 Similarly the default ECC algorithm is `prime256v1` (`{ curve: 'p256' }`).
 
@@ -497,6 +498,7 @@ Everything iso-crypto 4 encrypted, hashed, signed or encoded can still be read. 
 | CBC and CTR need a key that fits                        | CBC or CTR with a `raw` key of another size, or with SHA1              | The option `unsafeFitKey: true`                |
 | `randomBytes` needs a whole number                      | `randomBytes(length / 2)` where `length` is odd                        | `Math.floor`                                   |
 | `deriveKey` refuses an option its algorithm doesn't use | `info` with PBKDF2, or `iterations` with HKDF                          | Leave the option out: the key is the same      |
+| `deriveKey` with PBKDF2 needs `iterations`              | Every call without it, and TypeScript reports each                     | `iterations: 600_000`, the old default         |
 
 ### Outputs are plain `Uint8Array`s
 
@@ -665,6 +667,24 @@ await decrypt(
 `info` is for HKDF, and PBKDF2 ignored it, so `info: 'a'` and `info: 'b'` gave the same key where you'd expect two. `iterations` is for PBKDF2, and HKDF ignored it, so a password was no harder to guess for it. Each now rejects with an `IsoCryptoInputError`, and TypeScript reports it too. `undefined` still counts as left out.
 
 Leave the option out to get the key you had. For several keys from one password, derive one with PBKDF2, and pass that to `deriveKey` with `algorithm: 'HKDF'` and an `info` for each.
+
+### `deriveKey` with PBKDF2 needs `iterations`
+
+PBKDF2 is slow on purpose, and `iterations` says how slow. You need the same number to derive the same key again, so it is part of your data, but the default hid that. It also couldn't be raised: advice goes up over the years, and a new default would have locked everyone out of what they had encrypted. So PBKDF2, still the default algorithm, now rejects without `iterations`. HKDF doesn't use it.
+
+`600_000` gives every key iso-crypto 4 derived without a number, whatever the `hash`:
+
+<!-- twoslash
+declare const password: string;
+declare const salt: Uint8Array<ArrayBuffer>;
+-->
+```ts
+import { deriveKey } from 'iso-crypto';
+
+const key = await deriveKey({ secret: password, salt }, { iterations: 600_000 });
+```
+
+Store the number beside the salt from now on. Then you can [raise it for new keys](#derivekeyparams--secret-inputtext-salt-inputtext--options-pbkdf2options--hkdfoptions), and still read the old ones.
 
 ## Upgrading to 4.0
 
@@ -855,7 +875,7 @@ The comparison takes the same time however much of the signature matches (`timin
 
 A signature whose text isn't valid in its encoding, such as invalid hex or badly padded base64, resolves `false` too. An empty secret is an `IsoCryptoInputError`, as with `hmac`.
 
-### deriveKey(params: { secret: InputText; salt: InputText }, options?: Pbkdf2Options | HkdfOptions)
+### deriveKey(params: { secret: InputText; salt: InputText }, options: Pbkdf2Options | HkdfOptions)
 
 Asynchronously derives a key of a fixed size from a secret. Use the result as the `secret` of `encrypt`/`decrypt` with `{ hash: 'raw' }`.
 
@@ -864,10 +884,10 @@ Asynchronously derives a key of a fixed size from a secret. Use the result as th
 - `algorithm` (`'PBKDF2' | 'HKDF'`, default `'PBKDF2'`): PBKDF2 is deliberately slow, for passwords. HKDF is fast, for secrets that are already random, such as an ECDH shared secret.
 - `hash` (`HashAlgorithm`, default SHA256): Hash the derivation is built on: `{ algorithm: 'SHA1' }` or `{ algorithm: 'SHA2', size: 256 | 384 | 512 }`. Unlike `Hash`, `'raw'` is not accepted.
 - `size` (`number`, default `256`): Size of the key in bits, a positive multiple of 8.
-- `iterations` (`number`, default `600_000`): PBKDF2 only. The default is [OWASP's recommendation](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2) with SHA256, and doesn't change with the `hash`. OWASP's is 220,000 with SHA512, and 1,400,000 with SHA1.
+- `iterations` (`number`, required): PBKDF2 only. More is slower, for you and for anyone guessing the password. In December 2026, [OWASP recommended](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2) 600,000 with SHA256, 220,000 with SHA512, and 1,400,000 with SHA1. Only the same number derives the same key, so store it beside the salt, and raise it for new keys as advice changes.
 - `info` (`InputText`, default `''`): HKDF only. Context for the key, so one secret can derive several unrelated keys.
 
-Throws an `IsoCryptoInputError` for a `size` that isn't a positive multiple of 8, or `iterations` that aren't a positive integer up to 2,147,483,647 (the most `node:crypto` runs). `iterations` with HKDF, or `info` with PBKDF2, throws one too, rather than be ignored. As for every option, `undefined` is the same as leaving it out, and `null` is not. HKDF derives at most 255 blocks of its hash, e.g. 65,280 bits with SHA256, and throws an `IsoCryptoInputError` for a larger `size`.
+Throws an `IsoCryptoInputError` for a `size` that isn't a positive multiple of 8, or PBKDF2 without `iterations`, or with ones that aren't a positive integer up to 2,147,483,647 (the most `node:crypto` runs). `iterations` with HKDF, or `info` with PBKDF2, throws one too, rather than be ignored. As for every option, `undefined` is the same as leaving it out, and `null` is not. HKDF derives at most 255 blocks of its hash, e.g. 65,280 bits with SHA256, and throws an `IsoCryptoInputError` for a larger `size`.
 
 ### generateEccPrivateKey(curve?: Curve)
 

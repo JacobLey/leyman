@@ -9,7 +9,7 @@ import { readDeriveOptions } from './options.js';
 const hashAlgorithm = ({ algorithm, size }: HashAlgorithm): string =>
     algorithm === 'SHA1' ? 'SHA-1' : `SHA-${size}`;
 
-export const deriveKey: (typeof Derive)['deriveKey'] = async (params, options = {}) => {
+export const deriveKey: (typeof Derive)['deriveKey'] = async (params, options) => {
     const { secret, salt } = checkParams(params, "deriveKey's params");
     const derive = readDeriveOptions(options);
     const name = derive.algorithm;

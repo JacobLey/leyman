@@ -284,6 +284,9 @@ const looseHex =
     'Hex text has an odd number of characters, so part of it is missing. To read it as iso-crypto 4 did, with a 0 ' +
     "before it, pass { text, encoding: 'unsafe-loose-hex' }";
 
+const noIterations =
+    'PBKDF2 needs iterations, and the same number each time you derive the key. 600_000 gives the keys iso-crypto 4 ' +
+    'derived without a number';
 const infoWithPbkdf2 = 'info is only for HKDF: PBKDF2 does not use it, so leave it out';
 const iterationsWithHkdf = 'iterations is only for PBKDF2: HKDF does not use it, so leave it out';
 const emptySecret =
@@ -457,7 +460,8 @@ const failures: readonly Failure[] = [
         name: 'A key size that is not a multiple of 8',
         error: IsoCryptoInputError,
         message: 'Key size must be a positive multiple of 8 bits, got 12',
-        run: async build => build.derive.deriveKey({ secret, salt: 'salt' }, { size: 12 }),
+        run: async build =>
+            build.derive.deriveKey({ secret, salt: 'salt' }, { iterations: 1, size: 12 }),
         outcomes: both(own(RangeError, {})),
     },
     {
@@ -972,7 +976,36 @@ const failures: readonly Failure[] = [
         error: IsoCryptoInputError,
         message: 'Key size must be a positive multiple of 8 bits, got a value of type string',
         run: async build =>
-            build.derive.deriveKey({ secret, salt: 'salt' }, { size: '256' as never }),
+            build.derive.deriveKey(
+                { secret, salt: 'salt' },
+                { iterations: 1, size: '256' as never }
+            ),
+        outcomes: both(own(RangeError, {})),
+    },
+    {
+        name: 'Key derivation without options',
+        error: IsoCryptoInputError,
+        message: noIterations,
+        run: async build => build.derive.deriveKey({ secret, salt: 'salt' }, undefined as never),
+        outcomes: both(own(TypeError, { message: noIterations })),
+    },
+    {
+        name: 'PBKDF2 without iterations',
+        error: IsoCryptoInputError,
+        message: noIterations,
+        run: async build =>
+            build.derive.deriveKey({ secret, salt: 'salt' }, {
+                algorithm: 'PBKDF2',
+                iterations: undefined,
+            } as never),
+        outcomes: both(own(TypeError, { message: noIterations })),
+    },
+    {
+        name: 'PBKDF2 iterations of null',
+        error: IsoCryptoInputError,
+        message: 'PBKDF2 iterations must be a positive integer, got a value of type object',
+        run: async build =>
+            build.derive.deriveKey({ secret, salt: 'salt' }, { iterations: null as never }),
         outcomes: both(own(RangeError, {})),
     },
     {
@@ -1279,7 +1312,7 @@ const failures: readonly Failure[] = [
         name: 'Key derivation params of null',
         error: IsoCryptoInputError,
         message: "deriveKey's params must be an object",
-        run: async build => build.derive.deriveKey(null as never),
+        run: async build => build.derive.deriveKey(null as never, { iterations: 1 }),
         outcomes: invalidOption,
     },
     {
@@ -1819,7 +1852,7 @@ suite('Errors', () => {
                 );
                 const derived = await build.derive.deriveKey(
                     { secret: 'password', salt: 'salt' },
-                    undefined
+                    { algorithm: 'HKDF', hash: undefined, size: undefined }
                 );
                 expect([
                     IsoCrypto.encode(decrypted),
@@ -1833,7 +1866,10 @@ suite('Errors', () => {
                     IsoCrypto.encode(await build.hmac.hmac({ data: 'data', secret }), 'hex'),
                     true,
                     IsoCrypto.encode(
-                        await build.derive.deriveKey({ secret: 'password', salt: 'salt' }),
+                        await build.derive.deriveKey(
+                            { secret: 'password', salt: 'salt' },
+                            { algorithm: 'HKDF' }
+                        ),
                         'hex'
                     ),
                 ]);
@@ -2104,7 +2140,7 @@ suite('Errors', () => {
             ],
             [
                 'deriveKey with PBKDF2',
-                async ({ derive }) => derive.deriveKey({ secret, salt: 'salt' }),
+                async ({ derive }) => derive.deriveKey({ secret, salt: 'salt' }, { iterations: 1 }),
             ],
             [
                 'eccDecrypt',
