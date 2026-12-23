@@ -27,6 +27,7 @@ import { builtinNames, builtinType, xsdNamespace } from './schema/builtin-types.
 import { anyKey, anyTypeName, compileRoot, describeName, expandedName } from './schema/compile.js';
 import { InvalidValueError } from './simple/builtins.js';
 import { compileSimple } from './simple/compile-simple.js';
+import { NamespaceScope } from './xml/namespace-scope.js';
 import { at, written } from './xml/nodes.js';
 import { readXml } from './xml/read-xml.js';
 
@@ -247,6 +248,47 @@ const toXmlNode = (node: XmlElementNode): XmlNode => {
         get inScopeNamespaces() {
             return inScopeNamespaces.toRecord();
         },
+        location: at(node),
+    };
+};
+
+/**
+ * An element a wildcard allowed, as part of the XML tree again. Its attributes and text are where it is.
+ *
+ * @param node - the element as {@link toXmlNode} made it
+ * @param parent - the element around it, `null` for the outermost one
+ * @returns node of the XML tree, children included
+ */
+const fromXmlNode = (
+    node: XmlNode,
+    parent: { readonly node: XmlNode; readonly namespaces: NamespaceScope } | null
+): XmlElementNode => {
+    const { namespace, localName, inScopeNamespaces } = node;
+    const { path, ...location } = node.location;
+    const namespaces =
+        parent?.node.inScopeNamespaces === inScopeNamespaces
+            ? parent.namespaces
+            : NamespaceScope.root.declare(new Map(Object.entries(inScopeNamespaces)));
+    return {
+        namespace,
+        localName,
+        location,
+        path,
+        kind: 'element',
+        // Not kept, as it is cosmetic: errors name the element by its local name.
+        prefix: null,
+        attributes: node.attributes.map(attribute => ({
+            ...attribute,
+            prefix: null,
+            location,
+            path: `${path}/@${attribute.localName}`,
+        })),
+        children: node.children.map(child =>
+            child.kind === 'text'
+                ? { kind: 'text', text: child.text, location }
+                : fromXmlNode(child, { node, namespaces })
+        ),
+        inScopeNamespaces: namespaces,
     };
 };
 
@@ -1082,6 +1124,30 @@ const readElement = (
 };
 
 /**
+ * Reads an element the compiled declaration declares, as the root of what is read.
+ *
+ * @param node - node of the XML tree
+ * @param root - what declares it
+ * @param what - how an error calls it
+ * @returns its value, and the `ID`s and `IDREF`s found in it
+ * @throws {XeneverValidationError} when it doesn't match the declaration, or an `ID` in it is not unique
+ */
+const readRoot = (
+    node: XmlElementNode,
+    root: CompiledElement,
+    what: 'element' | 'root element'
+): { readonly value: unknown; readonly ids: IdTable } => {
+    if (node.namespace !== root.namespace || node.localName !== root.name) {
+        throw new XeneverValidationError(
+            `Expected the ${what} ${describeName(root.namespace, root.name)}, not ${describeName(node.namespace, node.localName)}`,
+            at(node)
+        );
+    }
+    const state: DocumentState = { ids: new IdTable(), identity: null, skipsWildcards: false };
+    return { value: readElement(node, root, state), ids: state.ids };
+};
+
+/**
  * Reads a document whose root the compiled declaration declares.
  *
  * @param xml - XML text
@@ -1092,16 +1158,8 @@ const readElement = (
  * unique, or an `IDREF` names no `ID`
  */
 const readDocument = (xml: string, root: CompiledElement): unknown => {
-    const node = readXml(xml);
-    if (node.namespace !== root.namespace || node.localName !== root.name) {
-        throw new XeneverValidationError(
-            `Expected the root element ${describeName(root.namespace, root.name)}, not ${describeName(node.namespace, node.localName)}`,
-            at(node)
-        );
-    }
-    const state: DocumentState = { ids: new IdTable(), identity: null, skipsWildcards: false };
-    const value = readElement(node, root, state);
-    state.ids.checkReferences();
+    const { value, ids } = readRoot(readXml(xml), root, 'root element');
+    ids.checkReferences();
     return value;
 };
 
@@ -1127,6 +1185,25 @@ export const parse = <const E extends Element>(xml: string, element: E): Infer<E
         );
     }
     return readDocument(xml, compileRoot(element)) as Infer<E>;
+};
+
+/**
+ * Reads an element a wildcard kept as an {@link XmlNode}, validated against an element declaration, as
+ * {@link parse} reads a document: such as the payload of an envelope, once its name says what it is.
+ *
+ * An `IDREF` in it may name an `ID` anywhere in the document, which only {@link parse} sees, so none is looked for.
+ *
+ * @param node - the element, from the value {@link parse} returned
+ * @param element - its declaration (its `minOccurs` and `maxOccurs` are ignored)
+ * @returns its value, shaped by the declaration
+ * @throws {XeneverValidationError} when it doesn't match the declaration. For an attribute or text, the location is
+ * that of its element.
+ * @throws {XeneverInvalidSchemaError} when the declaration is not a valid schema value
+ * @throws {XeneverUnsupportedError} when the declaration uses something xenever doesn't support
+ */
+export const parseNode = <const E extends Element>(node: XmlNode, element: E): Infer<E> => {
+    const root = compileRoot(element);
+    return readRoot(fromXmlNode(node, null), root, 'element').value as Infer<E>;
 };
 
 /**

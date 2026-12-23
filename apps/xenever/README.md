@@ -141,6 +141,30 @@ An element a lax or strict wildcard matches that no declaration declares may sti
 
 In XSD, a lax wildcard validates an element it has no declaration for, and no `xsi:type`, as `xs:anyType`, whose own lax wildcards then validate the element's attributes and children against the global declarations of their names, and so on down ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-assess-elt), lax assessment). Give the wildcard `anyType`, a function returning `xs:anyType` (below), to do the same, and a declared element is validated however deep it is, whatever namespaces the wildcard allows. `loadXsd` always does, except on a `'skip'` wildcard. Without `anyType`, what such an element holds is not validated.
 
+### Reading what a wildcard kept
+
+An envelope such as SOAP's says nothing of what is in it: its schema has a wildcard there, so the payload is an `XmlNode`, even where it was validated. Once its name says what it is, `parseNode` reads it as `parse` reads a document, against the declaration of that element:
+
+```ts
+import { parse, parseNode, x } from 'xenever';
+
+const body = x.element(
+    'Body',
+    x.complex({ content: x.sequence([x.any({ processContents: 'skip' })]) })
+);
+const quote = x.element(
+    'Quote',
+    x.complex({ content: x.sequence([x.element('price', x.decimal())]) })
+);
+
+const [payload] = parse('<Body><Quote><price>9.50</price></Quote></Body>', body).children['#any'];
+if (payload?.localName === 'Quote') {
+    const { price } = parseNode(payload, quote).children; // '9.5'
+}
+```
+
+It throws the same `XeneverValidationError`, with the place in the document, which each node has as its `location`. An `xs:IDREF` in the element may refer to an `xs:ID` elsewhere in the document, so it isn't resolved: only `parse` does that, for what the wildcard validated.
+
 ### Types the document chooses
 
 In XSD, a document may give an element a type derived from its own, with an `xsi:type` attribute. An element's `types` lists the named types it may be given, besides its own. On an element of a complex type, they are complex types, and its value then has a `type`, the name of the type it was read as, and is typed as a union to narrow on:

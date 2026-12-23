@@ -1,8 +1,9 @@
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
+import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
-import { parse, x, XeneverInvalidSchemaError, XeneverValidationError } from 'xenever';
+import { parse, parseNode, x, XeneverInvalidSchemaError, XeneverValidationError } from 'xenever';
 
 /**
  * Asserts parsing throws a validation error for the reason matched, at the location given.
@@ -160,9 +161,11 @@ suite('Content', () => {
                                     attributes: [],
                                     children: [],
                                     inScopeNamespaces: withE,
+                                    location: { line: 1, column: 58, offset: 57, path: '/r/e:x/y' },
                                 },
                             ],
                             inScopeNamespaces: withE,
+                            location: { line: 1, column: 28, offset: 27, path: '/r/e:x' },
                         },
                         {
                             kind: 'element',
@@ -171,6 +174,7 @@ suite('Content', () => {
                             attributes: [],
                             children: [],
                             inScopeNamespaces: withE,
+                            location: { line: 1, column: 68, offset: 67, path: '/r/z' },
                         },
                     ],
                 },
@@ -227,6 +231,7 @@ suite('Content', () => {
                         attributes: [],
                         children: [],
                         inScopeNamespaces: xmlOnly,
+                        location: { line: 1, column: 12, offset: 11, path: '/r/b' },
                     },
                 ],
             });
@@ -251,6 +256,7 @@ suite('Content', () => {
                         attributes: [],
                         children: [{ kind: 'text', text: 'not an int' }],
                         inScopeNamespaces: xmlOnly,
+                        location: { line: 1, column: 4, offset: 3, path: '/r/a[1]' },
                     },
                 ],
                 a: 1,
@@ -349,6 +355,7 @@ suite('Content', () => {
                         attributes: [],
                         children: [],
                         inScopeNamespaces: xmlOnly,
+                        location: { line: 1, column: 4, offset: 3, path: '/r/b' },
                     },
                 },
                 { name: 'a', value: 1 },
@@ -689,6 +696,7 @@ suite('Content', () => {
                     attributes: [],
                     children: [{ kind: 'text', text: ' 1 ' }],
                     inScopeNamespaces: { xml: 'http://www.w3.org/XML/1998/namespace' },
+                    location: { line: 1, column: 4, offset: 3, path: '/r/note' },
                 },
             ]);
             expectInvalid(() => parse('<r><note>x</note></r>', strict), /not a valid int/v, {
@@ -1038,6 +1046,112 @@ suite('Content', () => {
                     'message',
                     "A wildcard that skips what it matches validates nothing, so it can't have `declarations` (at /type/attributes/0/declarations)"
                 );
+        });
+    });
+
+    suite('parseNode', () => {
+        const envelope = x.element(
+            'envelope',
+            x.complex({ content: x.sequence([x.any({ processContents: 'skip' })]) })
+        );
+        const quote = x.element(
+            'quote',
+            x.complex({
+                attributes: [x.attribute('currency', x.token({ length: 3 }))],
+                content: x.sequence([
+                    x.element('price', x.decimal(), { namespace: 'urn:q' }),
+                    x.element('kind', x.qname(), { minOccurs: 0, namespace: 'urn:q' }),
+                ]),
+            }),
+            { namespace: 'urn:q' }
+        );
+
+        /**
+         * Parses an envelope.
+         *
+         * @param body - XML of the element in it
+         * @returns the element, as the wildcard kept it
+         */
+        const nodeOf = (body: string): x.XmlNode =>
+            parse(`<envelope xmlns:q="urn:q" xmlns:k="urn:k">\n${body}</envelope>`, envelope)
+                .children['#any'][0]!;
+
+        test('Reads an element a wildcard kept as its declaration says', () => {
+            const value = parseNode(
+                nodeOf(
+                    '<q:quote currency="EUR"> <q:price>1.50</q:price><q:kind>k:spot</q:kind></q:quote>'
+                ),
+                quote
+            );
+            expectTypeOf(value).toEqualTypeOf<x.Infer<typeof quote>>();
+            expect(value).to.deep.equal({
+                attributes: { currency: 'EUR' },
+                children: { price: '1.5', kind: { namespace: 'urn:k', localName: 'spot' } },
+            });
+        });
+
+        test('Resolves a QName with the namespaces declared inside it', () => {
+            const { children } = parseNode(
+                nodeOf(
+                    '<q:quote><q:price>1</q:price><q:kind xmlns:k="urn:other">k:spot</q:kind></q:quote>'
+                ),
+                quote
+            );
+            expect(children.kind).to.deep.equal({ namespace: 'urn:other', localName: 'spot' });
+        });
+
+        test('Reads a node that was JSON', () => {
+            const json = JSON.stringify(nodeOf('<q:quote><q:price>1</q:price></q:quote>'));
+            const node = JSON.parse(json) as x.XmlNode;
+            expect(parseNode(node, quote).children).to.deep.equal({ price: '1' });
+        });
+
+        test('Says where in the document an element, attribute or text is wrong', () => {
+            expectInvalid(
+                () => parseNode(nodeOf('<q:quote><q:price>x</q:price></q:quote>'), quote),
+                /not a valid decimal/v,
+                { line: 2, column: 10, path: '/envelope/q:quote/q:price' }
+            );
+            expectInvalid(
+                () =>
+                    parseNode(
+                        nodeOf('<q:quote currency="E"><q:price>1</q:price></q:quote>'),
+                        quote
+                    ),
+                /^"E" has length 1, expected exactly 3/v,
+                { line: 2, column: 1, path: '/envelope/q:quote/@currency' }
+            );
+            expectInvalid(
+                () => parseNode(nodeOf('<q:quote>a<q:price>1</q:price></q:quote>'), quote),
+                /^Text is not allowed in `quote`/v,
+                { line: 2, column: 1, path: '/envelope/q:quote' }
+            );
+        });
+
+        test('Rejects an element of another name', () => {
+            expectInvalid(
+                () => parseNode(nodeOf('<q:other/>'), quote),
+                /^Expected the element `quote` in `urn:q`, not `other` in `urn:q`/v,
+                { path: '/envelope/q:other' }
+            );
+        });
+
+        test('Leaves an IDREF to the document it is from', () => {
+            const reference = x.element('reference', x.idref());
+            expect(parseNode(nodeOf('<reference>elsewhere</reference>'), reference)).to.equal(
+                'elsewhere'
+            );
+            const ids = x.element(
+                'ids',
+                x.complex({
+                    content: x.sequence([x.element('id', x.id(), { maxOccurs: 'unbounded' })]),
+                })
+            );
+            expectInvalid(
+                () => parseNode(nodeOf('<ids><id>a</id><id>a</id></ids>'), ids),
+                /`?a`?/v,
+                { path: '/envelope/ids/id[2]' }
+            );
         });
     });
 

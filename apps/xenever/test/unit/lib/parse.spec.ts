@@ -1731,6 +1731,12 @@ suite('parse', () => {
                                 xml: 'http://www.w3.org/XML/1998/namespace',
                                 xsi: 'http://www.w3.org/2001/XMLSchema-instance',
                             },
+                            location: {
+                                line: 1,
+                                column: 89,
+                                offset: 88,
+                                path: '/anything/item',
+                            },
                         },
                     },
                 ],

@@ -1,3 +1,4 @@
+import type { XmlErrorLocation } from '#internal/lib/errors.js';
 import type {
     Any,
     AnyAttribute,
@@ -67,6 +68,10 @@ export interface XmlNode {
      * the node stays JSON; frozen, as elements with the same namespaces in scope share one.
      */
     readonly inScopeNamespaces: Readonly<Record<string, string>>;
+    /**
+     * Where its start tag is in the document, and the path to it: for errors, such as those of `parseNode`.
+     */
+    readonly location: XmlErrorLocation;
 }
 
 /**

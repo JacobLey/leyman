@@ -46,6 +46,7 @@ import * as xsd from 'xenever/xsd';
     XeneverXmlError: 0,
     decodeXml: 0,
     parse: 0,
+    parseNode: 0,
     x: 0,
 }) satisfies Record<keyof typeof xenever, 0>;
 ({ generate: 0, loadXsd: 0, xeneverFile: 0 }) satisfies Record<keyof typeof xsd, 0>;
@@ -125,6 +126,36 @@ import { x } from 'xenever';
 const quantity = x.element('quantity', x.int());
 
 const result = quantity['~standard'].validate('<quantity>two</quantity>');
+```
+
+## `parseNode(node, element)`
+
+Reads an element that a wildcard kept, such as the payload of an envelope, as `parse` reads a document.
+
+| Parameter | Type        | Description                                                                                       |
+| --------- | ----------- | ------------------------------------------------------------------------------------------------- |
+| `node`    | `x.XmlNode` | The element, from the `'#any'` of a value `parse` returned.                                       |
+| `element` | `x.Element` | The declaration of that element, as for `parse`. It must have the name and namespace of the node. |
+
+**Returns** `x.Infer<typeof element>`, as `parse` does.
+
+**Throws** what `parse` throws, but for `XeneverXmlError`. A `XeneverValidationError` says where in the document the problem is, by the `location` of the nodes. An attribute or text has no location of its own, so it gets that of its element. An `xs:IDREF` that names no `xs:ID` is not an error, as the `xs:ID` may be elsewhere in the document.
+
+```ts
+import { parse, parseNode, x } from 'xenever';
+
+const body = x.element(
+    'Body',
+    x.complex({ content: x.sequence([x.any({ processContents: 'skip' })]) })
+);
+const quote = x.element(
+    'Quote',
+    x.complex({ content: x.sequence([x.element('price', x.decimal())]) })
+);
+
+const [payload] = parse('<Body><Quote><price>9.50</price></Quote></Body>', body).children['#any'];
+const value = parseNode(payload!, quote);
+//    ^?
 ```
 
 ## `decodeXml(bytes)`
@@ -303,7 +334,7 @@ const tree = x.element(
 
 ### `x.any(options?)`
 
-An element wildcard, in a content model. Elements it matches are kept as untyped [`x.XmlNode`](#types) trees under the `'#any'` key, whatever it validated. A child that a declared element of the content model can match at that point is read as that element instead.
+An element wildcard, in a content model. Elements it matches are kept as untyped [`x.XmlNode`](#types) trees under the `'#any'` key, whatever it validated. [`parseNode`](#parsenode-node-element) reads one with its declaration. A child that a declared element of the content model can match at that point is read as that element instead.
 
 | Option            | Type                          | Description                                                                                                                                                                              |
 | ----------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -435,22 +466,22 @@ CI is detected by [ci-info](https://www.npmjs.com/package/ci-info). An error cau
 
 The `x` namespace exports the types of the schema value and of what `parse` returns.
 
-| Type                                                                                                             | What it is                                                                                                                                                                            |
-| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `x.Infer<T>`                                                                                                     | The value `parse` returns for an element declaration, or the value of a complex or simple type.                                                                                       |
-| `x.ElementOf<Key, Value>`                                                                                        | An element declaration with the key and value it has in `children`, to annotate an `x.lazy` getter.                                                                                   |
-| `x.ComplexOf<Key, Value>`                                                                                        | A complex type with the `type` key and value it has where an element's `types` lists it, to annotate a `types` getter. `Key` is `never` for a type without a name.                    |
-| `x.ElementSchema<Key, Value>`                                                                                    | `x.ElementOf<Key, Value>` that also implements Standard Schema with `Value` as its output. Generated files annotate each global element with it.                                      |
-| `x.ElementBuilt`, `x.BigInteger`, `x.List`, `x.Union`                                                            | What `x.element`, the big integer builders, `x.list` and `x.union` return. TypeScript names them in the declarations of a package that exports a schema.                              |
-| `x.Element`, `x.Attribute`, `x.ComplexType`, `x.SimpleType`, `x.AtomicType`, `x.Type`                            | Declarations and types.                                                                                                                                                               |
-| `x.Sequence`, `x.Choice`, `x.All`, `x.ModelGroup`, `x.Lazy`, `x.Any`, `x.Particle`, `x.Occurs`                   | Content models.                                                                                                                                                                       |
-| `x.AnyAttribute`, `x.NamespaceConstraint`                                                                        | Attribute wildcards, and the namespaces a wildcard allows.                                                                                                                            |
-| `x.KeyConstraint`, `x.UniqueConstraint`, `x.KeyrefConstraint`, `x.IdentityConstraint`, `x.IdentityName`          | Identity constraints, and the name a keyref's `refer` holds.                                                                                                                          |
-| `x.AtomicKind`, `x.SimpleTypeName`                                                                               | The `kind` of each built-in type, and the `name` and `namespace` of a simple type.                                                                                                    |
-| `x.XmlNode`, `x.XmlText`, `x.XmlAttribute`                                                                       | What a wildcard keeps: an element as written, with `namespace`, `localName`, `attributes`, `children` and `inScopeNamespaces`; its text; and an attribute, with its normalized value. |
-| `x.QNameValue`                                                                                                   | The value of a QName: `{ namespace, localName }`, with `namespace` `null` for no namespace.                                                                                           |
-| `x.NoProperties`                                                                                                 | The `attributes` of a type that declares none.                                                                                                                                        |
-| `x.ElementValue`, `x.ComplexValue`, `x.SimpleValue`, `x.ChildrenValue`, `x.OrderedChildrenValue`, `x.TypedValue` | The parts `x.Infer` is built from, for writing a value's type by hand.                                                                                                                |
+| Type                                                                                                             | What it is                                                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `x.Infer<T>`                                                                                                     | The value `parse` returns for an element declaration, or the value of a complex or simple type.                                                                                                   |
+| `x.ElementOf<Key, Value>`                                                                                        | An element declaration with the key and value it has in `children`, to annotate an `x.lazy` getter.                                                                                               |
+| `x.ComplexOf<Key, Value>`                                                                                        | A complex type with the `type` key and value it has where an element's `types` lists it, to annotate a `types` getter. `Key` is `never` for a type without a name.                                |
+| `x.ElementSchema<Key, Value>`                                                                                    | `x.ElementOf<Key, Value>` that also implements Standard Schema with `Value` as its output. Generated files annotate each global element with it.                                                  |
+| `x.ElementBuilt`, `x.BigInteger`, `x.List`, `x.Union`                                                            | What `x.element`, the big integer builders, `x.list` and `x.union` return. TypeScript names them in the declarations of a package that exports a schema.                                          |
+| `x.Element`, `x.Attribute`, `x.ComplexType`, `x.SimpleType`, `x.AtomicType`, `x.Type`                            | Declarations and types.                                                                                                                                                                           |
+| `x.Sequence`, `x.Choice`, `x.All`, `x.ModelGroup`, `x.Lazy`, `x.Any`, `x.Particle`, `x.Occurs`                   | Content models.                                                                                                                                                                                   |
+| `x.AnyAttribute`, `x.NamespaceConstraint`                                                                        | Attribute wildcards, and the namespaces a wildcard allows.                                                                                                                                        |
+| `x.KeyConstraint`, `x.UniqueConstraint`, `x.KeyrefConstraint`, `x.IdentityConstraint`, `x.IdentityName`          | Identity constraints, and the name a keyref's `refer` holds.                                                                                                                                      |
+| `x.AtomicKind`, `x.SimpleTypeName`                                                                               | The `kind` of each built-in type, and the `name` and `namespace` of a simple type.                                                                                                                |
+| `x.XmlNode`, `x.XmlText`, `x.XmlAttribute`                                                                       | What a wildcard keeps: an element as written, with `namespace`, `localName`, `attributes`, `children`, `inScopeNamespaces` and `location`; its text; and an attribute, with its normalized value. |
+| `x.QNameValue`                                                                                                   | The value of a QName: `{ namespace, localName }`, with `namespace` `null` for no namespace.                                                                                                       |
+| `x.NoProperties`                                                                                                 | The `attributes` of a type that declares none.                                                                                                                                                    |
+| `x.ElementValue`, `x.ComplexValue`, `x.SimpleValue`, `x.ChildrenValue`, `x.OrderedChildrenValue`, `x.TypedValue` | The parts `x.Infer` is built from, for writing a value's type by hand.                                                                                                                            |
 
 `xenever` also exports `XmlLocation`, `XmlErrorLocation`, `XsdLocation` and `SchemaErrorLocation`, the locations errors carry, and `xenever/xsd` exports `LoadXsdOptions`, `XeneverFileOptions`, `Generated`, `XsdSchemaSet`, `XsdElement` and `XsdNamedType`.
 
