@@ -139,12 +139,19 @@ const applyDocuments = async (
 };
 
 /**
+ * What a checked-out client does with an `error` event, which it emits when its connection is lost between two queries:
+ * nothing. With no listener the event would end the process, and the write learns of the loss anyway, from its next
+ * query, or from its `COMMIT`.
+ */
+const ignoreLostConnection = (): void => {};
+
+/**
  * Runs a write in a transaction of its own, at read committed, and commits it once `run` returns, or rolls it back if
  * `run` throws or the applier found a conflict (a row changed, or a create's key taken), which `apply` reports as
  * `conflict`. Inside, the app creates the gate from `sources`, decides, and applies through `applier`.
  *
  * @template T - what `run` returns
- * @param pool - the app's pool, which this never ends
+ * @param pool - the app's pool, which this never ends. A connection lost during a write fails that write only
  * @param run - decides and applies the write, given the transaction's sources and applier
  * @returns what `run` returned
  * @rejects whatever `run` rejects with, once the transaction is rolled back
@@ -154,7 +161,10 @@ export const writePgDocuments = async <T>(
     run: (write: DocumentsWrite<PgStatement>) => Promise<T>
 ): Promise<T> => {
     const client: PoolClient = await pool.connect();
+    client.on('error', ignoreLostConnection);
     const query = queryOn(client);
+    // Whether the client may still be in the transaction, so must not go back to the pool
+    const open = { isLeft: false };
     const transaction = async (): Promise<T> => {
         await client.query('BEGIN');
         // Set by the applier, read once run returns
@@ -180,13 +190,19 @@ export const writePgDocuments = async <T>(
             await client.query(applied.isConflicted ? 'ROLLBACK' : 'COMMIT');
             return result;
         } catch (error) {
-            await client.query('ROLLBACK');
+            try {
+                await client.query('ROLLBACK');
+            } catch {
+                // On a lost connection, which Postgres rolls back itself. The first error says what went wrong
+                open.isLeft = true;
+            }
             throw error;
         }
     };
     try {
         return await transaction();
     } finally {
-        client.release();
+        client.off('error', ignoreLostConnection);
+        client.release(open.isLeft);
     }
 };

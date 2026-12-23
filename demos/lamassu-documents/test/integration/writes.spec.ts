@@ -239,6 +239,10 @@ interface WriteModule<Statement extends readonly unknown[]> {
         run: (write: DocumentsWrite<Statement>) => Promise<T>
     ) => Promise<T>;
     /**
+     * What the app adds to the pool it writes on.
+     */
+    readonly preparePool: (pool: Pool) => void;
+    /**
      * A raw write trimming the titles of a workspace's documents.
      */
     readonly trimTitles: (workspaceId: number) => Statement;
@@ -560,6 +564,55 @@ const writeSuite = <Statement extends readonly unknown[]>(
             });
         });
 
+        suite('A connection lost between two queries', () => {
+            /**
+             * Ends the write's connection, as a restart of Postgres does, and waits until its client has seen it.
+             *
+             * @param pool - the test's, whose one other client is idle
+             * @param client - the write's
+             */
+            const loseConnection = async (pool: Pool, client: PoolClient): Promise<void> => {
+                const ended = new Promise<void>(resolve => {
+                    client.once('end', resolve);
+                });
+                await pool.query(
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND state = 'idle in transaction'"
+                );
+                await ended;
+            };
+
+            for (const [what, finish, message] of [
+                [
+                    'the error the callback threw',
+                    async () => {
+                        throw new Error("the app's own");
+                    },
+                    "the app's own",
+                ],
+                ['its commit failing', async () => 'decided', /connection|query/iv],
+            ] as const) {
+                withData.test(`Fails the write with ${what}, and only it`, async ({ pool, db }) => {
+                    module.preparePool(pool);
+                    const connected: PoolClient[] = [];
+                    pool.on('connect', client => {
+                        connected.push(client);
+                    });
+                    await expect(
+                        module.transaction({ pool, db }, async write => {
+                            const gate = gateFor(ada, write.sources);
+                            const decided = await gate.authorize('document', rename('Lost'));
+                            await applyIfApproved(gate, decided, write.applier);
+                            await loseConnection(pool, connected[0]!);
+                            return finish();
+                        })
+                    ).to.eventually.be.rejectedWith(message);
+                    // On a connection of its own, the lost one having left the pool
+                    expect(pool.totalCount).to.equal(1);
+                    expect(await stored(pool, 2)).to.include({ title: documentRows[1]!.title });
+                });
+            }
+        });
+
         suite('Races', () => {
             withData.test(
                 'A revoke waits for a write that locked the row allowing it, and lands after',
@@ -693,6 +746,8 @@ const writeSuite = <Statement extends readonly unknown[]>(
 
 writeSuite<PgStatement>('pg', {
     transaction: async ({ pool }, run) => writePgDocuments(pool, run),
+    // It listens to the write's client itself
+    preparePool: () => {},
     trimTitles: workspaceId => [
         'UPDATE documents SET title = trim(title) WHERE workspace_id = $1',
         [workspaceId],
@@ -701,6 +756,11 @@ writeSuite<PgStatement>('pg', {
 
 writeSuite<DrizzleStatement>('drizzle', {
     transaction: async ({ db }, run) => writeDrizzleDocuments(db, run),
+    preparePool: pool => {
+        pool.on('connect', client => {
+            client.on('error', () => {});
+        });
+    },
     trimTitles: workspaceId => [
         sql`UPDATE documents SET title = trim(title) WHERE workspace_id = ${workspaceId}`,
     ],

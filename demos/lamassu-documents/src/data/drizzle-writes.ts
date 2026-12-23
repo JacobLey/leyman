@@ -133,6 +133,10 @@ const applyDocuments = async (
  * throws or the applier found a conflict (a row changed, or a create's key taken), which `apply` reports as
  * `conflict`. Inside, the app creates the gate from `sources`, decides, and applies through `applier`.
  *
+ * The app gives each client of its pool an `error` listener (`pool.on('connect', client => client.on('error', log))`):
+ * one whose connection is lost between two of the transaction's queries emits that event, which ends the process when
+ * nothing listens, and Drizzle doesn't.
+ *
  * @template T - what `run` returns
  * @param db - the app's Drizzle database on node-postgres, whose pool this never ends
  * @param run - decides and applies the write, given the transaction's sources and applier
@@ -145,11 +149,21 @@ export const writeDrizzleDocuments = async <T>(
 ): Promise<T> => {
     // What run returned, kept for when the transaction is rolled back on a conflict
     const rolledBack: { kept: { readonly result: T } | null } = { kept: null };
+    // What run threw. Drizzle rejects with its rollback's error instead when that fails too, as on a lost connection
+    const failed: { by: { readonly error: unknown } | null } = { by: null };
+    const runKeepingError: typeof run = async write => {
+        try {
+            return await run(write);
+        } catch (error) {
+            failed.by = { error };
+            throw error;
+        }
+    };
     try {
         return await db.transaction(async tx => {
             // Set by the applier, read once run returns
             const applied = { isConflicted: false };
-            const result = await run({
+            const result = await runKeepingError({
                 sources: drizzleSources(tx, writeLocks),
                 applier: async write => {
                     const written = await applyDocuments(tx, write);
@@ -174,6 +188,6 @@ export const writeDrizzleDocuments = async <T>(
         if (error instanceof TransactionRollbackError && rolledBack.kept !== null) {
             return rolledBack.kept.result;
         }
-        throw error;
+        throw failed.by === null ? error : failed.by.error;
     }
 };

@@ -251,6 +251,8 @@ const result = await writePgDocuments(pool, async write => {
 
 The transaction commits when the callback returns, and rolls back when it throws or the applier found a conflict (below). A gate is spent once it applies, so a second write, or a retry after `conflict`, takes a new gate, and here a new transaction.
 
+A connection can be lost between two of the transaction's queries, when Postgres restarts or fails over. The client then emits an `error` event, which ends the process if nothing listens, and a pool listens only to the clients it isn't lending. So `writePgDocuments` listens while it holds one: the write rejects, with the callback's own error if it threw one, and Postgres rolls it back.
+
 ### What a write locks
 
 The write's loaders are the read loaders with a lock clause. Locked rows stay as the gate read them until the transaction ends, so the decision still holds when the write lands:
@@ -259,7 +261,7 @@ The write's loaders are the read loaders with a lock clause. Locked rows stay as
 | ------------------------------------------------------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------- |
 | the documents written                                                                                   | `FOR UPDATE` | a second write of one waits, then decides on the row the first left                                               |
 | the subject's `memberships`, `org_admins`, `folder_shares` and `doc_shares` rows, and their `users` row | `FOR SHARE`  | a revoke or a suspension waits for the write to commit; a write that loads after one commits doesn't find the row |
-| `org_closure`, `folder_closure` and `folders`                                                           | none         | they change rarely: a write reads them as they were when it loaded them                                           |
+| `workspaces`, `org_closure`, `folder_closure` and `folders`                                             | none         | they change rarely: a write reads them as they were when it loaded them                                           |
 | `legal_holds`                                                                                           | none         | a hold is an absent row, which can't be locked, so placing one locks the document instead                         |
 
 `FOR SHARE` and not `FOR KEY SHARE`: a revoke that's an `UPDATE` of a column that isn't part of a key (say, setting `revoked_at`) goes straight past `FOR KEY SHARE`. Only the rows a decision loads are locked, and the gate loads only what it needs to decide.
@@ -306,7 +308,10 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { createGate } from 'lamassu';
 import pg from 'pg';
 
-const db = drizzle({ client: new pg.Pool({ connectionString: databaseUrl }) });
+const pool = new pg.Pool({ connectionString: databaseUrl });
+// A connection lost during a transaction, which ends the process when nothing listens
+pool.on('connect', client => client.on('error', console.warn));
+const db = drizzle({ client: pool });
 
 const trimmed: number | null = await writeDrizzleDocuments(db, async write => {
     const gate = createGate(documentsPolicy, {
@@ -325,7 +330,7 @@ const trimmed: number | null = await writeDrizzleDocuments(db, async write => {
 
 Where it differs from the pg module, Drizzle has its own way to say the same thing:
 
-- The transaction is `db.transaction(...)`, which commits when the callback returns and rolls back when it throws.
+- The transaction is `db.transaction(...)`, which commits when the callback returns and rolls back when it throws. It takes a client from the pool itself and doesn't listen for that client's `error` event, so the app listens on every client of its pool, as above.
 - The write's loaders are the read module's builder queries (`drizzleSources`), each made dynamic (`$dynamic()`) so the same query can end in `.for('update')` or `.for('share')`, or in nothing for a read. The documents are loaded in key order in both modules, so two writes of several documents lock them in the same order.
 - The applier's update and delete hold each column to the value the gate decided on with `eq`, or `isNull` for a null: Drizzle has no `IS NOT DISTINCT FROM`, and for a known value the two mean the same. A create uses `onConflictDoNothing({ target: documents.id })`, and each statement returns the row with `.returning()`, under the table definition's names, which are the policy's.
 - The table definitions' columns are numbers, so the applier stores a `Date` as its milliseconds and a `bigint` as a number, which loses nothing, since the gate has checked it is a safe integer. The pg applier hands a `bigint` to the driver as it is.
