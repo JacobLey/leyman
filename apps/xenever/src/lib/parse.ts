@@ -25,7 +25,6 @@ import { quoted } from './quoted.js';
 import { rethrowUnless } from './rethrow-unless.js';
 import { builtinNames, builtinType, xsdNamespace } from './schema/builtin-types.js';
 import { anyKey, anyTypeName, compileRoot, describeName, expandedName } from './schema/compile.js';
-import { expectedLabels, matchingWildcards } from './schema/content.js';
 import { InvalidValueError } from './simple/builtins.js';
 import { compileSimple } from './simple/compile-simple.js';
 import { at, written } from './xml/nodes.js';
@@ -673,7 +672,7 @@ const readChildren = (
         const next = model.derive(term, { name, namespace });
         if (model.isFailed(next.term)) {
             const expected = [
-                ...expectedLabels(term),
+                ...model.expectedLabels(term),
                 ...(term.nullable ? [`the end of ${written(node)}`] : []),
             ];
             const hint = expected.length === 0 ? '' : `; expected ${listLabels(expected)}`;
@@ -687,9 +686,7 @@ const readChildren = (
         if (next.isWildcard) {
             checkWildcardElement(
                 child,
-                matchingWildcards(before, { name, namespace }).map(
-                    symbol => wildcards.get(symbol.id)!
-                ),
+                model.matchingWildcards(before, { name, namespace }).map(id => wildcards.get(id)!),
                 state
             );
             add(anyKey, toXmlNode(child));
@@ -700,7 +697,7 @@ const readChildren = (
         }
     }
     if (!term.nullable) {
-        const expected = expectedLabels(term);
+        const expected = model.expectedLabels(term);
         throw new XeneverValidationError(
             expected.length === 0
                 ? `Element ${written(node)} can not be valid: its content needs an element that can never occur`

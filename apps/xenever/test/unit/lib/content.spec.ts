@@ -1,3 +1,5 @@
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { parse, x, XeneverInvalidSchemaError, XeneverValidationError } from 'xenever';
@@ -457,6 +459,43 @@ suite('Content', () => {
     });
 
     suite('Counted and grouped particles', () => {
+        test('Names once what several branches expect next', () => {
+            const optional = (name: string): x.Element =>
+                x.element(name, x.string(), { minOccurs: 0 });
+            const schema = x.element(
+                'r',
+                x.complex({
+                    ordered: true,
+                    content: x.sequence([
+                        x.choice([
+                            x.sequence([x.element('a', x.string()), optional('b')]),
+                            x.sequence([x.element('a', x.string()), optional('c')]),
+                        ]),
+                        x.element('d', x.string()),
+                    ]),
+                })
+            );
+            expectInvalid(
+                () => parse('<r><a/><z/></r>', schema),
+                /^Element `z` is not expected here; expected `b`, `c` or `d` /v,
+                { path: '/r/z' }
+            );
+        });
+
+        test('Nothing is valid where a choice without branches must occur', () => {
+            const schema = x.element(
+                'r',
+                x.complex({
+                    content: x.sequence([x.element('a', x.string()), x.choice([])]),
+                })
+            );
+            expectInvalid(
+                () => parse('<r/>', schema),
+                /^Element `r` can not be valid: its content needs an element that can never occur/v,
+                { path: '/r' }
+            );
+        });
+
         test('Keeps each branch of a choice of counts of one element', () => {
             const counted = x.element(
                 'r',
@@ -516,6 +555,111 @@ suite('Content', () => {
                 /^Element `r` is missing any element \(at/v,
                 { path: '/r' }
             );
+        });
+    });
+
+    suite('Bounds', () => {
+        /**
+         * How many bytes parsing leaves in use.
+         *
+         * @param run - parses
+         * @returns the growth of the heap, garbage collected
+         */
+        const retained = (run: () => void): number => {
+            setFlagsFromString('--expose-gc');
+            const collect = runInNewContext('gc') as () => void;
+            collect();
+            const before = process.memoryUsage().heapUsed;
+            run();
+            collect();
+            return process.memoryUsage().heapUsed - before;
+        };
+
+        const megabyte = 2 ** 20;
+
+        /**
+         * A document of empty elements.
+         *
+         * @param names - of the elements
+         * @returns `r` with the elements in it
+         */
+        const documentOf = (names: readonly string[]): string => {
+            const children = names.map(name => `<${name}/>`);
+            return `<r>${children.join('')}</r>`;
+        };
+
+        test('Keeps nothing of the names of unexpected elements', () => {
+            const schema = x.element(
+                'r',
+                x.complex({
+                    content: x.sequence([x.element('a', x.string(), { minOccurs: 0 })]),
+                })
+            );
+            const growth = retained(() => {
+                for (let index = 0; index < 20; index++) {
+                    const name = `n${index}${'x'.repeat(megabyte)}`;
+                    expect(() => parse(`<r><${name}/></r>`, schema)).to.throw(
+                        XeneverValidationError
+                    );
+                }
+            });
+            parse('<r/>', schema);
+            expect(growth).to.be.lessThan(4 * megabyte);
+        });
+
+        test('Keeps nothing of the names a wildcard matches', () => {
+            const schema = x.element(
+                'r',
+                x.complex({
+                    content: x.sequence([
+                        x.any({ processContents: 'skip', maxOccurs: 'unbounded' }),
+                    ]),
+                })
+            );
+            const growth = retained(() => {
+                for (let index = 0; index < 20; index++) {
+                    parse(`<r><n${index}${'x'.repeat(megabyte)}/></r>`, schema);
+                }
+            });
+            parse('<r><a/></r>', schema);
+            expect(growth).to.be.lessThan(4 * megabyte);
+        });
+
+        test('Keeps a bounded part of the orders an all group occurs in', () => {
+            const names = Array.from({ length: 200 }, (_, index) => `e${index}`);
+            const schema = x.element(
+                'r',
+                x.complex({ content: x.all(names.map(name => x.element(name, x.string()))) })
+            );
+            const growth = retained(() => {
+                for (let stride = 1; stride < 200; stride++) {
+                    if (stride % 2 === 0 || stride % 5 === 0) {
+                        continue;
+                    }
+                    // A stride with no factor in common with the length visits each name once.
+                    const order = names.map((_, index) => names[(index * stride) % names.length]!);
+                    parse(documentOf(order), schema);
+                }
+            });
+            parse(documentOf(names), schema);
+            expect(growth).to.be.lessThan(8 * megabyte);
+        });
+
+        test('Reads a long sequence of optional elements', () => {
+            const names = Array.from({ length: 1500 }, (_, index) => `e${index}`);
+            const schema = x.element(
+                'r',
+                x.complex({
+                    content: x.sequence(
+                        names.map(name => x.element(name, x.string(), { minOccurs: 0 }))
+                    ),
+                })
+            );
+            const value: unknown = parse(documentOf(names), schema);
+            expect(value).to.deep.equal({
+                attributes: {},
+                children: Object.fromEntries(names.map(name => [name, ''])),
+            });
         });
     });
 

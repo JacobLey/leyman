@@ -1,7 +1,7 @@
 import type { XeneverInvalidSchemaError } from '#internal/lib/errors.js';
 import type { Namespaces } from '#internal/lib/simple/builtins.js';
 import type { CompiledSimple } from '#internal/lib/simple/compile-simple.js';
-import type { AllPart, ModelSymbol, Pattern } from './content.js';
+import type { ModelAllPart, ModelSymbol, Pattern } from './content.js';
 import type { CompiledIdentity } from './identity.js';
 import type { ProcessContents, SimpleType } from './ir.js';
 import { XeneverUnsupportedError } from '#internal/lib/errors.js';
@@ -1324,11 +1324,10 @@ class ContentCompiler {
             this.#wildcards.set(id, wildcard);
             const symbol: ModelSymbol = {
                 id,
-                isWildcard: true,
+                allows: wildcard.allows,
                 // Its `namespace` is checked to be a list by now.
                 matchesNothing: (record.namespace as readonly unknown[] | undefined)?.length === 0,
                 label: wildcard.label,
-                matches: child => wildcard.allows(child.namespace),
             };
             return {
                 pattern: { kind: 'repeat', item: { kind: 'symbol', symbol }, ...occurs },
@@ -1351,14 +1350,12 @@ class ContentCompiler {
             occurs = checkOccurs(checkObject(particle, elementProperties, path), path);
         }
         const compiled = this.#element(declaration, declarationPath);
-        const symbolName = expandedName(compiled.namespace, compiled.name);
         const symbol: ModelSymbol = {
-            id: symbolName,
-            isWildcard: false,
+            id: expandedName(compiled.namespace, compiled.name),
+            allows: null,
+            // One that must occur makes the model unsatisfiable.
             matchesNothing: compiled.abstract,
             label: describeName(compiled.namespace, compiled.name),
-            // An abstract element matches no child, so one that must occur makes the model unsatisfiable.
-            matches: compiled.abstract ? () => false : child => child.name === symbolName,
         };
         return {
             pattern: { kind: 'repeat', item: { kind: 'symbol', symbol }, ...occurs },
@@ -1463,7 +1460,7 @@ class ContentCompiler {
         }
 
         if (kind === 'all') {
-            const parts = compiled.map(({ pattern }): AllPart => {
+            const parts = compiled.map(({ pattern }): ModelAllPart => {
                 // Each particle of an `all` group compiled to a repeated symbol.
                 const repeat = pattern as Extract<Pattern, { readonly kind: 'repeat' }>;
                 const { min, max } = repeat;
