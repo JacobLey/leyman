@@ -1,6 +1,8 @@
 import type { Curve, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
+import { encode } from '#encode';
 import { IsoCryptoInputError, ownError, platformError } from '#internal/iso/lib/errors.js';
-import { NOT_ON_CURVE } from '#internal/iso/lib/math.js';
+import { curves, isOnCurve, NOT_ON_CURVE } from '#internal/iso/lib/math.js';
+import { eccMeta } from '#internal/iso/lib/size-meta.js';
 
 const EVEN_KEY_PREFIX = 2;
 const ODD_KEY_PREFIX = 3;
@@ -65,6 +67,22 @@ export const publicKeyForm = (
         }
     }
     throw invalidPublicKey('Public key is not a compressed or uncompressed key for the curve');
+};
+
+/**
+ * Whether an uncompressed public key is a point on the curve.
+ *
+ * @param publicKey - public key of the uncompressed form
+ * @param curve - curve the key is for
+ * @returns true for a point on the curve
+ */
+export const isPublicKeyOnCurve = (publicKey: Uint8ArrayBuffer, curve: Curve): boolean => {
+    const { bytes } = eccMeta(curve);
+    const point = {
+        x: BigInt(`0x${encode(publicKey.subarray(1, bytes + 1), 'hex')}`),
+        y: BigInt(`0x${encode(publicKey.subarray(bytes + 1), 'hex')}`),
+    };
+    return isOnCurve(point, curves[curve]);
 };
 
 /**
