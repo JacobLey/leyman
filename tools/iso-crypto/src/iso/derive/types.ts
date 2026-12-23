@@ -32,6 +32,10 @@ export interface Pbkdf2Options extends BaseDeriveOptions {
      * Higher is slower, for both you and an attacker.
      */
     iterations?: number | undefined;
+    /**
+     * HKDF only (throws for PBKDF2).
+     */
+    info?: undefined;
 }
 
 /**
@@ -44,6 +48,10 @@ export interface HkdfOptions extends BaseDeriveOptions {
      * Context for the key, such as its purpose, so one secret can derive several unrelated keys.
      */
     info?: InputText | undefined;
+    /**
+     * PBKDF2 only (throws for HKDF).
+     */
+    iterations?: undefined;
 }
 
 /**
@@ -59,8 +67,8 @@ export interface HkdfOptions extends BaseDeriveOptions {
  * @param [options.algorithm] - `PBKDF2` (default) for passwords, `HKDF` for high-entropy secrets
  * @param [options.hash] - hash algorithm, defaults to SHA256
  * @param [options.size] - size of the key in bits, defaults to 256
- * @param [options.iterations] - PBKDF2 only, defaults to 600,000
- * @param [options.info] - HKDF only, context for the key
+ * @param [options.iterations] - PBKDF2 only (throws for HKDF), defaults to 600,000
+ * @param [options.info] - HKDF only (throws for PBKDF2), context for the key
  * @param [options.unsafeEmptySecret] - allow an empty secret, as iso-crypto 4 did
  * @returns derived key
  */

@@ -393,11 +393,11 @@ suite('Oracle', () => {
 
             test('Key sizes that are not a positive multiple of 8 throw', async () => {
                 for (const size of [0, 12, -8, 4.5, Number.NaN]) {
-                    for (const algorithm of ['PBKDF2', 'HKDF'] as const) {
+                    for (const algorithm of [{ iterations: 1 }, { algorithm: 'HKDF' }] as const) {
                         await expect(
                             build.derive.deriveKey(
                                 { secret: 'secret', salt: 'salt' },
-                                { algorithm, size, iterations: 1 }
+                                { ...algorithm, size }
                             )
                         ).to.be.rejectedWith(
                             IsoCryptoInputError,

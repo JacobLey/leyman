@@ -283,6 +283,8 @@ const looseHex =
     'Hex text has an odd number of characters, so part of it is missing. To read it as iso-crypto 4 did, with a 0 ' +
     "before it, pass { text, encoding: 'unsafe-loose-hex' }";
 
+const infoWithPbkdf2 = 'info is only for HKDF: PBKDF2 does not use it, so leave it out';
+const iterationsWithHkdf = 'iterations is only for PBKDF2: HKDF does not use it, so leave it out';
 const emptySecret =
     'The secret must not be empty. To use an empty one as iso-crypto 4 did, pass the option unsafeEmptySecret: true.';
 const shortKey =
@@ -838,9 +840,20 @@ const failures: readonly Failure[] = [
         outcomes: invalidOption,
     },
     {
+        name: 'Key derivation info with PBKDF2',
+        error: IsoCryptoInputError,
+        message: infoWithPbkdf2,
+        run: async build =>
+            build.derive.deriveKey({ secret, salt: 'salt' }, {
+                info: 'a',
+                iterations: 1,
+            } as never),
+        outcomes: both(own(TypeError, { message: infoWithPbkdf2 })),
+    },
+    {
         name: 'Key derivation info of null, with PBKDF2',
         error: IsoCryptoInputError,
-        message: invalidInput,
+        message: infoWithPbkdf2,
         run: async build =>
             build.derive.deriveKey({ secret, salt: 'salt' }, {
                 info: null,
@@ -849,15 +862,26 @@ const failures: readonly Failure[] = [
         outcomes: invalidOption,
     },
     {
+        name: 'Key derivation iterations with HKDF',
+        error: IsoCryptoInputError,
+        message: iterationsWithHkdf,
+        run: async build =>
+            build.derive.deriveKey({ secret, salt: 'salt' }, {
+                algorithm: 'HKDF',
+                iterations: 600_000,
+            } as never),
+        outcomes: both(own(TypeError, { message: iterationsWithHkdf })),
+    },
+    {
         name: 'Key derivation iterations of null, with HKDF',
         error: IsoCryptoInputError,
-        message: 'PBKDF2 iterations must be a positive integer, got a value of type object',
+        message: iterationsWithHkdf,
         run: async build =>
             build.derive.deriveKey({ secret, salt: 'salt' }, {
                 algorithm: 'HKDF',
                 iterations: null,
             } as never),
-        outcomes: both(own(RangeError, {})),
+        outcomes: invalidOption,
     },
     {
         name: 'Key derivation size of null, with HKDF',

@@ -13,6 +13,16 @@ suite('Derive', () => {
         expectTypeOf<typeof Derive>().toEqualTypeOf(BrowserDerive);
         expectTypeOf<typeof Derive>().toEqualTypeOf(NodeDerive);
         expectTypeOf(IsoCrypto).toExtend<typeof Derive>();
+
+        // Each option only with the algorithm that uses it
+        expectTypeOf<{ iterations: number }>().toExtend<IsoCrypto.Pbkdf2Options>();
+        expectTypeOf<{ iterations: number; info: string }>().not.toExtend<
+            IsoCrypto.HkdfOptions | IsoCrypto.Pbkdf2Options
+        >();
+        expectTypeOf<{ algorithm: 'HKDF'; info: string }>().toExtend<IsoCrypto.HkdfOptions>();
+        expectTypeOf<{ algorithm: 'HKDF'; iterations: number }>().not.toExtend<
+            IsoCrypto.HkdfOptions | IsoCrypto.Pbkdf2Options
+        >();
     });
 
     for (const [name, source] of [
@@ -94,6 +104,20 @@ suite('Derive', () => {
                     IsoCrypto.IsoCryptoInputError,
                     'PBKDF2 iterations must be at most 2147483647, got 2147483648'
                 );
+            });
+
+            test('An option of undefined is one left out', async () => {
+                const params = { secret: 'secret', salt: 'salt' };
+                expect(
+                    await source.deriveKey(params, { iterations: 1, info: undefined })
+                ).to.deep.equal(await source.deriveKey(params, { iterations: 1 }));
+                expect(
+                    await source.deriveKey(params, {
+                        algorithm: 'HKDF',
+                        info: undefined,
+                        iterations: undefined,
+                    })
+                ).to.deep.equal(await source.deriveKey(params, { algorithm: 'HKDF' }));
             });
 
             test('Defaults to 256 bit PBKDF2 with 600,000 iterations', async () => {

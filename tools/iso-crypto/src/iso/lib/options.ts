@@ -22,7 +22,7 @@ import { Sizes } from './types.js';
  * @param message - what the option must be
  * @returns error to throw
  */
-const invalidOption = (message: string): IsoCryptoInputError =>
+export const invalidOption = (message: string): IsoCryptoInputError =>
     ownError(IsoCryptoInputError, message, text => new TypeError(text));
 
 /**
