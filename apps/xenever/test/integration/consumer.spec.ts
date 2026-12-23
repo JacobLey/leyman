@@ -23,7 +23,13 @@ const compile = async (
         const child = execFile(
             Path.resolve('node_modules/.bin', compiler),
             ['-p', project, '--outDir', Path.join(project, compiler)],
-            { maxBuffer: Number.POSITIVE_INFINITY },
+            {
+                maxBuffer: Number.POSITIVE_INFINITY,
+                // Turns off the coverage a child process inherits, which makes the compiler take three times as long
+                // https://nodejs.org/api/cli.html#node_v8_coveragedir
+                // eslint-disable-next-line n/no-process-env -- The rest of the environment stays as it is
+                env: { ...process.env, NODE_V8_COVERAGE: '' },
+            },
             (error, stdout, stderr) => {
                 resolve({ code: child.exitCode ?? (error ? -1 : 0), problems: stdout + stderr });
             }
