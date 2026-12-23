@@ -47,7 +47,6 @@
     "@typescript-eslint/eslint-plugin": "catalog:eslint-rules",
     "@typescript-eslint/parser": "catalog:eslint-rules",
     "@typescript-eslint/utils": "catalog:eslint-rules",
-    "ajv": "catalog:",
     "eslint-config-prettier": "catalog:",
     "eslint-plugin-import-x": "catalog:eslint-rules",
     "eslint-plugin-jsdoc": "catalog:eslint-rules",
