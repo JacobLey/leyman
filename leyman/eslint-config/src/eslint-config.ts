@@ -873,7 +873,7 @@ export default async function makeEslintConfigForPackage({
                 globals: node ? globals.nodeBuiltin : globals['shared-node-browser'],
             },
             linterOptions: {
-                reportUnusedDisableDirectives: true,
+                reportUnusedDisableDirectives: 'error',
             },
             plugins: {
                 '@eslint-community/eslint-comments': commentsPlugin,

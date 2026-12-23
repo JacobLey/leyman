@@ -196,6 +196,10 @@ const packageEslint = async (
             const [result] = await eslint.lintFiles([file]);
             return result!.messages.map(message => message.ruleId);
         },
+        lint: async (file: string) => {
+            const [result] = await eslint.lintFiles([file]);
+            return result!;
+        },
         remove: async () => rm(directory, { recursive: true }),
     };
 };
@@ -262,6 +266,8 @@ suite('configGenerator per file', function (this: Suite) {
                     "import { readFileSync } from 'node:fs';\n\n/**\n * Reads a file.\n *\n * @param file - its path\n * @returns its text\n */\nexport const read = file => readFileSync(file, 'utf8');\n",
                 'src/i.ts':
                     "import { default as fs } from 'node:fs';\n\nexport const i = (value: string, list: number[]): void => {\n    value.match(/a/v);\n    /^a/v.test(value);\n    list.sort();\n    delete list[0];\n    {\n        var scoped = fs;\n    }\n    scoped.readFileSync(value);\n};\n",
+                'src/j.ts':
+                    '// eslint-disable-next-line no-var -- Nothing to disable\nexport const j = 1;\n',
                 'src/f.ts':
                     "/*\n * Block\n * comment\n */\n//Unspaced\nexport type F = '' | 0;\nexport type G = { b: 1 } & { a: 1 };\n",
             },
@@ -330,6 +336,14 @@ suite('configGenerator per file', function (this: Suite) {
             'unicorn/no-named-default',
             'unicorn/require-array-sort-compare',
         ]);
+    });
+
+    test('Fails on a disable comment that disables nothing', async () => {
+        const { errorCount, messages } = await eslint.lint('src/j.ts');
+        expect(messages.map(({ message }) => message)).to.deep.equal([
+            "Unused eslint-disable directive (no problems were reported from 'no-var').",
+        ]);
+        expect(errorCount).to.equal(1);
     });
 
     test('Turns on a type-aware rule in TypeScript, and the rule needing no types in its place in JavaScript', async () => {
