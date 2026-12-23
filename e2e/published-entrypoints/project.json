@@ -16,6 +16,7 @@
     },
     "tsc-test": {},
     "mocha-integration-test": {
+      "parallelism": false,
       "inputs": [
         "test-source",
         "^dependency-files",

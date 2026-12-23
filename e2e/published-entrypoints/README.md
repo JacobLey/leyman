@@ -6,6 +6,8 @@ Workspace packages are installed here as copies of exactly the files they publis
 
 Packages are found the way `Publish` finds what to release, so a new published package fails here until it is added to `devDependencies` (with its required peers). The list isn't generated: `package.json` is read by `pnpm install`, which runs before any generator, so a generated entry would need a second install, and CI's frozen lockfile would reject it first.
 
+Nx runs the suite with no other task beside it (`parallelism: false`), since a single import can be slow: `@leyman/eslint-config` loads about 3,400 modules, which beside other work can take longer than a test gets.
+
 The `floor-test` target ([`scripts/floor-test.mjs`](scripts/floor-test.mjs)) imports them again on each package's floor, which is the exact oldest version its `engines.node` allows (`>=24` is 24.0.0, `>=22.12` is 22.12.0). It runs the spec once per floor, with that version's binary, naming that floor's packages in `FLOOR_TEST_PACKAGES`; without it, the spec imports every package whose floor's major the running Node.js meets.
 
 The `floor-suites` target ([`scripts/floor-suites.mjs`](scripts/floor-suites.mjs)) goes further: it runs each package's own test suites (their `mocha-unit-test`, `mocha-integration-test` and `vitest-unit-test` commands, from their compiled `dist-test`) on its floor, without coverage, and fails naming every suite that failed. A project that overrides one of those commands is skipped for that target, with a message. It reruns every suite, so CI runs it nightly only (`test --floor-suites`). Integration suites need the devcontainer's Postgres and Valkey.
