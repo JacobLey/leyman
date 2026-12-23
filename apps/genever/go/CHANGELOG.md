@@ -12,6 +12,7 @@
 - A nullable type that refers to itself, such as a tree whose `parent` may be `null`, compiles wherever it is used. Go has no recursive aliases, so a type that uses one names what it stands for: `Optional[*CategoryValue]`, instead of `Optional[Category]`. An array or a map gets a `ListValue` of its own. So does a definition that is only a `$ref` to a type leading back to it: the fields of its type are `*Tree`, instead of `*TreeAlias`, which is the same type.
 - A union decodes into the variant a value's shape fits, at any depth, instead of the first one that decodes it. `encoding/json` skips a `null` a field can't hold and leaves a missing key at zero, so `{"a": null}` of `{ "anyOf": [{ "a": string }, { "a": null }] }` became `{"a": ""}`, and `[{"y": 1}]` could become `[{"x": 0, "y": 1}]`. A value no variant holds, which such a variant took, now fails, and so does one with a value outside a variant's `enum` when no other variant holds it. The error points at what doesn't fit: `#/a/0 is null, not a string`.
 - A union that refers to itself, such as an expression tree, decodes in a time that no longer doubles with every level: a 247 byte value 20 levels deep took 19 seconds, and takes about a millisecond.
+- A nil slice or map of a type without `null` is written as `[]` or `{}`, where `encoding/json` writes a `null` the schema doesn't accept, such as for a list without rows. A union without a value fails to encode, instead of being `null`, and so does an additional property with the key of a field, which was written twice.
 
 ## 0.3.3
 

@@ -73,8 +73,10 @@ func (g *generator) declareUnion(name string, doc *model.Doc, typ *model.Type) {
 	fmt.Fprintf(&decl, "// %s holds one of: %s.\ntype %s struct {\n\tValue %s\n}\n\n",
 		name, strings.Join(variantNames, ", "), name, iface)
 	fmt.Fprintf(&decl, "// %s is a variant of %s.\ntype %s interface {\n\t%s()\n}\n\n", iface, name, iface, marker)
-	fmt.Fprintf(&decl, "// MarshalJSON writes the variant.\nfunc (s %s) MarshalJSON() ([]byte, error) {\n"+
-		"\treturn %s.Marshal(s.Value)\n}\n\n", name, g.json())
+	fmt.Fprintf(&decl, "// MarshalJSON writes the variant.\nfunc (s %[1]s) MarshalJSON() ([]byte, error) {\n"+
+		"\tif s.Value == nil {\n\t\treturn nil, errors.New(\"genever: %[1]s has no value\")\n\t}\n"+
+		"\treturn %[2]s.Marshal(s.Value)\n}\n\n", name, g.json())
+	g.imports["errors"] = true
 	decl.WriteString(g.unionUnmarshal(name, typ, variants))
 	write(decl.String())
 }
@@ -195,7 +197,7 @@ func (g *generator) variantType(goType, hint string) string {
 	default:
 		wrapper := g.names.reserve(hint)
 		g.defined[wrapper] = true
-		g.decls = append(g.decls, fmt.Sprintf("type %s %s", wrapper, goType))
+		g.decls = append(g.decls, g.defineType(wrapper, goType))
 
 		return wrapper
 	}

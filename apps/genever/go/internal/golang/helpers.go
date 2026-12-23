@@ -151,11 +151,17 @@ func geneverExtra[V any](data []byte, known ...string) (map[string]V, error) {
 }`,
 	},
 	helperWith: {
-		imports: []string{importJSON},
-		code: `// geneverWithExtra adds other properties to an object's JSON.
-func geneverWithExtra[V any](object []byte, extra map[string]V) ([]byte, error) {
+		imports: []string{importJSON, importFmt},
+		code: `// geneverWithExtra adds other properties to an object's JSON. None may be one of the known keys, as those are fields, and
+// the object would have the key twice.
+func geneverWithExtra[V any](object []byte, extra map[string]V, known ...string) ([]byte, error) {
 	if len(extra) == 0 {
 		return object, nil
+	}
+	for _, key := range known {
+		if _, ok := extra[key]; ok {
+			return nil, fmt.Errorf("genever: additional property %q is declared by a field", key)
+		}
 	}
 	more, err := json.Marshal(extra)
 	if err != nil {

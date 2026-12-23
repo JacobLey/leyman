@@ -120,6 +120,8 @@ They are the TypeScript genever's `OperationInput`, `OperationRequest` and `Oper
 
 The types only decide which Go value holds a JSON value. They don't validate: check values against the schema with a validator. So outside a union, `encoding/json` leaves the field of a missing required key, or of a `null` its type can't hold, at its zero value.
 
+A nil slice or map in a field is written as `[]` or `{}`, since a field that may be `null` is a pointer. So is a nil value of a definition that is an array, but not a nil slice inside another slice or a map, which `encoding/json` writes as `null`. A union without a value, and an additional property a field already declares, fail to encode.
+
 Decoding reads an object once for every level it is in, so a value nested thousands of levels deep takes seconds. Limit the size of a body you don't trust before decoding it, such as with `http.MaxBytesReader`, and its depth if a type refers to itself.
 
 #### Results

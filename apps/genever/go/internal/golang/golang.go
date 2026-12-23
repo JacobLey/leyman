@@ -369,14 +369,15 @@ func (g *generator) declareBasic(name string, doc *model.Doc, typ *model.Type) {
 	write := g.reserveDecl()
 	goType := g.goType(typ, name)
 
-	operator := " "
 	if goType == "json.RawMessage" || goType == helperNull || goType == helperNever {
-		operator = " = "
 		g.aliases[name] = true
 		delete(g.defined, name)
+		write(docComment(doc) + "type " + name + " = " + goType)
+
+		return
 	}
 
-	write(docComment(doc) + "type " + name + operator + goType)
+	write(docComment(doc) + g.defineType(name, goType))
 }
 
 // isEnum reports whether a type is a string literal, which is written as a type with a constant.
@@ -901,9 +902,7 @@ func (g *generator) declareObject(name string, doc *model.Doc, properties []mode
 	// Without index signatures, the object has no other keys. With only an index of never, it has none that a value
 	// gives a type, as of the parts of an operation's input, which a server may fill from more than they declare
 	closed := len(index) == 0
-	if hasExtra || closed || slices.ContainsFunc(fields, func(result field) bool { return !taggable(result.jsonKey) }) {
-		decl.WriteString("\n\n" + g.objectMethods(name, extraType, fields, closed))
-	}
+	decl.WriteString(g.objectMethods(name, extraType, fields, closed))
 
 	write(decl.String())
 }
@@ -946,8 +945,8 @@ func taggable(key string) bool {
 // reads the tagged fields, then the fields of those keys, then the additional properties, and MarshalJSON, unless
 // encoding/json writes the same, writes them in that order.
 func (g *generator) objectMethods(name, extraType string, fields []field, closed bool) string {
-	encoding := g.json()
 	marshal, unmarshal, written := g.untaggedMethods(fields)
+	isTagged := written == plainJSON
 
 	if extraType != "" {
 		known := make([]string, len(fields))
@@ -955,28 +954,18 @@ func (g *generator) objectMethods(name, extraType string, fields []field, closed
 			known[i] = strconv.Quote(result.jsonKey)
 		}
 
-		if written != plainJSON {
+		if !isTagged {
 			marshal += "\tdata, err = " + written + "\n\tif err != nil {\n\t\treturn nil, err\n\t}\n"
 		}
 
-		written = g.use(helperWith) + "(data, s.AdditionalProperties)"
+		written = g.use(helperWith) + "(data, s.AdditionalProperties" + joinPrefixed(known) + ")"
 		unmarshal += fmt.Sprintf("\textra, err := %s[%s](data%s)\n\tif err != nil {\n\t\treturn err\n\t}\n"+
 			"\tvalue.AdditionalProperties = extra\n", g.use(helperExtra), extraType, joinPrefixed(known))
 	}
 
-	methods := ""
-	if written != plainJSON {
-		methods = fmt.Sprintf(`// MarshalJSON writes the fields, then any of keys a struct tag can't name, then any additional properties.
-func (s %[1]s) MarshalJSON() ([]byte, error) {
-	type plain %[1]s
-	data, err := %[2]s.Marshal(plain(s))
-	if err != nil {
-		return nil, err
-	}
-%[3]s	return %[4]s
-}
-
-`, name, encoding, marshal, written)
+	methods := g.marshalMethod(name, fillNil(fields), marshal, written)
+	if extraType == "" && !closed && isTagged {
+		return methods
 	}
 
 	comment := "// UnmarshalJSON reads the fields, then any of keys a struct tag can't name, then any other properties as " +
@@ -985,7 +974,9 @@ func (s %[1]s) MarshalJSON() ([]byte, error) {
 		comment = "// UnmarshalJSON reads the fields, then any of keys a struct tag can't name, and fails on a key none of them has."
 	}
 
-	return methods + fmt.Sprintf(`%[4]s
+	return methods + fmt.Sprintf(`
+
+%[4]s
 func (s *%[1]s) UnmarshalJSON(data []byte) error {
 	type plain %[1]s
 	var value plain
@@ -995,6 +986,77 @@ func (s *%[1]s) UnmarshalJSON(data []byte) error {
 %[2]s	*s = %[1]s(value)
 	return nil
 }`, name, unmarshal, g.readFields(fields, closed), comment)
+}
+
+// marshalMethod writes a struct's MarshalJSON, or nothing when encoding/json writes the same. It fills in nil fields,
+// then writes the tagged ones, runs marshal, and returns the expression written.
+func (g *generator) marshalMethod(name, fill, marshal, written string) string {
+	if fill == "" && written == plainJSON {
+		return ""
+	}
+
+	method := fmt.Sprintf(`
+
+// MarshalJSON writes the fields, then any of keys a struct tag can't name, then any additional properties.
+func (s %[1]s) MarshalJSON() ([]byte, error) {
+%[2]s	type plain %[1]s
+`, name, fill)
+
+	if written == plainJSON {
+		return method + fmt.Sprintf("\treturn %s.Marshal(plain(s))\n}", g.json())
+	}
+
+	return method + fmt.Sprintf(`	data, err := %[1]s.Marshal(plain(s))
+	if err != nil {
+		return nil, err
+	}
+%[2]s	return %[3]s
+}`, g.json(), marshal, written)
+}
+
+// fillNil writes code that makes each nil slice or map in the fields of the struct `s`, or behind their pointers, an
+// empty one. encoding/json writes a nil one as null (https://pkg.go.dev/encoding/json#Marshal), which the schema doesn't
+// accept: a type that accepts null is a pointer, whose nil is null.
+func fillNil(fields []field) string {
+	var code strings.Builder
+
+	for _, result := range fields {
+		inner, isPointer := strings.CutPrefix(result.goType, "*")
+
+		switch {
+		case !isCollection(inner):
+		case isPointer:
+			fmt.Fprintf(&code, "\tif s.%[1]s != nil && *s.%[1]s == nil {\n\t\ts.%[1]s = &%[2]s{}\n\t}\n", result.name, inner)
+		default:
+			fmt.Fprintf(&code, "\tif s.%[1]s == nil {\n\t\ts.%[1]s = %[2]s{}\n\t}\n", result.name, inner)
+		}
+	}
+
+	return code.String()
+}
+
+// isCollection reports whether a Go type is written as a slice or a map.
+func isCollection(goType string) bool {
+	return strings.HasPrefix(goType, "[]") || strings.HasPrefix(goType, "map[")
+}
+
+// defineType declares a type of another Go type. A slice or map writes itself as fillNil has a struct write a field.
+func (g *generator) defineType(name, goType string) string {
+	decl := "type " + name + " " + goType
+	if !isCollection(goType) {
+		return decl
+	}
+
+	return decl + fmt.Sprintf(`
+
+// MarshalJSON writes nil as an empty value, as the schema has no null here.
+func (s %[1]s) MarshalJSON() ([]byte, error) {
+	type plain %[1]s
+	if s == nil {
+		s = %[1]s{}
+	}
+	return %[2]s.Marshal(plain(s))
+}`, name, g.json())
 }
 
 // readFields is the expression that reads the tagged fields of an object's JSON, data, into value. A struct without
@@ -1201,7 +1263,8 @@ func (g *generator) declareTuple(name string, doc *model.Doc, typ *model.Type) {
 func (g *generator) tupleMarshal(name string, fields []field, hasRest bool) string {
 	var body strings.Builder
 
-	fmt.Fprintf(&body, "// MarshalJSON writes the items as an array.\nfunc (s %s) MarshalJSON() ([]byte, error) {\n", name)
+	fmt.Fprintf(&body, "// MarshalJSON writes the items as an array.\nfunc (s %s) MarshalJSON() ([]byte, error) {\n%s",
+		name, fillNil(fields))
 	body.WriteString("\titems := []any{}\n")
 
 	for _, result := range fields {
