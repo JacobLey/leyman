@@ -260,6 +260,8 @@ suite('configGenerator per file', function (this: Suite) {
                     '// fork-manifest:when ci\nexport const g = 1;\n// fork-manifest:end\n// fork-manifest:repo-only\nexport const h = 2;\n// fork-manifest:end\n',
                 'src/h.js':
                     "import { readFileSync } from 'node:fs';\n\n/**\n * Reads a file.\n *\n * @param file - its path\n * @returns its text\n */\nexport const read = file => readFileSync(file, 'utf8');\n",
+                'src/i.ts':
+                    "import { default as fs } from 'node:fs';\n\nexport const i = (value: string, list: number[]): void => {\n    value.match(/a/v);\n    /^a/v.test(value);\n    list.sort();\n    delete list[0];\n    {\n        var scoped = fs;\n    }\n    scoped.readFileSync(value);\n};\n",
                 'src/f.ts':
                     "/*\n * Block\n * comment\n */\n//Unspaced\nexport type F = '' | 0;\nexport type G = { b: 1 } & { a: 1 };\n",
             },
@@ -314,6 +316,20 @@ suite('configGenerator per file', function (this: Suite) {
                 .flat()
                 .filter(rule => rules[rule]?.[0] !== 2)
         ).to.deep.equal([]);
+    });
+
+    test('Reports each problem once', async () => {
+        const reported = await eslint.reported('src/i.ts');
+        const overlapping =
+            /array-delete|block-scoped-var|named-default|regexp-exec|sort-compare|starts-ends-with/v;
+        expect(reported.filter(rule => overlapping.test(rule!))).to.have.members([
+            '@typescript-eslint/no-array-delete',
+            '@typescript-eslint/prefer-regexp-exec',
+            '@typescript-eslint/prefer-string-starts-ends-with',
+            'block-scoped-var',
+            'unicorn/no-named-default',
+            'unicorn/require-array-sort-compare',
+        ]);
     });
 
     test('Turns on a type-aware rule in TypeScript, and the rule needing no types in its place in JavaScript', async () => {

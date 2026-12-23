@@ -22,6 +22,9 @@ export const duplicateRules: Readonly<Record<string, readonly string[]>> = {
     ],
     'sonarjs/duplicates-in-character-class': ['regexp/no-dupe-characters-character-class'],
     'sonarjs/no-control-regex': ['regexp/no-control-character'],
+    // Both also report `match(regex)` where `regex` may be global, which `exec` can't replace
+    'regexp/prefer-regexp-exec': ['@typescript-eslint/prefer-regexp-exec'],
+    'sonarjs/prefer-regexp-exec': ['@typescript-eslint/prefer-regexp-exec'],
     'sonarjs/no-empty-alternatives': ['regexp/no-empty-alternative'],
     'sonarjs/no-empty-character-class': ['regexp/no-empty-character-class'],
     'sonarjs/no-empty-group': ['regexp/no-empty-group'],
@@ -42,6 +45,7 @@ export const duplicateRules: Readonly<Record<string, readonly string[]>> = {
     'sonarjs/unused-import': ['@typescript-eslint/no-unused-vars'],
 
     // Imports
+    'import-x/no-named-default': ['unicorn/no-named-default'],
     'import-x/no-empty-named-blocks': ['unicorn/require-module-specifiers'],
     'no-duplicate-imports': ['import-x/no-duplicates'],
     'sonarjs/no-require-or-define': [
@@ -77,6 +81,9 @@ export const duplicateRules: Readonly<Record<string, readonly string[]>> = {
     'unicorn/operator-assignment': ['operator-assignment'],
 
     // Everything else
+    '@typescript-eslint/require-array-sort-compare': ['unicorn/require-array-sort-compare'],
+    'sonarjs/block-scoped-var': ['block-scoped-var'],
+    'sonarjs/no-array-delete': ['@typescript-eslint/no-array-delete'],
     'n/no-process-exit': ['unicorn/no-process-exit'],
     'sonarjs/arguments-usage': ['prefer-rest-params'],
     'sonarjs/code-eval': ['no-eval', 'no-new-func'],
@@ -102,6 +109,9 @@ export const duplicateRules: Readonly<Record<string, readonly string[]>> = {
 export const untypedTwins: Readonly<Record<string, string>> = {
     // Reads the JSDoc of what a file imports. The typed rule also reports uses of members and re-exports
     'import-x/no-deprecated': '@typescript-eslint/no-deprecated',
+    // Report any `match` or `test`, whether or not it is a string's
+    'unicorn/prefer-regexp-exec': '@typescript-eslint/prefer-regexp-exec',
+    'unicorn/prefer-string-starts-ends-with': '@typescript-eslint/prefer-string-starts-ends-with',
     // Can't tell an array's `length` from any other, e.g. a `size` weight
     'unicorn/no-impossible-length-comparison': 'sonarjs/no-collection-size-mischeck',
 };
