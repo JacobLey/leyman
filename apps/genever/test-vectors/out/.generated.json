@@ -184,6 +184,9 @@
     "samples/minPropertiesOfUnevaluatedMembers.json": {
       "hash": "v1:19ca14fb1379997d5ce700e3bf44282a"
     },
+    "samples/nullableRecursive.json": {
+      "hash": "v1:0ce24e92b5287851c463d2145202056f"
+    },
     "samples/openBesideClosedBranches.json": {
       "hash": "v1:2add0e37b39ba39313580b75f6e4a021"
     },

@@ -745,7 +745,7 @@ func TestRecursiveFields(t *testing.T) {
 	})
 
 	expectFields(t, fields(t, pkg, "Schema"), map[string]string{
-		"Self": "*Schema", "Pair": "*Pair", "Nested": "SchemaNested", "Leaf": "Leaf", "Alias": "*SchemaAlias",
+		"Self": "*Schema", "Pair": "*Pair", "Nested": "SchemaNested", "Leaf": "Leaf", "Alias": "*Schema",
 		"Items": "[]Schema",
 	})
 	expectFields(t, fields(t, pkg, "SchemaNested"), map[string]string{"Back": "*Schema"})
@@ -841,6 +841,25 @@ func TestHelperNamesAreReserved(t *testing.T) {
 	})
 	if !slices.Equal(exported, convert.HelperNames) {
 		t.Errorf("the helpers declare %v, but %v are reserved", exported, convert.HelperNames)
+	}
+}
+
+// A nullable type that leads back to itself is written as what it stands for wherever a type refers to it, as Go has no
+// recursive alias, and what isn't null has a name of its own.
+func TestRecursiveAliases(t *testing.T) {
+	t.Parallel()
+
+	pkg, _ := compile(t, []convert.NamedType{
+		named("Book", object(prop("category", ref("Category"), true), prop("list", ref("List"), false))),
+		named("Category", model.Union(object(prop("parent", ref("Category"), true)), model.NullType)),
+		named("List", model.Union(model.Array(ref("List")), model.NullType)),
+	})
+
+	expectFields(t, fields(t, pkg, "Book"), map[string]string{"Category": "Optional[*CategoryValue]", "List": "*ListValue"})
+	expectFields(t, fields(t, pkg, "CategoryValue"), map[string]string{"Parent": "Optional[*CategoryValue]"})
+
+	if got := aliasOf(pkg, lookup(t, pkg, "Category")); got != "*CategoryValue" {
+		t.Errorf("Category is %s", got)
 	}
 }
 

@@ -50,6 +50,9 @@ type generator struct {
 	recursive map[string]bool
 	// aliasTargets are the types named types written as `type A = B` name.
 	aliasTargets map[string]string
+	// recursiveAliases are the named types written as aliases that lead back to themselves, and the name each one's
+	// values are declared as, or "" when they are those of a named type.
+	recursiveAliases map[string]string
 	// holds are the fields that hold a named type by value, written as placeholders until every type is declared.
 	holds []hold
 	decls []string
@@ -73,9 +76,8 @@ type hold struct {
 	owner, goType string
 }
 
-// Generate writes Go source for the named types, in package pkg.
-func Generate(types []convert.NamedType, pkg string) (Output, error) {
-	gen := &generator{
+func newGenerator() *generator {
+	return &generator{
 		named:     map[string]*model.Type{},
 		names:     newNamespace(convert.HelperNames...),
 		helpers:   map[string]bool{},
@@ -87,12 +89,18 @@ func Generate(types []convert.NamedType, pkg string) (Output, error) {
 		declaring: map[string]string{},
 		recursive: map[string]bool{},
 		// Filled as types are declared
-		aliasTargets:  map[string]string{},
-		holds:         nil,
-		decls:         nil,
-		pointers:      map[string]string{},
-		fieldPointers: map[fieldKey]string{},
+		aliasTargets:     map[string]string{},
+		recursiveAliases: map[string]string{},
+		holds:            nil,
+		decls:            nil,
+		pointers:         map[string]string{},
+		fieldPointers:    map[fieldKey]string{},
 	}
+}
+
+// Generate writes Go source for the named types, in package pkg.
+func Generate(types []convert.NamedType, pkg string) (Output, error) {
+	gen := newGenerator()
 
 	for _, named := range types {
 		gen.names.used[named.Name] = true
@@ -117,6 +125,8 @@ func Generate(types []convert.NamedType, pkg string) (Output, error) {
 			gen.aliases[named.Name] = gen.isAliasForm(named.Type)
 		}
 	}
+
+	gen.findRecursiveAliases()
 
 	for _, named := range types {
 		if named.Result == nil {
@@ -290,6 +300,15 @@ func (g *generator) holdsNull(typ *model.Type, within map[string]bool) bool {
 
 // declareNamed writes a named type of the document.
 func (g *generator) declareNamed(name string, doc *model.Doc, typ *model.Type) {
+	if value := g.recursiveAliases[name]; value != "" {
+		rest, _ := splitNull(typ)
+
+		g.decls = append(g.decls, docComment(doc)+fmt.Sprintf("type %s = %s", name, g.referenceType(name)))
+		g.declareAs(value, rest)
+
+		return
+	}
+
 	if rest, nullable := splitNull(typ); nullable {
 		write := g.reserveDecl()
 		inner := g.goType(rest, name+"Value")
@@ -377,7 +396,7 @@ func (g *generator) goType(typ *model.Type, hint string) string {
 	case model.KindArray:
 		return "[]" + g.goType(typ.Element, hint+"Item")
 	case model.KindReference:
-		return typ.Name
+		return g.referenceType(typ.Name)
 	case model.KindObject:
 		if len(typ.Properties) == 0 && len(typ.Index) > 0 && !g.indexValue(typ.Index).Is(model.Never) {
 			return "map[string]" + g.goType(g.indexValue(typ.Index), hint+"Value")
@@ -407,11 +426,17 @@ func (g *generator) declare(hint string, typ *model.Type) string {
 	}
 
 	name := g.names.reserve(hint)
+	g.declareAs(name, typ)
+
+	return name
+}
+
+// declareAs declares a type of a name already reserved.
+func (g *generator) declareAs(name string, typ *model.Type) {
+	key := typ.Key()
 	g.declaring[key] = name
 	g.declareDefined(name, nil, typ)
 	delete(g.declaring, key)
-
-	return name
 }
 
 func (g *generator) keywordType(keyword model.Keyword) string {

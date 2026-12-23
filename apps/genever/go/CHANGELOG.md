@@ -8,6 +8,7 @@
 - A `title` or `description` with a line starting with `+build` no longer leaves the generated file out of the build: gofmt read the comment as a build constraint and moved it to the top of the file. The line is written as `\+build`. Text with a NUL or a byte order mark, which Go source can't hold, no longer fails.
 - `--package` defaults to the package of the file with the `go:generate` line, which `go generate` sets as `$GOPACKAGE`, instead of always `schema`. A name Go doesn't take for a package fails with one line, as the new `ErrPackage`, where `my-pkg` printed the whole file and `_` was written.
 - An object that extends a `$ref` to a type of several kinds, such as `{ "$ref": "#/$defs/Id", "type": "object", "properties": { "id": {} } }` with an `Id` of `{ "type": ["string", "object"] }`, is a struct, of `Id`'s objects, instead of `json.RawMessage`. In a union, neither it nor an object that no value fits compiled.
+- A nullable type that refers to itself, such as a tree whose `parent` may be `null`, compiles wherever it is used. Go has no recursive aliases, so a type that uses one names what it stands for: `Optional[*CategoryValue]`, instead of `Optional[Category]`. An array or a map gets a `ListValue` of its own. So does a definition that is only a `$ref` to a type leading back to it: the fields of its type are `*Tree`, instead of `*TreeAlias`, which is the same type.
 
 ## 0.3.3
 

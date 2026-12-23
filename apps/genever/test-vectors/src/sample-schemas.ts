@@ -307,6 +307,73 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
         schema: { type: 'array', items: { type: 'number' }, maxItems: 0 },
         samples: [[]],
     },
+    // Nullable types that hold themselves, which a type before them uses: a tree, a chain through another name, and
+    // types of only arrays, objects or both
+    nullableRecursive: {
+        schema: {
+            type: 'object',
+            properties: {
+                category: { $ref: '#/$defs/Category' },
+                link: { $ref: '#/$defs/Alias' },
+                list: { $ref: '#/$defs/List' },
+                map: { $ref: '#/$defs/Map' },
+                nested: { $ref: '#/$defs/Nested' },
+                mixed: { $ref: '#/$defs/Mixed' },
+            },
+            $defs: {
+                Category: {
+                    type: ['object', 'null'],
+                    properties: {
+                        name: { type: 'string' },
+                        parent: { $ref: '#/$defs/Category' },
+                        children: { type: 'array', items: { $ref: '#/$defs/Category' } },
+                    },
+                    required: ['name'],
+                },
+                Alias: { $ref: '#/$defs/Link' },
+                Link: {
+                    type: 'object',
+                    properties: { next: { anyOf: [{ $ref: '#/$defs/Alias' }, { type: 'null' }] } },
+                    required: ['next'],
+                },
+                List: { type: ['array', 'null'], items: { $ref: '#/$defs/List' } },
+                Map: { type: ['object', 'null'], additionalProperties: { $ref: '#/$defs/Map' } },
+                Nested: {
+                    type: ['array', 'null'],
+                    items: { type: 'object', additionalProperties: { $ref: '#/$defs/Nested' } },
+                },
+                Mixed: { type: ['array', 'string', 'null'], items: { $ref: '#/$defs/Mixed' } },
+            },
+        },
+        samples: [
+            {},
+            {
+                category: null,
+                link: { next: null },
+                list: null,
+                map: null,
+                nested: null,
+                mixed: null,
+            },
+            {
+                category: {
+                    name: 'a',
+                    parent: { name: 'b', parent: null },
+                    children: [{ name: 'c' }, null],
+                },
+                link: { next: { next: null } },
+                list: [null, [], [[null]]],
+                map: { a: null, b: { c: {} } },
+                nested: [{ a: null, b: [{}] }],
+                mixed: ['a', null, ['b', []]],
+            },
+        ],
+        rejected: [
+            { value: { category: { name: 1 } } },
+            { value: { list: [1] } },
+            { value: { map: { a: [] } } },
+        ],
+    },
     // Draft-07 ignores the keywords beside a `$ref`, which replaces the whole schema
     refSiblingsDraft07: {
         schema: {

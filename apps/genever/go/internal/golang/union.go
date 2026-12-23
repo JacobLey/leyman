@@ -171,7 +171,7 @@ func (g *generator) variantOf(member *model.Type, hint, marker string) variant {
 	}
 
 	if member.Kind == model.KindReference && g.aliases[member.Name] {
-		result.goType = g.wrap(g.names.reserve(hint), member.Name)
+		result.goType = g.wrap(g.names.reserve(hint), g.referenceType(member.Name))
 	} else {
 		result.goType = g.variantType(g.goType(member, hint), hint)
 	}
