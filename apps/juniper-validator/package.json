@@ -1,6 +1,6 @@
 {
   "name": "juniper-validator",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "Validate data against a Juniper schema and narrow it to the schema's type. Works with any library that accepts Standard Schema.",
   "engines": {
     "node": ">=22.13.0"

@@ -1,5 +1,42 @@
 # juniper
 
+## 2.11.0
+
+### Minor Changes
+
+- df31f19: `enumSchema({ enum: ['a', 'b'] })` is typed `'a' | 'b'` without `as const`, as are the values passed to `enum()` and `enums()`. They were typed `string`. Types only narrow, and `as const` still works. A variable declared as a `string[]` is still typed `string`.
+- 130368c: Add `propertyNames` to `ObjectSchema`, as a method and a constructor parameter: a schema of strings that every property's name must match. It doesn't change the type. OpenAPI 3.0 has no such keyword, so it is left out there.
+
+### Patch Changes
+
+- 1352b39: A nullable schema combined with a recursive definition that accepts `null` accepts it too. `objectSchema().nullable().allOf(defineRecursive<T | null>(...))` was typed nullable, but its `type` left `null` out. Serializing deeply nested `oneOf` and `if` no longer doubles the work at each level.
+- 7990397: Clearing a keyword of a referenced schema no longer writes an invalid or meaningless one beside the `$ref`, such as `title: null`, `format: null` or `maxLength: 1e308`.
+  
+  - For a definition (`define`), clearing an annotation (`title(null)`, `description(null)`, `default()`) writes the schema inline without it.
+  - After `.ref(path)`, clearing a keyword JSON Schema has no empty value for makes `toJSON()` throw, since nothing beside a `$ref` can take back what the referenced schema has. Clear it before calling `ref`, or reference a schema without it. Values such as `minLength: 0` and `deprecated: false` are still written.
+- 3e30fd0: Serializing for OpenAPI 3.0 throws when a definition has a name it doesn't allow for a component, such as `define('A b')`. The document was written anyway, and was invalid. Imported schemas were already checked. OpenAPI 3.0 allows letters, digits, `.`, `-` and `_`.
+- e9642f5: Types that were lost between calls are kept:
+  
+  - An array or tuple keeps the type of its `allOf`, `anyOf`, `oneOf` and `if` after `.nullable()`, `.not()` and `.items()`. `arraySchema().allOf(numbers).nullable()` was typed `any[] | null`.
+  - A schema stays one builder after `.not(x)` where `x` had `null` excluded itself. It was typed as a union of two, so methods such as `.required()` didn't compile.
+- d5ec540: Compositions keep their meaning beside an `allOf` that references a definition or closes an object. A second pattern, multiple, `not`, `anyOf` or condition is written into an existing `allOf` entry to keep the output short, and in two cases that changed what the schema accepts. In OpenAPI 3.0 the entry could be a `$ref`, which ignores the keywords beside it, so the constraint was lost. In 2020-12 it could hold `unevaluatedProperties: false` or `unevaluatedItems: false`, which then allowed what the condition's schemas describe. Both now get an entry of their own, so output changes for these schemas.
+- f70904d: `serializeSpec` keeps instances of classes in the document as they are, such as a `Date` in an extension. They became `{}`.
+- 9e1eba2: `default` given to a constructor no longer narrows the schema's type to that one value. `stringSchema({ default: 'abc' })` is typed `string`, not `'abc'`, and `numberSchema({ default: 20 })` is `number`, matching what they accept. The JSON Schema is unchanged. A type that relied on the narrowing gets wider: use `enumSchema`, or a type argument such as `stringSchema<'a' | 'b'>(...)`, for a literal type.
+- d06bf4a: OpenAPI 3.0 output keeps its promise to accept at least what the 2020-12 schema does when a keyword 3.0 lacks is used inside `not`, `if` or `oneOf`. Dropping the keyword there made the schema stricter: `objectSchema().not(objectSchema().patternProperties('^x-', ...))` became `not: {}`, which rejects everything. Such a `not` is now left out, as is the `then` of such an `if` (its `else` stays), and a `oneOf` whose branches could then overlap becomes an `anyOf`. Output changes only for these schemas.
+- f55f74e: `enumSchema()` without values renders as `{ not: {} }`, which nothing matches, as it already did for OpenAPI 3.0. It was `{ enum: [] }`, which Ajv refuses to compile.
+- 1a96250: A schema copies the objects and arrays it is given: `enum`, `default`, `example(s)`, `metadata`, and the `{ value, exclusive }` form of `minimum` and `maximum`. Changing one afterwards, such as pushing to the array passed to `enumSchema`, changed the schema.
+- 52f62cb: The ESLint rule `juniper/top-level-schema` also reports `importedSchema()`, `standardSchema()` and `ImportedSchema.create()` inside functions. Each call copies the document and rewrites its references.
+- e03c6e2: A schema derived from a definition (`define`) by dropping a constraint is written inline, as documented. It was written as a `$ref` to the definition, which still had the constraint: `User.partial()` kept every property required, and `User.omit([...])` with every property named kept them all. So did OpenAPI 3.0 output that stopped accepting `null` with `.not(nullSchema())`. Committed output changes for such schemas.
+  
+  The same change after `.ref(path)` can't be written beside the `$ref`, whose neighbours can only add constraints, so `toJSON()` throws and names the keywords. It returned the bare `$ref` before.
+- 29fffc5: In OpenAPI 3.0 output, a nullable object with `dependentSchemas` accepts `null`. When the dependent schema was a definition, `null` was rejected, because the check for the property's absence never applied to it. The check now has `type: 'object'` when the schema is nullable, so output changes for those schemas.
+- 19f2d1e: An object property named `__proto__` is written to the schema. It was left out of `properties` (and `patternProperties` and `dependentSchemas`) while `required` still named it. Ajv skips a property of that name, so check it separately if you accept one.
+- eb8a8f5: Setting `dependentRequired`, `dependentSchemas` or `patternProperties` twice for the same key applies both, as the schema's type already said and as `extend` does. Only the last one was kept: `.dependentRequired('a', ['b']).dependentRequired('a', ['c'])` was typed to need `b` and `c`, but the schema only required `c`. Required properties are joined, and a second schema for a key goes in an `allOf`. Output changes, and accepts less, where a key was set twice.
+- d138b73: The README fits on npm, which showed only its first 65,536 characters and so cut the last schemas, the ESLint rule and the comparison. It is now a short guide, and the full reference is on the [docs site](https://jacobley.github.io/leyman/packages/juniper/).
+- fd1f46b: The type of an object, array or tuple schema with an `if` that has only a `then`, or only an `else`, treats the branch left out as allowing anything the schema does, `null` included. `objectSchema().nullable().if(x, { then })` was typed as never `null`, though the schema accepts it, and a tuple's type kept only the branch that was given. The JSON Schema is unchanged.
+- 990f7f7: `arraySchema(tupleSchema()...)` and `new ArraySchema(tupleSchema()...)` have the right type, e.g. `[number, string][]`. It was `never`, so an object with such a property couldn't be assigned, and `.nullable()` on it didn't compile. Passing the tuple as `arraySchema({ items })` was right already. The JSON Schema is unchanged.
+- a8a2616: Fix the README's examples, which failed when run by Node.js as TypeScript because they imported `SchemaType` without `type`.
+
 ## 2.10.2
 
 ### Patch Changes

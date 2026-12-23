@@ -1,5 +1,57 @@
 # load-populate-files
 
+## 2.1.4
+
+### Patch Changes
+
+- 611118b: The description on npm, and the first line of the README, say what the package does and what for.
+- Updated dependencies [1352b39]
+- Updated dependencies [90c7975]
+- Updated dependencies [7990397]
+- Updated dependencies [3e30fd0]
+- Updated dependencies [e9642f5]
+- Updated dependencies [d5ec540]
+- Updated dependencies [0df48a1]
+- Updated dependencies [f70904d]
+- Updated dependencies [9e1eba2]
+- Updated dependencies [d06bf4a]
+- Updated dependencies [f55f74e]
+- Updated dependencies [1687477]
+- Updated dependencies [7544026]
+- Updated dependencies [1a96250]
+- Updated dependencies [ddcc6e2]
+- Updated dependencies [52f62cb]
+- Updated dependencies [e03c6e2]
+- Updated dependencies [df31f19]
+- Updated dependencies [4a93d79]
+- Updated dependencies [cc01ec2]
+- Updated dependencies [32886fc]
+- Updated dependencies [32886fc]
+- Updated dependencies [08ad5b0]
+- Updated dependencies [130368c]
+- Updated dependencies [29fffc5]
+- Updated dependencies [8811a78]
+- Updated dependencies [19f2d1e]
+- Updated dependencies [611118b]
+- Updated dependencies [eba7dbd]
+- Updated dependencies [c6ffeeb]
+- Updated dependencies [eb8a8f5]
+- Updated dependencies [725e28b]
+- Updated dependencies [611118b]
+- Updated dependencies [caaddd0]
+- Updated dependencies [725e28b]
+- Updated dependencies [d138b73]
+- Updated dependencies [fd1f46b]
+- Updated dependencies [990f7f7]
+- Updated dependencies [a8a2616]
+  - juniper@2.11.0
+  - populate-files@2.1.4
+  - unknown-error@0.3.0
+  - juniper-validator@0.8.2
+  - parse-cwd@2.1.6
+  - default-import@3.1.5
+  - entry-script@4.4.0
+
 ## 2.1.3
 
 ### Patch Changes

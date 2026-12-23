@@ -1,6 +1,6 @@
 {
   "name": "load-populate-files",
-  "version": "2.1.3",
+  "version": "2.1.4",
   "description": "The command line for populate-files, which writes or checks the files one config module describes.",
   "engines": {
     "node": ">=24"

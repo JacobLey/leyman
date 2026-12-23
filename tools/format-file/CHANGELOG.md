@@ -1,5 +1,25 @@
 # format-file
 
+## 2.2.0
+
+### Minor Changes
+
+- 32886fc: `formatText` takes a `fileName`, for text that is formatted by its whole name rather than its extension. Biome writes every array in a `package.json` on several lines, so `{ fileName: 'package.json' }` gives what `biome format package.json` does.
+  
+  populate-files uses it for object content, so a generated `package.json` passes the project's own format check. It was formatted like any other JSON file, and then either `biome format` or `check` failed.
+
+### Patch Changes
+
+- d753bd7: Biome is run several times when the files don't fit on one command line, which failed with `spawn E2BIG` (from about 32,000 characters of paths on Windows). A file whose name starts with `-` is formatted rather than read as an option, and `.biome.json` and `.biome.jsonc` count as a config, so a project with one isn't formatted by Prettier.
+- Updated dependencies [995ec74]
+- Updated dependencies [6cd853b]
+- Updated dependencies [291197d]
+- Updated dependencies [6cd853b]
+- Updated dependencies [37cc2eb]
+- Updated dependencies [003aa0b]
+- Updated dependencies [9128617]
+  - haywire@2.1.0
+
 ## 2.1.1
 
 ### Patch Changes

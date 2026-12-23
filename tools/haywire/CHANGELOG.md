@@ -1,5 +1,43 @@
 # haywire
 
+## 2.1.0
+
+### Minor Changes
+
+- 6cd853b: Clearer errors for mistakes types didn't catch:
+  
+  - A dependency that is only bound as something laxer says so: `DB_URL (only bound as DB_URL(nullable), needed by Database)`, rather than calling it missing. `HaywireProviderMissingError` has the ids as `laxerIds`.
+  - An id created by another installed copy of haywire is refused with a `TypeError`. It used to be taken for a class with no name.
+  - An `undefined` dependency, usually a class imported from a module that imports this one, is refused with its position. It used to become a new id that nothing provides.
+  - A class without a name is called `(anonymous class)`, not an empty string.
+- 003aa0b: Requests that share a value whose deferred dependencies are still being created no longer hang, leak or keep a broken value.
+  
+  - Concurrent `getAsync()` calls for singletons that defer each other could wait for each other forever. An async eager value could reach a provider as an internal promise, or be created twice.
+  - When a deferred dependency failed, a singleton built from the one that needed it stayed cached with a promise that had rejected. Everything built from it is now created again by the next request, in sync and async containers.
+  - `preloadAsync()` waits for every singleton it started before it rejects, so `disposeAsync()` disposes them all.
+  
+  **One guarantee is weaker.** A request that met a value still waiting for its deferred dependencies used to wait for them, so it never got a value whose deferred dependency then failed. Waiting in every request is what caused the hang. `getAsync()` still gives that guarantee, also for a dependency that a concurrent request is creating. A supplier no longer does: it gives the value as soon as the value's provider has returned, and a deferred promise in it can still reject. Handle that rejection where the promise is awaited.
+  
+  A sync supplier called before the async eager value it needs exists throws the new `HaywireNotCreatedYetError`, rather than returning a promise in place of the value.
+
+### Patch Changes
+
+- 995ec74: A provider that calls a supplier leading back to its own value, through a deferred dependency, no longer has that value created again.
+  
+  - The value was created again for every such call, a singleton too, until the stack overflowed. An async supplier now gets the value once the provider has returned, and a sync one throws a `HaywireNotCreatedYetError` that names the path.
+  - When the provider then failed, an async supplier started it again without end, and the process hung. The supplier now fails with it.
+  
+  A supplier that is async and propagates scope starts once the code that calls it has returned, as other async suppliers do.
+- 6cd853b: `container.get()` and `getAsync()` find what is bound for an id in less than half the time. Getting a singleton takes about 0.4 microseconds, down from 0.9.
+- 291197d: `disposeAsync()` disposes each singleton before every singleton its binding depends on, also those reached by a supplier or a deferred dependency. Those are often created last, so a server that got its database from a supplier used to see the database closed first. In a cycle, the one created last goes first.
+  
+  An instance that several bindings return, such as one bound under two ids, is disposed once rather than once for each. If one of them sets a disposer, or is an instance bound with `withInstance()` or `bindInstance()`, that decides, and the default disposal of the others is skipped.
+- 37cc2eb: Types no longer refuse two things that work:
+  
+  - `withDependencies()` after `withProvider()`, `withAsyncProvider()` or `withConstructorProvider()` accepts a list, supplier or deferred id for a parameter with the plain type: `A[]`, `() => A`, `() => Promise<A>` or `Promise<A>`. It already did when the dependencies came first.
+  - `container.get()` and `getAsync()` accept a class that is abstract, or has a private constructor, when it is bound.
+- 9128617: The README fits on npm, which showed only its first 65,536 characters and so left out the API and the comparison. It is now a short guide to each concept, and the full reference is on the [docs site](https://jacobley.github.io/leyman/packages/haywire/).
+
 ## 2.0.12
 
 ### Patch Changes

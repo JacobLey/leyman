@@ -1,6 +1,6 @@
 {
   "name": "static-emitter",
-  "version": "4.1.4",
+  "version": "4.1.5",
   "description": "A typed EventTarget with on, once and emit, for Node.js, browsers, Deno and Bun.",
   "engines": {
     "node": ">=22.12.0"

@@ -1,5 +1,63 @@
 # xenever
 
+## 0.7.0
+
+### Minor Changes
+
+- 9dffdc3: `parseNode(node, element)` reads an element a wildcard kept as an `x.XmlNode` against its declaration, and returns a typed value, as `parse` does for a document. Until now the payload of an envelope, such as a SOAP body, could be validated but only read untyped.
+  
+  An `x.XmlNode` now has a `location`: the `line`, `column` and `offset` of its start tag, and its `path`. Values compared with a whole node in tests need it too.
+- 4fa37f2: Schemas of real size generate a TypeScript file that is about as large as they are, and that TypeScript can check. A type or list used in several places was printed in each of them, one inside another, so an XSD of 13 elements that hold each other gave a file of 1.1 MB, and 40 ran out of memory. The same two now give 17 KB and 130 KB.
+  
+  - An anonymous type used in more than one place, such as that of a global element others refer to, gets a type and a const of its own, named after the first element or attribute that has it. An anonymous type that contains itself through a named group no longer throws `XeneverUnsupportedError`.
+  - So do the types derived from one (`derivedFromBase`, and `AnyBase` for the value), and the types and declarations wildcards validate against.
+  - The const of each complex type is annotated with `x.ComplexOf`, whose value `x.Infer` now reads. Its key is `never` for a type without a name.
+  - Choices beside each other multiply: ten of three branches gave a file of 29 MB. Past 64 combinations, the value of a content model is now one object in which every key a choice may leave out is optional, in generated files and in `x.Infer` alike. A single choice of more than 64 branches is one too.
+  - Types may nest as deep as a schema likes. A chain of 800 types overflowed the stack, in `loadXsd` and in `parse`.
+  
+  Regenerate your files to get the new output.
+- a6f4d32: An XSD may have a DOCTYPE, as the W3C's schema of XML Signature does, which SAML and WS-Security schemas import. It is skipped, and nothing in it is read, expanded or fetched. What would then change the meaning of the schema fails: a reference to an entity it declares, a parameter entity reference, and a default for any attribute but a namespace declaration. Documents with a DOCTYPE are rejected as before.
+- be6e778: XSDs are read in the encoding they are written in: by their byte order mark, else by the encoding their XML declaration names, else as UTF-8. They were always read as UTF-8, so a name or enumeration value with an accent in an ISO-8859-1 file was silently generated with a replacement character. Bytes that aren't of the encoding now throw `XeneverInvalidSchemaError`. The `readFile` option of `loadXsd` may return bytes too.
+  
+  The new `decodeXml(bytes)` does the same for documents: `parse(decodeXml(await readFile('order.xml')), order)`.
+  
+  The message of an error in the XML of an XSD no longer starts with "The schema is not well-formed XML:", which the rest of it says.
+
+### Patch Changes
+
+- 67ba4f7: Start the README's commands with `npx`, as a CLI installed in a project isn't on the shell's path.
+- ead0eb3: Matching a value against a `pattern` takes time in proportion to its length, whatever the pattern. Patterns were matched by JavaScript regular expressions, which backtrack: `([a-zA-Z0-9]+)*` took 3 seconds to reject 28 letters and a `!`, and twice as long for every letter more. They are now matched as the content of elements is, reading each character once. That costs more for a simple pattern, about 20 to 30 ns a character where the regular expression took 1.5 to 3, so 0.03 ms for a value of 1,000 characters.
+- ddd24d1: Comparing a time or duration with an enumerated, fixed or key value takes time in proportion to its digits. One with 100,000 zeros as fraction digits took over 4 seconds.
+- 8f0e166: Reading a document takes time in proportion to its size however many namespaces it declares. Each declaration copied all of those in scope, so 16,000 of them, a document of 320 KB, took over 5 seconds. The `inScopeNamespaces` of an `XmlNode` is now built when it is first read, so it is a getter, still enumerable, and `JSON.stringify` still includes it.
+- 5eaf37a: A project with `declaration: true` can export a schema. TypeScript failed with "The inferred type of 'order' cannot be named", for generated files too, because `x` didn't export the types some builders return: `x.ElementBuilt`, `x.BigInteger`, `x.List` and `x.Union`.
+- 8f0e166: Collapsing whitespace removes only what XML calls whitespace: spaces, tabs and line breaks. A no-break space, a byte order mark and the other characters JavaScript's `trim` removes were dropped from both ends of a value, so `&#xA0;5` read as the `xs:int` 5. It is now invalid, and an `xs:token` keeps them.
+- 950ceda: The `xenever` command prints what is wrong rather than a stack trace for a `--cwd` that doesn't exist (`Invalid --cwd`), a `--manifest` file that isn't a valid manifest (`Invalid --manifest`), and an output or manifest path that can't be read or written, such as a directory.
+- fcac785: Generated files hold only what the generator writes, whatever names the XSD uses. A target namespace containing `*/` ended the comment it was printed in, and the rest of it ran as code. A type named `number` shadowed the global `Number`, which infinite facets are read from. A prefix named `__proto__` lost its namespace.
+  
+  `parse` also keeps an attribute or element declared with the name `__proto__`, which replaced the prototype of `attributes` or `children` instead of being a property of it.
+- 8f0e166: `parse` throws a `TypeError` that says what to do when given something other than a string, such as a `Buffer`. Error messages quote at most the first 100 characters of a value, followed by its length, where a value of 5 MB made a message of 5 MB.
+- 55010d0: A schema no longer keeps more in memory the more documents it reads. It remembered every element name it met, those of documents it rejected and those a wildcard matched among them, and every order the children of an `xs:all` came in, so an application reading documents from outside grew with what they sent: 300,000 unknown names took 80 MB. What it remembers now depends on the schema, with a bound on the rest.
+  
+  The first document of a schema with a long `xs:sequence` of optional elements is read much sooner: 1,000 of them take about 40 ms rather than seconds.
+- 5eaf37a: A sequence, choice or `xs:all` of more than 22 elements type-checks, whether its schema is generated or written with the builders. TypeScript failed on one with "Type instantiation is excessively deep and possibly infinite", so the file generated for a Maven POM or a UBL invoice couldn't be compiled. Models of 500 elements now compile, and smaller ones take TypeScript less work than before.
+- Updated dependencies [90c7975]
+- Updated dependencies [7544026]
+- Updated dependencies [ddcc6e2]
+- Updated dependencies [cc01ec2]
+- Updated dependencies [32886fc]
+- Updated dependencies [d753bd7]
+- Updated dependencies [32886fc]
+- Updated dependencies [8811a78]
+- Updated dependencies [611118b]
+- Updated dependencies [725e28b]
+- Updated dependencies [611118b]
+- Updated dependencies [725e28b]
+  - populate-files@2.1.4
+  - generated-signature@0.4.0
+  - format-file@2.2.0
+  - parse-cwd@2.1.6
+  - entry-script@4.4.0
+
 ## 0.6.1
 
 ### Patch Changes

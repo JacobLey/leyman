@@ -1,5 +1,40 @@
 # iso-crypto
 
+## 4.1.0
+
+### Minor Changes
+
+- 27e5ce7: `seal` encrypts a message with nothing but the receiver's public key, and `open` decrypts it with their private key:
+  
+  ```ts
+  const sealed = await seal({ data, publicKey: bobPublic }, { info: 'chat v1' });
+  const data = await open({ sealed, privateKey: bob }, { info: 'chat v1' });
+  ```
+  
+  It is HPKE ([RFC 9180](https://www.rfc-editor.org/rfc/rfc9180)) with P-256 and AES-256-GCM, so other languages can open and seal the same messages, and the README gives the exact format. Each message has a key of its own, where `eccEncrypt` uses one key for every message between two parties, in both directions. Use `seal` for anything new. It doesn't say who sent the message, as anyone with the public key can seal one.
+- 37b3227: `signEd25519` signs data with a private key, and `verifyEd25519` checks the signature with the public key:
+  
+  ```ts
+  const privateKey = await generateEd25519PrivateKey();
+  const publicKey = await generateEd25519PublicKey(privateKey);
+  
+  const signature = await signEd25519({ data, privateKey });
+  const isValid = await verifyEd25519({ data, publicKey, signature });
+  ```
+  
+  It uses the Ed25519 of Node.js and of the browser (Chrome and Edge 137, Firefox 129, Safari 17 or later). Those accept different signatures where the key or the signature is malformed on purpose, so `verifyEd25519` refuses these itself and answers the same on each. The same data can have a different signature each time, so don't use one as an ID.
+
+### Patch Changes
+
+- 6cd5d85: Every asynchronous function uses the bytes it was called with, on Node.js and in every browser, whatever happens to them afterwards. `encrypt`, `decrypt`, `eccEncrypt` and `eccDecrypt`, and in the browser `hmac`, `verifyHmac` and `deriveKey` too, read some of their inputs after they had already returned a promise. So wiping a raw key right after the call (`key.fill(0)`) could encrypt with a key of zeros, without an error, and reusing the data's buffer encrypted its new contents. They now read every input before returning, and copy the bytes they use later.
+  
+  Data encrypted while its key was being wiped decrypts with a key of zeros, not with the original key.
+- adfc91e: Hex text of any length decodes. Text over about 5.6 million characters threw a `RangeError` for overflowing the stack. Encoding and decoding large hex is also about ten times faster, and uses about a tenth of the memory.
+- 7943c02: In a browser page that isn't a secure context, which has no `crypto.subtle`, functions that need it reject with an `IsoCryptoInputError` that says so. They rejected with a `TypeError` about `undefined`, or claimed that the platform doesn't support AES-256-GCM.
+- 44d20f7: - `encode` to `utf8` keeps a leading byte order mark. It was dropped, so text starting with one didn't come back from `decrypt` as it was encrypted.
+  - `decode` ignores ASCII whitespace in base64 and base64url wherever it is. Whether text with some was accepted used to depend on its length.
+  - `decodeObject` and `encodeObject` keep a `__proto__` key as a property, where it set the result's prototype.
+
 ## 4.0.2
 
 ### Patch Changes

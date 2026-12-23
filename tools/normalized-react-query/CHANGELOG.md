@@ -1,5 +1,17 @@
 # normalized-react-query
 
+## 2.5.1
+
+### Patch Changes
+
+- d1adc58: A linked query that fails is no longer requested again on every render of a component that reads its parent. With an inline `select`, 20 renders made 22 requests. Hooks now try a failed link once more, then leave it to whoever reads the link, or to the next `.query()` of the parent.
+- 48afc3d: Fix the README's link to the linked queries guide, which led to a page that doesn't exist.
+- cd68e93: Resources can link to each other in a cycle, such as a book to its author and the author to their books. Once both were cached, reading either one never returned.
+  
+  A query that many links lead to is now propagated once each time the data is read or loaded, not once per path to it. With six levels of ten queries that all link to the next level, that is 51 calls to `propagate` rather than 111,111.
+- 1e7fc02: The types of `queryFn` no longer promise a `queryClient` as its second argument, which was always `undefined`. The client is on the first one, as `context.client`.
+- 6d0afcb: A link to the same query is now the same object each time the data is read. Links were new objects before, so every item that held one looked changed whenever any part of the data did, and memoized rows all rendered again. After a refetch that changes one of 100 linked rows, 1 row renders rather than 100.
+
 ## 2.5.0
 
 ### Minor Changes

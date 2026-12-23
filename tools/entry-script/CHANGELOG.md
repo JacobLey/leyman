@@ -1,5 +1,20 @@
 # Change Log
 
+## 4.4.0
+
+### Minor Changes
+
+- 725e28b: A script whose `main()` never settles no longer ends as if it succeeded. When Node.js runs out of work while `main()` is still waiting, a message says so and the process exits with code 13, as Node.js does for a top-level `await`. A script that means to end there can call `process.exit()` or set `process.exitCode`.
+  
+  After an `ExpectedError` the process now exits with code 1 even with a timer running or a connection open, which used to keep it alive. It exits once everything written to stdout and stderr is out, also to a slow pipe.
+
+### Patch Changes
+
+- 611118b: The package has more keywords on npm, for the words people search for.
+- 725e28b: A script runs however it is named to Node.js. `node ./dist/cli` (without the extension) and `node ./dist` (a directory with an `index.js`) used to do nothing, and exit with code 0.
+- Updated dependencies [611118b]
+  - default-import@3.1.5
+
 ## 4.3.1
 
 ### Patch Changes

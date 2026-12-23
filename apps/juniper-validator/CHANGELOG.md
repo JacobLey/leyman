@@ -1,5 +1,18 @@
 # juniper-validator
 
+## 0.8.2
+
+### Patch Changes
+
+- 1687477: `uniqueItems`, and `const` and `enum` with an object value, no longer throw a `TypeError` for a value with a property named `valueOf` or `toString`, such as the body `[{"valueOf":1},{"valueOf":1}]`. Any client could send one. Two equal objects with an object under `constructor` are now taken as equal too, so `uniqueItems` rejects them. This is a bug of Ajv's ([ajv#2624](https://github.com/ajv-validator/ajv/issues/2624)), so objects are now compared by a function of this package's own. Modules from `standaloneModule` get it from `juniper-validator/standalone`, without being generated again.
+- 08ad5b0: Juniper metadata may have any name, such as `my key` or `constructor`. Those that Ajv doesn't take as the name of a keyword of your own threw an error (`Keyword my key has invalid name`).
+- 611118b: The description on npm, and the first line of the README, say what the package does and what for.
+- eba7dbd: With Ajv's `code.source` or `code.process` option, `makeValidator` throws for an `$id` holding `*/`. Ajv writes the `$id` into a comment of the code it runs, which `*/` would end, so the rest ran as code. `standaloneModule` already threw for one. It also takes a schema with an array of more than about 120,000 values now, such as a long `enum`, where it threw a `RangeError`.
+- c6ffeeb: `validate` and `assert` no longer throw a `TypeError` when an issue is inside a value that Ajv then replaced or removed. With `coerceTypes: 'array'`, a `oneOf` of an array of numbers, a string and `null` did so for `['']`. With `removeAdditional` and `allErrors`, so did an `allOf` where one part fails inside a property that another removes. The issue's path still says where the value was.
+- caaddd0: The `idn-hostname` and `idn-email` formats reject an A-label (`xn--…`) over 63 characters before decoding it. Decoding takes time by the square of the length, so one of 90 kB took about 3 seconds.
+- Updated dependencies [611118b]
+  - default-import@3.1.5
+
 ## 0.8.1
 
 ### Patch Changes

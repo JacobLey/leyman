@@ -1,5 +1,40 @@
 # populate-files
 
+## 2.1.4
+
+### Patch Changes
+
+- 90c7975: A file that only has `\r\n` line breaks where the content has `\n` is up to date, so a check passes in a Windows checkout with `core.autocrlf`, and signed files and the manifest aren't rewritten there on every run. Content that has `\r\n` itself, and content given as bytes, must still match exactly.
+  
+  A failed check of a file with long lines, like minified JSON, shows the part of the line that differs. It used to show the first 60 characters of both, even when they were the same.
+- 7544026: `.mdx` files are signed with an MDX comment (`{/* */}`), as MDX fails to compile with the HTML comment it got before. Files already signed still verify, and get the new comment when they are next generated.
+  
+  `.env` and names that start with `.env.` (like `.env.local`) are signed with `#`. So are `.dockerfile`, `.gql`, `.graphql`, `.hcl`, `.mk`, `.pyi`, `.tf` and `.tfvars` files, and `.dockerignore`, `.editorconfig`, `.prettierignore`, `CODEOWNERS` and `Containerfile`. `.dart` and `.proto` files are signed with `//`, and `.astro` and `.svelte` files with `<!-- -->`.
+  
+  The signature line goes after a Dockerfile's `# syntax=`, `# escape=` and `# check=` directives and a CSS `@charset`, which only work at the start of a file, and after a byte order mark.
+  
+  A byte order mark at the start isn't part of the hash. ESLint drops it when it reads a file, so its rule reported a signed file that has one as edited.
+- ddcc6e2: Files are replaced rather than written over. New content goes to a temporary file beside each file, which is then renamed into place, so a full disk or a file that can't be written leaves every file as it was, a killed process can't leave half of one, and a program reading a file never sees part of its new content. A file keeps its mode, and a symbolic link stays a link.
+  
+  The manifest is written after every other file. When one file failed, the manifest used to list its new content anyway, and the next run refused the file as edited.
+- cc01ec2: `clean` fails with a `GeneratedSignatureManifestError` that names the entry, removing nothing, when the manifest lists a file to remove that is outside of both its own directory and `targetDir`, by its path or through a link. `force` doesn't get past it. It removed any file the manifest named, so a bad merge or a pull request could have a run delete a file anywhere. If an earlier run wrote the file, to a sibling folder for example, remove it and its entry by hand.
+- 32886fc: A file at the path of the `manifest` rejects with a `TypeError`, like a file listed twice. Both were written to it. format-file is only loaded for object content and manifests, so calls that write text start faster.
+- 32886fc: `formatText` takes a `fileName`, for text that is formatted by its whole name rather than its extension. Biome writes every array in a `package.json` on several lines, so `{ fileName: 'package.json' }` gives what `biome format package.json` does.
+  
+  populate-files uses it for object content, so a generated `package.json` passes the project's own format check. It was formatted like any other JSON file, and then either `biome format` or `check` failed.
+- 611118b: The description on npm, and the first line of the README, say what the package does and what for.
+- Updated dependencies [0df48a1]
+- Updated dependencies [7544026]
+- Updated dependencies [4a93d79]
+- Updated dependencies [d753bd7]
+- Updated dependencies [32886fc]
+- Updated dependencies [8811a78]
+- Updated dependencies [611118b]
+  - unknown-error@0.3.0
+  - generated-signature@0.4.0
+  - format-file@2.2.0
+  - parse-cwd@2.1.6
+
 ## 2.1.3
 
 ### Patch Changes

@@ -1,5 +1,21 @@
 # unknown-error
 
+## 0.3.0
+
+### Minor Changes
+
+- 4a93d79: `formatError` prints an error's own `code` after its stack, as `code: "ECONNREFUSED"`, when it is a string or a number.
+  
+  `toError`, `getErrorMessage`, `walkErrors` and `formatError` take an `ErrorEvent`, which a browser passes to the `error` listeners of a window or worker, for the error it reports. It was rebuilt from its message, which lost the error's stack, name and cause.
+
+### Patch Changes
+
+- 0df48a1: `walkErrors` and `formatError` no longer throw a `RangeError` for an `AggregateError` with more than about 120,000 entries, or for a stack with that many lines. One walk now visits at most 100,000 entries of `errors` in all, so an `errors` getter that makes up new errors on each read can't keep it going until memory runs out. The error whose entries were left out has `truncated: true`, and `formatError` prints a `… more errors omitted` line under it.
+  
+  `formatError` prints one header for an error whose stack starts with another name. Node.js's own errors (`TypeError [ERR_INVALID_ARG_TYPE]: …`) keep theirs, and an error that got its `name` after its stack was captured is printed with that name.
+  
+  `toError` no longer throws when `Error.prototype` is frozen.
+
 ## 0.2.5
 
 ### Patch Changes

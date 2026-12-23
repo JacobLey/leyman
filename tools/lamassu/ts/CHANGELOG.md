@@ -1,5 +1,39 @@
 # lamassu
 
+## 0.4.0
+
+### Minor Changes
+
+- 0d265b8: `buildPolicy` and `defineSchema` refuse a key they don't know, as a compile error and at run time. A misspelt list of deny rules (`denies: [...]`), or `rules` beside `transitions` in a write group, used to compile and leave those rules out of the policy, so rows they should have denied were allowed. The error is a `LamassuPolicyError` that points at the object and names the key probably meant: `may not have "denies" (did you mean "deny"?)`. `definePolicy` names it too.
+- e7db799: The test kit passes data layers that are right. `checkCandidates` walks the fetcher as `page` does, so it takes one that returns `{ keys }`, where it threw a `TypeError`, and fails one that returns a candidate twice; given an `order`, it also checks that the candidates come in it. `checkRelation` compares values as rules read them, so a `Date` and its milliseconds, a `bigint`, or a field the fact doesn't declare make no difference. `memorySources` takes keys in any encoding a loader may be asked with.
+- 7df1b5b: A row fact's loader answers each key by name, in any order:
+  
+  ```ts
+  // Before: a value per key, in the order of the keys
+  legalHold: async keys => {
+      const held = await heldAmong(keys.map(key => key.id));
+      return keys.map(key => held.has(key.id));
+  };
+  
+  // Now: a `{ key, value }` per key
+  legalHold: async keys => {
+      const held = await heldAmong(keys.map(key => key.id));
+      return keys.map(key => ({ key, value: held.has(key.id) }));
+  };
+  ```
+  
+  A query returns rows in an order of its own, so a loader that didn't put them back gave each row another row's facts, a legal hold or a share among them, and nothing could tell. `key` holds the fact's key columns, so a row the query returned can be the key as it is. A key left out, answered twice or not asked for fails the call with `LamassuLoaderError`. A resource's `load` still returns its rows in order, since a row holds its own key, which the gate checks.
+- 7df1b5b: A code rule gets each value as its types say, whatever a row or loader held: a `Date` as its milliseconds and a `bigint` as its number. It used to get the row's own `Date`, so a rule that called `setHours` on it changed the row the gate returned, and later answers. What a code rule or loader is given (its row, facts, keys and context) is frozen.
+- 8f4927d: `createGate` refuses an option it doesn't take, naming the one probably meant, and sources that are an instance of a class: its methods aren't own properties, so its loaders counted as missing and every row was hidden without an error. A row that has a column only by inheritance, such as a getter of its class, says so in its `LamassuRowError`.
+  
+  The types of a fact's loader accept every encoding the gate takes, a `bigint` for an integer and a `bigint` or `Date` for a timestamp, and a row's `timestamp` may be a `bigint`.
+
+### Patch Changes
+
+- 6d6dbb0: The scope of an unbounded service is right for a condition that compares two boolean facts, one of them related by `keyAndSubject`. The scope said it was exact, but read the other fact as a set, and the translator's SQL for it didn't run.
+- 84bea65: `buildPolicy` refuses two `$.unsafeCode` rules of one name and function that declare different `columns` or `facts`. The document holds one declaration per name, so one of the two rules was run without the columns or facts it had declared.
+- e6f148d: The README is shorter. It keeps the example, which call takes rows from where, what each loader returns, a page, a write and the test kit's checks, and links the docs site's page for the rest.
+
 ## 0.3.1
 
 ### Patch Changes

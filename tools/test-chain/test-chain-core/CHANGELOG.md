@@ -1,5 +1,16 @@
 # test-chain-core
 
+## 0.3.0
+
+### Minor Changes
+
+- 61d7e64: A `ChainFramework` has a new required `trackRun`, called as the framework starts a hook or test. It returns a check for whether the framework has moved on from it, so that one that times out and never settles stops counting as executing. Without it, no suite, hook or test could be declared in that process again.
+- 02974c8: Hooks, tests and suites pass every argument besides the callback on to the framework as it is, such as Vitest's options and timeouts, and the callback the framework gets keeps the name of the one declared. A test or suite without a callback goes to the framework untouched.
+
+### Patch Changes
+
+- 3daf932: A context key that a later hook returns again has the type that hook returned, as it has its value. It used to be the intersection of both types, so a test could read `user.admin` though the later hook returned a user without it, and a key returned with another type became `never`. A test that relied on that no longer compiles: it was reading something that isn't there.
+
 ## 0.2.4
 
 ### Patch Changes

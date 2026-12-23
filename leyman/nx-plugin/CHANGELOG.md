@@ -1,5 +1,49 @@
 # @leyman/nx-plugin
 
+## 0.8.0
+
+### Minor Changes
+
+- d739867: `coverage-report` counts a callback that no test calls as an uncovered function. c8 leaves out one that shares its line with code that ran, such as the comparator in `xs.toSorted((a, b) => a - b)` or the handler in `promise.catch(() => {})`, so a package could be at 100% without ever calling it. `/* c8 ignore next */` applies to it as to other functions.
+- 6219173: Fail `tsc` when `dist/` isn't a finished build of `src/`, with the new `leyman-check-dist`. Two builds of a package at once empty each other's `dist/`, and Nx cached the half that was left as a success.
+- b148b95: `mocha-unit-test` and `mocha-integration-test` run Mocha with `mocharc.js` of `@leyman/configs` 0.5.0 or later, so a suite fails when it has no tests, when one is narrowed by `.only`, when a promise rejects with nothing handling it, and when the process ends before Mocha does. A package's own `.mocharc` file is no longer read: `configs.mocha` names another config. Update `@leyman/configs`, then run the `targets` executor to update `nx.json`.
+- 26e83b9: `coverage-report` leaves out a source that only declares types. It has no line to run, but c8 counted it as uncovered until a test imported it. Tests written only for that can go.
+
+### Patch Changes
+
+- 6219173: Rerun `coverage-report` when the version of c8 changes, and whatever reads a package's build when its `generators.json` does.
+- b815f9f: A change to a package's `bin.mjs`, or any other script or `.d.ts` file at its root, now reruns the package's own tasks and its dependents'. The `package-files` and `dependency-files` inputs named them with a glob Nx matches nothing with, so a cached result outlived the change. Expect one run without cache hits, which may bring up a problem the cache was hiding.
+- 7cc604a: The test targets set `NODE_V8_COVERAGE` themselves instead of running under `c8`, which built a report after the tests that nothing read. Each suite is 150 milliseconds or so faster, and `coverage-report` checks the same coverage. Run the `targets` executor to update `nx.json`.
+- Updated dependencies [1352b39]
+- Updated dependencies [7990397]
+- Updated dependencies [3e30fd0]
+- Updated dependencies [e9642f5]
+- Updated dependencies [d5ec540]
+- Updated dependencies [f70904d]
+- Updated dependencies [9e1eba2]
+- Updated dependencies [d06bf4a]
+- Updated dependencies [f55f74e]
+- Updated dependencies [1687477]
+- Updated dependencies [1a96250]
+- Updated dependencies [52f62cb]
+- Updated dependencies [e03c6e2]
+- Updated dependencies [df31f19]
+- Updated dependencies [08ad5b0]
+- Updated dependencies [130368c]
+- Updated dependencies [29fffc5]
+- Updated dependencies [19f2d1e]
+- Updated dependencies [611118b]
+- Updated dependencies [eba7dbd]
+- Updated dependencies [c6ffeeb]
+- Updated dependencies [eb8a8f5]
+- Updated dependencies [caaddd0]
+- Updated dependencies [d138b73]
+- Updated dependencies [fd1f46b]
+- Updated dependencies [990f7f7]
+- Updated dependencies [a8a2616]
+  - juniper@2.11.0
+  - juniper-validator@0.8.2
+
 ## 0.7.0
 
 ### Minor Changes

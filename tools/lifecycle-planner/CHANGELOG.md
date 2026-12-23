@@ -1,5 +1,11 @@
 # lifecycle-planner
 
+## 0.2.0
+
+### Minor Changes
+
+- 37d5d7a: Reject a stage with a field other than `hooks` and `dependsOn`. A misspelled `dependsOn` was ignored, so the stage didn't wait for anything.
+
 ## 0.1.1
 
 ### Patch Changes

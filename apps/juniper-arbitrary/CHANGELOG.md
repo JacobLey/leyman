@@ -1,5 +1,16 @@
 # juniper-arbitrary
 
+## 0.3.3
+
+### Patch Changes
+
+- 1f970b9: Generating no longer throws `a.toString is not a function` now and then for a schema with `uniqueItems`, or a `const` or `enum` of objects. fast-check likes to name properties `valueOf` and `toString`, and Ajv, which checks each value, calls those when it compares two objects ([ajv#2624](https://github.com/ajv-validator/ajv/issues/2624)). Objects are now compared by their own properties alone.
+- 7caebbf: Objects reach `minProperties` through `patternProperties` when nothing else is allowed: more than 3 needed used to give up after 1000 attempts. `minProperties` beyond the names that `propertyNames` allows now throws `UnsatisfiableSchemaError` when generating, where it retried forever.
+- 611118b: The description on npm, and the first line of the README, say what the package does and what for.
+- 7caebbf: `contains` is generated wherever a matching item can go. A tuple's own items now count, and several `contains` (from `allOf`) each get an item of their own where no single one matches them all. `tupleSchema().prefixItem(stringSchema()).contains(stringSchema())` threw `Nothing can match this schema`, though `['x']` does. Building only throws that when one `contains` can't be satisfied at all. The seeds of arrays with both `prefixItems` and `contains` give other values than before.
+- Updated dependencies [611118b]
+  - default-import@3.1.5
+
 ## 0.3.2
 
 ### Patch Changes
