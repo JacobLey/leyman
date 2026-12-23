@@ -454,7 +454,7 @@ Many methods in this module deal with "private" or "secret" values. Proper handl
 
 Every failure throws, or rejects with, one of two classes. Node.js and every browser throw the same class with the same message:
 
-- `IsoCryptoInputError`: input iso-crypto can't use: an option outside its type (a hash, encryption, curve, encoding or key derivation algorithm it doesn't support, or a `randomBytes` size that isn't a number), params or options that aren't an object (such as `null` or an array), input that isn't `InputText` (bytes backed by a `SharedArrayBuffer`, or a resizable or detached `ArrayBuffer`, among it), invalid hex or base64, text or bytes that aren't valid UTF-8, an IV of the wrong size, additional data outside GCM, a key size, iteration count or byte count out of range, a hash shorter than the key, AES-192 or Ed25519 where the platform lacks it, a raw or Ed25519 key of the wrong size, an empty HMAC secret, a private key outside the curve's range, a public key that isn't a point on the curve, a public key that isn't a compressed or uncompressed key for the curve (one in hybrid form among them), or any input in a browser page that isn't a secure context.
+- `IsoCryptoInputError`: input iso-crypto can't use: an option outside its type (a hash, encryption, curve, encoding or key derivation algorithm it doesn't support, or a `randomBytes` size that isn't a number), params or options that aren't an object (such as `null` or an array), input that isn't `InputText` (bytes backed by a `SharedArrayBuffer`, or a resizable or detached `ArrayBuffer`, among it), invalid hex or base64, text or bytes that aren't valid UTF-8, an IV of the wrong size, additional data outside GCM, a key size, iteration count or byte count out of range, a hash shorter than the key, AES-192 or Ed25519 where the platform lacks it, a raw or Ed25519 key of the wrong size, an empty secret, a private key outside the curve's range, a public key that isn't a point on the curve, a public key that isn't a compressed or uncompressed key for the curve (one in hybrid form among them), or any input in a browser page that isn't a secure context.
 - `IsoCryptoDecryptionError`: content that doesn't decrypt: GCM content, IV, secret or additional data that differ from what was encrypted, GCM content shorter than its tag, CBC content that isn't whole blocks or has invalid padding, or bytes that aren't a message sealed for the private key and `info` that `open` is given, whichever part of them is wrong.
 
 Both extend `IsoCryptoError`, which extends `Error`, so `instanceof IsoCryptoError` catches either. Messages say what was wrong without repeating the input, so they never contain a key or secret.
@@ -489,6 +489,7 @@ Everything iso-crypto 4 encrypted, hashed, signed or encoded can still be read. 
 | [Outputs are plain `Uint8Array`s](#outputs-are-plain-uint8arrays)                            | On Node.js, `result.toString('hex')`, which gives `1,2,3`                                                   | Import from `iso-crypto/unsafe-buffer-outputs` |
 | [Text and bytes have to be valid UTF-8](#text-and-bytes-have-to-be-valid-utf-8)              | Text cut inside an emoji, and `encode` of a hash without an encoding                                        | The encoding `unsafe-lossy-utf8`               |
 | [Base64 has to be padded right, or not at all](#base64-has-to-be-padded-right-or-not-at-all) | Base64 from another system that pads it wrongly, or that was cut short                                      | The encoding `unsafe-loose-base64`             |
+| [An empty secret is refused](#an-empty-secret-is-refused)                                    | `secret: process.env.KEY ?? ''` where `KEY` isn't set                                                       | The option `unsafeEmptySecret: true`           |
 | [AES-CBC and AES-CTR need a key that fits](#aes-cbc-and-aes-ctr-need-a-key-that-fits)        | Keys passed with `hash: 'raw'` that aren't the key's size, and SHA1 with a larger key, both with CBC or CTR | The option `unsafeFitKey: true`                |
 
 ### Outputs are plain `Uint8Array`s
@@ -573,6 +574,22 @@ const stored = 'q8F===';
 const strict = encode({ text: stored, encoding: 'unsafe-loose-base64' }, 'base64'); // 'q8E='
 ```
 
+### An empty secret is refused
+
+`encrypt`, `decrypt` and `deriveKey` used to accept an empty secret, unlike `hmac`. It is nearly always a setting that is missing in one environment, and everything encrypted there could be read by anyone, since the key of an empty secret is the same for everyone. Now all three reject with an `IsoCryptoInputError`.
+
+If this stops an environment that seemed to work, its data was never protected. To read it, pass `unsafeEmptySecret: true`, then encrypt it again with a real secret:
+
+<!-- twoslash
+declare const encrypted: Uint8Array<ArrayBuffer>;
+declare const iv: Uint8Array<ArrayBuffer>;
+-->
+```ts
+import { decrypt } from 'iso-crypto';
+
+await decrypt({ encrypted, iv, secret: '' }, { unsafeEmptySecret: true });
+```
+
 ### AES-CBC and AES-CTR need a key that fits
 
 AES-256 takes a key of 32 bytes. With CBC and CTR, `encrypt` used to take a raw key of any size and make it fit: a key of 1 byte became 31 zeros and that byte, which anyone can guess, and a key that was too long lost its first bytes without a word. A SHA1 hash, of 20 bytes, was filled up with zeros too. GCM always refused such keys. Now CBC and CTR do as well, with an `IsoCryptoInputError`.
@@ -613,7 +630,7 @@ await decrypt(
   | GCM content shorter than its tag                                       | `DOMException` `OperationError`                                                                   | `IsoCryptoDecryptionError` |
   | CBC content that isn't whole blocks, or has invalid padding            | Node.js `Error` (`ERR_OSSL_*`), Web Crypto `OperationError`                                       | `IsoCryptoDecryptionError` |
 
-  To keep iso-crypto 3's errors while you migrate, import from `iso-crypto/unsafe-legacy-errors` instead of `iso-crypto`. It has the same exports, and its functions throw iso-crypto 3's errors. Where its two builds differed, they throw what Node.js threw, so a `RangeError` for input iso-crypto 3 accepted in the browser. An option outside its type, which iso-crypto 3 didn't check, throws a `TypeError`, and so do the text and bytes that [iso-crypto 5 refuses](#upgrading-to-50). Functions iso-crypto 3 didn't have (`seal`, `open` and those for Ed25519) throw an `IsoCryptoError` from there too. Its outputs are plain `Uint8Array`s:
+  To keep iso-crypto 3's errors while you migrate, import from `iso-crypto/unsafe-legacy-errors` instead of `iso-crypto`. It has the same exports, and its functions throw iso-crypto 3's errors. Where its two builds differed, they throw what Node.js threw, so a `RangeError` for input iso-crypto 3 accepted in the browser. An option outside its type, which iso-crypto 3 didn't check, throws a `TypeError`. For what [iso-crypto 5 refuses](#upgrading-to-50), they throw a `RangeError` for a key or secret, and a `TypeError` for text and bytes. Functions iso-crypto 3 didn't have (`seal`, `open` and those for Ed25519) throw an `IsoCryptoError` from there too. Its outputs are plain `Uint8Array`s:
 
   ```ts
   import { decrypt, encrypt } from 'iso-crypto/unsafe-legacy-errors';
@@ -751,6 +768,8 @@ Returns both the `encrypted` data as a Uint8Array, as well as the internally gen
 Both of these properties will need to be provided to the `decrypt` method in order to decrypt the original data.
 
 The key has to fit: with `hash: 'raw'` the secret must be exactly as long as the key (32 bytes for AES-256), and a hash must be at least that long, so SHA1 only does for AES-128. Anything else rejects with an `IsoCryptoInputError`. For CBC and CTR, the option `unsafeFitKey: true` fits the key instead, as [iso-crypto 4 did](#aes-cbc-and-aes-ctr-need-a-key-that-fits).
+
+An empty secret [is refused](#an-empty-secret-is-refused), here and in `decrypt` and `deriveKey`, unless you pass `unsafeEmptySecret: true`.
 
 ### decrypt(params: { encrypted: InputText; iv: InputText; secret: InputText }, options?: { hash?: Hash; encryption?: Encryption })
 

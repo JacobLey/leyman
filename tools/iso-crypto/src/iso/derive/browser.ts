@@ -2,6 +2,7 @@ import type { HashAlgorithm } from '#internal/iso/lib/types.js';
 import type * as Derive from './types.js';
 import { decode, decodeCopy } from '#encode';
 import { checkParams } from '#internal/iso/lib/options.js';
+import { filledSecret } from '#internal/iso/lib/secret.js';
 import { subtleCrypto } from '#internal/iso/lib/subtle.js';
 import { readDeriveOptions } from './options.js';
 
@@ -14,7 +15,7 @@ export const deriveKey: (typeof Derive)['deriveKey'] = async (params, options = 
     const name = derive.algorithm;
     const hash = hashAlgorithm(derive.hash);
 
-    const decodedSecret = decode(secret);
+    const decodedSecret = filledSecret(decode(secret), derive.unsafeEmptySecret);
     const decodedSalt = decodeCopy(salt);
 
     const key = await subtleCrypto().importKey('raw', decodedSecret, name, false, ['deriveBits']);

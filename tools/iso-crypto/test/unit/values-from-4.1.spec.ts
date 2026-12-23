@@ -181,6 +181,22 @@ const optionFixtures: readonly OptionFixture[] = [
         encrypted: '0979bb7aa351b2e9a27ed928daecc137dc47',
         iv: 'd909c938b61f5ac7873f8e86117f5233',
     },
+    {
+        name: 'an empty secret',
+        secret: '',
+        options: {},
+        optIn: { unsafeEmptySecret: true },
+        encrypted: 'e256b7b9f16e3507b66311aa60c80d3bb4768cde3cc9081d61d6de4a642a332cfbc0',
+        iv: '6170c9ce4d4c20b72b71b3fc',
+    },
+    {
+        name: 'AES-256-CTR and an empty raw key',
+        secret: '',
+        options: { encryption: { cipher: 'AES', size: 256, mode: 'CTR' }, hash: 'raw' },
+        optIn: { unsafeEmptySecret: true, unsafeFitKey: true },
+        encrypted: 'ba6477ad1643afef225b72f79edc15e18cd2',
+        iv: '7e02f8706f2d931b4e42a76213756658',
+    },
 ];
 
 /**
@@ -301,6 +317,40 @@ suite('Values from iso-crypto 4.1.0', () => {
                         IsoCryptoInputError,
                         message
                     );
+                }
+            });
+        }
+
+        for (const [name, options, key] of [
+            [
+                'PBKDF2',
+                { iterations: 1 },
+                'f135c27993baf98773c5cdb40a5706ce6a345cde61b000a67858650cd6a324d7',
+            ],
+            [
+                'HKDF',
+                { algorithm: 'HKDF' },
+                '3575f53d43a910da7c16d7ec27dce663b83bb193d183b5eb3c3bdab69e35efed',
+            ],
+        ] as const) {
+            test(`${buildName} derives a key from an empty secret with ${name} only with unsafeEmptySecret`, async () => {
+                for (const secret of [
+                    '',
+                    new Uint8Array(0),
+                    { text: '', encoding: 'hex' },
+                ] as const) {
+                    const params = { secret, salt: 'salt' };
+                    expect(
+                        encode(
+                            await build.deriveKey(params, { ...options, unsafeEmptySecret: true }),
+                            'hex'
+                        )
+                    ).to.equal(key);
+                    for (const unsafeEmptySecret of [undefined, false]) {
+                        await expect(
+                            build.deriveKey(params, { ...options, unsafeEmptySecret })
+                        ).to.be.rejectedWith(IsoCryptoInputError, 'unsafeEmptySecret: true');
+                    }
                 }
             });
         }

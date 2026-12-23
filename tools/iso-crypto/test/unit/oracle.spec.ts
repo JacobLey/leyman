@@ -323,7 +323,12 @@ suite('Oracle', () => {
                         async (secret, salt, iterations, length, { option, node, noble }) => {
                             const key = await build.derive.deriveKey(
                                 { secret, salt },
-                                { iterations, hash: option, size: length * 8 }
+                                {
+                                    iterations,
+                                    hash: option,
+                                    size: length * 8,
+                                    unsafeEmptySecret: secret.length === 0,
+                                }
                             );
                             const expected = await pbkdf2Async(
                                 secret,
@@ -362,7 +367,13 @@ suite('Oracle', () => {
                             const length = Math.max(1, Math.round(fraction * 255 * blockBytes));
                             const key = await build.derive.deriveKey(
                                 { secret, salt },
-                                { info, algorithm: 'HKDF', hash: option, size: length * 8 }
+                                {
+                                    info,
+                                    algorithm: 'HKDF',
+                                    hash: option,
+                                    size: length * 8,
+                                    unsafeEmptySecret: secret.length === 0,
+                                }
                             );
                             expect(hex(key)).to.equal(
                                 hex(
@@ -420,7 +431,12 @@ suite('Oracle', () => {
                             const hashed = createHash(node).update(secret).digest();
                             const key = fitKey(hashed, encryption);
                             const isShort = hashed.length < key.length;
-                            const settings = { encryption, hash: option, unsafeFitKey: isShort };
+                            const settings = {
+                                encryption,
+                                hash: option,
+                                unsafeEmptySecret: secret.length === 0,
+                                unsafeFitKey: isShort,
+                            };
                             if (isShort) {
                                 await expect(
                                     build.encrypt.encrypt(

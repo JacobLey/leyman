@@ -337,6 +337,20 @@ const failures: readonly Failure[] = [
             ),
     },
     {
+        name: 'An empty secret for encryption',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'RangeError',
+        run: async iso => iso.encrypt({ data: 'data', secret: '' }),
+    },
+    {
+        name: 'An empty secret for key derivation',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'RangeError',
+        run: async iso => iso.deriveKey({ secret: '', salt: 'salt' }, { algorithm: 'HKDF' }),
+    },
+    {
         name: 'An empty HMAC secret',
         error: 'IsoCryptoInputError',
         cause: null,
@@ -947,6 +961,17 @@ const decryptFrom4 = async (iso: typeof NodeIsoCrypto): Promise<string[]> => {
                 unsafeFitKey: true,
             }
         ),
+        iso.decrypt(
+            {
+                encrypted: {
+                    text: 'e256b7b9f16e3507b66311aa60c80d3bb4768cde3cc9081d61d6de4a642a332cfbc0',
+                    encoding: 'hex',
+                },
+                iv: { text: '6170c9ce4d4c20b72b71b3fc', encoding: 'hex' },
+                secret: '',
+            },
+            { unsafeEmptySecret: true }
+        ),
     ]);
     return decrypted.map(bytes => iso.encode(bytes));
 };
@@ -1298,7 +1323,7 @@ suite('iso-crypto in the browser', () => {
                         `(${decryptFrom4.toString()})(globalThis.isoCrypto)`
                     );
 
-                    expect(inBrowser).to.have.length(4);
+                    expect(inBrowser).to.have.length(5);
                     expect(new Set(inBrowser)).to.deep.equal(new Set(['This is my message']));
                     expect(await decryptFrom4(NodeIsoCrypto)).to.deep.equal(inBrowser);
                 }

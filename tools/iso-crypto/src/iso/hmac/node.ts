@@ -3,8 +3,8 @@ import type * as Hmac from './types.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { decode } from '#encode';
 import { ownBytes } from '#internal/iso/lib/bytes-length.js';
-import { decodeHmacSecret } from '#internal/iso/lib/hmac-secret.js';
 import { checkOptions, checkParams, readHashAlgorithm } from '#internal/iso/lib/options.js';
+import { decodeHmacSecret } from '#internal/iso/lib/secret.js';
 import { defaultHash } from '#internal/iso/lib/types.js';
 
 const hashAlgorithm = ({ algorithm, size }: HashAlgorithm): string =>

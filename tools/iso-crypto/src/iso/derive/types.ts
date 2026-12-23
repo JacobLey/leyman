@@ -12,6 +12,12 @@ interface BaseDeriveOptions {
      * Size of the derived key in bits, defaults to 256. Must be a multiple of 8.
      */
     size?: number | undefined;
+    /**
+     * Allow an empty secret, as iso-crypto 4 did. Without it, an empty secret throws.
+     *
+     * For a key already derived from one. Anyone can compute it.
+     */
+    unsafeEmptySecret?: boolean | undefined;
 }
 
 /**
@@ -55,12 +61,13 @@ export interface HkdfOptions extends BaseDeriveOptions {
  * @param [options.size] - size of the key in bits, defaults to 256
  * @param [options.iterations] - PBKDF2 only, defaults to 600,000
  * @param [options.info] - HKDF only, context for the key
+ * @param [options.unsafeEmptySecret] - allow an empty secret, as iso-crypto 4 did
  * @returns derived key
  */
 export declare const deriveKey: (
     params: {
         /**
-         * Secret to derive the key from, such as a password.
+         * Secret to derive the key from, such as a password. Must not be empty.
          */
         secret: InputText;
         /**

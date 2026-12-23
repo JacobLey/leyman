@@ -1,8 +1,8 @@
 import type { HashAlgorithm, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
 import type * as Hmac from './types.js';
 import { decodeCopy } from '#encode';
-import { decodeHmacSecret } from '#internal/iso/lib/hmac-secret.js';
 import { checkOptions, checkParams, readHashAlgorithm } from '#internal/iso/lib/options.js';
+import { decodeHmacSecret } from '#internal/iso/lib/secret.js';
 import { subtleCrypto } from '#internal/iso/lib/subtle.js';
 import { defaultHash } from '#internal/iso/lib/types.js';
 

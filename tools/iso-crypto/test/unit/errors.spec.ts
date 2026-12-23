@@ -279,6 +279,8 @@ const looseBase64 =
     'Text is not valid base64 or base64url: it has the wrong padding, or bits left over after its last byte that are ' +
     "not zero. To read it as iso-crypto 4 did, pass { text, encoding: 'unsafe-loose-base64' }";
 
+const emptySecret =
+    'The secret must not be empty. To use an empty one as iso-crypto 4 did, pass the option unsafeEmptySecret: true.';
 const shortKey =
     'AES-256-CTR needs a 32 byte key, got 1. Derive one with `deriveKey`, or hash the secret. To fit the key as ' +
     'iso-crypto 4 did, pass the option unsafeFitKey: true.';
@@ -531,6 +533,43 @@ const failures: readonly Failure[] = [
                 { encryption: gcm, hash: 'raw' }
             ),
         outcomes: both(own(RangeError, {})),
+    },
+    {
+        name: 'An empty secret for encryption',
+        error: IsoCryptoInputError,
+        message: emptySecret,
+        run: async build => build.encrypt.encrypt({ data: 'data', secret: '' }),
+        outcomes: both(own(RangeError, { message: emptySecret })),
+    },
+    {
+        name: 'An empty secret for decryption',
+        error: IsoCryptoInputError,
+        message: emptySecret,
+        run: async build =>
+            build.encrypt.decrypt({
+                encrypted: new Uint8Array(32),
+                iv: new Uint8Array(12),
+                secret: '',
+            }),
+        outcomes: both(own(RangeError, { message: emptySecret })),
+    },
+    {
+        name: 'An empty secret for key derivation',
+        error: IsoCryptoInputError,
+        message: emptySecret,
+        run: async build => build.derive.deriveKey({ secret: '', salt: 'salt' }, { iterations: 1 }),
+        outcomes: both(own(RangeError, { message: emptySecret })),
+    },
+    {
+        name: 'unsafeEmptySecret that is not a boolean',
+        error: IsoCryptoInputError,
+        message: 'unsafeEmptySecret must be a boolean or undefined',
+        run: async build =>
+            build.derive.deriveKey({ secret, salt: 'salt' }, {
+                iterations: 1,
+                unsafeEmptySecret: null,
+            } as never),
+        outcomes: invalidOption,
     },
     {
         name: 'An empty HMAC secret',

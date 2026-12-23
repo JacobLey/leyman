@@ -109,6 +109,10 @@ export interface DeriveOptions {
     readonly size: number;
     readonly iterations: number;
     readonly info: Uint8ArrayBuffer;
+    /**
+     * As the caller passed it: `filledSecret` checks it.
+     */
+    readonly unsafeEmptySecret: unknown;
 }
 
 /**
@@ -131,6 +135,7 @@ export const readDeriveOptions = (options: HkdfOptions | Pbkdf2Options): DeriveO
         size,
         iterations,
         info = '',
+        unsafeEmptySecret,
     } = options as Omit<HkdfOptions, 'algorithm'> &
         Omit<Pbkdf2Options, 'algorithm'> & { algorithm?: unknown };
     checkDeriveAlgorithm(algorithm);
@@ -138,6 +143,7 @@ export const readDeriveOptions = (options: HkdfOptions | Pbkdf2Options): DeriveO
     return {
         algorithm,
         hash,
+        unsafeEmptySecret,
         size: algorithm === 'HKDF' ? hkdfKeySize(size, hash) : keySize(size),
         iterations: pbkdf2Iterations(iterations),
         info: decodeCopy(info),

@@ -16,6 +16,7 @@ import type { Encryption, Hash, InputText, Uint8ArrayBuffer } from '#internal/is
  * @param [options.hash] - Hash algorithm to use to fit secret to the required key size.
  * Defaults to SHA256. Set to `'raw'` to avoid hashing, for a key of exactly the algorithm's size.
  * @param [options.unsafeFitKey] - CBC and CTR only, fit a key of the wrong size as iso-crypto 4 did
+ * @param [options.unsafeEmptySecret] - allow an empty secret, as iso-crypto 4 did
  * @returns encrypted text and accompanying initialization vector.
  * For `GCM`, the encrypted text ends with the 16 byte authentication tag.
  */
@@ -26,7 +27,7 @@ export declare const encrypt: (
          */
         data: InputText;
         /**
-         * Secret key for encryption.
+         * Secret key for encryption. Must not be empty.
          */
         secret: InputText;
     },
@@ -52,6 +53,12 @@ export declare const encrypt: (
          * For data already encrypted with such a key. Zeros added to a short key make it easy to guess.
          */
         unsafeFitKey?: boolean | undefined;
+        /**
+         * Allow an empty secret, as iso-crypto 4 did. Without it, an empty secret throws.
+         *
+         * For data already encrypted with one. Anyone can compute that key.
+         */
+        unsafeEmptySecret?: boolean | undefined;
     }
 ) => Promise<{
     encrypted: Uint8ArrayBuffer;
@@ -74,6 +81,7 @@ export declare const encrypt: (
  * @param [options.hash] - hash algorithm to use to fit secret to the required key size.
  * Defaults to SHA256. Set to `'raw'` to avoid hashing, for a key of exactly the algorithm's size.
  * @param [options.unsafeFitKey] - CBC and CTR only, fit a key of the wrong size as iso-crypto 4 did
+ * @param [options.unsafeEmptySecret] - allow an empty secret, as iso-crypto 4 did
  * @returns decrypted content
  * @rejects {IsoCryptoDecryptionError} when the content fails to decrypt: for `GCM`, the encrypted content, IV, secret
  * or additional data differ from what was encrypted, and for `CBC`, the content isn't whole blocks or its padding is
@@ -91,7 +99,7 @@ export declare const decrypt: (
          */
         iv: InputText;
         /**
-         * Secret key for encryption.
+         * Secret key for encryption. Must not be empty.
          */
         secret: InputText;
     },
@@ -118,5 +126,11 @@ export declare const decrypt: (
          * For data already encrypted with such a key. Zeros added to a short key make it easy to guess.
          */
         unsafeFitKey?: boolean | undefined;
+        /**
+         * Allow an empty secret, as iso-crypto 4 did. Without it, an empty secret throws.
+         *
+         * For data already encrypted with one. Anyone can compute that key.
+         */
+        unsafeEmptySecret?: boolean | undefined;
     }
 ) => Promise<Uint8ArrayBuffer>;

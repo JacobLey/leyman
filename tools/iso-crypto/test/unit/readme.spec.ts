@@ -39,6 +39,12 @@ const given: Readonly<Record<string, string>> = {
                 unsafeFitKey: true,
             }
         );`,
+    'An empty secret is refused': `
+        import { encrypt } from 'iso-crypto';
+        const { encrypted, iv } = await encrypt(
+            { data: 'data', secret: '' },
+            { unsafeEmptySecret: true }
+        );`,
     'Additional authenticated data': `
         const data = 'data';
         const secret = 'secret';

@@ -6,6 +6,7 @@ import { decodeAdditionalData } from '#internal/iso/lib/additional-data.js';
 import { decryptionError } from '#internal/iso/lib/decrypt-errors.js';
 import { fitKey, isKeyFitted } from '#internal/iso/lib/fit-key.js';
 import { checkOptions, checkParams, readEncryption, readHash } from '#internal/iso/lib/options.js';
+import { filledSecret } from '#internal/iso/lib/secret.js';
 import { encryptionMeta } from '#internal/iso/lib/size-meta.js';
 import { defaultEncryption, defaultHash } from '#internal/iso/lib/types.js';
 import { randomBytes } from '#random';
@@ -18,13 +19,14 @@ export const encrypt: (typeof Encrypt)['encrypt'] = async (params, options = {})
         hash: hashOption = defaultHash,
         additionalData,
         unsafeFitKey,
+        unsafeEmptySecret,
     } = options;
     const encryption = readEncryption(encryptionOption);
     const hashAlgorithm = readHash(hashOption);
     const sizes = encryptionMeta(encryption);
     const shouldFitKey = isKeyFitted(unsafeFitKey, encryption);
     const aad = decodeAdditionalData(encryption, additionalData);
-    const decodedSecret = decodeCopy(secret);
+    const decodedSecret = filledSecret(decodeCopy(secret), unsafeEmptySecret);
     const decodedData = decodeCopy(data);
 
     const [iv, secretHash] = await Promise.all([
@@ -51,12 +53,13 @@ export const decrypt: (typeof Encrypt)['decrypt'] = async (params, options = {})
         hash: hashOption = defaultHash,
         additionalData,
         unsafeFitKey,
+        unsafeEmptySecret,
     } = options;
     const encryption = readEncryption(encryptionOption);
     const hashAlgorithm = readHash(hashOption);
     const shouldFitKey = isKeyFitted(unsafeFitKey, encryption);
     const aad = decodeAdditionalData(encryption, additionalData);
-    const decodedSecret = decodeCopy(secret);
+    const decodedSecret = filledSecret(decodeCopy(secret), unsafeEmptySecret);
     const decodedIv = decodeCopy(iv);
     const content = decodeCopy(encrypted);
 
