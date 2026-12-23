@@ -9,7 +9,7 @@ import { planLifecycle, validateStaleDependencies } from 'lifecycle-planner';
 import { parseCwd } from 'parse-cwd';
 import { hasCode } from 'unknown-error';
 import { TurboLifecycleError } from './errors.js';
-import { listPackages } from './packages.js';
+import { listPackages, listScripts } from './packages.js';
 import { lifecycleConfigValidator } from './schema.js';
 import {
     findStaleTasks,
@@ -332,7 +332,16 @@ const formatWritten = async (root: string, files: readonly ProcessedFile[]): Pro
  */
 export const runLifecycle = async (options: LifecycleOptions): Promise<void> => {
     const loaded = await loadLifecycle(options);
-    const { outdated } = await findOutdatedFiles(loaded);
+    const { packages, outdated } = await findOutdatedFiles(loaded);
+
+    // Turborepo runs nothing for a task without a script, without an error, so a typo would only show as missing work
+    const scripts = await listScripts(loaded.root, packages);
+    for (const task of loaded.plan.boundTargets.keys()) {
+        if (!scripts.has(task)) {
+            // eslint-disable-next-line no-console -- Reported to the terminal the command runs in
+            console.warn(`Bound task ${task} is not a script of any package. Is it a typo?`);
+        }
+    }
 
     if (options.check) {
         if (outdated.length > 0) {

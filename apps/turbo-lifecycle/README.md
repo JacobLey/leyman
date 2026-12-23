@@ -110,7 +110,7 @@ build:_ → build:pre → build:run → build
 
 ### `bindings`
 
-Task names mapped to the hook they run in (`build:run`), or to a stage without hooks (`verify`). A stage with hooks only takes bindings to its hooks. Bind the plain task name, without `#` or `^`: a root `pkg#task` entry gets the hook of `task`. Several tasks can share a hook, and they run in parallel.
+Task names mapped to the hook they run in (`build:run`), or to a stage without hooks (`verify`). A stage with hooks only takes bindings to its hooks. Bind the plain task name, without `#` or `^`: a root `pkg#task` entry gets the hook of `task`. Several tasks can share a hook, and they run in parallel. A task that isn't a script of any package is a warning, since Turborepo runs nothing for it and it is usually a typo.
 
 ## What it writes
 

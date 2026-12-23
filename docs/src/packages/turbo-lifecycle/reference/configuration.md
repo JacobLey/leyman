@@ -25,6 +25,8 @@ Required. Stages by name.
 
 Stage and hook names can't contain `#` or `^`, which Turborepo reads as a package (`pkg#task`) or as the packages a package depends on (`^task`). A stage named like another stage's hook task is an error (a stage `build:run` beside `build`'s hook `run`), as is a stage that depends on another stage's hook. The error suggests depending on the stage instead, with the same prefix: `^build` for `^build:pre`.
 
+A stage with any other field is an error, so a misspelled `dependsOn` can't go unnoticed.
+
 See [How turbo.json is written](/packages/turbo-lifecycle/guides/turbo-json) for the tasks each stage generates.
 
 ## `bindings`
@@ -42,3 +44,5 @@ Required. Maps task names to the hook they run in, as `stage:hook`, or `stage` f
 ```
 
 A binding is an error when it names a hook that doesn't exist, an anchor (`build:_`), or a stage that has hooks, or when the bound task is itself a stage or hook. A bound task is a plain task name, without `#` or `^`: to bind a root `pkg#task` entry, bind `task`, and the entry gets the hook too. Several tasks can share a hook, and run in parallel.
+
+A bound task that isn't a script of any package is a warning, since Turborepo runs nothing for it and it is usually a typo.

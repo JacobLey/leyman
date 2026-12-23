@@ -55,6 +55,17 @@ suite('Errors and modes', () => {
             );
         });
 
+        withWorkspace.test('A misspelled field of a stage', async ({ workspace }) => {
+            await workspace.write('lifecycle.json', {
+                stages: { build: { dependOn: ['^build'] } },
+                bindings: {},
+            });
+
+            expect(await failure(workspace)).to.contain(
+                '/stages/build/dependOn: must NOT have additional properties'
+            );
+        });
+
         withWorkspace.test(
             'Stages and bindings that do not work together',
             async ({ workspace }) => {
@@ -324,6 +335,27 @@ suite('Errors and modes', () => {
     });
 
     suite('Modes', () => {
+        withWorkspace.test(
+            'Warns of a binding no package has a script for',
+            async ({ workspace }) => {
+                await workspace.write('package.json', {
+                    ...(JSON.parse(await workspace.read('package.json')) as object),
+                    scripts: { release: 'echo release' },
+                });
+                await workspace.write('lifecycle.json', {
+                    stages,
+                    // `release` is a script of the root only
+                    bindings: { ...bindings, complie: 'build:run', release: 'verify' },
+                });
+
+                const { stderr } = await workspace.lifecycle([]);
+
+                expect(stderr).to.equal(
+                    'Bound task complie is not a script of any package. Is it a typo?\n'
+                );
+            }
+        );
+
         withWorkspace.test('--dry-run writes nothing', async ({ workspace }) => {
             const before = await workspace.read('turbo.json');
 
