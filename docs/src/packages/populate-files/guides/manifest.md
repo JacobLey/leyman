@@ -77,7 +77,7 @@ Before populate-files 2.0 (load-populate-files 2.0, and 0.2.0 of the Go module),
 
 ## Recording inputs
 
-A generator can record hashes of what produced a file with `manifestInputs`. populate-files writes them to the file's entry, and doesn't read them:
+A generator can record hashes of what produced a file with `manifestInputs`. populate-files writes them to the file's entry, and doesn't read them. Without the `manifest` option they are a `TypeError`:
 
 ```ts
 declare const source: string; // the content of ./schema.yaml

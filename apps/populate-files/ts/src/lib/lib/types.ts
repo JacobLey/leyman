@@ -16,7 +16,8 @@ export interface UnsignedPopulateFileParams {
     content: FileContent | Promise<FileContent>;
     signed?: false;
     /**
-     * Hashes of what produced the file, recorded in the manifest (with the `manifest` option).
+     * Hashes of what produced the file, recorded in the manifest. Rejects with a `TypeError` without the `manifest`
+     * option.
      */
     manifestInputs?: ManifestInputs;
 }
@@ -34,7 +35,8 @@ export interface SignedPopulateFileParams {
     content: string | Promise<string>;
     signed: true;
     /**
-     * Hashes of what produced the file, recorded in the manifest (with the `manifest` option).
+     * Hashes of what produced the file, recorded in the manifest. Rejects with a `TypeError` without the `manifest`
+     * option.
      */
     manifestInputs?: ManifestInputs;
 }
@@ -99,7 +101,7 @@ export interface PopulateOptions {
      */
     targetDir?: string | null | undefined;
     /**
-     * Only for `populateFiles`: remove the files the previous `manifest` lists that this call doesn't write (or,
+     * Only for `populateFiles`, and a `TypeError` with `populateFile`: remove the files the previous `manifest` lists that this call doesn't write (or,
      * with `check`, fail on them). Without a `manifest`, rejects with a `TypeError` unless `unsafeCleanUnlisted`.
      *
      * @default false

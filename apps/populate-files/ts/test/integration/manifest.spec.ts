@@ -62,6 +62,19 @@ suite('Manifest', () => {
         );
     });
 
+    withDir.test('Refuses inputs without a manifest', async ctx => {
+        const file = { filePath: 'a.json', content: {}, manifestInputs: { generator: 'x@1' } };
+        const options = { ...ctx.options, manifest: null };
+        const message = `\`manifestInputs\` of ${ctx.resolve('out/a.json')} are recorded in the \`manifest\`, and there is none. Pass \`manifest\`, or leave them out`;
+
+        await expect(populateFiles([files[1], file], options)).to.be.rejectedWith(
+            TypeError,
+            message
+        );
+        await expect(populateFile(file, options)).to.be.rejectedWith(TypeError, message);
+        await expect(readFile(ctx.resolve('out/a.json'))).to.be.rejectedWith('ENOENT');
+    });
+
     withDir.test('Reports the manifest as written', async ctx => {
         const results = await populateFiles([...files], ctx.options);
 
@@ -376,6 +389,14 @@ suite('Manifest', () => {
                 PopulateFilesOwnershipError
             );
         });
+
+        for (const option of ['clean', 'unsafeCleanUnlisted'] as const) {
+            withDir.test(`Refuses ${option}`, async ctx => {
+                await expect(
+                    populateFile(files[0], { ...ctx.options, [option]: true })
+                ).to.be.rejectedWith(TypeError, `\`${option}\` is only for \`populateFiles\``);
+            });
+        }
 
         withDir.test('Check names only the file when the manifest would change too', async ctx => {
             await populateFile(files[0], ctx.options);

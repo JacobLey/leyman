@@ -37,8 +37,9 @@ import { applyPlans, planFile } from './lib/populate-file.js';
  * @rejects {PopulateFilesCheckError} `File <path> not up to date. Reason: <reason>` (and the first differing line, for
  *   `content-changed`) with `check`, the default, when the file would be created or changed
  * @rejects {PopulateFilesOwnershipError} if a signed or manifest-tracked file can't be overwritten without losing edits (unless `force`)
- * @rejects {TypeError} if `signed` content isn't a string, JSON would lose part of an object, the file is the `manifest`, or both `check` and
- *   `unsafeCheckInCi` are given
+ * @rejects {TypeError} if `signed` content isn't a string, JSON would lose part of an object, the file is the
+ *   `manifest` or has `manifestInputs` without one, `clean` or `unsafeCleanUnlisted` is given, or both `check` and
+ *   `unsafeCheckInCi` are
  */
 export type PopulateFile = (
     params: PopulateFileParams,
@@ -57,7 +58,8 @@ export type PopulateFile = (
  * @rejects {PopulateFilesCheckError} as for {@link PopulateFile}, joined with `, ` per file
  * @rejects {PopulateFilesOwnershipError} as for {@link PopulateFile}
  * @rejects {TypeError} if two files (or one and the `manifest`) resolve to the same path, `signed` content isn't a
- *   string, JSON would lose part of an object, `clean` has no `manifest` (unless `unsafeCleanUnlisted`), or both `check` and `unsafeCheckInCi` are given
+ *   string, JSON would lose part of an object, `clean` or `manifestInputs` have no `manifest` (`clean` can do without with
+ *   `unsafeCleanUnlisted`), or both `check` and `unsafeCheckInCi` are given
  * @rejects {GeneratedSignatureManifestError} if the `manifest` is invalid, or `clean` would remove a file it lists
  *   outside of both its directory and `targetDir`
  */

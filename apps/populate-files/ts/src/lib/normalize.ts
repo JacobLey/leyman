@@ -1,3 +1,4 @@
+import type { ManifestInputs } from 'generated-signature';
 import type {
     FileContent,
     NormalizedFileParams,
@@ -141,6 +142,26 @@ const assertNotManifest = (filePath: string, manifestPath: string | null): void 
 };
 
 /**
+ * Refuse `manifestInputs` that no manifest would record.
+ *
+ * @param inputs - of a file
+ * @param filePath - absolute path of the file
+ * @param manifestPath - absolute path of the manifest, or `null`
+ * @throws {TypeError} if there are inputs but no manifest
+ */
+const assertInputsRecorded = (
+    inputs: ManifestInputs | undefined,
+    filePath: string,
+    manifestPath: string | null
+): void => {
+    if (inputs && manifestPath === null) {
+        throw new TypeError(
+            `\`manifestInputs\` of ${filePath} are recorded in the \`manifest\`, and there is none. Pass \`manifest\`, or leave them out`
+        );
+    }
+};
+
+/**
  * Whether to check rather than write. Only an explicit `check: false` writes, unless `unsafeCheckInCi` leaves it to where
  * this runs. A dry run writes nothing either way, so it only checks when asked to.
  *
@@ -171,14 +192,20 @@ const isDryRun = (dryRun?: boolean | null): boolean => dryRun === true;
  * @param params - file path and (possibly async) content
  * @param options - raw user options
  * @returns resolved file path, content bytes, and flags
- * @rejects {TypeError} if signed content isn't a string, JSON would lose part of an object, the file is the manifest, or both `check` and
- *   `unsafeCheckInCi` are given
+ * @rejects {TypeError} if signed content isn't a string, JSON would lose part of an object, the file is the manifest, it
+ *   has `manifestInputs` but no manifest, `clean` or `unsafeCleanUnlisted` is given, or both `check` and
+ *   `unsafeCheckInCi` are
  */
 export const normalizeFileParams = async (
     params: PopulateFileParams,
     options: PopulateOptions = {}
 ): Promise<NormalizedFileParams> => {
     const checkOptions = resolveCheck(options);
+    if (options.clean === true || options.unsafeCleanUnlisted === true) {
+        throw new TypeError(
+            `\`${options.clean === true ? 'clean' : 'unsafeCleanUnlisted'}\` is only for \`populateFiles\`, which knows every file to keep. \`populateFile\` removes nothing, so leave it out`
+        );
+    }
     const directoriesPromise = resolveDirectories(options);
     const [{ cwd }, normalized, manifestPath] = await Promise.all([
         directoriesPromise,
@@ -186,6 +213,7 @@ export const normalizeFileParams = async (
         resolveManifestPath(directoriesPromise, options.manifest),
     ]);
     assertNotManifest(normalized.filePath, manifestPath);
+    assertInputsRecorded(normalized.inputs, normalized.filePath, manifestPath);
     return {
         ...normalized,
         cwd,
@@ -233,8 +261,8 @@ const shouldClean = ({ clean, unsafeCleanUnlisted, manifest }: PopulateOptions):
  * @param params - list of file paths and (possibly async) contents
  * @param options - raw user options
  * @returns resolved file paths, content bytes, target dir, and flags
- * @rejects {TypeError} if signed content isn't a string, JSON would lose part of an object, a file is populated more than once (or is the manifest), or
- *   the `check` or `clean` options don't fit together (see {@link resolveCheck} and {@link shouldClean})
+ * @rejects {TypeError} if signed content isn't a string, JSON would lose part of an object, a file is populated more than
+ *   once (or is the manifest), or has `manifestInputs` but no manifest, or the `check` or `clean` options don't fit together (see {@link resolveCheck} and {@link shouldClean})
  */
 export const normalizeFilesParams = async (
     params: readonly PopulateFileParams[],
@@ -251,8 +279,9 @@ export const normalizeFilesParams = async (
 
     // Written in parallel, so the same path twice would race
     const filePaths = new Set<string>();
-    for (const { filePath } of files) {
+    for (const { filePath, inputs } of files) {
         assertNotManifest(filePath, manifestPath);
+        assertInputsRecorded(inputs, filePath, manifestPath);
         if (filePaths.has(filePath)) {
             throw new TypeError(`File is populated more than once: ${filePath}`);
         }
