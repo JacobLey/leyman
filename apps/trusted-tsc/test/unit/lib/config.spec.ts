@@ -1,119 +1,68 @@
 import { expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
-import { readContentMappers } from '#internal/lib/config.js';
+import { readMapperConfig } from '#internal/lib/config.js';
 import { TrustedTscError } from '#internal/lib/error.js';
 import { createFixture } from '#test/lib/fixture.js';
 
-const mappers = (name: string): object[] => [{ package: name, extensions: ['.x'] }];
-
-suite('readContentMappers', () => {
+suite('readMapperConfig', () => {
     const withFixture = beforeEach(createFixture);
     withFixture.afterEach(async ({ fixture }) => {
         await fixture.tmpDir.cleanup();
     });
 
-    withFixture.test('reads the tsconfig own list', async ({ fixture }) => {
+    withFixture.test('reads the packages of the tsconfig own list', async ({ fixture }) => {
         await fixture.write({
-            'tsconfig.json': `{ "contentMappers": ${JSON.stringify(mappers('own'))}, /* comment */ }`,
+            'tsconfig.json':
+                '{ "extends": "./base.json", "contentMappers": [{ "package": "a" }, { "package": "b" }], /* comment */ }',
         });
 
-        expect(await readContentMappers(fixture.path('tsconfig.json'))).to.deep.equal(
-            mappers('own')
-        );
+        expect(await readMapperConfig(fixture.path('tsconfig.json'))).to.deep.equal({
+            mayInherit: false,
+            packages: ['a', 'b'],
+        });
     });
 
-    withFixture.test('is undefined when no config has a list', async ({ fixture }) => {
-        await fixture.write({
-            'tsconfig.json': { extends: './base.json' },
-            'base.json': { compilerOptions: {} },
-        });
+    withFixture.test('may inherit a list only without its own', async ({ fixture }) => {
+        for (const [tsconfig, mayInherit] of [
+            [{}, false],
+            ['null', false],
+            [{ extends: './base.json' }, true],
+            [{ extends: './base.json', contentMappers: [] }, false],
+            [{ extends: './base.json', contentMappers: null }, false],
+        ] as const) {
+            await fixture.write({ 'tsconfig.json': tsconfig });
 
-        expect(await readContentMappers(fixture.path('tsconfig.json'))).to.equal(undefined);
+            expect(await readMapperConfig(fixture.path('tsconfig.json'))).to.deep.equal({
+                mayInherit,
+                packages: [],
+            });
+        }
     });
 
-    withFixture.test('inherits through extends, as TypeScript resolves it', async ({ fixture }) => {
-        await fixture.write({
-            'tsconfig.json': { extends: './a' },
-            'a.json': { extends: './sub/../b' },
-            'b.json': { extends: './c' },
-            c: { contentMappers: mappers('c') },
-        });
-
-        expect(await readContentMappers(fixture.path('tsconfig.json'))).to.deep.equal(mappers('c'));
-    });
-
-    withFixture.test('a tsconfig own list replaces an inherited one', async ({ fixture }) => {
-        await fixture.write({
-            'tsconfig.json': { extends: './base.json', contentMappers: [] },
-            'base.json': { contentMappers: mappers('base') },
-        });
-
-        expect(await readContentMappers(fixture.path('tsconfig.json'))).to.deep.equal([]);
-    });
-
-    withFixture.test('the last extended config with a list wins', async ({ fixture }) => {
-        await fixture.write({
-            'tsconfig.json': { extends: ['./a.json', './b.json', './c.json'] },
-            'a.json': { contentMappers: mappers('a') },
-            'b.json': { contentMappers: mappers('b') },
-            'c.json': {},
-        });
-
-        expect(await readContentMappers(fixture.path('tsconfig.json'))).to.deep.equal(mappers('b'));
-    });
-
-    withFixture.test('extends a package', async ({ fixture }) => {
-        await fixture.write({
-            'project/tsconfig.json': {
-                extends: ['base', '@scope/configs/strict', '@scope/configs/loose.json'],
-            },
-            'node_modules/base/package.json': { name: 'base' },
-            'node_modules/base/tsconfig.json': { contentMappers: mappers('base') },
-            'node_modules/@scope/configs/package.json': { name: '@scope/configs' },
-            'node_modules/@scope/configs/strict.json': { contentMappers: mappers('strict') },
-            'node_modules/@scope/configs/loose.json': {},
-        });
-        expect(await readContentMappers(fixture.path('project/tsconfig.json'))).to.deep.equal(
-            mappers('strict')
-        );
-
-        await fixture.write({
-            'node_modules/@scope/configs/loose.json': { contentMappers: mappers('loose') },
-        });
-        expect(await readContentMappers(fixture.path('project/tsconfig.json'))).to.deep.equal(
-            mappers('loose')
-        );
-    });
-
-    withFixture.test('fails for a package that is not installed', async ({ fixture }) => {
-        await fixture.write({ 'tsconfig.json': { extends: 'trusted-tsc-missing/base' } });
-
-        await expect(readContentMappers(fixture.path('tsconfig.json'))).to.be.rejectedWith(
+    withFixture.test('refuses a malformed contentMappers', async ({ fixture }) => {
+        await fixture.write({ 'tsconfig.json': { contentMappers: {} } });
+        await expect(readMapperConfig(fixture.path('tsconfig.json'))).to.be.rejectedWith(
             TrustedTscError,
-            `Can't find 'trusted-tsc-missing/base', which ${fixture.path('tsconfig.json')} extends.`
+            `contentMappers in ${fixture.path('tsconfig.json')} must be an array.`
         );
-    });
 
-    withFixture.test('fails for a tsconfig that extends itself', async ({ fixture }) => {
-        await fixture.write({
-            'tsconfig.json': { extends: './base.json' },
-            'base.json': { extends: './tsconfig.json' },
-        });
-
-        await expect(readContentMappers(fixture.path('tsconfig.json'))).to.be.rejectedWith(
-            TrustedTscError,
-            `${fixture.path('tsconfig.json')} extends itself.`
-        );
+        for (const entry of [null, { extensions: ['.x'] }]) {
+            await fixture.write({ 'tsconfig.json': { contentMappers: [entry] } });
+            await expect(readMapperConfig(fixture.path('tsconfig.json'))).to.be.rejectedWith(
+                TrustedTscError,
+                `Each of contentMappers in ${fixture.path('tsconfig.json')} needs a package.`
+            );
+        }
     });
 
     withFixture.test('fails for a tsconfig it cannot read', async ({ fixture }) => {
         await fixture.write({ 'tsconfig.json': '{ "a": ' });
 
-        await expect(readContentMappers(fixture.path('tsconfig.json'))).to.be.rejectedWith(
+        await expect(readMapperConfig(fixture.path('tsconfig.json'))).to.be.rejectedWith(
             TrustedTscError,
             `Can't read ${fixture.path('tsconfig.json')}: `
         );
-        await expect(readContentMappers(fixture.path('missing.json'))).to.be.rejectedWith(
+        await expect(readMapperConfig(fixture.path('missing.json'))).to.be.rejectedWith(
             TrustedTscError,
             `Can't read ${fixture.path('missing.json')}: ENOENT`
         );

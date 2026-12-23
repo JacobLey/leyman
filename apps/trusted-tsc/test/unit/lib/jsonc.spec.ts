@@ -41,6 +41,16 @@ suite('parseJsonc', () => {
         });
     });
 
+    test('a comment ends at each line break TypeScript has', () => {
+        expect(parseJsonc('{ "a": 1, // comment\r"a": 2\n}')).to.deep.equal({ a: 2 });
+        // JSON has no other line breaks between its tokens, so these are refused rather than read as TypeScript does
+        for (const lineBreak of ['\u{2028}', '\u{2029}']) {
+            expect(() => parseJsonc(`{ "a": 1, // comment${lineBreak}"a": 2\n}`)).to.throw(
+                SyntaxError
+            );
+        }
+    });
+
     test('a comment can end the text', () => {
         expect(parseJsonc('1 // the end')).to.equal(1);
         expect(parseJsonc('1 /* never closed')).to.equal(1);

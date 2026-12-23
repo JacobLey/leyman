@@ -1,6 +1,7 @@
 import { realpath } from 'node:fs/promises';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite, test } from 'mocha-chain';
+import { TrustedTscError } from '#internal/lib/error.js';
 import { findManifest, findPackage, readGrants } from '#internal/lib/packages.js';
 import { createFixture } from '#test/lib/fixture.js';
 
@@ -21,6 +22,38 @@ suite('packages', () => {
         );
         expect(await findPackage(fixture.path('project/src'), 'trusted-tsc-missing')).to.equal(
             null
+        );
+    });
+
+    withFixture.test('findPackage takes only names of packages', async ({ fixture }) => {
+        for (const name of [
+            '',
+            '.',
+            '..',
+            '../..',
+            'a/b',
+            '@scope',
+            '@scope/..',
+            '@../a',
+            '/a',
+            '.a',
+        ]) {
+            await expect(findPackage(fixture.tmpDir.path, name)).to.be.rejectedWith(
+                TrustedTscError,
+                `'${name}' isn't the name of a package.`
+            );
+        }
+    });
+
+    withFixture.test('readGrants refuses a dependency that is a path', async ({ fixture }) => {
+        await fixture.write({
+            'package.json': {},
+            'node_modules/mapper/package.json': { dependencies: { '../..': '*' } },
+        });
+
+        await expect(readGrants(fixture.path('node_modules/mapper'))).to.be.rejectedWith(
+            TrustedTscError,
+            "'../..' isn't the name of a package."
         );
     });
 

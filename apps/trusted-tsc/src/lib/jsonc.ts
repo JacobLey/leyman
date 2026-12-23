@@ -14,6 +14,11 @@ const stringEnd = (text: string, start: number): number => {
 };
 
 /**
+ * What ends a `//` comment in TypeScript. What follows one that isn't a line feed is not a comment, so it is read too.
+ */
+const lineBreak = /[\n\r\u{2028}\u{2029}]/v;
+
+/**
  * Parse JSON with comments and trailing commas, as TypeScript reads `tsconfig.json`.
  *
  * @param text - JSON text, with `//` and `/* *\/` comments and trailing commas allowed
@@ -29,8 +34,8 @@ export const parseJsonc = (text: string): unknown => {
             json += text.slice(index, end);
             index = end;
         } else if (text.startsWith('//', index)) {
-            const end = text.indexOf('\n', index);
-            index = end === -1 ? text.length : end;
+            const length = text.slice(index).search(lineBreak);
+            index = length === -1 ? text.length : index + length;
         } else if (text.startsWith('/*', index)) {
             const end = text.indexOf('*/', index + 2);
             index = end === -1 ? text.length : end + 2;

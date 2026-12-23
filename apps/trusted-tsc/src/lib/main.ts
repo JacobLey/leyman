@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import Path from 'node:path';
+import { TrustedTscError } from './error.js';
 import { planTsc } from './plan.js';
 import { findTsc } from './tsc.js';
 
@@ -26,6 +27,12 @@ export const main = async (
             env
         );
         if (isCheck) {
+            // `tsc` wouldn't run them, but an editor would
+            if (plan.mayInherit) {
+                throw new TrustedTscError(
+                    `${plan.configFile} extends another tsconfig, so it may inherit content mappers: set its own contentMappers, or [] for none.`
+                );
+            }
             for (const { name, version } of plan.mappers) {
                 // eslint-disable-next-line no-console -- The command's output
                 console.log(`${name}@${version}: trusted, sandboxed`);

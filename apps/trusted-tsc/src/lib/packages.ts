@@ -1,5 +1,6 @@
 import { access, lstat, readFile, readlink, realpath } from 'node:fs/promises';
 import Path from 'node:path';
+import { TrustedTscError } from './error.js';
 
 /**
  * The fields of a `package.json` this package reads.
@@ -40,13 +41,22 @@ export const readManifest = async (directory: string): Promise<Manifest> =>
     JSON.parse(await readFile(Path.join(directory, 'package.json'), 'utf8')) as Manifest;
 
 /**
+ * A package's name, with any scope. Anything else, such as `../..`, would lead out of `node_modules`.
+ */
+const packageName = /^(?:@[^.\/\\][^\/\\]*\/)?[^.\/@\\][^\/\\]*$/v;
+
+/**
  * Find an installed package the way Node and TypeScript do: in `node_modules`, from a directory up to the root.
  *
  * @param from - directory to start from
  * @param name - name to look for, with any scope
  * @returns the package's directory, as found (symbolic links unresolved), or `null` if it isn't installed
+ * @rejects {TrustedTscError} if it isn't the name of a package
  */
 export const findPackage = async (from: string, name: string): Promise<string | null> => {
+    if (!packageName.test(name)) {
+        throw new TrustedTscError(`'${name}' isn't the name of a package.`);
+    }
     const found = Path.join(from, 'node_modules', name);
     if (await isPresent(Path.join(found, 'package.json'))) {
         return found;
@@ -77,6 +87,7 @@ export const findManifest = async (from: string): Promise<string | null> => {
  *
  * @param directory - the package's directory
  * @returns directories to grant read access to
+ * @rejects {TrustedTscError} if a dependency isn't the name of a package
  */
 export const readGrants = async (directory: string): Promise<Set<string>> => {
     const grants = new Set<string>();

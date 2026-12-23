@@ -1,4 +1,5 @@
 import { realpath, rm } from 'node:fs/promises';
+import Path from 'node:path';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
 import { TrustedTscError } from '#internal/lib/error.js';
@@ -29,16 +30,18 @@ suite('planTsc', () => {
         expect(
             await planTsc(['--noEmit'], fixture.tmpDir.path, {
                 HOME: '/home',
+                NODE_OPTIONS: '--allow-child-process',
                 PATH: '/bin',
+                TERM: undefined,
                 TOKEN: 'secret',
-                NO_COLOR: undefined,
             })
         ).to.deep.equal({
             configFile: fixture.path('tsconfig.json'),
-            args: ['--noEmit', '--runExternalCode'],
+            args: ['--project', `${root}/tsconfig.json`, '--noEmit', '--runExternalCode'],
+            mayInherit: false,
             env: {
-                PATH: '/bin',
-                NODE_OPTIONS: `--permission --allow-fs-read="${root}/node_modules/mapper"`,
+                PATH: Path.dirname(process.execPath),
+                NODE_OPTIONS: `--permission --no-experimental-sqlite --allow-fs-read="${root}/node_modules/mapper"`,
             },
             mappers: [
                 {
@@ -66,6 +69,7 @@ suite('planTsc', () => {
         expect(env.NODE_OPTIONS).to.equal(
             [
                 '--permission',
+                '--no-experimental-sqlite',
                 ...['a-b', 'a_b', 'mapper'].map(
                     name => `--allow-fs-read="${root}/node_modules/${name}"`
                 ),
@@ -73,20 +77,14 @@ suite('planTsc', () => {
         );
     });
 
-    withProject.test('keeps other NODE_OPTIONS', async ({ fixture }) => {
-        // Without a version
+    withProject.test('a mapper without a version', async ({ fixture }) => {
         await fixture.write({
             'node_modules/mapper/package.json': {
-                typescript: { contentMapper: { exec: ['node', 'x'] } },
+                typescript: { contentMapper: { exec: ['node', 'x.js'] } },
             },
         });
-        const plan = await planTsc([], fixture.tmpDir.path, {
-            NODE_OPTIONS: '--max-old-space-size=100',
-        });
+        const plan = await planTsc([], fixture.tmpDir.path, {});
 
-        expect(plan.env.NODE_OPTIONS).to.match(
-            /^--max-old-space-size=100 --permission --allow-fs-read=/v
-        );
         expect(plan.mappers).to.deep.equal([
             { name: 'mapper', version: '', directory: fixture.path('node_modules/mapper') },
         ]);
@@ -99,54 +97,23 @@ suite('planTsc', () => {
         expect(env).to.deep.equal({ TOKEN: 'secret' });
     });
 
-    withProject.test('finds the tsconfig of -p and --project', async ({ fixture }) => {
-        await fixture.write({ 'test/tsconfig.json': {}, 'other.json': { contentMappers: [] } });
+    withProject.test('passes on the arguments without mappers', async ({ fixture }) => {
+        await fixture.write({ 'test/tsconfig.json': { extends: '../tsconfig.json' } });
 
-        expect(await planTsc(['-p', 'test'], fixture.tmpDir.path, {})).to.deep.equal({
+        expect(await planTsc(['-w', '-p', 'test'], fixture.tmpDir.path, {})).to.deep.equal({
             configFile: fixture.path('test/tsconfig.json'),
-            args: ['-p', 'test'],
+            args: ['-w', '-p', 'test'],
             env: {},
             mappers: [],
+            mayInherit: true,
         });
-        const { configFile } = await planTsc(['--project', 'other.json'], fixture.tmpDir.path, {});
-        expect(configFile).to.equal(fixture.path('other.json'));
     });
 
-    withProject.test('refuses arguments it would not pass on', async ({ fixture }) => {
-        await expect(planTsc(['--runexternalcode'], fixture.tmpDir.path, {})).to.be.rejectedWith(
+    withProject.test('refuses to watch with mappers', async ({ fixture }) => {
+        await expect(planTsc(['--watch'], fixture.tmpDir.path, {})).to.be.rejectedWith(
             TrustedTscError,
-            'Pass trusted content mappers in package.json, not --runExternalCode.'
+            "--watch isn't supported with content mappers"
         );
-        for (const build of ['-b', '--build']) {
-            await expect(planTsc([build], fixture.tmpDir.path, {})).to.be.rejectedWith(
-                TrustedTscError,
-                "--build isn't supported"
-            );
-        }
-        await expect(planTsc(['-p'], fixture.tmpDir.path, {})).to.be.rejectedWith(
-            TrustedTscError,
-            '-p needs a path.'
-        );
-        await expect(planTsc(['-p', 'missing'], fixture.tmpDir.path, {})).to.be.rejectedWith(
-            TrustedTscError,
-            `There is no tsconfig at ${fixture.path('missing')}.`
-        );
-    });
-
-    withProject.test('refuses a malformed contentMappers', async ({ fixture }) => {
-        await fixture.write({ 'tsconfig.json': { contentMappers: {} } });
-        await expect(planTsc([], fixture.tmpDir.path, {})).to.be.rejectedWith(
-            TrustedTscError,
-            `contentMappers in ${fixture.path('tsconfig.json')} must be an array.`
-        );
-
-        for (const entry of [null, { extensions: ['.x'] }]) {
-            await fixture.write({ 'tsconfig.json': { contentMappers: [entry] } });
-            await expect(planTsc([], fixture.tmpDir.path, {})).to.be.rejectedWith(
-                TrustedTscError,
-                `Each of contentMappers in ${fixture.path('tsconfig.json')} needs a package.`
-            );
-        }
     });
 
     withProject.test('refuses a mapper that is not trusted', async ({ fixture }) => {
@@ -206,27 +173,45 @@ suite('planTsc', () => {
         }
     });
 
-    withProject.test('refuses permissions from the mapper or NODE_OPTIONS', async ({ fixture }) => {
-        for (const flag of [
-            '--allow-fs-read=*',
-            '--permission-audit',
-            '--experimental-permission',
+    withProject.test('refuses anything but a script right after node', async ({ fixture }) => {
+        for (const args of [
+            [],
+            [1],
+            ['--allow-fs-read=*', 'bin.mjs'],
+            ['--allow_child_process', 'bin.mjs'],
+            ['--config-file=node.config.json', 'bin.mjs'],
+            ['--max-old-space-size=100', 'bin.mjs'],
+            ['-r./bin.js'],
+            ['inspect', 'bin.mjs'],
         ]) {
             await fixture.write({
-                'node_modules/mapper/package.json': mapper(['node', flag, 'bin.mjs']),
+                'node_modules/mapper/package.json': mapper(['node', ...args]),
             });
             await expect(planTsc([], fixture.tmpDir.path, {})).to.be.rejectedWith(
                 TrustedTscError,
-                "Content mapper 'mapper' sets Node's permissions in its exec, which would replace the sandbox's."
+                'Content mapper \'mapper\' must be run as ["node", "<script>.js"], without options for node, which could replace the sandbox.'
             );
         }
+    });
 
-        await fixture.write({ 'node_modules/mapper/package.json': mapper() });
-        await expect(
-            planTsc([], fixture.tmpDir.path, { NODE_OPTIONS: '--inspect  --allow-child-process' })
-        ).to.be.rejectedWith(
+    withProject.test('leaves arguments after the script to the mapper', async ({ fixture }) => {
+        await fixture.write({
+            'node_modules/mapper/package.json': mapper(['node', './bin.js', '--allow-addons']),
+        });
+
+        const { mappers } = await planTsc([], fixture.tmpDir.path, {});
+        expect(mappers).to.have.lengthOf(1);
+    });
+
+    withProject.test('refuses a name that leads out of node_modules', async ({ fixture }) => {
+        await fixture.write({
+            'package.json': { trustedContentMappers: ['../mapper'] },
+            'tsconfig.json': { contentMappers: [{ package: '../mapper' }] },
+        });
+
+        await expect(planTsc([], fixture.tmpDir.path, {})).to.be.rejectedWith(
             TrustedTscError,
-            "NODE_OPTIONS sets Node's permissions, which would replace the sandbox's."
+            "'../mapper' isn't the name of a package."
         );
     });
 });

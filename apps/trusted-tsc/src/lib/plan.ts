@@ -1,6 +1,6 @@
-import { stat } from 'node:fs/promises';
 import Path from 'node:path';
-import { readContentMappers } from './config.js';
+import { readArgs } from './args.js';
+import { readMapperConfig } from './config.js';
 import { TrustedTscError } from './error.js';
 import { findManifest, findPackage, readGrants, readManifest } from './packages.js';
 
@@ -28,16 +28,21 @@ export interface TscPlan {
     readonly args: readonly string[];
     readonly env: Readonly<Record<string, string | undefined>>;
     readonly mappers: readonly TrustedMapper[];
+    /**
+     * Whether the tsconfig may inherit content mappers. `tsc` refuses to run them, without `--runExternalCode`.
+     */
+    readonly mayInherit: boolean;
 }
 
 /**
- * Node flags that change what the permission model allows. A mapper's `exec`, or `NODE_OPTIONS`, can't have them.
+ * A script `node` runs. As the first argument it leaves no room for one of Node's options before it, which could replace
+ * the sandbox (`--allow-fs-read`, or a `--config-file` with permissions), or for a subcommand (`inspect`).
  */
-const permissionFlag = /^--(?:allow-|experimental-permission|permission)/iv;
+const scriptFile = /^[^\-].*\.[cm]?js$/v;
 
 /**
- * The only environment variables `tsc`, and so each mapper, gets: where to find `node`, `tsc`'s colors, and the
- * settings of Go's runtime, which `tsc` is built on. Anything else, such as a token, never reaches a mapper.
+ * The only of the caller's environment variables `tsc`, and so each mapper, gets: `tsc`'s colors, and the settings of
+ * Go's runtime, which `tsc` is built on. Anything else, such as a token, never reaches a mapper.
  */
 const keptEnv = [
     'COLORTERM',
@@ -46,51 +51,10 @@ const keptEnv = [
     'GOMAXPROCS',
     'GOMEMLIMIT',
     'NO_COLOR',
-    'PATH',
     'TERM',
     'TMPDIR',
     'TZ',
 ] as const;
-
-/**
- * Find the project's tsconfig from `tsc`'s arguments.
- *
- * @param args - `tsc`'s arguments
- * @param cwd - working directory
- * @returns path of the tsconfig
- * @rejects {TrustedTscError} for arguments it won't pass on, or if there is no tsconfig
- */
-const findConfig = async (args: readonly string[], cwd: string): Promise<string> => {
-    let project = '.';
-    for (const [index, arg] of args.entries()) {
-        const option = arg.toLowerCase();
-        if (option === '--runexternalcode') {
-            throw new TrustedTscError(
-                'Pass trusted content mappers in package.json, not --runExternalCode.'
-            );
-        }
-        if (option === '-b' || option === '--build') {
-            throw new TrustedTscError(
-                "--build isn't supported: run each project with -p, in dependency order."
-            );
-        }
-        if (option !== '-p' && option !== '--project') {
-            continue;
-        }
-        const value = args[index + 1];
-        if (value === undefined) {
-            throw new TrustedTscError(`${arg} needs a path.`);
-        }
-        project = value;
-    }
-    const path = Path.resolve(cwd, project);
-    try {
-        const stats = await stat(path);
-        return stats.isDirectory() ? Path.join(path, 'tsconfig.json') : path;
-    } catch {
-        throw new TrustedTscError(`There is no tsconfig at ${path}.`);
-    }
-};
 
 /**
  * The content mappers a project's nearest `package.json` trusts, in its `trustedContentMappers` field.
@@ -117,13 +81,41 @@ const readTrusted = async (projectDirectory: string): Promise<readonly string[]>
 };
 
 /**
+ * Find a content mapper that is trusted, and check that the sandbox can hold it.
+ *
+ * @param name - `package` of its entry in `contentMappers`
+ * @param projectDirectory - directory of the tsconfig that registers it, which TypeScript resolves it from
+ * @returns where it is installed, and its version
+ * @rejects {TrustedTscError} if it isn't installed, or isn't run as a Node script
+ */
+const findMapper = async (name: string, projectDirectory: string): Promise<TrustedMapper> => {
+    const directory = await findPackage(projectDirectory, name);
+    if (directory === null) {
+        throw new TrustedTscError(`Content mapper '${name}' isn't installed.`);
+    }
+    const { typescript, version = '' } = await readManifest(directory);
+    const exec = typescript?.contentMapper?.exec;
+    if (!Array.isArray(exec) || exec[0] !== 'node') {
+        throw new TrustedTscError(
+            `Content mapper '${name}' isn't run by node, so it can't be sandboxed.`
+        );
+    }
+    if (typeof exec[1] !== 'string' || !scriptFile.test(exec[1])) {
+        throw new TrustedTscError(
+            `Content mapper '${name}' must be run as ["node", "<script>.js"], without options for node, which could replace the sandbox.`
+        );
+    }
+    return { name, directory, version };
+};
+
+/**
  * Check every content mapper of a project is trusted and can run in Node's permission model, and say how to run
  * `tsc` with them.
  *
- * Each mapper must be named in the `trustedContentMappers` of the project's nearest `package.json`, installed, and
- * run by `node`. The mappers may read their own packages and their dependencies, and nothing else: not the project,
- * other files, or (with no grant) child processes and workers. `tsc` runs with only a few environment variables,
- * which it passes on to the mappers. Node can't restrict the network.
+ * Each mapper must be in the tsconfig's own `contentMappers`, named in the `trustedContentMappers` of the project's
+ * nearest `package.json`, installed, and a script `node` runs. `tsc` is given that tsconfig, and only a few environment
+ * variables, which it passes on to the mappers it starts: `PATH` has only the directory of the running `node`, and
+ * `NODE_OPTIONS` the sandbox, in which the mappers may read their own packages and their dependencies.
  *
  * @param args - arguments for `tsc`
  * @param cwd - working directory, where `tsc` runs
@@ -136,58 +128,38 @@ export const planTsc = async (
     cwd: string,
     env: Readonly<Record<string, string | undefined>>
 ): Promise<TscPlan> => {
-    const configFile = await findConfig(args, cwd);
-    const contentMappers = (await readContentMappers(configFile)) ?? [];
-    if (!Array.isArray(contentMappers)) {
-        throw new TrustedTscError(`contentMappers in ${configFile} must be an array.`);
+    const { configFile, isWatch, rest } = await readArgs(args, cwd);
+    const { mayInherit, packages } = await readMapperConfig(configFile);
+    if (packages.length === 0) {
+        return { args, configFile, env, mayInherit, mappers: [] };
     }
-    if (contentMappers.length === 0) {
-        return { configFile, args, env, mappers: [] };
+    if (isWatch) {
+        throw new TrustedTscError(
+            "--watch isn't supported with content mappers: tsc would run any added to the tsconfig since they were checked."
+        );
     }
     const projectDirectory = Path.dirname(configFile);
     const trusted = await readTrusted(projectDirectory);
     const mappers: TrustedMapper[] = [];
     const grants = new Set<string>();
-    for (const entry of contentMappers as unknown[]) {
-        const name = (entry as { package?: unknown } | null)?.package;
-        if (typeof name !== 'string') {
-            throw new TrustedTscError(`Each of contentMappers in ${configFile} needs a package.`);
-        }
+    for (const name of packages) {
         if (!trusted.includes(name)) {
             throw new TrustedTscError(
                 `Content mapper '${name}' isn't trusted: add it to trustedContentMappers in the package.json of ${projectDirectory}.`
             );
         }
-        const directory = await findPackage(projectDirectory, name);
-        if (directory === null) {
-            throw new TrustedTscError(`Content mapper '${name}' isn't installed.`);
-        }
-        const manifest = await readManifest(directory);
-        const exec = manifest.typescript?.contentMapper?.exec;
-        if (!Array.isArray(exec) || exec[0] !== 'node') {
-            throw new TrustedTscError(
-                `Content mapper '${name}' isn't run by node, so it can't be sandboxed.`
-            );
-        }
-        if (exec.some(arg => permissionFlag.test(String(arg)))) {
-            throw new TrustedTscError(
-                `Content mapper '${name}' sets Node's permissions in its exec, which would replace the sandbox's.`
-            );
-        }
-        const mapperGrants = await readGrants(directory);
+        const mapper = await findMapper(name, projectDirectory);
+        const mapperGrants = await readGrants(mapper.directory);
         for (const grant of mapperGrants) {
             grants.add(grant);
         }
-        mappers.push({ name, directory, version: manifest.version ?? '' });
-    }
-    const nodeOptions = env.NODE_OPTIONS ?? '';
-    if (nodeOptions.split(/\s+/v).some(option => permissionFlag.test(option))) {
-        throw new TrustedTscError(
-            "NODE_OPTIONS sets Node's permissions, which would replace the sandbox's."
-        );
+        mappers.push(mapper);
     }
     const sandbox = [
         '--permission',
+        // Its databases aren't in the permission model, so it reads and writes files anywhere:
+        // https://nodejs.org/docs/latest-v26.x/api/permissions.html
+        '--no-experimental-sqlite',
         // By UTF-16 code unit, so the order doesn't depend on the locale
         ...[...grants]
             .toSorted((a, b) => Number(a > b) - Number(a < b))
@@ -196,12 +168,15 @@ export const planTsc = async (
     return {
         configFile,
         mappers,
-        args: [...args, '--runExternalCode'],
+        mayInherit,
+        // Its own project first, so no option before it takes it as a value
+        args: ['--project', configFile, ...rest, '--runExternalCode'],
         env: {
             ...Object.fromEntries(
                 keptEnv.filter(name => env[name] !== undefined).map(name => [name, env[name]])
             ),
-            NODE_OPTIONS: [nodeOptions, ...sandbox].join(' ').trim(),
+            NODE_OPTIONS: sandbox.join(' '),
+            PATH: Path.dirname(process.execPath),
         },
     };
 };
