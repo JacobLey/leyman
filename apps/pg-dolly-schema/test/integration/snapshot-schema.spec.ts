@@ -1,5 +1,7 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import Path from 'node:path';
+import { promisify } from 'node:util';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
 import {
@@ -16,7 +18,10 @@ import {
     migrate,
     migrateTracked,
     uniquePrefix,
+    withoutCi,
 } from '#test/helpers/project.js';
+
+const execFileAsync = promisify(execFile);
 
 suite('snapshotSchema', () => {
     const withProject = beforeEach(async () => ({
@@ -99,6 +104,39 @@ suite('snapshotSchema', () => {
             expect(await readFile(schema, 'utf8')).to.equal('-- edited by hand\n');
         }
     );
+
+    withSnapshot.test('Checks by default, and says how to write', async ({ project, snapshot }) => {
+        await expect(snapshot())
+            .to.be.rejectedWith(PopulateFilesCheckError)
+            .and.eventually.have.property('message')
+            .that.matches(/\. Pass `check: false` to write the changes\.$/v);
+
+        expect(await readdir(project.path)).to.not.include('schema.sql');
+    });
+
+    for (const [where, env] of [
+        ['in CI', { ...withoutCi, CI: 'true' }],
+        ['outside of CI', withoutCi],
+    ] as const) {
+        withSnapshot.test(`Checks by default ${where}`, async ({ project, prefix }) => {
+            const options = JSON.stringify({ migrate, prefix, cwd: project.path });
+
+            // In a process of its own, as whether it is CI is read once, on import
+            await expect(
+                execFileAsync(
+                    process.execPath,
+                    [
+                        '--input-type=module',
+                        '--eval',
+                        `import { snapshotSchema } from 'pg-dolly-schema'; await snapshotSchema(${options});`,
+                    ],
+                    { cwd: import.meta.dirname, env }
+                )
+            ).to.be.rejectedWith('PopulateFilesCheckError');
+
+            expect(await readdir(project.path)).to.not.include('schema.sql');
+        });
+    }
 
     withSnapshot.test('Fails the check when the file is missing', async ({ snapshot }) => {
         await expect(snapshot({ check: true })).to.be.rejectedWith(Error);

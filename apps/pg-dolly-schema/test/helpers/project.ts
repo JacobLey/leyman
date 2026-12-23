@@ -15,6 +15,17 @@ export const migrate =
  */
 export const migrateTracked = `${migrate} && psql --quiet -v ON_ERROR_STOP=1 -c "CREATE TABLE public.applied (name text PRIMARY KEY); INSERT INTO public.applied VALUES ('001-item'), ('002-upper-name')" "$DATABASE_URL"`;
 
+// eslint-disable-next-line n/no-process-env -- What the command needs to run, and to record its coverage
+const { DATABASE_URL, NODE_V8_COVERAGE, PATH } = process.env;
+/**
+ * An environment with none of the variables that say it is CI, whatever the tests run in.
+ */
+export const withoutCi: Readonly<Record<string, string | undefined>> = {
+    DATABASE_URL,
+    NODE_V8_COVERAGE,
+    PATH,
+};
+
 /**
  * Each test uses its own prefix, so it only ever sees its own databases on the shared server.
  *

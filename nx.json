@@ -779,7 +779,7 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "pg-dolly-schema $(test -n \"$CI\" || echo --no-check)"
+          "pg-dolly-schema $(test -n \"$CI\" || echo --write)"
         ],
         "color": true,
         "cwd": "{projectRoot}"

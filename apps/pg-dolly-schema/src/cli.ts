@@ -1,7 +1,7 @@
 import yargs from 'yargs';
 import { EntryScript } from 'entry-script';
 import { PgDollyError } from 'pg-dolly';
-import { PopulateFilesError } from 'populate-files';
+import { PopulateFilesCheckError, PopulateFilesError } from 'populate-files';
 import { PgDollySchemaError } from './lib/errors.js';
 import { snapshotSchema } from './lib/snapshot-schema.js';
 
@@ -62,9 +62,14 @@ export default class Cli extends EntryScript {
                                 type: 'string',
                                 default: 'schema.sql',
                             },
+                            write: {
+                                describe:
+                                    'Write the file. Without it, nothing is written, and a file that is not up to date fails',
+                                type: 'boolean',
+                            },
                             check: {
                                 describe:
-                                    'Fail if the file is not up to date, rather than writing it. Defaults to true in CI',
+                                    'Fail if the file is not up to date, as without --write. --no-check is the same as --write',
                                 type: 'boolean',
                                 alias: 'ci',
                             },
@@ -79,6 +84,8 @@ export default class Cli extends EntryScript {
                                 type: 'string',
                             },
                         })
+                        // Neither has a default, so a flag that is given as false still conflicts
+                        .conflicts('write', 'check')
                         .strict(),
                 async options => {
                     try {
@@ -86,12 +93,18 @@ export default class Cli extends EntryScript {
                             migrate: options.migrate,
                             file: options.file,
                             cwd: options.cwd,
-                            check: options.check,
+                            check: options.write === true ? false : (options.check ?? true),
                             data: options.data,
                             prefix: options.prefix,
                         });
                     } catch (error) {
-                        // Expected failures (the migration, the setup, an outdated file) say what to fix, which a stack trace
+                        if (error instanceof PopulateFilesCheckError) {
+                            console.error(error.message);
+                            console.error('To update it, run the same command with --write');
+                            process.exitCode = 1;
+                            return;
+                        }
+                        // Expected failures (the migration, the setup, a file that can't be written) say what to fix, which a stack trace
                         // would bury. Anything else keeps its stack
                         if (
                             error instanceof PgDollySchemaError ||

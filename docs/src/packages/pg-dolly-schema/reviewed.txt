@@ -2,8 +2,8 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- pg-dolly-schema`, never by hand.
-dfde1d5ddd0c758c7589627aec7d6bc708660a39686021420f487f5a25e28fff  apps/pg-dolly-schema/README.md
+d73968f223934a103056efdedc15b53505d8bab9c51a0c6ab2cd8e447fe017a9  apps/pg-dolly-schema/README.md
 57ca72d3ce6b1f84c554d2e27c202a97f04ab5a22a0ea9286172e0b0a953fb32  apps/pg-dolly-schema/dist/index.d.ts
 943eed2b6873d26f2e430fda9e192271b2ae366f02643ba303cc30f4a5155733  apps/pg-dolly-schema/dist/lib/errors.d.ts
-5bc9ebb32c50dbd03505157dca334589a436254d52524b9c54006c71c5f73221  apps/pg-dolly-schema/dist/lib/snapshot-schema.d.ts
-24e5d11f8aa1de045b704a1435afe89797fa4960e0dace600682d32ed93a408c  apps/pg-dolly-schema/src/cli.ts
+f00042a456f50ee9ecd6df4065e3cdcf715cf04b3446d78c6aaab9dad458d532  apps/pg-dolly-schema/dist/lib/snapshot-schema.d.ts
+13075afb9cdea4aa9b182fef2ac1191c9e131dc31c4e330806d7c7aa00c15801  apps/pg-dolly-schema/src/cli.ts

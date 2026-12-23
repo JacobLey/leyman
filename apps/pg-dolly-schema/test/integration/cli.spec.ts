@@ -1,5 +1,5 @@
 import { exec } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { promisify } from 'node:util';
 import { expect } from '@leyman/expect';
@@ -10,6 +10,7 @@ import {
     migrate,
     migrateTracked,
     uniquePrefix,
+    withoutCi,
 } from '#test/helpers/project.js';
 
 const execAsync = promisify(exec);
@@ -48,7 +49,7 @@ suite('cli', () => {
         });
 
         withProject.test('Writes schema.sql', async ({ project, prefix }) => {
-            await execAsync(`${bin} --no-check --prefix ${prefix} --migrate '${migrate}'`, {
+            await execAsync(`${bin} --write --prefix ${prefix} --migrate '${migrate}'`, {
                 cwd: project.path,
             });
 
@@ -58,7 +59,7 @@ suite('cli', () => {
         });
 
         withProject.test('Keeps the rows of each --data table', async ({ project, prefix }) => {
-            await execAsync(`${bin} --no-check --prefix ${prefix} --data public.applied`, {
+            await execAsync(`${bin} --write --prefix ${prefix} --data public.applied`, {
                 cwd: project.path,
                 // eslint-disable-next-line n/no-process-env -- The command sees the server, as any run would
                 env: { ...process.env, PG_DOLLY_SCHEMA_MIGRATE: migrateTracked },
@@ -86,12 +87,66 @@ suite('cli', () => {
             }
         );
 
+        for (const [where, env] of [
+            ['in CI', { ...withoutCi, CI: 'true' }],
+            ['outside of CI', withoutCi],
+        ] as const) {
+            for (const flag of ['', '--check', '--ci']) {
+                withProject.test(
+                    `Checks with ${flag || 'no flag'} ${where}, and ends with how to write`,
+                    async ({ project, prefix }) => {
+                        await writeFile(Path.join(project.path, 'schema.sql'), 'old');
+
+                        const thrown: unknown = await expect(
+                            execAsync(`${bin} ${flag} --prefix ${prefix} --migrate '${migrate}'`, {
+                                cwd: project.path,
+                                env,
+                            })
+                        ).to.be.rejectedWith(Error);
+
+                        expect(thrown).to.have.property('code', 1);
+                        expect(thrown)
+                            .to.have.property('stderr')
+                            .that.matches(
+                                /schema\.sql not up to date\. Reason: content-changed [^\n]+\nTo update it, run the same command with --write\n$/v
+                            );
+                        expect(
+                            await readFile(Path.join(project.path, 'schema.sql'), 'utf8')
+                        ).to.equal('old');
+                    }
+                );
+            }
+
+            for (const flag of ['--write', '--no-check', '--no-ci']) {
+                withProject.test(`Writes with ${flag} ${where}`, async ({ project, prefix }) => {
+                    await execAsync(`${bin} ${flag} --prefix ${prefix} --migrate '${migrate}'`, {
+                        cwd: project.path,
+                        env,
+                    });
+
+                    expect(await readdir(project.path)).to.include('schema.sql');
+                });
+            }
+        }
+
+        for (const flags of ['--write --check', '--write --ci']) {
+            withProject.test(`Refuses ${flags}`, async ({ project, prefix }) => {
+                await expect(
+                    execAsync(`${bin} ${flags} --prefix ${prefix} --migrate '${migrate}'`, {
+                        cwd: project.path,
+                    })
+                ).to.be.rejectedWith(/mutually exclusive/v);
+
+                expect(await readdir(project.path)).to.not.include('schema.sql');
+            });
+        }
+
         withProject.test(
             "Prints pg_dump's error, without the password or a stack trace",
             async ({ project, prefix }) => {
                 const thrown: unknown = await expect(
                     execAsync(
-                        `${bin} --no-check --prefix ${prefix} --migrate '${migrate}' --data public.missing`,
+                        `${bin} --write --prefix ${prefix} --migrate '${migrate}' --data public.missing`,
                         { cwd: project.path }
                     )
                 ).to.be.rejectedWith(Error);
@@ -110,7 +165,7 @@ suite('cli', () => {
             'Says which server it could not reach, without a stack trace',
             async ({ project, prefix }) => {
                 const thrown: unknown = await expect(
-                    execAsync(`${bin} --no-check --prefix ${prefix} --migrate '${migrate}'`, {
+                    execAsync(`${bin} --write --prefix ${prefix} --migrate '${migrate}'`, {
                         cwd: project.path,
                         env: {
                             // eslint-disable-next-line n/no-process-env -- Everything else as the test runs with
@@ -132,7 +187,7 @@ suite('cli', () => {
             'Prints the stack trace of an unexpected error',
             async ({ project, prefix }) => {
                 const thrown: unknown = await expect(
-                    execAsync(`${bin} --no-check --prefix ${prefix} --migrate '${migrate}'`, {
+                    execAsync(`${bin} --write --prefix ${prefix} --migrate '${migrate}'`, {
                         cwd: project.path,
                         env: {
                             // eslint-disable-next-line n/no-process-env -- Everything else as the test runs with
@@ -154,7 +209,7 @@ suite('cli', () => {
             'Prints the error of a failed migration, without a stack trace',
             async ({ project, prefix }) => {
                 const thrown: unknown = await expect(
-                    execAsync(`${bin} --no-check --prefix ${prefix} --migrate 'exit 3'`, {
+                    execAsync(`${bin} --write --prefix ${prefix} --migrate 'exit 3'`, {
                         cwd: project.path,
                     })
                 ).to.be.rejectedWith(Error);
@@ -170,7 +225,7 @@ suite('cli', () => {
         withProject.test(
             'Takes the migrate command from PG_DOLLY_SCHEMA_MIGRATE',
             async ({ project, prefix }) => {
-                await execAsync(`${bin} --no-check --prefix ${prefix}`, {
+                await execAsync(`${bin} --write --prefix ${prefix}`, {
                     cwd: project.path,
                     // eslint-disable-next-line n/no-process-env -- Everything else as the test runs with
                     env: { ...process.env, PG_DOLLY_SCHEMA_MIGRATE: migrate },
@@ -184,7 +239,7 @@ suite('cli', () => {
 
         withProject.test('Takes --cwd and --file', async ({ project, prefix }) => {
             await execAsync(
-                `${bin} --no-check --cwd ${project.path} --file structure.sql --prefix ${prefix} --migrate '${migrate}'`
+                `${bin} --write --cwd ${project.path} --file structure.sql --prefix ${prefix} --migrate '${migrate}'`
             );
 
             expect(await readFile(Path.join(project.path, 'structure.sql'), 'utf8')).to.include(

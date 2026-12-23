@@ -31,13 +31,13 @@ pg-dolly-schema is ESM only, for Node.js 24 or later. It needs a Postgres server
 Run it with the command that migrates your database:
 
 ```sh
-npx pg-dolly-schema --migrate 'drizzle-kit migrate'
+npx pg-dolly-schema --migrate 'drizzle-kit migrate' --write
 ```
 
 1. It clones an empty database on the server, with [pg-dolly](/packages/pg-dolly/).
 2. It runs the migrate command in a shell, with `DATABASE_URL` set to that database.
 3. It dumps the schema with [`dumpSchema`](/packages/pg-dolly/guides/schema#dumpschema), and builds the dump as a template, which proves it applies.
-4. It writes `schema.sql`.
+4. It writes `schema.sql`. Without `--write`, it only [checks](#check-it-in-ci) that the file is up to date.
 
 The clones it made are dropped at the end, except the one a failed migrate command ran on, which is kept to inspect. The templates they came from stay, as pg-dolly keeps every template: an empty one, and one for each distinct dump, named `<prefix>_t_<hash>`. Tests with the same prefix and no seed clone the dump's template rather than build it again. The first pg-dolly run with the prefix a day after a template was last used drops it, and [Cleanup](/packages/pg-dolly/guides/how-it-works#cleanup) says how to drop them sooner.
 
@@ -57,12 +57,12 @@ Every dump leaves out owners, privileges and tablespaces, which name one server'
 Migration tools add a table of their own to record what ran (Drizzle's `drizzle.__drizzle_migrations`, Prisma's `_prisma_migrations`). A schema-only dump keeps that table but not its rows, so a database built from `schema.sql` looks like nothing was migrated, and migrating it (say, an app that migrates on startup, in a test) would run every migration again. `--data` keeps a table's rows too:
 
 ```sh
-npx pg-dolly-schema --migrate 'drizzle-kit migrate' --data drizzle.__drizzle_migrations
+npx pg-dolly-schema --migrate 'drizzle-kit migrate' --data drizzle.__drizzle_migrations --write
 ```
 
 Migrating a database built from that file then does nothing.
 
-`--data` dumps the rows as they are, so they must come out the same on every run, or `--check` fails every time. Drizzle's table works: each row is a migration's hash and the time written in its journal. A table that records when each migration ran doesn't, such as one with `applied_at timestamptz DEFAULT now()`, Prisma's `_prisma_migrations` (a random `id`, and `started_at`) or Kysely's `kysely_migration` (`timestamp`). With plain SQL files, record each migration by its name alone:
+`--data` dumps the rows as they are, so they must come out the same on every run, or the check fails every time. Drizzle's table works: each row is a migration's hash and the time written in its journal. A table that records when each migration ran doesn't, such as one with `applied_at timestamptz DEFAULT now()`, Prisma's `_prisma_migrations` (a random `id`, and `started_at`) or Kysely's `kysely_migration` (`timestamp`). With plain SQL files, record each migration by its name alone:
 
 ```sql
 -- migrations/001_init.sql
@@ -77,11 +77,13 @@ With `--data public.schema_migrations`, the file then only changes when a migrat
 
 ## Check it in CI
 
-The file is checked, rather than written, when `CI` is set (or with `--check`), so CI fails when someone changed the migrations without regenerating `schema.sql`, or edited it by hand. Regenerate it locally by running the command again.
+Without `--write` nothing is written, and the command fails if `schema.sql` is missing or would change. Run it that way in CI, and it fails when someone changed the migrations without regenerating `schema.sql`, or edited it by hand:
 
 ```sh
-CI=1 npx pg-dolly-schema --migrate 'drizzle-kit migrate'
+npx pg-dolly-schema --migrate 'drizzle-kit migrate'
 ```
+
+The error ends with how to update the file: run the same command with `--write`.
 
 ## As an Nx target
 
@@ -93,7 +95,7 @@ Set the command in `env`, not as an option. Nx passes options to the command in 
     "schema-snapshot": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "pg-dolly-schema",
+        "command": "pg-dolly-schema $(test -n \"$CI\" || echo --write)",
         "cwd": "{projectRoot}",
         "env": { "PG_DOLLY_SCHEMA_MIGRATE": "drizzle-kit migrate" }
       },
@@ -110,6 +112,8 @@ Set the command in `env`, not as an option. Nx passes options to the command in 
   }
 }
 ```
+
+`$(test -n "$CI" || echo --write)` adds `--write` only when `CI` is empty, in a POSIX shell, so the target writes the file on your machine and checks it in CI. It works in an npm script too.
 
 `schema.sql` depends on the versions of both `pg_dump` and the server (`pg_dump` writes for its own version, and dumps what the server reports), so both are inputs. A different version on another machine then shows up as a stale snapshot, rather than hiding behind the cache.
 

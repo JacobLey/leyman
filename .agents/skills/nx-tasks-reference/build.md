@@ -34,7 +34,7 @@ Only in `@leyman/docs`: runs [`docs/scripts/docs-reviewed.mjs`](../../../docs/sc
 
 ### `schema-snapshot`
 
-Keeps `schema.sql` of what the package's Postgres migrations build, with [`pg-dolly-schema`](../../../apps/pg-dolly-schema/): migrates an empty database on the `postgres` sidecar (Dagger's service in CI), dumps its schema, and writes `schema.sql`. In CI it only checks, failing if the committed file is stale. Tests build their databases from it with [`pg-dolly`](../../../tools/pg-dolly/) (see the [testing skill](../testing/SKILL.md#postgres-tests)).
+Keeps `schema.sql` of what the package's Postgres migrations build, with [`pg-dolly-schema`](../../../apps/pg-dolly-schema/): migrates an empty database on the `postgres` sidecar (Dagger's service in CI), dumps its schema, and writes `schema.sql`. The target passes `--write` when `CI` is empty. Without it the command only checks, failing if the committed file is stale. Tests build their databases from it with [`pg-dolly`](../../../tools/pg-dolly/) (see the [testing skill](../testing/SKILL.md#postgres-tests)).
 
 The package devDepends on `pg-dolly-schema` and sets its own migrate command, in `env` (never as an option: Nx passes options in double quotes, where the shell would expand `$DATABASE_URL` too early):
 

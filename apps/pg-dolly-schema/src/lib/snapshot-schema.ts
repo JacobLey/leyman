@@ -21,9 +21,9 @@ export interface SnapshotSchemaOptions {
      */
     readonly cwd?: string | undefined;
     /**
-     * Fail if the file isn't up to date, rather than writing it.
+     * Fail if the file isn't up to date, rather than writing it. It is only written with `false`.
      *
-     * @default true in CI
+     * @default true
      */
     readonly check?: boolean | undefined;
     /**
@@ -69,7 +69,7 @@ const run = async (command: string, cwd: string, url: string): Promise<number | 
     });
 
 /**
- * Migrates an empty database, dumps its schema, and writes it to `file` (or, with `check`, fails if `file` differs).
+ * Migrates an empty database, dumps its schema, and fails if `file` differs, or with `check: false` writes it.
  *
  * The dump is also built as a template, which proves it applies as is, and leaves it ready for tests.
  *
@@ -78,7 +78,7 @@ const run = async (command: string, cwd: string, url: string): Promise<number | 
  * @rejects {PgDollySchemaEmptyError} When the migrate command leaves the database empty
  * @rejects {Error} `pg-dolly`'s `PgDollyMissingUrlError` without `url` or `DATABASE_URL`, `PgDollyPrefixError` for an
  * invalid `prefix`, and `PgDollyDumpError` when `pg_dump` fails
- * @rejects {Error} `populate-files`' `PopulateFilesCheckError` with `check`, when `file` isn't up to date
+ * @rejects {Error} `populate-files`' `PopulateFilesCheckError` with `check` (the default), when `file` isn't up to date
  */
 export const snapshotSchema = async (options: SnapshotSchemaOptions): Promise<void> => {
     const cwd = options.cwd ?? process.cwd();
