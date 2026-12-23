@@ -1,6 +1,7 @@
 import type { NotesHandlers } from '@leyman/demo-openapi-server';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
+import * as fc from 'fast-check';
 import { Pool } from 'pg';
 import { NotesClient } from '@leyman/demo-openapi-client';
 import {
@@ -15,10 +16,13 @@ import {
     notesModule,
     staticTokensBinding,
 } from '@leyman/demo-openapi-server';
+import document from '@leyman/demo-openapi-spec/openapi.json' with { type: 'json' };
 import { expect } from '@leyman/expect';
 import { bind, createContainer } from 'haywire';
 import { IdempotencyKeys } from 'idempotency-keys';
 import { PostgresStore } from 'idempotency-keys/postgres';
+import { customSchema } from 'juniper';
+import { makeArbitrary } from 'juniper-arbitrary';
 import { suite } from 'mocha-chain';
 import { withDatabase } from '#test/helpers/database.js';
 import { implementations } from '#test/helpers/implementations.js';
@@ -33,6 +37,10 @@ const tokens = [
     { token, subject: 'alice' },
     { token: otherToken, subject: 'bob' },
 ];
+// From the document, the contract clients and both servers follow
+const documentedKey = customSchema<string>(
+    document.paths['/notes'].post.parameters.find(({ name }) => name === 'Idempotency-Key')!.schema
+);
 const dolly = { title: 'Dolly', body: 'A sheep' };
 
 // Black-box tests, through HTTP alone, so each server is held to the same expectations
@@ -133,6 +141,19 @@ for (const implementation of implementations) {
             expect(second.status).to.equal(201);
             expect(second.headers.get('idempotent-replayed')).to.equal(null);
             expect(await count()).to.equal(2);
+        });
+
+        withServer.test('Takes any key the document allows', async ({ post }) => {
+            await fc.assert(
+                fc.asyncProperty(makeArbitrary(documentedKey), async key => {
+                    const first = await post({ key });
+                    const retry = await post({ key });
+
+                    expect(first.status).to.equal(201);
+                    expect(retry.headers.get('idempotent-replayed')).to.equal('true');
+                }),
+                { numRuns: 25, seed: 42 }
+            );
         });
 
         withServer.test('Answers a key it cannot read with a 400', async ({ client, count }) => {

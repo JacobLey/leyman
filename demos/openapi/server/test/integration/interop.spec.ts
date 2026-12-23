@@ -2,6 +2,7 @@ import type { Context } from 'mocha';
 import type { NotesHandlers } from '@leyman/demo-openapi-server';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
+import { NotesClient } from '@leyman/demo-openapi-client';
 import {
     appConfigId,
     databaseId,
@@ -25,6 +26,7 @@ import {
 import { postNote } from '#test/helpers/post.js';
 import { run } from '#test/helpers/run.js';
 import { listen } from '#test/helpers/serve.js';
+import { expectStatus } from '#test/helpers/status.js';
 
 const token = 'secret-token';
 // Another user's
@@ -80,6 +82,32 @@ suite('A retry that reaches the other server', () => {
             }
         );
     }
+
+    withPool.test("Follows each server's cursor on the other", async ({ database, pool }) => {
+        await pool.query(
+            "INSERT INTO notes (owner, title, body) SELECT 'alice', 'Note ' || n, '' FROM generate_series(1, 3) AS n"
+        );
+        const options = { databaseUrl: database.url, authentication: { tokens } };
+        const servers = await Promise.all([typescript.start(options), go.start(options)]);
+        try {
+            const [one, other] = servers.map(({ url }) => new NotesClient({ baseUrl: url, token }));
+
+            const first = await one!.call('listNotes', { query: { limit: 1 } });
+            const second = await other!.call('listNotes', {
+                query: { limit: 1, cursor: expectStatus(first, 200).body.nextCursor! },
+            });
+            const third = await one!.call('listNotes', {
+                query: { limit: 1, cursor: expectStatus(second, 200).body.nextCursor! },
+            });
+
+            const titles = [first, second, third].map(
+                page => expectStatus(page, 200).body.items[0]?.title
+            );
+            expect(titles).to.deep.equal(['Note 3', 'Note 2', 'Note 1']);
+        } finally {
+            await Promise.all(servers.map(async server => server.close()));
+        }
+    });
 
     withPool.test(
         'Answers the Go server a 409 while the TypeScript server still runs the first',

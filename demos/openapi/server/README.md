@@ -14,6 +14,9 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+// A connection lost while idle, which would end the process if nobody listened. The pool opens another
+pool.on('error', error => console.error(error));
+
 const app = createNotesApp({
     db: drizzle({ client: pool }),
     // Or `staticTokens([{ token: process.env.NOTES_TOKEN!, subject: 'ci' }])`, for a fixed list of API keys
@@ -24,6 +27,14 @@ const app = createNotesApp({
 
 serve({ fetch: app.fetch, port: 3000 });
 ```
+
+[`src/main.ts`](./src/main.ts) is a whole server around that, to copy from or to run as it is (`node dist/main.js`). It's configured by `DATABASE_URL`, `NOTES_JWT_ISSUER`, `NOTES_RESOURCE` (the API's own URL, which its tokens are issued for), `HOST` and `PORT`, and has what a process needs and an app doesn't:
+
+- It listens for the pool's `error` event. When Postgres restarts or drops an idle connection, the pool emits one, and Node.js ends a process for an `error` event that nobody listens to.
+- On `SIGTERM` or `SIGINT` it stops taking connections, finishes the requests it has, and only then closes the pool, so a deployment doesn't cut requests off. If some are still running after 25 seconds (`NOTES_SHUTDOWN_TIMEOUT_MS`), it drops them and exits with an error, rather than wait on a query that may never end. Set it to less than whatever stops the server waits before killing it.
+- It logs a failed query without its parameters, which Drizzle puts in the error's message, because they are users' text.
+
+To try it with everything around it, see the [agents demo](../../agents/README.md#trying-it).
 
 ## How a request flows
 
@@ -123,7 +134,7 @@ The validators are compiled once, straight from `openapi.json`, with Ajv (JSON S
 
 An `Authenticator` gets the token and the operation's scopes, and answers with the `Caller` (`{ subject }`, who the token is for), `invalid` (a `401`) or `insufficient_scope` (a `403`). Each handler gets the caller, and only sees the caller's notes. Another user's note is a `404`, as if it didn't exist, so an id says nothing about whose note it is. There are two built-in authenticators.
 
-- `jwtAuthenticator({ issuer, audience, fetchTimeoutMs })` accepts JWT access tokens (RFC 9068) from an authorization server. A token must be signed with one of the issuer's keys (found by OpenID Connect discovery, then cached by `jose`), issued by it, for this API (`aud`, so a token meant for another service from the same issuer is refused), with an expiry (`exp`, which RFC 9068 requires, while `jose` only checks it when it's there) that hasn't passed, and have every scope needed. The caller is the token's subject (`sub`, which RFC 9068 requires), and it has to be a user. A service's own token (client credentials) has its `client_id` as `sub`, and is refused, since the service would otherwise act as a user named after itself. Only a token that's wrong is `invalid`. When the issuer can't be reached (its discovery document or its keys answer with an error, or don't answer within `fetchTimeoutMs`, 5 seconds by default, as `jose`'s), the request gets a `500` reported to `onError`, since the token may well be fine, and discovery is retried on the next request. Requests waiting for the same discovery all fail with it, so an issuer that never answers can't hold them forever. The [dev OAuth server](../../../tools/oauth-dev-server) issues these tokens in the tests.
+- `jwtAuthenticator({ issuer, audience, fetchTimeoutMs })` accepts JWT access tokens (RFC 9068) from an authorization server. A token must be signed with one of the issuer's keys (found by OpenID Connect discovery, then cached by `jose`), issued by it, for this API (`aud`, so a token meant for another service from the same issuer is refused), with an expiry (`exp`, which RFC 9068 requires, while `jose` only checks it when it's there) that hasn't passed, and have every scope needed. The caller is the token's subject (`sub`, which RFC 9068 requires), and it has to be a user. A service's own token (client credentials) has its `client_id` as `sub`, and is refused, since the service would otherwise act as a user named after itself. RFC 9068 requires `client_id` as well, so a token without one is refused rather than taken for a user's. Only a token that's wrong is `invalid`. When the issuer can't be reached (its discovery document or its keys answer with an error, or don't answer within `fetchTimeoutMs`, 5 seconds by default, as `jose`'s), the request gets a `500` reported to `onError`, since the token may well be fine, and discovery is retried on the next request. Requests waiting for the same discovery all fail with it, so an issuer that never answers can't hold them forever. The [dev OAuth server](../../../tools/oauth-dev-server) issues these tokens in the tests.
 - `staticTokens([{ token, subject }])` accepts a fixed list of tokens (API keys from a secret store, say), each for its subject and with every scope. Each token is hashed (SHA-256) and compared with `timingSafeEqual` against every allowed token, so neither how long a comparison takes nor where a match is found says anything about a guess.
 
 With `protectedResource`, the API also serves its Protected Resource Metadata (RFC 9728) at `/.well-known/oauth-protected-resource`, listing its authorization server and scopes, and every challenge points to it (`resource_metadata="..."`). `resource` is where the API is served. If it has a path (because a proxy mounts the API under one), the metadata is served under that path too, where RFC 9728 places it. A client then only needs the API's URL to log in, which is how the [notes CLI](../../agents/cli) works.
@@ -132,7 +143,13 @@ With `protectedResource`, the API also serves its Protected Resource Metadata (R
 
 The schema lives in the [`database`](../database) package, with the Drizzle tables, their migrations, and `schema.sql` (what the migrations build). The server queries the `notes` table it exports.
 
-Handlers trust their input, since validation has already happened. `listNotes` uses the `limit` it's given, with the spec's default filled in. `q` is matched with `ILIKE`, with its `%`, `_` and `\` escaped so they match themselves. The types reflect this too. Handlers take genever's `OperationRequest` (the mapper's `parameterDefaults` option, in `tsconfig.json`), where `limit` is always present, rather than the caller's view, where it's optional.
+Handlers trust their input, since validation has already happened. The one exception is what's inside a cursor, which the spec leaves to the server. `listNotes` uses the `limit` it's given, with the spec's default filled in. `q` is matched with `ILIKE`, with its `%`, `_` and `\` escaped so they match themselves. The types reflect this too. Handlers take genever's `OperationRequest` (the mapper's `parameterDefaults` option, in `tsconfig.json`), where `limit` is always present, rather than the caller's view, where it's optional.
+
+`listNotes` pages by keyset. A page's `nextCursor` holds its last note's time and id, and the next page asks for the rows below that pair (`(created_at, id) < ($1, $2)`), in the order of the index, so Postgres starts reading right there and the hundredth page costs what the first does. The id settles notes made at the same moment. An `OFFSET` would read and drop every row before the page, and a note added between two pages would push one that was already listed onto the next.
+
+- It reads one row more than `limit`, which says whether there's a next page without counting.
+- The cursor is base64url of the time in milliseconds and the id, so a client treats it as a token rather than build its own. It isn't signed: it holds nothing the caller wasn't just sent, and a made-up one only starts the caller's own notes from somewhere else. One that doesn't decode gets a `400`. Sign or encrypt a cursor that names a row its reader isn't allowed to see, as [lamassu-documents](../../lamassu-documents) does.
+- A cursor goes on working when the note it names is deleted, since it's a place in the order rather than a row.
 
 ## Composing with haywire
 

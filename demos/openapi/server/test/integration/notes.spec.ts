@@ -1,5 +1,5 @@
-import type { NotesHandlers } from '@leyman/demo-openapi-server';
-import { sql } from 'drizzle-orm';
+import type { Note, NotesHandlers } from '@leyman/demo-openapi-server';
+import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import * as fc from 'fast-check';
 import { Pool } from 'pg';
@@ -38,6 +38,30 @@ const owner = 'alice';
 // From the document, the contract clients and this server both follow
 const newNote = customSchema<{ title: string; body: string }>(document.components.schemas.NewNote);
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/v;
+
+/**
+ * Lists every page, following each one's `nextCursor`.
+ *
+ * @param client - Whose notes
+ * @param query - The same for every page
+ * @param query.limit - How many notes a page has
+ * @param query.q - What titles contain
+ * @returns Each page's notes
+ */
+const listPages = async (
+    client: NotesClient,
+    query: { readonly limit: number; readonly q?: string }
+): Promise<Note[][]> => {
+    const pages: Note[][] = [];
+    let cursor: string | undefined;
+    do {
+        const listed = await client.call('listNotes', { query: { ...query, cursor } });
+        const { body } = expectStatus(listed, 200);
+        pages.push(body.items);
+        cursor = body.nextCursor;
+    } while (cursor !== undefined);
+    return pages;
+};
 
 // Black-box tests, through HTTP alone, so each server is held to the same expectations
 for (const implementation of implementations) {
@@ -119,6 +143,20 @@ for (const implementation of implementations) {
                 });
 
                 expect(created).to.deep.include({ status: 401 });
+            });
+
+            // https://www.rfc-editor.org/rfc/rfc9110#section-11.4: any case, and one or more spaces
+            withServer.test('Reads the bearer scheme in any case', async ({ served }) => {
+                const statuses = await Promise.all(
+                    [`bearer ${token}`, `BEARER  ${token}`].map(async authorization => {
+                        const response = await fetch(`${served.url}/notes`, {
+                            headers: { authorization },
+                        });
+                        return response.status;
+                    })
+                );
+
+                expect(statuses).to.deep.equal([200, 200]);
             });
 
             withServer.test('Rejects a wrong token', async ({ served }) => {
@@ -381,6 +419,98 @@ for (const implementation of implementations) {
                 expect(theirs.body.items.map(({ title }) => title)).to.deep.equal(['Polly']);
             });
 
+            withServer.test(
+                'Pages through notes made at the same moment, each once',
+                async ({ client, db }) => {
+                    // One statement, so every row gets the same `now()`, and only its id tells it from the others
+                    await db.insert(notes).values(
+                        Array.from({ length: 25 }, (_, index) => ({
+                            owner,
+                            title: `Note ${index}`,
+                            body: '',
+                        }))
+                    );
+
+                    const pages = await listPages(client, { limit: 10 });
+
+                    expect(pages.map(({ length }) => length)).to.deep.equal([10, 10, 5]);
+                    expect(pages.flat().map(({ title }) => title)).to.deep.equal(
+                        Array.from({ length: 25 }, (_, index) => `Note ${24 - index}`)
+                    );
+                }
+            );
+
+            withServer.test('Pages from a time and an id, not a count', async ({ client, db }) => {
+                const add = async (title: string): Promise<void> => {
+                    await client.call('createNote', { body: { title, body: '' } });
+                };
+                await add('First');
+                await add('Second');
+                await add('Third');
+                const { body: page } = expectStatus(
+                    await client.call('listNotes', { query: { limit: 2 } }),
+                    200
+                );
+
+                // The note the cursor names goes, and a newer one comes
+                await db.delete(notes).where(eq(notes.title, 'Second'));
+                await add('Fourth');
+
+                const { body: next } = expectStatus(
+                    await client.call('listNotes', { query: { cursor: page.nextCursor! } }),
+                    200
+                );
+                expect(page.items.map(({ title }) => title)).to.deep.equal(['Third', 'Second']);
+                expect(next.items.map(({ title }) => title)).to.deep.equal(['First']);
+            });
+
+            withServer.test(
+                "Lists only the caller's notes after another's cursor",
+                async ({ client, other }) => {
+                    await client.call('createNote', { body: { title: 'Dolly', body: '' } });
+                    await other.call('createNote', { body: { title: 'Polly', body: '' } });
+                    await other.call('createNote', { body: { title: 'Molly', body: '' } });
+                    const theirs = expectStatus(
+                        await other.call('listNotes', { query: { limit: 1 } }),
+                        200
+                    );
+
+                    const mine = expectStatus(
+                        await client.call('listNotes', {
+                            query: { cursor: theirs.body.nextCursor! },
+                        }),
+                        200
+                    );
+
+                    expect(mine.body.items.map(({ title }) => title)).to.deep.equal(['Dolly']);
+                }
+            );
+
+            withServer.test('Rejects a cursor it did not give', async ({ client }) => {
+                const id = '00000000-0000-4000-8000-000000000000';
+                const encoded = (text: string): string =>
+                    Buffer.from(text).toBase64({ alphabet: 'base64url', omitPadding: true });
+                const cursors = [
+                    '',
+                    'not base64url!',
+                    'a',
+                    encoded('dolly'),
+                    encoded(`1767225600000.${id}0`),
+                    encoded(`1767225600000.${id}\n`),
+                    encoded(`-1.${id}`),
+                    // Later than either language can say
+                    encoded(`${'9'.repeat(20)}.${id}`),
+                ];
+
+                const answers = await Promise.all(
+                    cursors.map(async cursor => client.call('listNotes', { query: { cursor } }))
+                );
+
+                for (const answer of answers) {
+                    expect(expectStatus(answer, 400).body).to.include({ code: 'invalid_request' });
+                }
+            });
+
             withServer.test('Requires a token', async ({ anonymous }) => {
                 const listed = await anonymous.call('listNotes', {});
 
@@ -565,6 +695,21 @@ for (const implementation of implementations) {
                         'Note 20',
                         'Note 2',
                     ]);
+                });
+
+                withNotes.test('Pages through titles containing q', async ({ client }) => {
+                    const pages = await listPages(client, { q: 'note 2', limit: 4 });
+
+                    expect(pages.map(page => page.map(({ title }) => title))).to.deep.equal([
+                        ['Note 24', 'Note 23', 'Note 22', 'Note 21'],
+                        ['Note 20', 'Note 2'],
+                    ]);
+                });
+
+                withNotes.test('Has no page after a last one that is full', async ({ client }) => {
+                    const pages = await listPages(client, { limit: 5 });
+
+                    expect(pages.map(({ length }) => length)).to.deep.equal([5, 5, 5, 5, 5]);
                 });
 
                 withNotes.test('Lists 20 by default, as the spec says', async ({ client }) => {

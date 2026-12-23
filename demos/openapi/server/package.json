@@ -21,7 +21,8 @@
   ],
   "types": "./dist/server.d.ts",
   "exports": {
-    ".": "./dist/server.js"
+    ".": "./dist/server.js",
+    "./main": "./dist/main.js"
   },
   "imports": {
     "#internal/*": "./dist/*",

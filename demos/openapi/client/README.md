@@ -72,7 +72,7 @@ switch (created.status) {
   ```
 
 - The token can be a function, which is called before every request, so a token that expires can be refreshed rather than fixed at startup.
-- `call` takes a `signal` in its third argument, so a caller that no longer needs the answer (its own request was cancelled, say) stops waiting for it, retries included.
+- `call` takes a `signal` in its third argument, so a caller that no longer needs the answer (its own request was canceled, say) stops waiting for it, retries included.
 - A status the spec doesn't document (say, a 500) throws `NotesClientUnexpectedStatusError`, rather than being returned as if it matched a type. A documented status whose body isn't JSON (a proxy's own `403` page) throws `NotesClientInvalidResponseError`, with the operation and the status.
 - A response's body isn't checked against the schema. The server validates every response before sending it, so the type is its promise, and a client that also checked would fail when the API adds a property. A client of an API you don't trust to keep its promise should validate.
 - An empty path parameter, `.` or `..` throws `NotesClientPathParameterError`. A URL drops or resolves those segments, even percent-encoded, so `getNote` would have asked for another path.

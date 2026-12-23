@@ -4,13 +4,13 @@ description: A small notes API built properly from the spec down to the database
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:b5b0d8410c11db69c537c207263df333 Generated from demos/openapi/README.md, demos/openapi/spec/README.md, demos/openapi/client/README.md, demos/openapi/database/README.md, demos/openapi/server/README.md and demos/openapi/go/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/openapi/README.md, demos/openapi/spec/README.md, demos/openapi/client/README.md, demos/openapi/database/README.md, demos/openapi/server/README.md and demos/openapi/go/README.md instead, and the description only here. -->
+<!-- @generated-signature v1:707450542c091551f62947c0642e0404 Generated from demos/openapi/README.md, demos/openapi/spec/README.md, demos/openapi/client/README.md, demos/openapi/database/README.md, demos/openapi/server/README.md and demos/openapi/go/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/openapi/README.md, demos/openapi/spec/README.md, demos/openapi/client/README.md, demos/openapi/database/README.md, demos/openapi/server/README.md and demos/openapi/go/README.md instead, and the description only here. -->
 
 # OpenAPI
 
 <ProjectHeader />
 
-The notes API is deliberately small (you can add a note, read one, and list the newest). What the demo shows is how the parts connect, from the spec down to the database, so that whole path is built properly even though the API itself is tiny.
+The notes API is deliberately small (you can add a note, read one, and list them a page at a time). What the demo shows is how the parts connect, from the spec down to the database, so that whole path is built properly even though the API itself is tiny.
 
 ```
 spec (juniper) ──► openapi.json, notes.openapi.yaml ──┬──► client: imported types + a typed fetch client
@@ -60,7 +60,7 @@ The database schema is whatever the migrations build. Drizzle generates SQL migr
 ## Not covered
 
 - Optional request bodies, other content types, header parameters other than `Idempotency-Key` (which the middleware reads, rather than Ajv), cookie parameters, and response headers. The spec has none of these, so the server has no code for them.
-- Pagination beyond a `limit` (cursors), rate limiting, and CORS. Tokens are issued by an authorization server (the [dev OAuth server](https://github.com/JacobLey/leyman/tree/main/tools/oauth-dev-server) in tests), and the API only verifies them.
+- Rate limiting, and CORS. Tokens are issued by an authorization server (the [dev OAuth server](https://github.com/JacobLey/leyman/tree/main/tools/oauth-dev-server) in tests), and the API only verifies them.
 - Spec linting beyond the spec package's own tests (e.g. [Spectral](https://github.com/stoplightio/spectral)).
 - The cost of validating every response in production. It catches a handler breaking the contract before a client does, but a busy service might only sample.
 
@@ -70,15 +70,17 @@ The OpenAPI document of the [OpenAPI demo](/demos/openapi/)'s notes API, built f
 
 ### The API
 
-| Operation    | Method and path        | Auth                  | Responses                                            |
-| ------------ | ---------------------- | --------------------- | ---------------------------------------------------- |
-| `listNotes`  | `GET /notes?q=&limit=` | Bearer, `notes:read`  | `200 NoteList`, `400`, `401`, `403`                  |
-| `createNote` | `POST /notes`          | Bearer, `notes:write` | `201 Note`, `400`, `401`, `403`, `409`, `413`, `422` |
-| `getNote`    | `GET /notes/{noteId}`  | Bearer, `notes:read`  | `200 Note`, `400`, `401`, `403`, `404`               |
+| Operation    | Method and path       | Auth                  | Responses                                            |
+| ------------ | --------------------- | --------------------- | ---------------------------------------------------- |
+| `listNotes`  | `GET /notes`          | Bearer, `notes:read`  | `200 NoteList`, `400`, `401`, `403`                  |
+| `createNote` | `POST /notes`         | Bearer, `notes:write` | `201 Note`, `400`, `401`, `403`, `409`, `413`, `422` |
+| `getNote`    | `GET /notes/{noteId}` | Bearer, `notes:read`  | `200 Note`, `400`, `401`, `403`, `404`               |
 
-Every error is an `ApiError` (`{ code, message }`). `createNote` takes an optional `Idempotency-Key` header, so a retry gets the first request's response again rather than adding the note twice. A retry gets a `409` if the first request is still running after waiting 10 seconds for it, and reusing a key on a different request gets a `422`. The [server](/demos/openapi/#retrying-safely) explains how this works.
+Every error is an `ApiError` (`{ code, message }`). `createNote` takes an optional `Idempotency-Key` header, so a retry gets the first request's response again rather than adding the note twice. A retry gets a `409` if the first request is still running after waiting 10 seconds for it, and reusing a key on a different request gets a `422`. A key is 1 to 255 characters that a UUID, a ULID or base64 needs. The servers read any printable ASCII, but a comma or a quote means something else in a header, so the spec doesn't promise them. The [server](/demos/openapi/#retrying-safely) explains how this works.
 
-`q` keeps only notes whose title contains it, ignoring case. `limit` is 1-100, and defaults to 20. A `403` means the token is valid but lacks the operation's scope, since OpenAPI 3.1 lets an `http` scheme list scopes too, as well as OAuth's. Text can't contain a NUL character (`\u0000`), which Postgres can't store, so a note with one gets a `400` rather than a failed insert.
+`listNotes` takes three query parameters. `q` keeps only notes whose title contains it, ignoring case. `limit` is how many a page has, 1-100, and defaults to 20. `cursor` is the previous page's `nextCursor`, which is missing on the last page. What a cursor holds is the servers' business, so the spec only says which characters it may have (base64url's, which need no escaping), and a client sends back what it was given.
+
+A `403` means the token is valid but lacks the operation's scope, since OpenAPI 3.1 lets an `http` scheme list scopes too, as well as OAuth's. Text can't contain a NUL character (`\u0000`), which Postgres can't store, so a note with one gets a `400` rather than a failed insert.
 
 ### How it's built
 
@@ -175,6 +177,7 @@ switch (created.status) {
 ### How it works
 
 - The types come from the spec. `import type { Operations } from '@leyman/demo-openapi-spec/notes.openapi.yaml'` is typed by [genever-content-mapper](https://github.com/JacobLey/leyman/tree/main/apps/genever-content-mapper) as `tsc` runs (the types are genever's, see [genever's OpenAPI guide](/packages/genever/guides/openapi)), so no file is generated or committed. This needs TypeScript 7.1 (the package is on its beta, `catalog:typescript-next`). `tsconfig.json` registers the mapper for `.openapi.yaml` in `contentMappers`, `package.json` trusts it in `trustedContentMappers`, and the `tsc` targets run [trusted-tsc](https://github.com/JacobLey/leyman/tree/main/apps/trusted-tsc), which runs `tsc` with the mapper in Node's permission sandbox. `OperationInput<Id>` and `OperationResult<Id>` are mapped from genever's `Operations`. An operation's `path`, `query` and `header` parameters and its `body` only appear if it has them, and the result is a union of every documented `{ status, body }`, so a `switch` on `status` narrows `body`.
+- An optional `query` or `header` parameter may be `undefined`, which leaves it out, so a caller can pass on what it has. A required one may not.
 - The routes come from the spec too. The method and path of each operation, and the statuses it documents, are read from `openapi.json` when the module loads. Only the types are generated, so there's no generated runtime code to keep in sync.
 - There's one generic `call` rather than a method per operation, so a new operation in the spec works as soon as the spec package is rebuilt.
 - Header parameters are sent as headers. `createNote`'s optional `Idempotency-Key` makes a retry safe, as long as you send the same key with every retry of one note, and a new one for the next note:
@@ -191,8 +194,32 @@ switch (created.status) {
   });
   ```
 
+- A list comes a page at a time. `nextCursor` is where the next page starts, and is missing on the last one:
+
+  ```ts
+  import type { NotesClient } from '@leyman/demo-openapi-client';
+
+  declare const client: NotesClient;
+  // ---cut---
+  const titles: string[] = [];
+  let cursor: string | undefined;
+  do {
+      const listed = await client.call('listNotes', { query: { limit: 100, cursor } });
+      if (listed.status !== 200) {
+          throw new Error(listed.body.message);
+      }
+      titles.push(...listed.body.items.map(({ title }) => title));
+      cursor = listed.body.nextCursor;
+  } while (cursor !== undefined);
+  ```
+
 - The token can be a function, which is called before every request, so a token that expires can be refreshed rather than fixed at startup.
-- A status the spec doesn't document (say, a 500) throws `NotesClientUnexpectedStatusError`, rather than being returned as if it matched a type.
+- `call` takes a `signal` in its third argument, so a caller that no longer needs the answer (its own request was canceled, say) stops waiting for it, retries included.
+- A status the spec doesn't document (say, a 500) throws `NotesClientUnexpectedStatusError`, rather than being returned as if it matched a type. A documented status whose body isn't JSON (a proxy's own `403` page) throws `NotesClientInvalidResponseError`, with the operation and the status.
+- A response's body isn't checked against the schema. The server validates every response before sending it, so the type is its promise, and a client that also checked would fail when the API adds a property. A client of an API you don't trust to keep its promise should validate.
+- An empty path parameter, `.` or `..` throws `NotesClientPathParameterError`. A URL drops or resolves those segments, even percent-encoded, so `getNote` would have asked for another path.
+
+Every error the client throws itself extends `NotesClientError`. When the request fails, `call` rejects with whatever `fetch` did.
 
 An input the spec doesn't allow is a type error:
 
@@ -249,7 +276,7 @@ const database = await (await dolly.template(schema)).clone();
 
 ### The schema
 
-The Drizzle schema ([`src/schema.ts`](https://github.com/JacobLey/leyman/blob/main/demos/openapi/database/src/schema.ts)) puts the defaults in the database, so every test database has them too. The id defaults to `uuidv7()`, which is ordered by time, so notes made in the same transaction still list in order, and the time defaults to `now()`. `uuidv7()` needs Postgres 18, which the devcontainer and CI run. Each note has an `owner` (the `sub` of the token that made it), and the index that `listNotes` reads starts with it, so it lists one owner's notes, newest first.
+The Drizzle schema ([`src/schema.ts`](https://github.com/JacobLey/leyman/blob/main/demos/openapi/database/src/schema.ts)) puts the defaults in the database, so every test database has them too. The id defaults to `uuidv7()`, which is ordered by time, so notes made in the same transaction still list in order, and the time defaults to `now()`. `uuidv7()` needs Postgres 18, which the devcontainer and CI run. Each note has an `owner` (the `sub` of the token that made it), and the index that `listNotes` reads starts with it, so one read of it, backwards, is one owner's notes, newest first, from any position in the list. A time is kept to the millisecond (`timestamptz(3)`), as that's all a JavaScript `Date` and the API's `createdAt` hold. With Postgres's microseconds, the position after a note would fall just before it, and the next page would skip others made in the same millisecond.
 
 Migrations are plain SQL, generated and then reviewed. `drizzle-kit generate --name <name>` writes them to `migrations/`, and the `drizzle-kit-check` target fails CI if the schema has changes that no migration covers. `0002_add-note-owner` adds `owner` as `NOT NULL` with no default, which only works on an empty table. That's fine for a demo with no deployed data, but a table with rows would need the column added in steps (nullable, backfilled, then `NOT NULL`).
 
@@ -263,7 +290,7 @@ Migrations are plain SQL, generated and then reviewed. `drizzle-kit generate --n
 
 ### Testing
 
-The tests check what the server relies on, against a clone of `schema.sql`. The database fills in the id and the time, ids made in one transaction are in order, the indexes are the ones the Drizzle schema declares, `idempotency_keys` is created exactly as idempotency-keys declares it, and migrating a clone does nothing.
+The tests check what the server relies on, against a clone of `schema.sql`. The database fills in the id and the time, ids made in one transaction are in order, the indexes are the ones the Drizzle schema declares, any page of an owner's notes comes from the index already in order, `idempotency_keys` is created exactly as idempotency-keys declares it, and migrating a clone does nothing.
 
 ## The server
 
@@ -280,6 +307,9 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+// A connection lost while idle, which would end the process if nobody listened. The pool opens another
+pool.on('error', error => console.error(error));
+
 const app = createNotesApp({
     db: drizzle({ client: pool }),
     // Or `staticTokens([{ token: process.env.NOTES_TOKEN!, subject: 'ci' }])`, for a fixed list of API keys
@@ -290,6 +320,14 @@ const app = createNotesApp({
 
 serve({ fetch: app.fetch, port: 3000 });
 ```
+
+[`src/main.ts`](https://github.com/JacobLey/leyman/blob/main/demos/openapi/server/src/main.ts) is a whole server around that, to copy from or to run as it is (`node dist/main.js`). It's configured by `DATABASE_URL`, `NOTES_JWT_ISSUER`, `NOTES_RESOURCE` (the API's own URL, which its tokens are issued for), `HOST` and `PORT`, and has what a process needs and an app doesn't:
+
+- It listens for the pool's `error` event. When Postgres restarts or drops an idle connection, the pool emits one, and Node.js ends a process for an `error` event that nobody listens to.
+- On `SIGTERM` or `SIGINT` it stops taking connections, finishes the requests it has, and only then closes the pool, so a deployment doesn't cut requests off. If some are still running after 25 seconds (`NOTES_SHUTDOWN_TIMEOUT_MS`), it drops them and exits with an error, rather than wait on a query that may never end. Set it to less than whatever stops the server waits before killing it.
+- It logs a failed query without its parameters, which Drizzle puts in the error's message, because they are users' text.
+
+To try it with everything around it, see the [agents demo](https://github.com/JacobLey/leyman/blob/main/demos/agents/README.md#trying-it).
 
 ### How a request flows
 
@@ -386,7 +424,7 @@ The validators are compiled once, straight from `openapi.json`, with Ajv (JSON S
 
 An `Authenticator` gets the token and the operation's scopes, and answers with the `Caller` (`{ subject }`, who the token is for), `invalid` (a `401`) or `insufficient_scope` (a `403`). Each handler gets the caller, and only sees the caller's notes. Another user's note is a `404`, as if it didn't exist, so an id says nothing about whose note it is. There are two built-in authenticators.
 
-- `jwtAuthenticator({ issuer, audience, fetchTimeoutMs })` accepts JWT access tokens (RFC 9068) from an authorization server. A token must be signed with one of the issuer's keys (found by OpenID Connect discovery, then cached by `jose`), issued by it, for this API (`aud`, so a token meant for another service from the same issuer is refused), with an expiry (`exp`, which RFC 9068 requires, while `jose` only checks it when it's there) that hasn't passed, and have every scope needed. The caller is the token's subject (`sub`, which RFC 9068 requires), and it has to be a user. A service's own token (client credentials) has its `client_id` as `sub`, and is refused, since the service would otherwise act as a user named after itself. Only a token that's wrong is `invalid`. When the issuer can't be reached (its discovery document or its keys answer with an error, or don't answer within `fetchTimeoutMs`, 5 seconds by default, as `jose`'s), the request gets a `500` reported to `onError`, since the token may well be fine, and discovery is retried on the next request. Requests waiting for the same discovery all fail with it, so an issuer that never answers can't hold them forever. The [dev OAuth server](https://github.com/JacobLey/leyman/tree/main/tools/oauth-dev-server) issues these tokens in the tests.
+- `jwtAuthenticator({ issuer, audience, fetchTimeoutMs })` accepts JWT access tokens (RFC 9068) from an authorization server. A token must be signed with one of the issuer's keys (found by OpenID Connect discovery, then cached by `jose`), issued by it, for this API (`aud`, so a token meant for another service from the same issuer is refused), with an expiry (`exp`, which RFC 9068 requires, while `jose` only checks it when it's there) that hasn't passed, and have every scope needed. The caller is the token's subject (`sub`, which RFC 9068 requires), and it has to be a user. A service's own token (client credentials) has its `client_id` as `sub`, and is refused, since the service would otherwise act as a user named after itself. RFC 9068 requires `client_id` as well, so a token without one is refused rather than taken for a user's. Only a token that's wrong is `invalid`. When the issuer can't be reached (its discovery document or its keys answer with an error, or don't answer within `fetchTimeoutMs`, 5 seconds by default, as `jose`'s), the request gets a `500` reported to `onError`, since the token may well be fine, and discovery is retried on the next request. Requests waiting for the same discovery all fail with it, so an issuer that never answers can't hold them forever. The [dev OAuth server](https://github.com/JacobLey/leyman/tree/main/tools/oauth-dev-server) issues these tokens in the tests.
 - `staticTokens([{ token, subject }])` accepts a fixed list of tokens (API keys from a secret store, say), each for its subject and with every scope. Each token is hashed (SHA-256) and compared with `timingSafeEqual` against every allowed token, so neither how long a comparison takes nor where a match is found says anything about a guess.
 
 With `protectedResource`, the API also serves its Protected Resource Metadata (RFC 9728) at `/.well-known/oauth-protected-resource`, listing its authorization server and scopes, and every challenge points to it (`resource_metadata="..."`). `resource` is where the API is served. If it has a path (because a proxy mounts the API under one), the metadata is served under that path too, where RFC 9728 places it. A client then only needs the API's URL to log in, which is how the [notes CLI](/demos/agent-cli/) works.
@@ -395,7 +433,13 @@ With `protectedResource`, the API also serves its Protected Resource Metadata (R
 
 The schema lives in the [`database`](https://github.com/JacobLey/leyman/tree/main/demos/openapi/database) package, with the Drizzle tables, their migrations, and `schema.sql` (what the migrations build). The server queries the `notes` table it exports.
 
-Handlers trust their input, since validation has already happened. `listNotes` uses the `limit` it's given, with the spec's default filled in. `q` is matched with `ILIKE`, with its `%`, `_` and `\` escaped so they match themselves. The types reflect this too. Handlers take genever's `OperationRequest` (the mapper's `parameterDefaults` option, in `tsconfig.json`), where `limit` is always present, rather than the caller's view, where it's optional.
+Handlers trust their input, since validation has already happened. The one exception is what's inside a cursor, which the spec leaves to the server. `listNotes` uses the `limit` it's given, with the spec's default filled in. `q` is matched with `ILIKE`, with its `%`, `_` and `\` escaped so they match themselves. The types reflect this too. Handlers take genever's `OperationRequest` (the mapper's `parameterDefaults` option, in `tsconfig.json`), where `limit` is always present, rather than the caller's view, where it's optional.
+
+`listNotes` pages by keyset. A page's `nextCursor` holds its last note's time and id, and the next page asks for the rows below that pair (`(created_at, id) < ($1, $2)`), in the order of the index, so Postgres starts reading right there and the hundredth page costs what the first does. The id settles notes made at the same moment. An `OFFSET` would read and drop every row before the page, and a note added between two pages would push one that was already listed onto the next.
+
+- It reads one row more than `limit`, which says whether there's a next page without counting.
+- The cursor is base64url of the time in milliseconds and the id, so a client treats it as a token rather than build its own. It isn't signed: it holds nothing the caller wasn't just sent, and a made-up one only starts the caller's own notes from somewhere else. One that doesn't decode gets a `400`. Sign or encrypt a cursor that names a row its reader isn't allowed to see, as [lamassu-documents](https://github.com/JacobLey/leyman/tree/main/demos/lamassu-documents) does.
+- A cursor goes on working when the note it names is deleted, since it's a place in the order rather than a row.
 
 ### Composing with haywire
 
@@ -486,15 +530,15 @@ Each operation's result (`ListNotesResult` and so on) is generated too: one poin
 - Parameters arrive as strings, so they're coerced the way Ajv's `coerceTypes` does, and get their schema's default. That includes JavaScript's idea of a number: `" 5"`, `"0x5"` and `"1e1"` are numbers to Ajv, so they are here too, and `""` isn't. Bodies and responses are JSON already, and aren't coerced.
 - JSON Schema patterns are ECMAScript's, and Go's `regexp` has no `\uXXXX`, so the spec's `^[^\u0000]*$` is translated to `\x{0000}` before compiling. A note with a NUL is then a `400`, as in TypeScript, rather than a failed insert.
 - Handlers are an interface (`ListNotes`, `CreateNote`, `GetNote`), each typed by genever-go's `<Id>Request` and the operation's result. `NewPostgresHandlers` runs plain SQL through a pgx pool against the database package's `notes` table, and writes times as JavaScript's `toISOString` does (UTC, to the millisecond), so a note reads the same from either server.
-- Authentication is an `Authenticator` interface. `NewStaticTokens` hashes each token with SHA-256 and compares it in constant time against every allowed token. `NewJWTAuthenticator` checks RFC 9068 access tokens with [jwx](https://github.com/lestrrat-go/jwx), finding the issuer's keys by OpenID Connect discovery: the signature, `typ`, `iss`, `aud`, `exp` (which RFC 9068 requires, while jwx only checks it when it's there) and every scope, and it refuses a client's own token (`sub` equal to `client_id`). An issuer that can't be reached is a `500` reported to `OnError`, not a `401`, since the token may well be fine. A token signed with a key it doesn't know (a `kid` it doesn't have, or no `kid` and no key that verifies it) fetches the keys again, at most every 30 seconds (counting a fetch that failed, so made-up `kid`s can't make it ask an issuer that's down on every request), as jose does, so an issuer that rotates its one key without a `kid` is followed too. One fetch runs at a time, which every request that needs the keys waits for (or stops waiting for when its client goes away), and it fails after `FetchTimeout` (5 seconds, as jose's), so an issuer that never answers can't hold requests forever.
-- A handler that returns an error or panics gets a `500`, reported to `OnError`, as a TypeScript handler that throws does. net/http's own recovery would drop the connection without a response.
+- Authentication is an `Authenticator` interface. `NewStaticTokens` hashes each token with SHA-256 and compares it in constant time against every allowed token. `NewJWTAuthenticator` checks RFC 9068 access tokens with [jwx](https://github.com/lestrrat-go/jwx), finding the issuer's keys by OpenID Connect discovery: the signature, `typ`, `iss`, `aud`, `exp` (which RFC 9068 requires, while jwx only checks it when it's there), `client_id` and every scope. A client's own token has its `client_id` as `sub`, and is refused, and so is a token without a `client_id`, since nothing would say which of the two it is. An issuer that can't be reached is a `500` reported to `OnError`, not a `401`, since the token may well be fine. A token signed with a key it doesn't know (a `kid` it doesn't have, or no `kid` and no key that verifies it) fetches the keys again, at most every 30 seconds (counting a fetch that failed, so made-up `kid`s can't make it ask an issuer that's down on every request), as jose does, so an issuer that rotates its one key without a `kid` is followed too. One fetch runs at a time, which every request that needs the keys waits for (or stops waiting for when its client goes away), and it fails after `FetchTimeout` (5 seconds, as jose's), so an issuer that never answers can't hold requests forever.
+- A handler that returns an error or panics gets a `500`, reported to `OnError`, as a TypeScript handler that throws does. A panic is reported as a `PanicError`, whose `Stack` says where. net/http's own recovery would drop the connection without a response.
 - Idempotency keys go through [idempotency-keys' Go module](https://github.com/JacobLey/leyman/tree/main/tools/idempotency-keys/go) on the same `idempotency_keys` table, scoped to the token's subject and the `operationId`. Both implementations follow one specification for their hashes and rows, so a retry that reaches the other server still gets the first response. Its answers to a request it can't run are the same `ApiError`s as the TypeScript server's.
 
-`cmd/notes-server` serves it from flags or environment variables (`--database-url`, `--listen`, `--static-token subject=token` or `--jwt-issuer` and `--jwt-audience`, `--jwt-fetch-timeout`, `--resource`, `--authorization-server`, `--idempotency-wait`, `--read-timeout`, `--idle-timeout`, `--shutdown-timeout`; `--help` lists their variables and defaults). It prints the URL it listens on once it does, so `--listen 127.0.0.1:0` works for tests. A client gets 10 seconds to send its headers and 30 to send its whole request, and a kept-alive connection a minute to send its next, so a slow client can't hold a connection. It shuts down on `SIGTERM`, letting running requests finish for up to 30 seconds, then drops what's left and exits with an error.
+`cmd/notes-server` serves it from flags or environment variables (`--database-url`, `--listen`, `--static-token subject=token` or `--jwt-issuer` and `--jwt-audience`, `--jwt-fetch-timeout`, `--resource`, `--authorization-server`, `--idempotency-wait`, `--read-timeout`, `--write-timeout`, `--idle-timeout`, `--shutdown-timeout`; `--help` lists their variables and defaults). It prints the URL it listens on once it does, so `--listen 127.0.0.1:0` works for tests. A client gets 10 seconds to send its headers, 30 to send its whole request, and a minute from its headers to the end of the response, and a kept-alive connection gets a minute to send its next. So a client that sends slowly, or never reads its response, can't hold a connection. It shuts down on `SIGTERM`, letting running requests finish for up to 30 seconds, then drops what's left and exits with an error.
 
 ### The client
 
-One method per operation, taking genever-go's `<Id>Input` and returning the operation's result. The method, path and documented statuses come from the embedded document, and the request is built from the input's own JSON encoding (its `path`, `query` and `header` parameters and `body`), so the client has no per-operation code beyond the method itself. A status the document doesn't give the operation, such as a `500`, is an `*UnexpectedStatusError`. The token is a `TokenSource`, called before each request, so an expiring token can be refreshed, and the `*http.Client` is yours.
+One method per operation, taking genever-go's `<Id>Input` and returning the operation's result. The method, path and documented statuses come from the embedded document, and the request is built from the input's own JSON encoding (its `path`, `query` and `header` parameters and `body`), so the client has no per-operation code beyond the method itself. A status the document doesn't give the operation, such as a `500`, is an `*UnexpectedStatusError`. A path parameter that is empty, `.` or `..` is a `*PathParameterError`, and isn't sent, as a URL can't hold one and the request would go to another path. The token is a `TokenSource`, called before each request, so an expiring token can be refreshed, and the `*http.Client` is yours.
 
 ### Interchangeable by construction
 
@@ -514,7 +558,7 @@ Building the second server, and running both through one suite, turned up places
 
 - ajv-formats accepts a UUID URN (`urn:uuid:…`) as a `uuid`, which the TypeScript server then sent to Postgres and answered with a `500`. JSON Schema's `uuid` is the plain RFC 4122 form, so the TypeScript server now asserts that, and both answer `400`.
 - Hono's `c.req.query()` keeps an escape that isn't UTF-8 (`%ff`) as its text, where the URL standard reads it as U+FFFD. The TypeScript server now parses the query with `URLSearchParams`, as the Go server parses it the standard's way.
-- Neither server required `exp` in an access token, which RFC 9068 does: jose and jwx only check it when it's there. Both require it now.
+- Neither server required `exp` in an access token, which RFC 9068 does: jose and jwx only check it when it's there. Both require it now, and `client_id` too: without it, a service's own token couldn't be told from a user's.
 
 ### Testing
 

@@ -346,18 +346,21 @@ for (const implementation of implementations) {
                 /**
                  * A token from the issuer, for the API, as dolly, with its scope.
                  *
-                 * @param hasExpiry - Whether it has an `exp`
+                 * @param without - A claim to leave out
                  * @returns The access token
                  */
-                const sign = async (hasExpiry: boolean): Promise<string> => {
-                    const token = new SignJWT({ scope: 'notes:read' });
+                const sign = async (without?: 'client_id' | 'exp'): Promise<string> => {
+                    const token = new SignJWT({
+                        scope: 'notes:read',
+                        ...(without !== 'client_id' && { client_id: 'app' }),
+                    });
                     token
                         .setProtectedHeader({ alg: 'ES256', typ: 'at+jwt', kid: 'key' })
                         .setIssuer(url)
                         .setAudience(audience)
                         .setSubject('dolly')
                         .setIssuedAt();
-                    if (hasExpiry) {
+                    if (without !== 'exp') {
                         token.setExpirationTime('1m');
                     }
                     return token.sign(privateKey);
@@ -371,7 +374,7 @@ for (const implementation of implementations) {
             });
 
             withIssuer.test('Accepts a token that expires', async ({ served, sign }) => {
-                const client = new NotesClient({ baseUrl: served.url, token: await sign(true) });
+                const client = new NotesClient({ baseUrl: served.url, token: await sign() });
 
                 const listed = await client.call('listNotes', {});
 
@@ -381,7 +384,19 @@ for (const implementation of implementations) {
             // RFC 9068 requires exp (https://www.rfc-editor.org/rfc/rfc9068#section-2.2): a token without one would be
             // good forever
             withIssuer.test('Refuses a token that never expires', async ({ served, sign }) => {
-                const client = new NotesClient({ baseUrl: served.url, token: await sign(false) });
+                const client = new NotesClient({ baseUrl: served.url, token: await sign('exp') });
+
+                const listed = await client.call('listNotes', {});
+
+                expect(listed.status).to.equal(401);
+            });
+
+            // Also required: without it, a service's own token can't be told from a user's
+            withIssuer.test('Refuses a token that names no client', async ({ served, sign }) => {
+                const client = new NotesClient({
+                    baseUrl: served.url,
+                    token: await sign('client_id'),
+                });
 
                 const listed = await client.call('listNotes', {});
 

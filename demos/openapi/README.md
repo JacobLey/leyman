@@ -1,6 +1,6 @@
 # OpenAPI demo
 
-The notes API is deliberately small (you can add a note, read one, and list the newest). What the demo shows is how the parts connect, from the spec down to the database, so that whole path is built properly even though the API itself is tiny.
+The notes API is deliberately small (you can add a note, read one, and list them a page at a time). What the demo shows is how the parts connect, from the spec down to the database, so that whole path is built properly even though the API itself is tiny.
 
 ```
 spec (juniper) ──► openapi.json, notes.openapi.yaml ──┬──► client: imported types + a typed fetch client
@@ -50,6 +50,6 @@ The database schema is whatever the migrations build. Drizzle generates SQL migr
 ## Not covered
 
 - Optional request bodies, other content types, header parameters other than `Idempotency-Key` (which the middleware reads, rather than Ajv), cookie parameters, and response headers. The spec has none of these, so the server has no code for them.
-- Pagination beyond a `limit` (cursors), rate limiting, and CORS. Tokens are issued by an authorization server (the [dev OAuth server](../../tools/oauth-dev-server) in tests), and the API only verifies them.
+- Rate limiting, and CORS. Tokens are issued by an authorization server (the [dev OAuth server](../../tools/oauth-dev-server) in tests), and the API only verifies them.
 - Spec linting beyond the spec package's own tests (e.g. [Spectral](https://github.com/stoplightio/spectral)).
 - The cost of validating every response in production. It catches a handler breaking the contract before a client does, but a busy service might only sample.

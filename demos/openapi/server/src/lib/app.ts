@@ -58,7 +58,11 @@ interface HandlerResult {
     readonly body: unknown;
 }
 
-const bearer = /^Bearer (?<token>\S+)$/v;
+/**
+ * A bearer token. A scheme's name is case-insensitive, and followed by one or more spaces:
+ * https://www.rfc-editor.org/rfc/rfc9110#section-11.4.
+ */
+const bearer = /^bearer +(?<token>\S+)$/iv;
 
 /**
  * Larger than any body the spec allows: a note is at most 10,200 characters, each at most 12 bytes as JSON (an
