@@ -32,3 +32,9 @@ export class NxLifecycleCheckError extends NxLifecycleError {
         this.summary = summary;
     }
 }
+
+/**
+ * What to do about a `package.json` script with the name of a stage or hook, which Nx runs instead.
+ */
+export const replacedByScriptRemedy =
+    'Rename the script and bind it to a hook, or keep Nx from making it a target, by listing only the others in nx.includedScripts of the package.json';

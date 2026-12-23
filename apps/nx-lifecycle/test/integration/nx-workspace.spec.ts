@@ -227,6 +227,25 @@ suite('Nx workspace', () => {
                 );
             }
         );
+
+        withPlugin.test(
+            'Fails on a package.json script with the name of a stage',
+            async function (this: Context, { root, nx }) {
+                this.timeout(60_000);
+                await writeJson(Path.join(root, 'packages/a/package.json'), {
+                    name: 'a',
+                    scripts: { build: 'echo script' },
+                });
+
+                const thrown = (await expect(
+                    nx(['show', 'project', 'a', '--json'])
+                ).to.be.rejectedWith(Error)) as { stdout: string; stderr: string };
+
+                expect(thrown.stdout + thrown.stderr).to.include(
+                    'build is inferred by nx-lifecycle, but a package.json script has the same name, and Nx runs that instead. Rename the script and bind it to a hook'
+                );
+            }
+        );
     });
 
     suite('executor', () => {
@@ -447,12 +466,12 @@ suite('Nx workspace', () => {
         );
 
         withConfig.test(
-            'Warns of names no project has, and of a script with the name of a stage',
+            'Warns of names no project has',
             async function (this: Context, { root, lifecycle }) {
                 this.timeout(60_000);
                 await writeJson(Path.join(root, 'packages/a/package.json'), {
                     name: 'a',
-                    scripts: { build: 'echo script', unit: 'echo unit' },
+                    scripts: { unit: 'echo unit' },
                 });
                 await writeJson(Path.join(root, 'lifecycle.json'), {
                     stages: { ...stages, test: { dependsOn: ['biuld'] } },
@@ -465,8 +484,32 @@ suite('Nx workspace', () => {
                 expect(stderr.trim().split('\n')).to.deep.equal([
                     'Bound target lnit is not defined in any project. Is it a typo?',
                     'Stage test depends on biuld, which is not a stage, or a target of any project. Is it a typo?',
-                    'a already has a target named build, such as a package.json script, which Nx runs instead of the stage. Rename it, and bind it to a hook',
                 ]);
+            }
+        );
+
+        withConfig.test(
+            'Refuses a package.json script with the name of a stage, before writing anything',
+            async function (this: Context, { root, lifecycle }) {
+                this.timeout(60_000);
+                const packageJson = { name: 'a', scripts: { build: 'echo script', docs: 'echo' } };
+                await writeJson(Path.join(root, 'packages/a/package.json'), packageJson);
+
+                const thrown: unknown = await expect(lifecycle(['--write'])).to.be.rejectedWith(
+                    Error
+                );
+                expect(thrown).to.have.property(
+                    'stderr',
+                    'a has a target of its own named build, such as a package.json script, which Nx runs instead of the stage. Rename the script and bind it to a hook, or keep Nx from making it a target, by listing only the others in nx.includedScripts of the package.json\n'
+                );
+                expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.equal('{}');
+
+                await writeJson(Path.join(root, 'packages/a/package.json'), {
+                    ...packageJson,
+                    nx: { includedScripts: ['docs'] },
+                });
+                await lifecycle(['--write']);
+                expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.include('build:run');
             }
         );
 

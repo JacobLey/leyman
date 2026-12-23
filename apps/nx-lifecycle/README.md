@@ -154,7 +154,7 @@ For a target that writes on your machine and checks in CI, see [`check`](#check)
 
 The generated targets use the [noop](https://nx.dev/nx-api/nx/executors/noop) executor and should never be invoked directly or have their configuration edited by hand. Commit the generated output to version control, and rerun the executor with `--no-check` whenever you add, remove, or rename targets.
 
-A target of your own with the name of a stage or hook fails the run, rather than being replaced: rename it, and bind it to a hook. A `package.json` script with that name is a warning, since Nx runs the script instead of the stage.
+A target of your own with the name of a stage or hook fails the run, rather than being replaced: rename it, and bind it to a hook. So does a `package.json` script with that name, since Nx would run the script instead of the stage. To keep the script's name, list only the others in `nx.includedScripts` of that `package.json`, and Nx doesn't make it a target.
 
 Your own targets can depend on lifecycle-managed targets, and that is how it is meant to be used. Your targets depend on the abstract stages, and `nx-lifecycle` wires each stage to the concrete targets bound to it.
 
@@ -424,7 +424,7 @@ Stages and bindings come from the [plugin](#plugin) options in `nx.json`, or els
 The CLI exits with code 1, and prints a message naming the file and what to change, when:
 
 - the config file is missing, isn't JSON, or doesn't match the schema;
-- its stages and bindings can't work together, or a `project.json` target has the name of a lifecycle target;
+- its stages and bindings can't work together, or a `project.json` target or `package.json` script has the name of a lifecycle target;
 - `--cwd` doesn't exist, or is passed twice;
 - `nx.json` or a `project.json` isn't valid, or can't be read.
 

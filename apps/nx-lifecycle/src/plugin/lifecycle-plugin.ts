@@ -14,6 +14,7 @@ import Path from 'node:path';
 import { createNodesFromFiles, logger, readJsonFile } from '@nx/devkit';
 import { deepEqual } from 'fast-equals';
 import { NOOP_EXECUTOR, stageOutputs } from '#internal/lifecycle/constants.js';
+import { replacedByScriptRemedy } from '#internal/lifecycle/errors.js';
 import { planLifecycle } from '#internal/lifecycle/processor.js';
 import { findUndefinedTargets } from '#internal/lifecycle/typos.js';
 import { assertProjectJson } from '#schemas';
@@ -69,7 +70,11 @@ const validateProject = (
 
     for (const [targetName, lifecycleTarget] of lifecycleTargets) {
         const target = targets[targetName];
-        if (
+        if (target?.executor === 'nx:run-script') {
+            errors.push(
+                `${targetName} is inferred by nx-lifecycle, but a package.json script has the same name, and Nx runs that instead. ${replacedByScriptRemedy}`
+            );
+        } else if (
             target &&
             (target.executor !== NOOP_EXECUTOR ||
                 lifecycleTarget.dependsOn.some(

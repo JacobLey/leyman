@@ -9,7 +9,7 @@ import { formatFiles } from 'format-file';
 import { getErrorMessage, hasCode } from 'unknown-error';
 import { assertNxJson, assertProjectJson } from '#schemas';
 import { NOOP_EXECUTOR } from './constants.js';
-import { NxLifecycleCheckError, NxLifecycleError } from './errors.js';
+import { NxLifecycleCheckError, NxLifecycleError, replacedByScriptRemedy } from './errors.js';
 import { normalizeOptions } from './normalizer.js';
 import { planLifecycle, processNxAndProjectJsons } from './processor.js';
 import { findUndefinedTargets } from './typos.js';
@@ -89,32 +89,45 @@ const loadJsonConfigs = async ({
 };
 
 /**
- * Warns of what the written files can't make run: a name no project has a target for, and a stage whose target in a
- * project comes from elsewhere, such as a `package.json` script. Nx keeps that one over the stage's.
+ * Refuses a stage whose target in a project comes from elsewhere, such as a `package.json` script. Nx keeps that one over
+ * the stage's, so nothing bound to the stage would run there.
  *
- * @param plan - lifecycle targets and bindings
+ * @param plan - lifecycle targets
  * @param context - every project, with the targets Nx finds
  * @param withProjectJson - names of the projects that get lifecycle targets
+ * @throws {NxLifecycleError} naming each such target and its project
  */
-const warnUnwired = (
-    plan: LifecyclePlan,
+const assertNotReplaced = (
+    { lifecycleTargets }: LifecyclePlan,
     { projects }: NxContext,
     withProjectJson: ReadonlySet<string>
 ): void => {
-    const targetNames = new Set(projects.flatMap(({ targets = {} }) => Object.keys(targets)));
     const replaced = projects
         .filter(({ name }) => withProjectJson.has(name))
         .flatMap(({ name, targets = {} }) =>
-            plan.lifecycleTargets
+            lifecycleTargets
                 .keys()
                 .filter(target => (targets[target]?.executor ?? NOOP_EXECUTOR) !== NOOP_EXECUTOR)
                 .map(
                     target =>
-                        `${name} already has a target named ${target}, such as a package.json script, which Nx runs instead of the stage. Rename it, and bind it to a hook`
+                        `${name} has a target of its own named ${target}, such as a package.json script, which Nx runs instead of the stage. ${replacedByScriptRemedy}`
                 )
                 .toArray()
         );
-    const warnings = [...findUndefinedTargets(plan, targetNames, { bindings: true }), ...replaced];
+    if (replaced.length > 0) {
+        throw new NxLifecycleError(replaced.join('\n'));
+    }
+};
+
+/**
+ * Warns of a name no project has a target for, which the written files can't make run.
+ *
+ * @param plan - lifecycle targets and bindings
+ * @param context - every project, with the targets Nx finds
+ */
+const warnUndefined = (plan: LifecyclePlan, { projects }: NxContext): void => {
+    const targetNames = new Set(projects.flatMap(({ targets = {} }) => Object.keys(targets)));
+    const warnings = findUndefinedTargets(plan, targetNames, { bindings: true });
     for (const warning of warnings) {
         // eslint-disable-next-line no-console -- Reported to the terminal the lifecycle command runs in
         console.warn(warning);
@@ -201,7 +214,9 @@ export const lifecycleInternal = async (
     }
     const { processedNxJson, processedProjectJsons } = processed;
 
-    warnUnwired(planLifecycle(normalized), context, new Set(projectJsons.map(({ name }) => name)));
+    const plan = planLifecycle(normalized);
+    assertNotReplaced(plan, context, new Set(projectJsons.map(({ name }) => name)));
+    warnUndefined(plan, context);
 
     await saveJsonConfigs({
         jsons: [
