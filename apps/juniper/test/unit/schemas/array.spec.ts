@@ -1,7 +1,14 @@
 import type { SchemaType } from 'juniper';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
-import { ArraySchema, arraySchema, neverSchema, numberSchema, stringSchema } from 'juniper';
+import {
+    ArraySchema,
+    arraySchema,
+    neverSchema,
+    numberSchema,
+    stringSchema,
+    tupleSchema,
+} from 'juniper';
 import { suite, test } from 'mocha-chain';
 import { compile } from '#test/ajv.js';
 
@@ -56,6 +63,28 @@ suite('ArraySchema', () => {
                             pattern: 'el',
                             default: 'hello',
                         },
+                    });
+                });
+
+                test('Only a tuple schema', () => {
+                    const point = tupleSchema()
+                        .prefixItem(numberSchema())
+                        .prefixItem(stringSchema());
+                    const schema = arraySchema(point);
+
+                    expectTypeOf<SchemaType<typeof schema>>().toEqualTypeOf<[number, string][]>();
+                    expectTypeOf(schema).toEqualTypeOf(arraySchema({ items: point }));
+                    const constructed = new ArraySchema(point);
+                    expectTypeOf<SchemaType<typeof constructed>>().toEqualTypeOf<
+                        [number, string][]
+                    >();
+                    expect(constructed.toJSON()).to.deep.equal(schema.toJSON());
+                    expectTypeOf<SchemaType<ReturnType<typeof schema.nullable>>>().toEqualTypeOf<
+                        [number, string][] | null
+                    >();
+                    expect(schema.nullable().toJSON()).to.deep.equal({
+                        type: ['array', 'null'],
+                        items: point.toJSON(),
                     });
                 });
 

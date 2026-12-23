@@ -278,6 +278,14 @@ export class ArraySchema<
     /**
      * @override
      */
+    public constructor(items: AbstractSchema<SchemaGenerics<T>>);
+    /**
+     * @override
+     */
+    public constructor(options?: ArrayParams<T, P, C, M, N, I>);
+    /**
+     * @override
+     */
     public constructor(
         items: AbstractSchema<SchemaGenerics<T>> | ArrayParams<T, P, C, M, N, I> = {}
     ) {
@@ -298,12 +306,7 @@ export class ArraySchema<
     }
 
     /**
-     * Create a new instance of ArraySchema.
-     *
-     * Conforming to other Schema constructors, all input is optional and can be appended via
-     * methods.
-     * However the `items` schema may be passed as the only input.
-     * If it is not passed, the `items()` method may be used to type the array.
+     * Create a new instance of ArraySchema, with `items` as its only option.
      *
      * @example
      * // The following 3 constructors will create identical types/schemas: `number[]`.
@@ -312,7 +315,23 @@ export class ArraySchema<
      * const arr3 = ArraySchema(NumberSchema());
      *
      * @param [this] - this instance
-     * @param [options] - options or schema
+     * @param items - array items entries
+     * @returns array schema instance
+     */
+    public static override create<T2>(
+        this: void,
+        items: AbstractSchema<SchemaGenerics<T2>>
+    ): ArraySchema<T2>;
+    /**
+     * Create a new instance of ArraySchema.
+     *
+     * Conforming to other Schema constructors, all input is optional and can be appended via
+     * methods.
+     * However the `items` schema may be passed as the only input.
+     * If it is not passed, the `items()` method may be used to type the array.
+     *
+     * @param [this] - this instance
+     * @param [options] - constructor parameters
      * @param [options.items] - array items entries
      * @param [options.minItems] - minimum items in array (inclusive)
      * @param [options.maxItems] - maximum items of array (inclusive)
@@ -326,13 +345,22 @@ export class ArraySchema<
      * @param [options.writeOnly] - value should be hidden
      * @returns array schema instance
      */
+    // Apart from the overload above: `I2` would be inferred from the `minItems` method of a schema
     public static override create<T2 = any, I2 extends number = 0>(
+        this: void,
+        options?: ArrayParams<T2, [], never, unknown, false, I2>
+    ): ArraySchema<T2, [], never, unknown, false, I2>;
+    /**
+     * @inheritdoc
+     */
+    public static override create<T2, I2 extends number>(
         this: void,
         options?:
             | AbstractSchema<SchemaGenerics<T2>>
             | ArrayParams<T2, [], never, unknown, false, I2>
     ): ArraySchema<T2, [], never, unknown, false, I2> {
-        return new ArraySchema(options);
+        // Only the constructor's overloads tell the two apart
+        return new ArraySchema(options as ArrayParams<T2, [], never, unknown, false, I2>);
     }
 
     /**
