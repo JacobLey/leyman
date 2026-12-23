@@ -8,5 +8,6 @@ The tests check that:
 - shared schemas are emitted once in `components.schemas`, via juniper's `define()` and `components()`, including recursive comment threads (`defineRecursive()`)
 - request and response types inferred from the schemas match the API's TypeScript types
 - example payloads validate with [`juniper-validator`](../../apps/juniper-validator)
+- the draft-07 and OpenAPI 3.0 outputs of random schemas, and the output without definitions, accept the same values as the 2020-12 one, or more where they lack a keyword
 
 It is not published, and has no source of its own: only tests.
