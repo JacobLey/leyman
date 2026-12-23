@@ -1,4 +1,5 @@
 import { exec } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
@@ -16,7 +17,7 @@ suite('cli', () => {
     test('--help lists every command', async () => {
         const result = await execAsync('./bin.mjs --help');
 
-        expect(result.stdout).to.contain('nx-lifecycle lifecycle');
+        expect(result.stdout).to.match(/^ {2}nx-lifecycle +Inject Nx targets/mv);
         expect(result.stdout).to.contain('nx-lifecycle explain <project> [stage]');
     });
 
@@ -34,7 +35,18 @@ suite('cli', () => {
     });
 
     suite('commands', () => {
-        suite('default/lifecycle', () => {
+        test('Is only named nx-lifecycle', async () => {
+            const { bin } = JSON.parse(await readFile('./package.json', 'utf8')) as {
+                bin: unknown;
+            };
+            expect(bin).to.deep.equal({ 'nx-lifecycle': './bin.mjs' });
+
+            await expect(execAsync('./bin.mjs lifecycle')).to.be.rejectedWith(
+                'Unknown argument: lifecycle'
+            );
+        });
+
+        suite('default', () => {
             test('unknown options', async () => {
                 const thrown: unknown = await expect(
                     execAsync('./bin.mjs --unknown --option')

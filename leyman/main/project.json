@@ -39,7 +39,7 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "lifecycle $(test -n \"$CI\" || echo --write)"
+          "nx-lifecycle $(test -n \"$CI\" || echo --write)"
         ],
         "color": true,
         "cwd": "{projectRoot}"

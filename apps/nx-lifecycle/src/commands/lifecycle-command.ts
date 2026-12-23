@@ -18,7 +18,7 @@ interface LifecycleCommandExtendedInput extends LifecycleCommandInput {
  * Main `nx-lifecycle` command
  */
 export const lifecycleCommand: Command<LifecycleCommandExtendedInput> = {
-    command: ['$0', 'lifecycle'],
+    command: '$0',
     describe: 'Inject Nx targets as high level workflows',
     builder: yargs =>
         yargs

@@ -47,3 +47,9 @@ This is for you if the workspace root doesn't list `@nx/devkit`, or uses an olde
 Nx makes each `package.json` script a target, and one named `build` or `build:run` takes the place of the stage or hook with that name, so nothing bound to it runs in that project. The executor and the command used to warn of it, and now fail. The plugin failed already, and now says that a script is the cause.
 
 This is for you if a project with a `project.json` has such a script. A `prepare` script, which package managers run after an install, is a common one. Rename the script and bind it to a hook. If the name has to stay, list the project's other scripts in `nx.includedScripts` of its `package.json` (`"nx": { "includedScripts": [] }` for none), and Nx doesn't make it a target.
+
+### The command `lifecycle` is gone
+
+The command is only named `nx-lifecycle`. The second name, `lifecycle`, is somebody else's package on npm, and `npx lifecycle` downloads that one in a project where nx-lifecycle isn't installed.
+
+This is for you if a script or target runs `lifecycle` or `nx-lifecycle lifecycle`. Run `nx-lifecycle` with the same flags instead. That goes for `npx` too: `npx lifecycle` now always looks for the other package, so it needs the full name, `npx nx-lifecycle`. A target of yours named `lifecycle` keeps its name.

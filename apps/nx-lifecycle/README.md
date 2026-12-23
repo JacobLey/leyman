@@ -382,7 +382,7 @@ When `true`, performs all computation but skips writing any files, and doesn't f
 
 ## CLI
 
-`nx-lifecycle` installs an `nx-lifecycle` command (also available as `lifecycle`). It does what the executor does. The CLI has no inline options, so it reads its configuration from a config file.
+`nx-lifecycle` installs an `nx-lifecycle` command. It does what the executor does. The CLI has no inline options, so it reads its configuration from a config file.
 
 ```sh
 npx nx-lifecycle --help

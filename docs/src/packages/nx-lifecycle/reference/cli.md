@@ -4,7 +4,7 @@ description: The nx-lifecycle command line, to run the executor's sync and expla
 
 # CLI
 
-The package installs an `nx-lifecycle` command, also available as `lifecycle`.
+The package installs an `nx-lifecycle` command.
 
 Every command takes `--cwd`, the directory other paths are resolved from (default `.`).
 
