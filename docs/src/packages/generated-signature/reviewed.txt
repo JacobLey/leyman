@@ -3,7 +3,7 @@
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- generated-signature`, never by hand.
 4df7e3fd8f2f4d0aa945104418a209d54567919ada3ca576ee7b2a13aa0dc0ec  tools/generated-signature/go/README.md
-7695f1758d64b21a1b5a14b92c46feb4c60a78c65d55d09c0d224d2937361d97  tools/generated-signature/ts/README.md
+60ce72a78e153fe9ee0a66e9999861d9b2aa992801574a479d72ec017c098b13  tools/generated-signature/ts/README.md
 f34813c0803adb67a918c421a48ea061605d4358e6109a8d440f89238b4c3530  tools/generated-signature/ts/dist/eslint/plugin.d.ts
 30516bd7738b0ab98dbfb3d5e848dafb48cc0b6fa3e69c028efa009d205e7850  tools/generated-signature/ts/dist/eslint/rules/valid.d.ts
 0f51865f57726fbabbd564e6d4d78edf7c9d40efd3c93d172497e5ddde3cb038  tools/generated-signature/ts/dist/generated-signature.d.ts
@@ -12,4 +12,4 @@ f34813c0803adb67a918c421a48ea061605d4358e6109a8d440f89238b4c3530  tools/generate
 a8159ce719b0b3abcb639dc34cd84b694c61b02ae653ceff2dfb390f2fbad105  tools/generated-signature/ts/dist/lib/manifest.d.ts
 9037f5ea6ca5a2bb808af997dd8b475f661ec0c652b7418c2db31e5cc5fe41bc  tools/generated-signature/ts/dist/lib/merge.d.ts
 638f244ab2c8bcd2ab88408edc344af5262bff3e430ddbcb77f35042a4295f15  tools/generated-signature/ts/dist/lib/sections.d.ts
-f862b59b2d8bb35166cbc5055c4f542cb86e316ddebe989ddd5ff9985380f5d5  tools/generated-signature/ts/dist/lib/signature.d.ts
+bda9ff626270153418e856e98fcd8857df4cb3d60c0736a6c7fc9ccad2707d36  tools/generated-signature/ts/dist/lib/signature.d.ts
