@@ -4,8 +4,9 @@ import type * as Ecc from '#ecc';
 import type * as Encrypt from '#encrypt';
 import type * as Hash from '#hash';
 import type * as Hmac from '#hmac';
+import type * as Seal from '#seal';
 import { expect } from '@leyman/expect';
-import { decode, encode } from 'iso-crypto';
+import { decode, decompressEccPublicKey, encode } from 'iso-crypto';
 import { suite, test } from 'mocha-chain';
 import * as BrowserDerive from '#internal/iso/derive/browser.js';
 import * as NodeDerive from '#internal/iso/derive/node.js';
@@ -17,8 +18,10 @@ import * as BrowserHash from '#internal/iso/hash/browser.js';
 import * as NodeHash from '#internal/iso/hash/node.js';
 import * as BrowserHmac from '#internal/iso/hmac/browser.js';
 import * as NodeHmac from '#internal/iso/hmac/node.js';
+import * as BrowserSeal from '#internal/iso/seal/browser.js';
+import * as NodeSeal from '#internal/iso/seal/node.js';
 
-type Build = typeof Derive & typeof Ecc & typeof Encrypt & typeof Hash & typeof Hmac;
+type Build = typeof Derive & typeof Ecc & typeof Encrypt & typeof Hash & typeof Hmac & typeof Seal;
 
 const builds: Readonly<Record<string, Build>> = {
     Browser: {
@@ -27,8 +30,9 @@ const builds: Readonly<Record<string, Build>> = {
         ...BrowserEncrypt,
         ...BrowserHash,
         ...BrowserHmac,
+        ...BrowserSeal,
     },
-    Node: { ...NodeDerive, ...NodeEcc, ...NodeEncrypt, ...NodeHash, ...NodeHmac },
+    Node: { ...NodeDerive, ...NodeEcc, ...NodeEncrypt, ...NodeHash, ...NodeHmac, ...NodeSeal },
 };
 
 type Inputs<Name extends string> = Readonly<Record<Name, Uint8ArrayBuffer>>;
@@ -76,6 +80,7 @@ const eccEncrypted = await NodeEcc.eccEncrypt(
     { data, privateKey: anne, publicKey: bobPublic },
     { additionalData }
 );
+const sealed = await NodeSeal.seal({ data, publicKey: bobPublic }, { info: additionalData });
 
 const calls: readonly Call[] = [
     call('hash', { data }, async (build, input) => toHex(build.hash(input.data))),
@@ -120,6 +125,26 @@ const calls: readonly Call[] = [
         },
         async (build, input) =>
             toHex(build.eccDecrypt(input, { additionalData: input.additionalData }))
+    ),
+    // An uncompressed key isn't converted, which would copy it
+    ...[bobPublic, decompressEccPublicKey(bobPublic)].map(publicKey =>
+        call(
+            `seal with a ${publicKey.byteLength} byte public key`,
+            { data, publicKey, info: additionalData },
+            async (build, input) =>
+                toHex(
+                    NodeSeal.open(
+                        {
+                            sealed: await build.seal(input, { info: input.info }),
+                            privateKey: bob,
+                        },
+                        { info: additionalData }
+                    )
+                )
+        )
+    ),
+    call('open', { sealed, info: additionalData, privateKey: bob }, async (build, input) =>
+        toHex(build.open(input, { info: input.info }))
     ),
 ];
 

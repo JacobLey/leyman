@@ -2,7 +2,7 @@
 
 # iso-crypto
 
-Cryptography with one API in browsers and Node.js, over WebCrypto and node:crypto, for hashing, HMAC, AES encryption (including GCM), PBKDF2 and HKDF key derivation, and ECDH.
+Cryptography with one API in browsers and Node.js, over WebCrypto and node:crypto, for hashing, HMAC, AES encryption (including GCM), PBKDF2 and HKDF key derivation, ECDH, and messages sealed for a public key (HPKE).
 
 [![npm package](https://badge.fury.io/js/iso-crypto.svg)](https://www.npmjs.com/package/iso-crypto)
 [![License](https://img.shields.io/npm/l/iso-crypto.svg)](https://github.com/JacobLey/leyman/blob/main/tools/iso-crypto/LICENSE)
@@ -11,12 +11,13 @@ Cryptography with one API in browsers and Node.js, over WebCrypto and node:crypt
 
 Node.js and browsers both have cryptography built in, but with different APIs. Node.js has the [`node:crypto`](https://nodejs.org/api/crypto.html) module, and browsers have WebCrypto ([`crypto.subtle`](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto)), which also wants every key imported as a `CryptoKey` before it will use it.
 
-`iso-crypto` provides one async API for both, for hashing, HMAC, encryption, key derivation and ECDH. Package `imports` conditions pick `node:crypto` on Node.js and `crypto.subtle` in the browser, so the same code runs in both. Secrets, keys and IVs are plain `Uint8Array`s or strings, so there's no `importKey` or `CryptoKey` to deal with.
+`iso-crypto` provides one async API for both, for hashing, HMAC, encryption, key derivation, ECDH and sealed messages. Package `imports` conditions pick `node:crypto` on Node.js and `crypto.subtle` in the browser, so the same code runs in both. Secrets, keys and IVs are plain `Uint8Array`s or strings, so there's no `importKey` or `CryptoKey` to deal with.
 
 - `encrypt` defaults to AES-256-GCM, which detects tampering. `decrypt` rejects altered content or the wrong secret, and additional authenticated data can bind a ciphertext to its context.
 - `hmac` signs data with a secret, and `verifyHmac` checks a signature in constant time, e.g. to verify a webhook.
 - `deriveKey` makes a key from a password with PBKDF2, or from a high-entropy secret with HKDF, on both platforms.
 - `eccEncrypt` and `eccDecrypt` encrypt between two parties in one call. They derive a shared secret from one party's private key and the other's public key, then encrypt with AES.
+- `seal` encrypts a message with nothing but the receiver's public key, and `open` decrypts it with their private key.
 - ECC keys can be generated, and public keys compressed or decompressed, on P-256, P-384 and P-521.
 - Some lower level utilities are included too, like text, hex, base64 and base64url encoding, and secure random bytes.
 
@@ -30,6 +31,7 @@ Node.js and browsers both have cryptography built in, but with different APIs. N
   - [Symmetric Encryption](#symmetric-encryption)
   - [Key Derivation](#key-derivation)
   - [ECDH (Asymmetric)](#ecdh-asymmetric)
+  - [Sealed Messages](#sealed-messages)
 - [Install](#install)
 - [Example](#example)
   - [Encoding](#encoding)
@@ -39,6 +41,7 @@ Node.js and browsers both have cryptography built in, but with different APIs. N
   - [Symmetric Encryption](#symmetric-encryption-1)
   - [Authenticated encryption with a password](#authenticated-encryption-with-a-password)
   - [ECC](#ecc)
+  - [Sealed Messages](#sealed-messages-1)
 - [Usage](#usage)
 - [Errors](#errors)
 - [Upgrading to 4.0](#upgrading-to-40)
@@ -64,6 +67,8 @@ Node.js and browsers both have cryptography built in, but with different APIs. N
   - [decompressEccPublicKey](#decompresseccpublickeypublickey-inputtext-curve-curve)
   - [eccEncrypt](#eccencryptparams--data-inputtext-privatekey-inputtext-publickey-inputtext--options--curve-curve-encryption-encryption-)
   - [eccDecrypt](#eccdecryptparams--encrypted-inputtext-iv-inputtext-privatekey-inputtext-publickey-inputtext--options--curve-curve-encryption-encryption-)
+  - [seal](#sealparams--data-inputtext-publickey-inputtext--options--info-inputtext-)
+  - [open](#openparams--sealed-inputtext-privatekey-inputtext--options--info-inputtext-)
 - [Types](#types)
   - [InputText](#inputtext)
   - [Hash](#hash-2)
@@ -111,6 +116,10 @@ Only GCM is authenticated: it detects a change to the content, and `decrypt` rej
 - ✅ prime256v1
 - ✅ secp384r1
 - ✅ secp521r1
+
+### Sealed Messages
+
+- ✅ HPKE (RFC 9180) base mode, with DHKEM(P-256, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM
 
 ## Install
 
@@ -318,6 +327,32 @@ const fromBobDecrypted = encode(await eccDecrypt(
 )); // 'I am more of a coffee drinker myself'
 ```
 
+### Sealed Messages
+
+`seal` encrypts a message for someone when all you have is their public key. It doesn't tell them who sent it, because anyone with that key can seal a message.
+
+```ts
+import { encode, generateEccPrivateKey, generateEccPublicKey, open, seal } from 'iso-crypto';
+
+const bob = await generateEccPrivateKey();
+const bobPublic = generateEccPublicKey(bob);
+
+const sealed: Uint8Array<ArrayBuffer> = await seal(
+    { data: 'The parcel is at the back door', publicKey: bobPublic },
+    { info: 'parcels v1' }
+);
+const message = encode(await open(
+    { sealed, privateKey: bob },
+    { info: 'parcels v1' }
+)); // 'The parcel is at the back door'
+```
+
+`info` says what the message is for. It is neither secret nor part of the output, and `open` rejects unless it is given the same value, so a message sealed for one purpose isn't accepted for another.
+
+Use `seal` for anything new. Each message has a key of its own, so there is no limit to how many you send, and the sender has no key that could leak and open them. Use `eccEncrypt` to work with data it already encrypted, or between two parties who already know each other's public keys and want to know that a message came from one of the two.
+
+Neither one stops a message from being delivered twice, so have the receiver remember an ID where a repeat would do harm. Whoever gets the receiver's private key can open every message sealed for it, past ones included.
+
 ## Usage
 
 iso-crypto is an ESM module. That means it _must_ be `import`ed. To load from a CJS module, use dynamic import `const { eccEncrypt } = await import('iso-crypto');`.
@@ -381,7 +416,7 @@ Every failure throws, or rejects with, one of two classes. Node.js and every bro
 | Class                      | Thrown for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `IsoCryptoInputError`      | Input iso-crypto can't use: an option outside its type (a hash, encryption, curve, encoding or key derivation algorithm it doesn't support, or a `randomBytes` size that isn't a number), params or options that aren't an object (such as `null` or an array), input that isn't `InputText` (bytes backed by a `SharedArrayBuffer`, or a resizable or detached `ArrayBuffer`, among it), invalid hex or base64, an IV of the wrong size, additional data outside GCM, a key size, iteration count or byte count out of range, a hash shorter than a GCM key, AES-192 where the platform lacks it, a raw key of the wrong size, an empty HMAC secret, a private key outside the curve's range, a public key that isn't a point on the curve, a public key that isn't a compressed or uncompressed key for the curve (one in hybrid form among them), or any input in a browser page that isn't a secure context |
-| `IsoCryptoDecryptionError` | Content that doesn't decrypt: GCM content, IV, secret or additional data that differ from what was encrypted, GCM content shorter than its tag, or CBC content that isn't whole blocks or has invalid padding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `IsoCryptoDecryptionError` | Content that doesn't decrypt: GCM content, IV, secret or additional data that differ from what was encrypted, GCM content shorter than its tag, CBC content that isn't whole blocks or has invalid padding, or bytes that aren't a message sealed for the private key and `info` that `open` is given, whichever part of them is wrong                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 Both extend `IsoCryptoError`, which extends `Error`, so `instanceof IsoCryptoError` catches either. Messages say what was wrong without repeating the input, so they never contain a key or secret.
 
@@ -424,7 +459,7 @@ const decrypted = await decrypt({ encrypted, iv, secret }).catch((error: unknown
   | GCM content shorter than its tag                                       | `DOMException` `OperationError`                                                                   | `IsoCryptoDecryptionError` |
   | CBC content that isn't whole blocks, or has invalid padding            | Node.js `Error` (`ERR_OSSL_*`), Web Crypto `OperationError`                                       | `IsoCryptoDecryptionError` |
 
-  To keep iso-crypto 3's errors while you migrate, import from `iso-crypto/unsafe-legacy-errors` instead of `iso-crypto`. It has the same exports, and its functions throw iso-crypto 3's errors. Where its two builds differed, they throw what Node.js threw, so a `RangeError` for input iso-crypto 3 accepted in the browser. An option outside its type, which iso-crypto 3 didn't check, throws a `TypeError`:
+  To keep iso-crypto 3's errors while you migrate, import from `iso-crypto/unsafe-legacy-errors` instead of `iso-crypto`. It has the same exports, and its functions throw iso-crypto 3's errors. Where its two builds differed, they throw what Node.js threw, so a `RangeError` for input iso-crypto 3 accepted in the browser. An option outside its type, which iso-crypto 3 didn't check, throws a `TypeError`. Functions iso-crypto 3 didn't have (`seal` and `open`) throw an `IsoCryptoError` from there too:
 
   ```ts
   import { decrypt, encrypt } from 'iso-crypto/unsafe-legacy-errors';
@@ -504,7 +539,7 @@ With CBC and CTR, the shared secret is used as the key directly (trimmed to the 
 The AES key depends only on the two key pairs, so it is the same for every message between two parties, and in both directions. That has three consequences:
 
 - A message can be sent back to its sender, or repeated to its receiver, and still decrypts. Name the sender and the receiver in `additionalData`, as in [the example](#ecc), and a message number or an ID the receiver remembers, where a repeat would do harm.
-- There is no forward secrecy. Whoever gets either private key can read every message between the two, past ones included. Where that matters, make a new key pair for each session.
+- There is no forward secrecy. Whoever gets either private key can read every message between the two, past ones included. Where that matters, make a new key pair for each session, or use [`seal`](#sealed-messages-1), whose messages the sender's key can't open.
 - GCM's limit of 2^32 messages for one key counts the messages of both parties together.
 
 `eccDecrypt` shows that a message came from someone who has the private key of the `publicKey` it is given (or the receiver's own). `eccEncrypt` returns the sender's public key with the message for convenience, but anyone can put their own there, so check that it is one you know before you trust the message to be from them.
@@ -662,6 +697,8 @@ Throws an `IsoCryptoInputError` if a compressed key isn't a point on the curve, 
 
 ### eccEncrypt(params: { data: InputText; privateKey: InputText; publicKey: InputText }, options?: { curve?: Curve; encryption?: Encryption })
 
+For data `eccEncrypt` already encrypted, and for two parties who know each other's public keys. For anything else, use [`seal`](#sealed-messages-1).
+
 Asynchronously determines the shared secret between public + private key, and encrypts the data using the specified encryption algorithm (defaults to `aes-256-gcm`).
 
 Ensure that the keys are generated using the same curve algorithm provided.
@@ -675,6 +712,27 @@ Returns both the `encrypted` + `iv` data (see `encrypt`) as well as the `publicK
 Asynchronously decrypts the data from `eccEncrypt` using the _receiver's_ `privateKey` and the _sender's_ `publicKey`.
 
 Ensure that the provided curve + encryption algorithm is the same as used to encrypt.
+
+### seal(params: { data: InputText; publicKey: InputText }, options?: { info?: InputText })
+
+Asynchronously encrypts `data` for the holder of the private key of `publicKey`, a P-256 key, compressed or uncompressed. `info` is empty by default.
+
+Returns one byte string, 82 bytes longer than the data:
+
+| Bytes               | Content                                                  |
+| ------------------- | -------------------------------------------------------- |
+| 1                   | Version, `0x01`                                          |
+| 65                  | HPKE's `enc`: the message's own public key, uncompressed |
+| as many as the data | Ciphertext                                               |
+| 16                  | AES-GCM's tag                                            |
+
+After the version, that is the output of [HPKE](https://www.rfc-editor.org/rfc/rfc9180) in base mode, with DHKEM(P-256, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM (`0x0010`, `0x0001`, `0x0002`). To open or seal messages in another language, use any HPKE library with those algorithms, and pass it the byte `0x01` followed by your `info` as HPKE's `info`, and an empty `aad`.
+
+### open(params: { sealed: InputText; privateKey: InputText }, options?: { info?: InputText })
+
+Asynchronously decrypts a message from `seal`, given the receiver's private key and the same `info`.
+
+Rejects with an `IsoCryptoDecryptionError` for any message that wasn't sealed for that key and `info`, however it is wrong: altered, cut short, or of an unknown version. A private key outside the curve's range is an `IsoCryptoInputError`, and so is a message given as text that isn't valid in its encoding.
 
 ## Types
 

@@ -783,6 +783,30 @@ const readOnce = async (iso: typeof NodeIsoCrypto): Promise<string[]> => {
     ];
 };
 
+/**
+ * Sealed messages that don't open: one changed past its ephemeral key, which the platform refuses, and others
+ * iso-crypto refuses itself. Sent to the page as source, like `failures`.
+ */
+const sealedFailures: readonly Failure['run'][] = [
+    async iso => {
+        const privateKey = new Uint8Array([7]);
+        const publicKey = iso.generateEccPublicKey(privateKey);
+        const sealed = await iso.seal({ data: 'data', publicKey });
+        sealed[70] = 255 - sealed[70]!;
+        return iso.open({ sealed, privateKey });
+    },
+    async iso => {
+        const privateKey = new Uint8Array([7]);
+        const publicKey = iso.generateEccPublicKey(privateKey);
+        const sealed = await iso.seal({ data: 'data', publicKey });
+        // The ephemeral key's y coordinate
+        sealed[40] = 255 - sealed[40]!;
+        return iso.open({ sealed, privateKey });
+    },
+    async iso => iso.open({ sealed: new Uint8Array([2]), privateKey: new Uint8Array([7]) }),
+    async iso => iso.open({ sealed: new Uint8Array([1]), privateKey: new Uint8Array([7]) }),
+];
+
 const nodeIsoCrypto: IsoCrypto = { ...NodeIsoCrypto, unsafeLegacyErrors: NodeLegacy };
 
 suite('iso-crypto in the browser', () => {
@@ -1392,6 +1416,70 @@ suite('iso-crypto in the browser', () => {
                                 input
                             )
                         ).to.be.rejectedWith(/Public key is not a point on the curve/v);
+                    }
+                }
+            );
+
+            withPage.test('Seals and opens with Node.js, both ways', async ({ page }) => {
+                const data = 'Hello, would you like a cup of tea?';
+                const info = 'chat v1';
+                const privateKey = await NodeIsoCrypto.generateEccPrivateKey();
+                const publicKey = NodeIsoCrypto.generateEccPublicKey(privateKey);
+
+                const sealedInBrowser = await page.evaluate(
+                    async input => {
+                        const iso = globalThis.isoCrypto;
+                        const sealed = await iso.seal(
+                            {
+                                data: input.data,
+                                publicKey: { text: input.publicKey, encoding: 'hex' },
+                            },
+                            { info: input.info }
+                        );
+                        return iso.encode(sealed, 'hex');
+                    },
+                    { data, info, publicKey: hex(publicKey) }
+                );
+                const opened = await NodeIsoCrypto.open(
+                    { privateKey, sealed: fromHex(sealedInBrowser) },
+                    { info }
+                );
+                expect(NodeIsoCrypto.encode(opened)).to.equal(data);
+
+                const sealedOnNode = await NodeIsoCrypto.seal({ data, publicKey }, { info });
+                const openedInBrowser = await page.evaluate(
+                    async input => {
+                        const iso = globalThis.isoCrypto;
+                        const bytes = await iso.open(
+                            {
+                                sealed: { text: input.sealed, encoding: 'hex' },
+                                privateKey: { text: input.privateKey, encoding: 'hex' },
+                            },
+                            { info: input.info }
+                        );
+                        return iso.encode(bytes);
+                    },
+                    { info, privateKey: hex(privateKey), sealed: hex(sealedOnNode) }
+                );
+                expect(openedInBrowser).to.equal(data);
+                expect(await webCryptoCalls(page)).to.include.members([
+                    'crypto.subtle.deriveKey',
+                    'crypto.subtle.encrypt',
+                    'crypto.subtle.decrypt',
+                ]);
+            });
+
+            withPage.test(
+                'Refuses a sealed message that was changed, as Node.js does',
+                async ({ page }) => {
+                    for (const run of sealedFailures) {
+                        const { name, message, classes } = await inPage(page, run);
+                        const nodeFailure = await describeFailure(nodeIsoCrypto, run);
+                        expect({ name, message, classes }).to.deep.equal({
+                            name: 'IsoCryptoDecryptionError',
+                            message: nodeFailure.message,
+                            classes: nodeFailure.classes,
+                        });
                     }
                 }
             );

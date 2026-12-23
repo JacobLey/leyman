@@ -5,9 +5,10 @@
 export abstract class IsoCryptoError extends Error {}
 
 /**
- * Decrypting failed: the encrypted content, IV, secret or additional data differ from what was encrypted. GCM detects
- * any change. CBC detects content that isn't a whole number of blocks or has invalid padding, so it detects most
- * wrong secrets, but not every one, and CTR detects nothing.
+ * Decrypting failed: the encrypted content, IV, secret or additional data differ from what was encrypted, or a sealed
+ * message isn't one sealed for the private key and `info`. GCM, which sealed messages use, detects any change. CBC
+ * detects content that isn't a whole number of blocks or has invalid padding, so it detects most wrong secrets, but not
+ * every one, and CTR detects nothing.
  */
 export class IsoCryptoDecryptionError extends IsoCryptoError {
     public override readonly name: string = 'IsoCryptoDecryptionError';
@@ -73,16 +74,19 @@ export const platformError = <E extends IsoCryptoError>(
  *
  * @param errorClass - class of the failure
  * @param message - what failed
- * @param legacy - makes the error iso-crypto 3 threw, from the message, when `iso-crypto/unsafe-legacy-errors` asks
+ * @param [legacy] - makes the error iso-crypto 3 threw, from the message, when `iso-crypto/unsafe-legacy-errors` asks.
+ * Left out for a failure only of functions iso-crypto 3 didn't have.
  * @returns error to throw
  */
 export const ownError = <E extends IsoCryptoError>(
     errorClass: IsoCryptoErrorClass<E>,
     message: string,
-    legacy: (message: string) => Error
+    legacy?: (message: string) => Error
 ): E => {
     // eslint-disable-next-line new-cap -- A class passed in, which naming-convention spells as any parameter
     const error = new errorClass(message);
-    legacyErrors.set(error, () => legacy(message));
+    if (legacy) {
+        legacyErrors.set(error, () => legacy(message));
+    }
     return error;
 };

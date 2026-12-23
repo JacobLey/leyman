@@ -1,21 +1,13 @@
 import type { CipherGCM, CipherGCMOptions, DecipherGCM } from 'node:crypto';
-import type { Encryption, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
+import type { Encryption } from '#internal/iso/lib/types.js';
 import type * as Aes from './types.js';
 import { createCipheriv, createDecipheriv } from 'node:crypto';
+import { concatBytes } from '#internal/iso/lib/bytes-length.js';
 import { checkTagLength } from '#internal/iso/lib/decrypt-errors.js';
 import { GCM_TAG_BYTES } from '#internal/iso/lib/size-meta.js';
 
 const encryptionToCipher = (encryption: Encryption): string =>
     `${encryption.cipher}-${encryption.size}-${encryption.mode}`;
-
-const mergeUint8Array = (a: Uint8ArrayBuffer, b: Uint8ArrayBuffer): Uint8ArrayBuffer => {
-    const merged = new Uint8Array(a.length + b.length);
-
-    merged.set(a, 0);
-    merged.set(b, a.length);
-
-    return merged;
-};
 
 /**
  * Fixes the GCM tag at the full 16 bytes Web Crypto uses by default. Without it,
@@ -39,12 +31,12 @@ export const aesEncrypt: (typeof Aes)['aesEncrypt'] = async (
     if (additionalData) {
         (cipher as CipherGCM).setAAD(additionalData);
     }
-    const encrypted = mergeUint8Array(cipher.update(content), cipher.final());
+    const encrypted = [cipher.update(content), cipher.final()];
 
     // Matches Web Crypto, which appends the authentication tag to the encrypted content
     return encryption.mode === 'GCM'
-        ? mergeUint8Array(encrypted, (cipher as CipherGCM).getAuthTag())
-        : encrypted;
+        ? concatBytes(...encrypted, (cipher as CipherGCM).getAuthTag())
+        : concatBytes(...encrypted);
 };
 
 export const aesDecrypt: (typeof Aes)['aesDecrypt'] = async (
@@ -73,7 +65,7 @@ export const aesDecrypt: (typeof Aes)['aesDecrypt'] = async (
         }
 
         // Throws for GCM if the content or tag was altered, and for CBC if the padding is invalid
-        return mergeUint8Array(decipher.update(ciphertext), decipher.final());
+        return concatBytes(decipher.update(ciphertext), decipher.final());
     } catch (error) {
         throw toError(error);
     }

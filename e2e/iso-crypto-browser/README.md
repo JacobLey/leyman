@@ -6,8 +6,8 @@ Checks that [`iso-crypto`](../../tools/iso-crypto)'s browser build works in real
 
 The tests check, in every browser, that:
 
-- random bytes, hashing, encryption, key derivation and ECDH each call Web Crypto
-- what the browser build hashes, derives or encrypts matches, or is readable by, the Node.js build, and the reverse
+- random bytes, hashing, encryption, key derivation, ECDH and sealed messages each call Web Crypto
+- what the browser build hashes, derives, encrypts or seals matches, or is readable by, the Node.js build, and the reverse
 
 It is not published, and has no source of its own: only tests.
 

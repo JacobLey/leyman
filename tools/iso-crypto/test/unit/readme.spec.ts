@@ -160,6 +160,7 @@ suite('README examples', () => {
                 .reduce((sum, example) => sum + Object.keys(statedVariables(example)).length, 0);
         expect(count('Symmetric Encryption')).to.equal(2);
         expect(count('ECC')).to.equal(2);
+        expect(count('Sealed Messages')).to.equal(1);
         expect(count('HMAC')).to.equal(1);
         expect(readme.match(outputPattern)).to.have.length(2);
     });

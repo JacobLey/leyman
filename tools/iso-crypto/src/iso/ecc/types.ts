@@ -26,6 +26,9 @@ export declare const generateEccPublicKey: (
  * Encrypt data using a "sender's" ECC private key, and a
  * "receiver's" public key.
  *
+ * For two parties who already know each other's public keys, and for data it already encrypted. For anything else, use
+ * `seal`, which gives each message a key of its own.
+ *
  * Performs symmetric encryption under the hood using specified algorithm.
  *
  * Two parties' messages have the same key in both directions, so one can be sent back to its sender, and still decrypts.

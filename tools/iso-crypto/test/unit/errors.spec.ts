@@ -26,6 +26,8 @@ import { legacyError, ownError } from '#internal/iso/lib/errors.js';
 import { unsafeLegacyErrors } from '#internal/iso/lib/legacy-errors.js';
 import * as BrowserRandom from '#internal/iso/random/browser.js';
 import * as NodeRandom from '#internal/iso/random/node.js';
+import * as BrowserSeal from '#internal/iso/seal/browser.js';
+import * as NodeSeal from '#internal/iso/seal/node.js';
 
 /**
  * Functions both builds share, rather than one of each.
@@ -1844,6 +1846,23 @@ suite('Errors', () => {
             });
         }
 
+        test('seal and open say what is missing', async () => {
+            const { generateEccPublicKey } = BrowserEcc;
+            const sealed = await NodeSeal.seal({
+                data: 'data',
+                publicKey: generateEccPublicKey(privateKey),
+            });
+            for (const result of [
+                BrowserSeal.seal({ data: 'data', publicKey }),
+                BrowserSeal.open({ sealed, privateKey }),
+            ]) {
+                await expect(result).to.be.rejectedWith(
+                    IsoCryptoInputError,
+                    'This page has no `crypto.subtle`'
+                );
+            }
+        });
+
         test('Everything else works', async () => {
             expect(await BrowserRandom.randomBytes(4)).to.have.length(4);
             expect(BrowserEcc.generateEccPublicKey(privateKey)).to.have.length(33);
@@ -1888,19 +1907,34 @@ suite('Errors', () => {
             expect(Object.keys(Legacy)).to.deep.equal(Object.keys(IsoCrypto));
         });
 
-        test('Wraps every function, and nothing else', () => {
+        test('Wraps every function iso-crypto 3 had, and nothing else', () => {
             const isFunction = ([, value]: [string, unknown]) =>
                 typeof value === 'function' && !Object.hasOwn(value, 'prototype');
             const functions = Object.entries(IsoCrypto).filter(entry => isFunction(entry));
             const others = Object.entries(IsoCrypto).filter(entry => !isFunction(entry));
 
+            // Functions added since, whose failures iso-crypto 3 had no errors for
             expect(
-                functions.filter(([name, fn]) => Reflect.get(Legacy, name) === fn)
-            ).to.deep.equal([]);
+                functions
+                    .filter(([name, fn]) => Reflect.get(Legacy, name) === fn)
+                    .map(([name]) => name)
+            ).to.deep.equal(['open', 'seal']);
             expect(
                 others.filter(([name, value]) => Reflect.get(Legacy, name) !== value)
             ).to.deep.equal([]);
             expect(Legacy.IsoCryptoInputError).to.equal(IsoCryptoInputError);
+        });
+
+        test("Throws an IsoCryptoError from a function iso-crypto 3 didn't have", async () => {
+            const params = { privateKey, sealed: new Uint8Array(82) };
+            await expect(Legacy.open(params)).to.be.rejectedWith(IsoCryptoDecryptionError);
+            await expect(Legacy.seal({ data: 'data', publicKey: offCurveKey })).to.be.rejectedWith(
+                IsoCryptoInputError
+            );
+            // An error with none of iso-crypto 3's to give in its place
+            await expect(unsafeLegacyErrors(IsoCrypto.open)(params)).to.be.rejectedWith(
+                IsoCryptoDecryptionError
+            );
         });
 
         test("Builds iso-crypto 3's error only when it throws it", () => {

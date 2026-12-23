@@ -39,3 +39,19 @@ export const trimBytes = (arr: Uint8ArrayBuffer, bytes: number): Uint8ArrayBuffe
  */
 export const fixBytes = (arr: Uint8ArrayBuffer, bytes: number): Uint8ArrayBuffer =>
     padBytes(trimBytes(arr, bytes), bytes);
+
+/**
+ * Join byte arrays into one.
+ *
+ * @param parts - byte arrays, in order
+ * @returns bytes of every part, on memory of their own
+ */
+export const concatBytes = (...parts: readonly Uint8ArrayBuffer[]): Uint8ArrayBuffer => {
+    const joined = new Uint8Array(parts.reduce((length, part) => length + part.byteLength, 0));
+    let offset = 0;
+    for (const part of parts) {
+        joined.set(part, offset);
+        offset += part.byteLength;
+    }
+    return joined;
+};
