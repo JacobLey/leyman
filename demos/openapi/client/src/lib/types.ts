@@ -16,6 +16,20 @@ type Field<Key extends string, Value> = [Exclude<Value, undefined>] extends [nev
       : Readonly<Record<Key, Value>>;
 
 /**
+ * Parameters whose optional ones may also be `undefined`, which leaves them out: a caller passes on what it has, e.g.
+ * the cursor it doesn't have before the first page.
+ *
+ * @template Parameters - An operation's, in one location
+ */
+type Omittable<Parameters> = Parameters extends object
+    ? {
+          [Name in keyof Parameters]: Partial<Pick<Parameters, Name>> extends Pick<Parameters, Name>
+              ? Parameters[Name] | undefined
+              : Parameters[Name];
+      }
+    : Parameters;
+
+/**
  * @template Body - A request body or response, as genever wrote it
  */
 type JsonBody<Body> = Body extends { content: Record<'application/json', infer Json> }
@@ -24,7 +38,7 @@ type JsonBody<Body> = Body extends { content: Record<'application/json', infer J
 
 /**
  * What a call to the operation takes: its `path`, `query` and `header` parameters, and its JSON `body`, each only if
- * it has one.
+ * it has one. A `query` or `header` parameter that's `undefined` isn't sent.
  *
  * @template Id - Which operation, as the spec names it
  */
@@ -32,9 +46,9 @@ export type OperationInput<Id extends OperationId> = Field<
     'body',
     JsonBody<Operations[Id]['requestBody']>
 > &
-    Field<'header', Operations[Id]['parameters']['header']> &
+    Field<'header', Omittable<Operations[Id]['parameters']['header']>> &
     Field<'path', Operations[Id]['parameters']['path']> &
-    Field<'query', Operations[Id]['parameters']['query']>;
+    Field<'query', Omittable<Operations[Id]['parameters']['query']>>;
 
 /**
  * Every response the operation documents, as `{ status, body }`, so a `switch` on `status` narrows `body`.

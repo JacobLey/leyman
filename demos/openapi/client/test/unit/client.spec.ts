@@ -13,6 +13,8 @@ import { expectTypeOf } from 'expect-type';
 import {
     NotesClient,
     NotesClientError,
+    NotesClientInvalidResponseError,
+    NotesClientPathParameterError,
     NotesClientUnexpectedStatusError,
 } from '@leyman/demo-openapi-client';
 import { expect } from '@leyman/expect';
@@ -31,12 +33,16 @@ suite('NotesClient', () => {
             readonly path: { noteId: string };
         }>();
         expectTypeOf<OperationInput<'listNotes'>>().toEqualTypeOf<{
-            readonly query?: { q?: string; limit?: number };
+            readonly query?: {
+                q?: string | undefined;
+                limit?: number | undefined;
+                cursor?: string | undefined;
+            };
         }>();
         expectTypeOf<OperationInput<'createNote'>>().toEqualTypeOf<
             {
                 // eslint-disable-next-line @typescript-eslint/naming-convention -- The header's name, as the spec has it
-                readonly header?: { 'Idempotency-Key'?: string };
+                readonly header?: { 'Idempotency-Key'?: string | undefined };
             } & { readonly body: NewNote }
         >();
     });
@@ -74,6 +80,25 @@ suite('NotesClient', () => {
     });
 
     withFetch.test(
+        'Leaves out a parameter that is undefined',
+        async ({ requests, fetch, respond }) => {
+            const client = new NotesClient({ baseUrl: 'http://api.test', fetch });
+
+            await client.call('listNotes', {
+                query: { q: undefined, limit: 5, cursor: undefined },
+            });
+            respond(note, 201);
+            await client.call('createNote', {
+                body: { title: 'Dolly', body: '' },
+                header: { 'Idempotency-Key': undefined },
+            });
+
+            expect(requests[0]?.url).to.equal('http://api.test/notes?limit=5');
+            expect(requests[1]?.headers.has('idempotency-key')).to.equal(false);
+        }
+    );
+
+    withFetch.test(
         'Gets a note by its id, from the path in the spec',
         async ({ requests, fetch }) => {
             const client = new NotesClient({ baseUrl: 'http://notes.test', fetch });
@@ -93,6 +118,22 @@ suite('NotesClient', () => {
 
         expect(requests[0]?.url).to.equal('http://notes.test/notes/a%2Fb%3Fc');
     });
+
+    // A URL drops or resolves each of these, even percent-encoded, so the request would go to another path
+    // (https://url.spec.whatwg.org/#double-dot-path-segment)
+    for (const noteId of ['', '.', '..']) {
+        withFetch.test(
+            `Refuses "${noteId}" as a path parameter, sending nothing`,
+            async ({ requests, fetch }) => {
+                const client = new NotesClient({ baseUrl: 'http://notes.test', fetch });
+
+                await expect(client.call('getNote', { path: { noteId } }))
+                    .to.be.rejectedWith(NotesClientPathParameterError)
+                    .and.eventually.include({ parameter: 'noteId', value: noteId });
+                expect(requests).to.deep.equal([]);
+            }
+        );
+    }
 
     withFetch.test("Keeps the base URL's path", async ({ requests, fetch }) => {
         const client = new NotesClient({ baseUrl: new URL('http://notes.test/api'), fetch });
@@ -217,6 +258,65 @@ suite('NotesClient', () => {
         await expect(client.call('getNote', { path: { noteId: note.id } })).to.be.rejectedWith(
             NotesClientUnexpectedStatusError
         );
+    });
+
+    test('Rejects a documented status whose body is not JSON', async () => {
+        const client = new NotesClient({
+            baseUrl: 'http://notes.test',
+            // As a proxy in front of the API answers
+            fetch: async () => new Response('<h1>Forbidden</h1>', { status: 403 }),
+        });
+
+        const error: unknown = await expect(
+            client.call('getNote', { path: { noteId: note.id } })
+        ).to.be.rejectedWith(NotesClientInvalidResponseError);
+
+        expect(error).to.include({ operationId: 'getNote', status: 403 });
+        expect((error as Error).message).to.equal(
+            'getNote answered 403 with a body that is not JSON'
+        );
+        expect((error as Error).cause).to.be.instanceOf(SyntaxError);
+    });
+
+    test('Rejects as the connection did when a body is cut off', async () => {
+        const client = new NotesClient({
+            baseUrl: 'http://notes.test',
+            fetch: async () =>
+                new Response(
+                    new ReadableStream({
+                        start: controller => {
+                            controller.error(new TypeError('terminated'));
+                        },
+                    })
+                ),
+        });
+
+        await expect(client.call('getNote', { path: { noteId: note.id } })).to.be.rejectedWith(
+            TypeError,
+            'terminated'
+        );
+    });
+
+    withFetch.test('Stops waiting when its signal aborts', async ({ requests, fetch }) => {
+        const controller = new AbortController();
+        const client = new NotesClient({
+            baseUrl: 'http://notes.test',
+            fetch: async (input, init) => {
+                await fetch(input, init);
+                // Never answers
+                return new Promise((_resolve, reject) => {
+                    init!.signal!.addEventListener('abort', () => {
+                        reject(init!.signal!.reason as Error);
+                    });
+                    controller.abort(new Error('Not needed any more'));
+                });
+            },
+        });
+
+        await expect(
+            client.call('getNote', { path: { noteId: note.id } }, { signal: controller.signal })
+        ).to.be.rejectedWith('Not needed any more');
+        expect(requests).to.have.length(1);
     });
 
     withFetch.test('Throws errors that share a base class', async ({ fetch, respond }) => {

@@ -1,6 +1,10 @@
 import type { OperationId, OperationInput, OperationResult } from './types.js';
 import document from '@leyman/demo-openapi-spec/openapi.json' with { type: 'json' };
-import { NotesClientUnexpectedStatusError } from './errors.js';
+import {
+    NotesClientInvalidResponseError,
+    NotesClientPathParameterError,
+    NotesClientUnexpectedStatusError,
+} from './errors.js';
 
 export interface NotesClientOptions {
     /**
@@ -19,6 +23,29 @@ export interface NotesClientOptions {
      */
     readonly fetch?: typeof fetch | undefined;
 }
+
+export interface CallOptions {
+    /**
+     * Gives up on the call once it aborts: the request, and any retry a `fetch` with retries would still send. The
+     * API may have done what it asked all the same.
+     */
+    readonly signal?: AbortSignal | undefined;
+}
+
+/**
+ * A path parameter's value, as a segment of a URL's path.
+ *
+ * @param name - The parameter, for the error
+ * @param value - Its value
+ * @returns It, percent-encoded
+ * @throws {NotesClientPathParameterError} When a URL can't hold it as a segment
+ */
+const pathSegment = (name: string, value: string): string => {
+    if (['', '.', '..'].includes(value)) {
+        throw new NotesClientPathParameterError(name, value);
+    }
+    return encodeURIComponent(value);
+};
 
 interface Route {
     readonly method: string;
@@ -73,12 +100,18 @@ export class NotesClient {
      *
      * @param operationId - Operation, as named in the spec
      * @param input - Its `path`, `query` and `header` parameters, and `body`
-     * @returns The response, as `{ status, body }`
+     * @param options - How to give up on it
+     * @returns The response, as `{ status, body }`. Its status is one the spec documents and its body is JSON, but the
+     * body isn't checked against the schema: that it has the type is the API's promise
      * @rejects {NotesClientUnexpectedStatusError} When the status isn't one the spec documents for the operation
+     * @rejects {NotesClientInvalidResponseError} When it is, but the body isn't JSON
+     * @rejects {NotesClientPathParameterError} When a path parameter is empty, `.` or `..`
+     * @rejects As `fetch` does, when the request fails or `signal` aborts
      */
     public async call<Id extends OperationId>(
         operationId: Id,
-        input: OperationInput<Id>
+        input: OperationInput<Id>,
+        options: CallOptions = {}
     ): Promise<OperationResult<Id>> {
         const route = routes.get(operationId)!;
         const { path, query, header, body } = input as {
@@ -92,7 +125,7 @@ export class NotesClient {
             route.path
                 .slice(1)
                 .replaceAll(/\{(?<name>\w+)\}/gv, (_match, name: string) =>
-                    encodeURIComponent(path![name]!)
+                    pathSegment(name, path![name]!)
                 ),
             this.#baseUrl
         );
@@ -125,11 +158,20 @@ export class NotesClient {
             method: route.method,
             headers,
             ...(body !== undefined && { body: JSON.stringify(body) }),
+            ...(options.signal !== undefined && { signal: options.signal }),
         });
         if (!route.statuses.has(response.status)) {
             throw new NotesClientUnexpectedStatusError(operationId, response.status);
         }
-        const json: unknown = await response.json();
+        const text = await response.text();
+        let json: unknown;
+        try {
+            json = JSON.parse(text);
+        } catch (error) {
+            throw new NotesClientInvalidResponseError(operationId, response.status, {
+                cause: error,
+            });
+        }
         return { status: response.status, body: json } as OperationResult<Id>;
     }
 }
