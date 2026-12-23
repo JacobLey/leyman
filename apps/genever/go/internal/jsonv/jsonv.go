@@ -130,12 +130,14 @@ func (o *Object) Len() int {
 var ErrSyntax = errors.New("invalid JSON")
 
 // Parse decodes one JSON document. A duplicate key keeps its first place and its last value, as JSON.parse does, and a
-// number too large for a float64 is infinite.
+// number too large for a float64 is infinite. A byte order mark before it, as some editors write, is ignored, which RFC
+// 8259 §8.1 allows (https://www.rfc-editor.org/rfc/rfc8259#section-8.1).
 //
 // A string with an escaped lone surrogate, such as "\ud800", fails: a Go string can't hold one, and encoding/json would
 // read it as U+FFFD, so two keys that differ only there would silently become one. I-JSON forbids them too (RFC 7493
 // §2.1, https://www.rfc-editor.org/rfc/rfc7493#section-2.1).
 func Parse(data []byte) (any, error) {
+	data = bytes.TrimPrefix(data, []byte("\ufeff"))
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
 

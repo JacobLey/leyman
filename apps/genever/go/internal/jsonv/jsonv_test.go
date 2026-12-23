@@ -131,6 +131,19 @@ func TestParseIntegers(t *testing.T) {
 	}
 }
 
+// Some editors write a byte order mark, which a parser may ignore.
+func TestParseByteOrderMark(t *testing.T) {
+	t.Parallel()
+
+	if value, err := jsonv.Parse([]byte("\ufeff[1]")); err != nil || !jsonv.Equal(value, []jsonv.Value{1.0}) {
+		t.Errorf("got %v, %v", value, err)
+	}
+
+	if _, err := jsonv.Parse([]byte("\ufeff\ufeff[1]")); !errors.Is(err, jsonv.ErrSyntax) {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestParseErrors(t *testing.T) {
 	t.Parallel()
 
