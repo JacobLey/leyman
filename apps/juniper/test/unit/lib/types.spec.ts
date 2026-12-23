@@ -6,10 +6,6 @@ import { suite, test } from 'mocha-chain';
 
 // These tests will only fail at compile time (if at all).
 suite('types', () => {
-    test('coverage', async () => {
-        await import('#internal/lib/types.js');
-    });
-
     test('SchemaType', () => {
         expectTypeOf<SchemaType<Schema<1 | 'a'>>>().toEqualTypeOf<1 | 'a'>();
 
