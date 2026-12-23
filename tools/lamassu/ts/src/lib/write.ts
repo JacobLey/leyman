@@ -13,7 +13,7 @@ import { byCodeUnit } from '#internal/lib/document.js';
 import { LamassuApplyError, LamassuUsageError } from '#internal/lib/errors.js';
 import { onlyFields, own } from '#internal/lib/own.js';
 import { pick, shapeRow } from '#internal/lib/prepared.js';
-import { checkValue } from '#internal/lib/types.js';
+import { checkValue, quoteName } from '#internal/lib/types.js';
 
 /**
  * A check that denied a write (SPEC.md, "Writes"): which one, and its verdict as a view's would read.
@@ -393,7 +393,7 @@ const opOf = (resource: CompiledResource, writes: CompiledWrites, name: unknown)
     if (op === undefined) {
         const names = [...writes.ops.keys(), ...(writes.upsert === null ? [] : ['upsert'])];
         throw new LamassuUsageError(
-            `${resource.name} has no write op ${JSON.stringify(name)} (it has ${names.join(', ')})`
+            `${resource.name} has no write op ${quoteName(name)} (it has ${names.join(', ')})`
         );
     }
     return op;
@@ -427,12 +427,12 @@ const resultViews = (resource: CompiledResource, request: Row): ResultViews => {
     const names = [...required, ...optional];
     const duplicate = names.find((name, index) => names.indexOf(name) !== index);
     if (duplicate !== undefined) {
-        throw new LamassuUsageError(`View ${JSON.stringify(duplicate)} is asked for twice`);
+        throw new LamassuUsageError(`View ${quoteName(duplicate)} is asked for twice`);
     }
     const viewOf = (name: unknown): CompiledView => {
         const view = typeof name === 'string' ? resource.views.get(name) : undefined;
         if (view === undefined) {
-            throw new LamassuUsageError(`${resource.name} has no view ${JSON.stringify(name)}`);
+            throw new LamassuUsageError(`${resource.name} has no view ${quoteName(name)}`);
         }
         return view;
     };
@@ -793,7 +793,7 @@ export const createWrites = (
     ): { readonly resource: CompiledResource; readonly writes: CompiledWrites } => {
         const resource = policy.resources.get(name);
         if (resource === undefined) {
-            throw new LamassuUsageError(`The policy has no resource ${JSON.stringify(name)}`);
+            throw new LamassuUsageError(`The policy has no resource ${quoteName(name)}`);
         }
         if (resource.writes === null) {
             throw new LamassuUsageError(`${resource.name} declares no writes`);

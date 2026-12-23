@@ -111,6 +111,15 @@ export const describeValue = (value: unknown): string => {
 };
 
 /**
+ * Writes a name handed in that the policy doesn't have, for an error about it.
+ *
+ * @param name - what was given as a name: untyped code can hand in anything
+ * @returns the name in quotes, or what it is when it isn't a string
+ */
+export const quoteName = (name: unknown): string =>
+    typeof name === 'string' ? JSON.stringify(name) : describeValue(name);
+
+/**
  * Reads a scalar handed in as the value rules compare. Besides the values of SPEC.md section 4, this binding takes a
  * `bigint` in the safe-integer range for an integer or a timestamp, and a valid `Date` for a timestamp (its epoch
  * milliseconds): what Prisma, Drizzle and `pg` return for `bigint` and `timestamptz` columns.

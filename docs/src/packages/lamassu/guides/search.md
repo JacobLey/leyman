@@ -175,7 +175,7 @@ const results = [...allowed, ...rechecked.visible].toSorted(
 );
 ```
 
-`fromCopies` needs only a copy's key, the columns of the views asked for, and the columns its copy-safe rules read. It returns the allowed hits with the copy's values: the access decision is fresh, while a title is as fresh as the index. Rows from `fromKeys` come from `load`, so they are current. A `recheck` key whose row is gone counts as denied.
+`fromCopies` needs only a copy's key, the columns of the views asked for, and the columns its copy-safe rules read. It returns the allowed hits with the copy's values: the access decision is fresh, while a title is as fresh as the index. So is the row's existence: a hit on a row deleted since is still `allowed`, until the index drops it. When that matters, read the hits with `fromKeys`. Rows from `fromKeys` come from `load`, so they are current. A `recheck` key whose row is gone counts as denied.
 
 ## Choosing the coarse fields
 

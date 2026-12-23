@@ -578,7 +578,7 @@ suite('authorize, used wrongly', () => {
             [
                 'share',
                 { ...edit, op: 7 },
-                'share has no write op 7 (it has create, delete, regrant, upsert)',
+                'share has no write op number 7 (it has create, delete, regrant, upsert)',
             ],
             [
                 'document',
@@ -597,7 +597,7 @@ suite('authorize, used wrongly', () => {
                 'View "envelope" is asked for twice',
             ],
             ['document', { ...edit, views: ['entry'] }, 'document has no view "entry"'],
-            ['document', { ...edit, views: [1] }, 'document has no view 1'],
+            ['document', { ...edit, views: [1] }, 'document has no view number 1'],
             ['document', { ...edit, patch: [] }, 'patch must be an object: the columns to change'],
             ['document', { ...edit, key: 'd1' }, 'key needs a key object: { id }'],
             ['document', { ...edit, key: { id: 1 } }, 'key id must be string, got number 1'],

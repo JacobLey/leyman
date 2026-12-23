@@ -4,6 +4,7 @@ import type { Gate, GateOptions, Policy, UntypedPolicy } from '#internal/lib/pol
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
 import type { Verdict } from '#internal/lib/verdict.js';
 import type { DomainResource, RandomWorld } from '#test/helpers/world.js';
+import { runInNewContext } from 'node:vm';
 import * as fc from 'fast-check';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
@@ -244,6 +245,14 @@ suite('gate', () => {
                 [{ ...valid, audit: undefined }, 'audit must be a function'],
                 [{ ...valid, sources: null }, 'sources must be an object'],
                 [{ ...valid, sources: [] }, 'sources must be an object'],
+                [
+                    { ...valid, loadConcurency: 4 },
+                    'createGate takes no option "loadConcurency" (did you mean "loadConcurrency"?)',
+                ],
+                [
+                    { ...valid, timezone: undefined, clock: 0 },
+                    'createGate takes no option "clock" (it takes audit, loadConcurrency, now, principal, sources)',
+                ],
                 ...[0, -1, 1.5, Number.NaN, Infinity, 2 ** 53, '2', null].map(
                     loadConcurrency =>
                         [
@@ -256,6 +265,47 @@ suite('gate', () => {
                     LamassuUsageError,
                     message
                 );
+            }
+        });
+
+        test('Refuses sources that are instances of a class, whose methods would not be read', () => {
+            class DocumentSources {
+                readonly #rows: readonly unknown[] = [];
+
+                public load(): readonly unknown[] {
+                    return this.#rows;
+                }
+            }
+            const { sources } = memorySources(policy, domainWorld);
+            const { facts, resources } = sources;
+            for (const [given, path] of [
+                [Object.create(sources) as object, 'sources'],
+                [{ facts, resources: Object.create(resources) as object }, 'sources.resources'],
+                [
+                    { facts, resources: { ...resources, document: new DocumentSources() } },
+                    'sources.resources.document',
+                ],
+            ] as const) {
+                expect(() =>
+                    createGate(policy, {
+                        principal: ada,
+                        now: 1000,
+                        sources: given as never,
+                        audit: () => {},
+                    })
+                ).to.throw(LamassuUsageError, `${path} must be a plain object, not an instance`);
+            }
+            // No prototype, and the Object.prototype of another realm, are plain
+            for (const plain of [
+                Object.assign(Object.create(null) as object, sources),
+                Object.assign(runInNewContext('({})') as object, sources),
+            ]) {
+                createGate(policy, {
+                    principal: ada,
+                    now: 1000,
+                    sources: plain,
+                    audit: () => {},
+                });
             }
         });
 
@@ -712,6 +762,27 @@ suite('gate', () => {
         expect(log).to.deep.equal([
             { resource: 'item', fact: 'opaque', keys: [{ ownerId: null }] },
         ]);
+    });
+
+    test('Says when a row holds a column only by inheritance, which is never read', async () => {
+        const { gate } = gateOf();
+        class DocumentRow {
+            public readonly id = 'd1';
+            readonly #author = 'ada';
+
+            public get createdBy(): string {
+                return this.#author;
+            }
+        }
+        await expect(
+            gate.filter('document', [new DocumentRow()] as never, { views: ['envelope'] })
+        ).to.be.rejectedWith(
+            LamassuRowError,
+            'got missing: the row has it by inheritance, and only its own properties are read'
+        );
+        await expect(
+            gate.filter('document', [{ id: 'd1' }] as never, { views: ['envelope'] })
+        ).to.be.rejectedWith(LamassuRowError, /got missing$/v);
     });
 
     test('Gives a code rule every value as its types say, whichever encoding it came in', async () => {
@@ -1753,7 +1824,8 @@ suite('gate', () => {
                 [{ views: ['body'], optional: ['body'] }, 'View "body" is asked for twice'],
                 [{ views: ['body', 'body'] }, 'View "body" is asked for twice'],
                 [{ views: ['title'] }, 'document has no view "title"'],
-                [{ views: ['body'], optional: [7] }, 'document has no view 7'],
+                [{ views: ['body'], optional: [7n] }, 'document has no view bigint 7'],
+                [{ views: [7n, 7n] }, 'View bigint 7 is asked for twice'],
             ] as const) {
                 // Every call takes the same view request
                 for (const call of [
@@ -1775,13 +1847,13 @@ suite('gate', () => {
             await expect(
                 gate.unsafeBypass('nope', [{ title: 'x' }], { reason: '' })
             ).to.be.rejectedWith(LamassuUsageError, 'The policy has no resource "nope"');
-            for (const resource of ['memo', 7]) {
+            for (const [resource, named] of [
+                ['memo', '"memo"'],
+                [7, 'number 7'],
+            ] as const) {
                 await expect(
                     gate.filter(resource as never, [], { views: ['body'] })
-                ).to.be.rejectedWith(
-                    LamassuUsageError,
-                    `The policy has no resource ${JSON.stringify(resource)}`
-                );
+                ).to.be.rejectedWith(LamassuUsageError, `The policy has no resource ${named}`);
             }
         });
 

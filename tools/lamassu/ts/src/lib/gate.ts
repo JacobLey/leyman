@@ -20,6 +20,7 @@ import type {
     Authorized,
     AuthorizedMany,
 } from '#internal/lib/write.js';
+import { byCodeUnit } from '#internal/lib/document.js';
 import {
     LamassuDeniedError,
     LamassuLoaderError,
@@ -33,8 +34,8 @@ import { createPaging } from '#internal/lib/paging.js';
 import { pick, shapeRow } from '#internal/lib/prepared.js';
 import { checkPrincipal } from '#internal/lib/principal.js';
 import { createScopeDeriver, scopeViewerFacts, staticViewWidening } from '#internal/lib/scope.js';
-import { isBlank } from '#internal/lib/text.js';
-import { checkValue } from '#internal/lib/types.js';
+import { isBlank, nameHint } from '#internal/lib/text.js';
+import { checkValue, quoteName } from '#internal/lib/types.js';
 import { buildVerdict } from '#internal/lib/verdict.js';
 import { allColumns, createWrites } from '#internal/lib/write.js';
 
@@ -286,7 +287,7 @@ const playOf = (principal: Principal): Play => {
 const resourceOf = (policy: CompiledPolicy, name: string): CompiledResource => {
     const resource = policy.resources.get(name);
     if (resource === undefined) {
-        throw new LamassuUsageError(`The policy has no resource ${JSON.stringify(name)}`);
+        throw new LamassuUsageError(`The policy has no resource ${quoteName(name)}`);
     }
     return resource;
 };
@@ -294,7 +295,7 @@ const resourceOf = (policy: CompiledPolicy, name: string): CompiledResource => {
 const viewOf = (resource: CompiledResource, name: string): CompiledView => {
     const view = resource.views.get(name);
     if (view === undefined) {
-        throw new LamassuUsageError(`${resource.name} has no view ${JSON.stringify(name)}`);
+        throw new LamassuUsageError(`${resource.name} has no view ${quoteName(name)}`);
     }
     return view;
 };
@@ -325,6 +326,9 @@ const isProvided = (
 const duplicateOf = (names: readonly string[]): string | undefined =>
     names.find((name, index) => names.indexOf(name) !== index);
 
+// What createGate takes, in code-unit order
+const gateOptions: readonly string[] = ['audit', 'loadConcurrency', 'now', 'principal', 'sources'];
+
 // The fields of a request that only asks for views
 const viewFields: readonly string[] = ['optional', 'views'];
 
@@ -346,7 +350,7 @@ const viewRequest = (
     }
     const duplicate = duplicateOf([...request.views, ...optionalNames]);
     if (duplicate !== undefined) {
-        throw new LamassuUsageError(`View ${JSON.stringify(duplicate)} is asked for twice`);
+        throw new LamassuUsageError(`View ${quoteName(duplicate)} is asked for twice`);
     }
     return {
         required: request.views.map(name => viewOf(resource, name)),
@@ -371,7 +375,7 @@ const loaderFail =
  * @param value - `sources`, `sources.facts`, `sources.resources`, or a resource's sources
  * @param path - where it is in `sources`, for the error
  * @param check - throws for a name that isn't known, or a value that isn't valid there
- * @throws {LamassuUsageError} when it isn't an object
+ * @throws {LamassuUsageError} when it isn't a plain object
  */
 const eachSource = (
     value: unknown,
@@ -380,6 +384,13 @@ const eachSource = (
 ): void => {
     if (!isRecord(value)) {
         throw new LamassuUsageError(`${path} must be an object`);
+    }
+    const prototype = Object.getPrototypeOf(value) as unknown;
+    // `Object.prototype` of any realm is the one with no prototype of its own
+    if (prototype !== null && Object.getPrototypeOf(prototype) !== null) {
+        throw new LamassuUsageError(
+            `${path} must be a plain object, not an instance of a class: only its own properties are read, so a loader that is a method would count as missing`
+        );
     }
     for (const [name, source] of Object.entries(value)) {
         if (source !== undefined) {
@@ -701,7 +712,8 @@ const settleInOrder = async <T>(
  * @param policy - compiled policy
  * @param options - principal, now, sources, audit sink and load concurrency
  * @returns the gate's untyped surface
- * @throws {LamassuUsageError} for a principal, `now`, sources, audit sink or load concurrency that isn't valid
+ * @throws {LamassuUsageError} for a principal, `now`, sources, audit sink or load concurrency that isn't valid, or an
+ * option it doesn't take
  */
 export const createRuntimeGate = (
     policy: CompiledPolicy,
@@ -714,6 +726,14 @@ export const createRuntimeGate = (
     type Standing = boolean | Unknown;
     if (!isObject(options)) {
         throw new LamassuUsageError('createGate needs options: { principal, now, sources, audit }');
+    }
+    const unknownOption = Object.keys(options)
+        .toSorted(byCodeUnit)
+        .find(name => !gateOptions.includes(name));
+    if (unknownOption !== undefined) {
+        throw new LamassuUsageError(
+            `createGate takes no option ${JSON.stringify(unknownOption)} ${nameHint(unknownOption, gateOptions)}`
+        );
     }
     const { principal: given, now, sources, audit, loadConcurrency = 1 } = options;
     if (!Number.isSafeInteger(now)) {
@@ -892,7 +912,12 @@ export const createRuntimeGate = (
                 resource.columns.get(column)!,
                 Object.hasOwn(row, column) ? row[column] : undefined,
                 message => {
-                    throw fail(column, message);
+                    throw fail(
+                        column,
+                        Reflect.has(row, column) && !Object.hasOwn(row, column)
+                            ? `${message}: the row has it by inheritance, and only its own properties are read`
+                            : message
+                    );
                 }
             );
             values[column] = checked.value;
