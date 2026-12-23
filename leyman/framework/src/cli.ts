@@ -1,8 +1,10 @@
+import type { AuditReport } from './lib/audit.js';
 import { fileURLToPath } from 'node:url';
 import yargs from 'yargs';
-import { EntryScript } from 'entry-script';
+import { EntryScript, ExpectedError } from 'entry-script';
 import { audit } from './lib/audit.js';
 import { tiers } from './lib/checks.js';
+import { AuditError } from './lib/errors.js';
 import { formatReport } from './lib/format.js';
 
 /**
@@ -65,10 +67,18 @@ export default class Cli extends EntryScript {
                         })
                         .strict(),
                 async options => {
-                    const report = await audit({
-                        cwd: options.cwd,
-                        ...(options.offline && { packument: false }),
-                    });
+                    let report: AuditReport;
+                    try {
+                        report = await audit({
+                            cwd: options.cwd,
+                            ...(options.offline && { packument: false }),
+                        });
+                    } catch (error) {
+                        // Theirs to fix, so printed without the stack a bug here gets
+                        throw error instanceof AuditError
+                            ? new ExpectedError(`Could not audit ${options.cwd}`, { cause: error })
+                            : error;
+                    }
                     console.log(formatReport(report, skill));
                     if (options.tier !== undefined && report.tier < options.tier) {
                         process.exitCode = 1;

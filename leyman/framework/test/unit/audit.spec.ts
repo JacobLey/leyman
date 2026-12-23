@@ -3,7 +3,7 @@ import type { Files } from '#test/lib/repo.js';
 import { mkdir } from 'node:fs/promises';
 import Path from 'node:path';
 import { expect } from '@leyman/expect';
-import { audit } from '@leyman/framework';
+import { audit, AuditError } from '@leyman/framework';
 import { afterEach, suite, test } from 'mocha-chain';
 import { fullRepo, writeRepo } from '#test/lib/repo.js';
 
@@ -57,6 +57,51 @@ suite('audit', () => {
     };
     const auditRepo = async (files: Files, base?: Files): Promise<AuditReport> =>
         audit({ cwd: await tracked(files, base), packument, now });
+
+    test('Names the file it cannot use, and what is wrong with it', async () => {
+        const unusable: readonly (readonly [files: Files, problem: RegExp])[] = [
+            [{ 'package.json': '{ "name": }' }, /^package\.json is not valid JSON$/v],
+            [{ 'nx.json': '{' }, /^nx\.json is not valid JSON$/v],
+            [
+                { 'packages/pub/package.json': [] },
+                /^packages\/pub\/package\.json must be an object$/v,
+            ],
+            [{ 'biome.json': 'null' }, /^biome\.json must be an object$/v],
+            [
+                { 'pnpm-workspace.yaml': 'packages: [a' },
+                /^pnpm-workspace\.yaml is not valid YAML$/v,
+            ],
+            [
+                { 'pnpm-workspace.yaml': 'packages: *unknown' },
+                /^pnpm-workspace\.yaml is not valid YAML$/v,
+            ],
+            [
+                { 'pnpm-workspace.yaml': 'packages: 5' },
+                /^pnpm-workspace\.yaml: packages must be a list of globs$/v,
+            ],
+            [
+                { 'pnpm-workspace.yaml': null, 'package.json': { workspaces: [1] } },
+                /^package\.json: workspaces must be a list of globs$/v,
+            ],
+            [
+                { '.devcontainer/docker-compose.yml': 'services: {' },
+                /^\.devcontainer\/docker-compose\.yml is not valid YAML$/v,
+            ],
+        ];
+        for (const [files, problem] of unusable) {
+            await expect(auditRepo(files)).to.be.rejectedWith(AuditError, problem);
+        }
+    });
+
+    test('Rejects a root that is no directory', async () => {
+        const root = await tracked({});
+        for (const cwd of [Path.join(root, 'missing'), Path.join(root, 'package.json')]) {
+            await expect(audit({ cwd, packument, now })).to.be.rejectedWith(
+                AuditError,
+                `No package.json in ${cwd}`
+            );
+        }
+    });
 
     afterEach(async () => {
         await Promise.all(removes.splice(0).map(async remove => remove()));

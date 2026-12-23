@@ -71,7 +71,7 @@ leyman-framework audit [--cwd <root>] [--offline] [--tier <1-4>]
 | `--offline` | `false` | Skip the versions check, the only one that reads npm's registry. |
 | `--tier`    | —       | Exit with 1 unless the repository meets this tier.               |
 
-Without `--tier` it exits with 0 whatever it finds, so the report is for reading.
+Without `--tier` it exits with 0 whatever it finds, so the report is for reading. It exits with 1 when it can't audit: there is no `package.json` in `--cwd`, a file it reads is malformed, or npm's registry can't be reached. The error names the file.
 
 ## Checks
 
@@ -116,7 +116,7 @@ if (report.tier < 2) {
 
 ### `audit(options?)`
 
-Runs every check, and resolves to an `AuditReport`: the `root` audited, the `tier` met (`0` to `4`), and `checks`, each with its `id`, `tier`, `title`, `fix`, `problems` (empty when it passes) and `skipped` (why it didn't run, or that it found nothing to check). Rejects when the root has no `package.json`.
+Runs every check, and resolves to an `AuditReport`: the `root` audited, the `tier` met (`0` to `4`), and `checks`, each with its `id`, `tier`, `title`, `fix`, `problems` (empty when it passes) and `skipped` (why it didn't run, or that it found nothing to check). Rejects with an `AuditError` when the root has no `package.json`, a file a check reads is malformed, or npm's registry can't be reached (pass `packument: false` to leave it out).
 
 | Option      | Default         | Description                                                                                                                              |
 | ----------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |

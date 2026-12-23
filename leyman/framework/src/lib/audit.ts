@@ -2,6 +2,7 @@ import type { Check, CheckContext, Tier } from './checks.js';
 import type { Packument } from './release-age.js';
 import Path from 'node:path';
 import { checks, maxTier } from './checks.js';
+import { AuditError } from './errors.js';
 import { readWorkspace } from './workspace.js';
 
 /**
@@ -71,15 +72,20 @@ const notFound = 404;
  *
  * @param name - the package
  * @returns its packument, or `undefined` when npm has none
- * @rejects {Error} when the registry can't be reached
+ * @rejects {AuditError} when the registry can't be reached, or fails
  */
 export const npmPackument = async (name: string): Promise<Packument | undefined> => {
-    const response = await fetch(`https://registry.npmjs.org/${name}`);
+    let response: Response;
+    try {
+        response = await fetch(`https://registry.npmjs.org/${name}`);
+    } catch (error) {
+        throw new AuditError(`npm's registry can't be reached for ${name}`, { cause: error });
+    }
     if (response.status === notFound) {
         return undefined;
     }
     if (!response.ok) {
-        throw new Error(`npm's registry answered ${response.status} for ${name}`);
+        throw new AuditError(`npm's registry answered ${response.status} for ${name}`);
     }
     return (await response.json()) as Packument;
 };
@@ -98,7 +104,8 @@ const runCheck = async (check: Check, ...args: Parameters<Check['run']>): Promis
  *
  * @param options - what to audit
  * @returns each check's result, and the tier met
- * @rejects {Error} when the root has no `package.json`
+ * @rejects {AuditError} when the root has no `package.json`, a file a check reads is malformed, or npm's registry can't
+ * be read
  */
 export const audit = async (options: AuditOptions = {}): Promise<AuditReport> => {
     const root = Path.resolve(options.cwd ?? process.cwd());

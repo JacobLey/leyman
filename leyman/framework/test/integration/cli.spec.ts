@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import Path from 'node:path';
 import { promisify } from 'node:util';
 import { expect } from '@leyman/expect';
 import { afterEach, suite, test } from 'mocha-chain';
@@ -70,6 +71,25 @@ suite('cli', () => {
         const thrown: unknown = await expect(
             execFileAsync('./bin.mjs', ['audit', '--cwd', root, '--offline'])
         ).to.be.rejectedWith(Error);
-        expect(thrown).to.have.property('stderr').that.includes('No package.json in');
+        expect(thrown).to.have.property('code', 1);
+        expect(thrown)
+            .to.have.property('stderr')
+            .that.includes(`Could not audit ${root}`)
+            .and.includes(`No package.json in ${root}`)
+            .and.not.match(/^ {4}at /mv);
+    });
+
+    test("Prints an error it doesn't expect as Node.js does", async () => {
+        const { root, remove } = await writeRepo({ 'nx.json': null });
+        removes.push(remove);
+        await mkdir(Path.join(root, 'nx.json'));
+
+        const thrown: unknown = await expect(
+            execFileAsync('./bin.mjs', ['audit', '--cwd', root, '--offline'])
+        ).to.be.rejectedWith(Error);
+        expect(thrown)
+            .to.have.property('stderr')
+            .that.includes('EISDIR')
+            .and.not.include('Could not audit');
     });
 });

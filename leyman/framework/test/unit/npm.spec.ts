@@ -1,5 +1,5 @@
 import { expect } from '@leyman/expect';
-import { npmPackument } from '@leyman/framework';
+import { AuditError, npmPackument } from '@leyman/framework';
 import { afterEach, suite, test } from 'mocha-chain';
 
 suite('npmPackument', () => {
@@ -35,7 +35,21 @@ suite('npmPackument', () => {
     test('Rejects when the registry fails', async () => {
         respond(503);
         await expect(npmPackument('@scope/pkg')).to.eventually.be.rejectedWith(
+            AuditError,
             "npm's registry answered 503 for @scope/pkg"
         );
+    });
+
+    test('Rejects when the registry cannot be reached', async () => {
+        const failure = new TypeError('fetch failed');
+        // eslint-disable-next-line unicorn/no-global-object-property-assignment -- npmPackument calls the global fetch
+        globalThis.fetch = async () => {
+            throw failure;
+        };
+        const thrown: unknown = await expect(npmPackument('@scope/pkg')).to.be.rejectedWith(
+            AuditError,
+            "npm's registry can't be reached for @scope/pkg"
+        );
+        expect(thrown).to.have.property('cause', failure);
     });
 });

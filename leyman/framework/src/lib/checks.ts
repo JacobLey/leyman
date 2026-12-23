@@ -4,7 +4,7 @@ import type { Document, Pair, Scalar, YAMLMap } from 'yaml';
 import type { InstallableReason, Packument } from './release-age.js';
 import type { PackageJson, Workspace, WorkspacePackage } from './workspace.js';
 import Path from 'node:path';
-import { isMap, parse } from 'yaml';
+import { isMap } from 'yaml';
 import { installableLatest, readReleaseAge, releaseAgeExclusions } from './release-age.js';
 import { isOlder } from './semver.js';
 
@@ -202,7 +202,7 @@ const checkPackageCheck: Check = {
             return { skipped: 'no public package has a tsconfig.json' };
         }
         for (const { dir, packageJson } of packages) {
-            const project = await workspace.readJson<{ targets?: Record<string, unknown> }>(
+            const project = await workspace.readObject<{ targets?: Record<string, unknown> }>(
                 join(dir, 'project.json')
             );
             const isRun =
@@ -231,7 +231,7 @@ const versionsCheck: Check = {
         const installed = new Map<string, Set<string>>();
         for (const dir of dirs) {
             for (const name of frameworkPackages) {
-                const manifest = await workspace.readJson<{ version: string }>(
+                const manifest = await workspace.readObject<{ version: string }>(
                     join(dir, `node_modules/${name}/package.json`)
                 );
                 if (manifest === undefined) {
@@ -314,7 +314,7 @@ const tsconfigCheck: Check = {
         for (const workspacePackage of packages) {
             const { dir, packageJson } = workspacePackage;
             const node = packageJson.engines?.node;
-            const tsconfig = await workspace.readJson<{ extends?: unknown }>(
+            const tsconfig = await workspace.readObject<{ extends?: unknown }>(
                 join(dir, 'tsconfig.json')
             );
             const shared = extendsOf(tsconfig).filter(path => path.startsWith('@leyman/configs/'));
@@ -344,8 +344,8 @@ const biomeCheck: Check = {
     fix: 'Write a biome.json at the root with "extends": ["@leyman/configs/biome.base.json"]',
     run: async workspace => {
         const config =
-            (await workspace.readJson<{ extends?: unknown }>('biome.json')) ??
-            (await workspace.readJson<{ extends?: unknown }>('biome.jsonc'));
+            (await workspace.readObject<{ extends?: unknown }>('biome.json')) ??
+            (await workspace.readObject<{ extends?: unknown }>('biome.jsonc'));
         if (config === undefined) {
             return ['No biome.json at the root'];
         }
@@ -356,7 +356,7 @@ const biomeCheck: Check = {
 };
 
 const pluginsOf = async (workspace: Workspace): Promise<readonly string[]> => {
-    const nxJson = await workspace.readJson<{
+    const nxJson = await workspace.readObject<{
         plugins?: readonly (string | { plugin: string })[];
     }>('nx.json');
     return (nxJson?.plugins ?? []).map(entry => (typeof entry === 'string' ? entry : entry.plugin));
@@ -366,7 +366,7 @@ const projectTargets = async (
     workspace: Workspace,
     dir: string
 ): Promise<Readonly<Record<string, { executor?: string }>> | undefined> => {
-    const project = await workspace.readJson<{ targets?: Record<string, { executor?: string }> }>(
+    const project = await workspace.readObject<{ targets?: Record<string, { executor?: string }> }>(
         join(dir, 'project.json')
     );
     return project?.targets;
@@ -446,7 +446,7 @@ const coverageCheck: Check = {
         const problems: string[] = [];
         // Whether anything measures coverage: the Nx plugin's coverage-report target, a c8 config or a script
         let isRun = await hasNxPlugin(workspace);
-        const nxJson = await workspace.readJson<{
+        const nxJson = await workspace.readObject<{
             plugins?: readonly (string | { plugin: string; options?: { coverage?: unknown } })[];
         }>('nx.json');
         const plugins = nxJson?.plugins ?? [];
@@ -459,7 +459,7 @@ const coverageCheck: Check = {
         }
         for (const dir of c8Dirs(workspace)) {
             const path = join(dir, 'package.json');
-            const packageJson = await workspace.readJson<PackageJson>(path);
+            const packageJson = await workspace.readObject<PackageJson>(path);
             isRun ||=
                 packageJson?.c8 !== undefined ||
                 Object.values(packageJson?.scripts ?? {}).some(script => runsC8.test(script));
@@ -601,7 +601,7 @@ const imagesPinnedCheck: Check = {
         const images: [file: string, image: string][] = [];
         const configs = await workspace.glob(['.devcontainer/**/devcontainer.json']);
         for (const file of configs) {
-            const config = await workspace.readJson<{ image?: unknown }>(file);
+            const config = await workspace.readObject<{ image?: unknown }>(file);
             const image = config!.image;
             if (typeof image === 'string') {
                 images.push([file, image]);
@@ -614,7 +614,7 @@ const imagesPinnedCheck: Check = {
         }
         const composeFiles = await workspace.glob(['.devcontainer/**/*compose*.{yml,yaml}']);
         for (const file of composeFiles) {
-            const compose = parse((await workspace.read(file))!) as {
+            const compose = (await workspace.readYaml(file))!.toJS() as {
                 services?: Readonly<Record<string, { image?: unknown } | null>>;
             } | null;
             const services = Object.values(compose?.services ?? {});

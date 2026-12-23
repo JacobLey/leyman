@@ -3,6 +3,7 @@ import { lstat, readFile, readlink } from 'node:fs/promises';
 import Path from 'node:path';
 import { glob } from 'tinyglobby';
 import { parseDocument } from 'yaml';
+import { AuditError } from './errors.js';
 
 type Dependencies = Readonly<Record<string, string>>;
 
@@ -61,8 +62,25 @@ export interface Workspace {
      *
      * @param path - relative to the root
      * @returns its value, or `undefined` if there is none
+     * @rejects {AuditError} when it isn't valid JSON
      */
-    readonly readJson: <T>(path: string) => Promise<T | undefined>;
+    readonly readJson: (path: string) => Promise<unknown>;
+    /**
+     * Reads a JSON (or JSONC) file that holds an object, relative to the root.
+     *
+     * @param path - relative to the root
+     * @returns the object, its fields unchecked, or `undefined` if there is no file
+     * @rejects {AuditError} when it isn't valid JSON, or not an object
+     */
+    readonly readObject: <T extends object>(path: string) => Promise<T | undefined>;
+    /**
+     * Reads a YAML file relative to the root, with its comments.
+     *
+     * @param path - relative to the root
+     * @returns its document, whose `toJS()` won't throw, or `undefined` if there is none
+     * @rejects {AuditError} when it isn't valid YAML
+     */
+    readonly readYaml: (path: string) => Promise<Document | undefined>;
     /**
      * Lists files relative to the root, leaving out installs and build output.
      *
@@ -108,18 +126,36 @@ export const parseJsonc = (text: string): unknown =>
 
 const isMissing = (error: unknown): boolean => (error as { code?: unknown }).code === 'ENOENT';
 
+const isBelowFile = (error: unknown): boolean => (error as { code?: unknown }).code === 'ENOTDIR';
+
+/**
+ * Checks a setting that lists the workspace's packages.
+ *
+ * @param value - what the file sets, unchecked
+ * @param where - the file and setting, for the error
+ * @returns what it lists
+ * @throws {AuditError} when it isn't a list of strings
+ */
+const globsIn = (value: unknown, where: string): readonly string[] => {
+    if (!Array.isArray(value) || value.some(pattern => typeof pattern !== 'string')) {
+        throw new AuditError(`${where} must be a list of globs`);
+    }
+    return value as readonly string[];
+};
+
 const workspacePatterns = (
     packageJson: PackageJson,
     pnpmWorkspace: Document | undefined
 ): readonly string[] => {
-    const fromPnpm = pnpmWorkspace?.toJS() as { packages?: readonly string[] } | null | undefined;
+    const fromPnpm = pnpmWorkspace?.toJS() as { packages?: unknown } | null | undefined;
     if (fromPnpm?.packages !== undefined) {
-        return fromPnpm.packages;
+        return globsIn(fromPnpm.packages, 'pnpm-workspace.yaml: packages');
     }
     const { workspaces } = packageJson;
-    return Array.isArray(workspaces)
+    const listed = Array.isArray(workspaces)
         ? workspaces
-        : ((workspaces as { readonly packages?: readonly string[] } | undefined)?.packages ?? []);
+        : (workspaces as { readonly packages?: unknown } | undefined)?.packages;
+    return globsIn(listed ?? [], 'package.json: workspaces');
 };
 
 /**
@@ -127,22 +163,57 @@ const workspacePatterns = (
  *
  * @param root - absolute path of the repository root
  * @returns its packages and settings, and functions to read its other files
- * @rejects {Error} when `root` has no `package.json`
+ * @rejects {AuditError} when `root` has no `package.json`, or it, a package's or `pnpm-workspace.yaml` is malformed
  */
 export const readWorkspace = async (root: string): Promise<Workspace> => {
     const read = async (path: string): Promise<string | undefined> => {
         try {
             return await readFile(Path.join(root, path), 'utf8');
         } catch (error) {
-            if (isMissing(error)) {
+            if (isMissing(error) || isBelowFile(error)) {
                 return undefined;
             }
             throw error;
         }
     };
-    const readJson = async <T>(path: string): Promise<T | undefined> => {
+    const readJson = async (path: string): Promise<unknown> => {
         const text = await read(path);
-        return text === undefined ? undefined : (parseJsonc(text) as T);
+        if (text === undefined) {
+            return undefined;
+        }
+        try {
+            return parseJsonc(text);
+        } catch (error) {
+            throw new AuditError(`${path} is not valid JSON`, { cause: error });
+        }
+    };
+    const readObject = async <T extends object>(path: string): Promise<T | undefined> => {
+        const value = await readJson(path);
+        if (value === undefined) {
+            return undefined;
+        }
+        if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+            throw new AuditError(`${path} must be an object`);
+        }
+        return value as T;
+    };
+    const readYaml = async (path: string): Promise<Document | undefined> => {
+        const text = await read(path);
+        if (text === undefined) {
+            return undefined;
+        }
+        const document = parseDocument(text);
+        try {
+            // Syntax errors are collected, but an alias to an unknown anchor only throws once read
+            const [error] = document.errors;
+            if (error !== undefined) {
+                throw error;
+            }
+            document.toJS();
+        } catch (error) {
+            throw new AuditError(`${path} is not valid YAML`, { cause: error });
+        }
+        return document;
     };
     const globFiles = async (patterns: readonly string[]): Promise<string[]> => {
         const files = await glob([...patterns], {
@@ -164,12 +235,11 @@ export const readWorkspace = async (root: string): Promise<Workspace> => {
         }
     };
 
-    const packageJson = await readJson<PackageJson>('package.json');
+    const packageJson = await readObject<PackageJson>('package.json');
     if (packageJson === undefined) {
-        throw new Error(`No package.json in ${root}: run the audit from a repository's root`);
+        throw new AuditError(`No package.json in ${root}: run the audit from a repository's root`);
     }
-    const yaml = await read('pnpm-workspace.yaml');
-    const pnpmWorkspace = yaml === undefined ? undefined : parseDocument(yaml);
+    const pnpmWorkspace = await readYaml('pnpm-workspace.yaml');
 
     const patterns = workspacePatterns(packageJson, pnpmWorkspace);
     // A negated pattern stays negated: `!dir` becomes `!dir/package.json`
@@ -177,7 +247,7 @@ export const readWorkspace = async (root: string): Promise<Workspace> => {
     const packages = await Promise.all(
         manifests.map(async manifest => {
             const dir = Path.posix.dirname(manifest);
-            return { dir, packageJson: (await readJson<PackageJson>(manifest))! };
+            return { dir, packageJson: (await readObject<PackageJson>(manifest))! };
         })
     );
 
@@ -187,6 +257,8 @@ export const readWorkspace = async (root: string): Promise<Workspace> => {
         pnpmWorkspace,
         read,
         readJson,
+        readObject,
+        readYaml,
         linkTarget,
         packages: packages.length === 0 ? [{ dir: '.', packageJson }] : packages,
         glob: globFiles,
