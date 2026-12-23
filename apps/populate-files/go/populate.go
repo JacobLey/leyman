@@ -228,6 +228,9 @@ func PopulateFile(file File, options Options) (Result, error) {
 	}
 
 	target := normalize(file, resolved.targetDir)
+	if err := checkNotManifest(target.path, resolved.manifest); err != nil {
+		return Result{}, err
+	}
 
 	planned, err := prepare(target, options.Force, manifest)
 	if err != nil {
@@ -265,6 +268,10 @@ func PopulateFiles(files []File, options Options) ([]Result, error) {
 
 	for index, file := range files {
 		targets[index] = normalize(file, resolved.targetDir)
+		if err := checkNotManifest(targets[index].path, resolved.manifest); err != nil {
+			return nil, err
+		}
+
 		if generated[targets[index].path] {
 			return nil, fmt.Errorf("%w: %s", ErrDuplicateFile, targets[index].path)
 		}
@@ -287,6 +294,15 @@ func PopulateFiles(files []File, options Options) ([]Result, error) {
 	}
 
 	return results, nil
+}
+
+// checkNotManifest fails when a file is the manifest itself, which would be written twice.
+func checkNotManifest(path, manifest string) error {
+	if path == manifest {
+		return fmt.Errorf("%w: %s is also the manifest", ErrDuplicateFile, path)
+	}
+
+	return nil
 }
 
 // checkClean fails unless Clean has a Manifest, or UnsafeCleanUnlisted asks to clean without one: without a manifest

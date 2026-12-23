@@ -2,7 +2,6 @@ import type { ManifestEntry } from 'generated-signature';
 import type { NormalizedParams } from './lib/types.js';
 import Path from 'node:path';
 import { uint8ArrayToString } from 'uint8array-extras';
-import { formatText } from 'format-file';
 import {
     contentHash,
     GeneratedSignatureManifestError,
@@ -130,5 +129,7 @@ export const renderManifest = async (
     const files = Object.fromEntries(
         entries.entries().map(([filePath, entry]) => [slashed(Path.relative(dir, filePath)), entry])
     );
+    // Loaded only where it is used, as most calls have no manifest
+    const { formatText } = await import('format-file');
     return formatText(serializeManifest(files), { ext: '.json', cwd });
 };

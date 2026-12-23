@@ -48,7 +48,7 @@ npm i populate-files
 ```ts
 import { populateFile } from 'populate-files';
 
-// Successfully writes json file!
+// Writes the JSON file (in CI, where `check` is on by default, fails unless it is up to date)
 await populateFile({
     filePath: './foo.json',
     content: { bar: 123 },
@@ -70,7 +70,7 @@ await populateFile(
 
 `populate-files` is an ESM module, and requires Node.js 24 or later. It must be `import`ed. To load from a CJS module, use dynamic import: `const { populateFiles } = await import('populate-files');`.
 
-Provide the file path and content, and the file will be written. Optionally specify `check: true` to fail when the file content would change, which is useful in CI to make sure generated files are committed and up to date.
+Provide the file path and content, and the file will be written. With `check: true` nothing is written, and the call fails when the file content would change, to make sure generated files are committed and up to date. That is the default in CI, as [`ci-info`](https://www.npmjs.com/package/ci-info) detects it, so a script that has to write files there, such as a build step, must pass `check: false`.
 
 Missing directories are created, and a file that already has this content is not written again. Text is the same when the file only has `\r\n` line breaks where the content has `\n`, as Git checks files out on Windows with `core.autocrlf`. Bytes must match exactly. By default the file is overwritten whatever it contains. Set `signed: true` to sign it instead, so hand edits are detected and manual sections survive regeneration (see [Signed files](#signed-files)).
 
@@ -93,12 +93,12 @@ Writes the provided content to the file at `params.filePath`.
 
 #### `params`
 
-| Property         | Type                                        | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ---------------- | ------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `filePath`       | `string`                                    | —       | Required. Path to the file to write (and check for existing content).                                                                                                                                                                                                                                                                                                                                                                                               |
-| `content`        | `string \| object \| Uint8Array \| Promise` | —       | Required. Data to write. Strings and `Uint8Array` (like Buffers) are written literally. An object is written as JSON indented by 2 spaces with a trailing newline, then formatted with the project's Biome or Prettier config (found from `cwd`) if either is installed, so the file is readable and the same on every machine either way. A `Promise` may be provided that resolves to one of these types. Must be a string (or a `Promise` of one) when `signed`. |
-| `signed`         | `boolean`                                   | `false` | If `true`, sign the file and keep its manual sections. See [Signed files](#signed-files).                                                                                                                                                                                                                                                                                                                                                                           |
-| `manifestInputs` | `Record<string, string>`                    | —       | With the `manifest` option, hashes of what produced the file, recorded in its manifest entry. See [Manifest](#manifest).                                                                                                                                                                                                                                                                                                                                            |
+| Property         | Type                                        | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------- | ------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `filePath`       | `string`                                    | —       | Required. Path to the file to write (and check for existing content).                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `content`        | `string \| object \| Uint8Array \| Promise` | —       | Required. Data to write. Strings and `Uint8Array` (like Buffers) are written literally. An object is written as JSON indented by 2 spaces with a trailing newline, then formatted with the project's Biome or Prettier config (found from `cwd`) if either is installed, as a file of that name when it ends in `.json`, so the file is readable and the same on every machine either way. A `Promise` may be provided that resolves to one of these types. Must be a string (or a `Promise` of one) when `signed`. |
+| `signed`         | `boolean`                                   | `false` | If `true`, sign the file and keep its manual sections. See [Signed files](#signed-files).                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `manifestInputs` | `Record<string, string>`                    | —       | With the `manifest` option, hashes of what produced the file, recorded in its manifest entry. See [Manifest](#manifest).                                                                                                                                                                                                                                                                                                                                                                                            |
 
 #### `options`
 
@@ -119,7 +119,7 @@ Typed as `PopulateOptions`.
 
 ### `populateFiles(params, options?)`
 
-Writes multiple files in parallel. Each `filePath` must be unique: two that resolve to the same path reject with a `TypeError`. So does `clean` without a `manifest` (unless `unsafeCleanUnlisted`).
+Writes multiple files in parallel. Each `filePath` must be unique: two that resolve to the same path, or to the `manifest`, reject with a `TypeError`. So does `clean` without a `manifest` (unless `unsafeCleanUnlisted`).
 
 **Parameters**
 

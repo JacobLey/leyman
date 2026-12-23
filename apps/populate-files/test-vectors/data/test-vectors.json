@@ -1480,6 +1480,42 @@
       "after": {}
     },
     {
+      "description": "Rejects a file that is also the manifest (populateFile)",
+      "call": "populateFile",
+      "files": [
+        {
+          "filePath": "manifest.json",
+          "content": "{}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "out/x/../manifest.json"
+      },
+      "error": {
+        "kind": "duplicate-file"
+      },
+      "after": {}
+    },
+    {
+      "description": "Rejects a file that is also the manifest (populateFiles)",
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "manifest.json",
+          "content": "{}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "out/x/../manifest.json"
+      },
+      "error": {
+        "kind": "duplicate-file"
+      },
+      "after": {}
+    },
+    {
       "description": "Unsafe clean removes stale files",
       "writes": {
         "out/stale.txt": "old\n"

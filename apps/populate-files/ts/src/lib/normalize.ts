@@ -9,7 +9,6 @@ import type {
 import Path from 'node:path';
 import { isCI } from 'ci-info';
 import { stringToUint8Array } from 'uint8array-extras';
-import { formatText } from 'format-file';
 import { parseCwd } from 'parse-cwd';
 
 /**
@@ -19,25 +18,48 @@ import { parseCwd } from 'parse-cwd';
 const isLfText = (text: string): boolean => !text.includes('\r\n');
 
 /**
- * Content as bytes. An object is written as JSON indented by 2 spaces with a trailing newline, which is readable and
- * the same on every machine, and then formatted by the project's formatter, if one is installed.
+ * An object as JSON indented by 2 spaces with a trailing newline, which is readable and the same on every machine, and
+ * then formatted by the project's formatter, if one is installed.
+ *
+ * @param content - object
+ * @param file - file it is for
+ * @param file.filePath - its path. A `.json` file is formatted by its name, as a `package.json` has a layout of its own
+ * @param file.cwd - directory the project's formatter config is found from
+ * @returns text to write
+ * @rejects {FormatFileError} if the formatter fails on the JSON
+ */
+const formatJson = async (
+    content: object,
+    { filePath, cwd }: { readonly filePath: string; readonly cwd: string }
+): Promise<string> => {
+    // Loaded only where it is used, as most content is text
+    const { formatText } = await import('format-file');
+    const fileName = Path.basename(filePath);
+    return formatText(`${JSON.stringify(content, null, 2)}\n`, {
+        cwd,
+        ...(fileName.endsWith('.json') ? { fileName } : { ext: '.json' }),
+    });
+};
+
+/**
+ * Content as bytes.
  *
  * @param content - raw content
- * @param cwd - directory the project's formatter config is found from
+ * @param file - file it is for
+ * @param file.filePath - its path
+ * @param file.cwd - directory the project's formatter config is found from
  * @returns bytes to write, and whether they are text without `\r\n`
  * @rejects {FormatFileError} if the formatter fails on the JSON
  */
 const parseContent = async (
     content: FileContent,
-    cwd: string
+    { filePath, cwd }: { readonly filePath: string; readonly cwd: string }
 ): Promise<{ readonly content: Uint8Array; readonly isLfText: boolean }> => {
     if (content instanceof Uint8Array) {
         return { content, isLfText: false };
     }
     const str =
-        typeof content === 'string'
-            ? content
-            : await formatText(`${JSON.stringify(content, null, 2)}\n`, { ext: '.json', cwd });
+        typeof content === 'string' ? content : await formatJson(content, { filePath, cwd });
 
     return { content: stringToUint8Array(str), isLfText: isLfText(str) };
 };
@@ -75,7 +97,12 @@ const normalizeParams = async (
         }
         return { filePath, content, signed: true, isLfText: isLfText(content), ...inputs };
     }
-    return { filePath, ...(await parseContent(content, cwd)), signed: false, ...inputs };
+    return {
+        filePath,
+        ...(await parseContent(content, { filePath, cwd })),
+        signed: false,
+        ...inputs,
+    };
 };
 
 const resolveDirectories = async (options: PopulateOptions): Promise<Directories> => {
@@ -95,6 +122,19 @@ const resolveManifestPath = async (
     return Path.resolve(cwd, manifest);
 };
 
+/**
+ * Refuse to populate the manifest itself, which would be written twice.
+ *
+ * @param filePath - absolute path of a file
+ * @param manifestPath - absolute path of the manifest, or `null`
+ * @throws {TypeError} if they are the same
+ */
+const assertNotManifest = (filePath: string, manifestPath: string | null): void => {
+    if (filePath === manifestPath) {
+        throw new TypeError(`File is populated more than once: ${filePath} is also the manifest`);
+    }
+};
+
 const shouldCheck = (check?: boolean | null): boolean => check ?? isCI;
 const isDryRun = (dryRun?: boolean | null): boolean => dryRun === true;
 
@@ -104,6 +144,7 @@ const isDryRun = (dryRun?: boolean | null): boolean => dryRun === true;
  * @param params - file path and (possibly async) content
  * @param options - raw user options
  * @returns resolved file path, content bytes, and flags
+ * @rejects {TypeError} if signed content isn't a string, or the file is the manifest
  */
 export const normalizeFileParams = async (
     params: PopulateFileParams,
@@ -115,6 +156,7 @@ export const normalizeFileParams = async (
         normalizeParams(params, directoriesPromise),
         resolveManifestPath(directoriesPromise, options.manifest),
     ]);
+    assertNotManifest(normalized.filePath, manifestPath);
     return {
         ...normalized,
         cwd,
@@ -162,7 +204,7 @@ const shouldClean = ({ clean, unsafeCleanUnlisted, manifest }: PopulateOptions):
  * @param params - list of file paths and (possibly async) contents
  * @param options - raw user options
  * @returns resolved file paths, content bytes, target dir, and flags
- * @rejects {TypeError} if signed content isn't a string, a file is populated more than once, or
+ * @rejects {TypeError} if signed content isn't a string, a file is populated more than once (or is the manifest), or
  *   the `clean` options don't fit together (see {@link shouldClean})
  */
 export const normalizeFilesParams = async (
@@ -180,6 +222,7 @@ export const normalizeFilesParams = async (
     // Written in parallel, so the same path twice would race
     const filePaths = new Set<string>();
     for (const { filePath } of files) {
+        assertNotManifest(filePath, manifestPath);
         if (filePaths.has(filePath)) {
             throw new TypeError(`File is populated more than once: ${filePath}`);
         }

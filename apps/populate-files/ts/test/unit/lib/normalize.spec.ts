@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { isCI } from 'ci-info';
 import { dir } from 'tmp-promise';
-import { stringToUint8Array } from 'uint8array-extras';
+import { stringToUint8Array, uint8ArrayToString } from 'uint8array-extras';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { normalizeFileParams, normalizeFilesParams } from '#internal/lib/normalize.js';
@@ -54,6 +54,29 @@ suite('normalize', () => {
                 );
 
                 expect(content).to.deep.equal(stringToUint8Array('{\n    "foo": "bar"\n}\n'));
+            } finally {
+                await tmpDir.cleanup();
+            }
+        });
+
+        test('Formats a package.json as Biome does, and other names as JSON', async () => {
+            const tmpDir = await dir({ unsafeCleanup: true });
+            const contentOf = async (filePath: string): Promise<string> => {
+                const { content } = await normalizeFileParams(
+                    { filePath, content: { files: ['dist'] } },
+                    { cwd: tmpDir.path }
+                );
+                return uint8ArrayToString(content as Uint8Array);
+            };
+            try {
+                await writeFile(Path.join(tmpDir.path, 'biome.json'), '{}');
+
+                // Biome writes every array of a package.json on several lines
+                expect(await contentOf('nested/package.json')).to.equal(
+                    '{\n\t"files": [\n\t\t"dist"\n\t]\n}\n'
+                );
+                expect(await contentOf('other.json')).to.equal('{\n\t"files": ["dist"]\n}\n');
+                expect(await contentOf('.configrc')).to.equal('{\n\t"files": ["dist"]\n}\n');
             } finally {
                 await tmpDir.cleanup();
             }

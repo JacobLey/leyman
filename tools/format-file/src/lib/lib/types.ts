@@ -52,13 +52,18 @@ export interface TextFormatterOptions extends FileFormatterOptions {
      * Defaults to `.js`.
      */
     ext?: '.json' | '.jsonc' | `.${'' | 'c' | 'm'}${'js' | 'ts'}${'' | 'x'}`;
+    /**
+     * Name of the file the text is for, without its directory, for a file that is formatted by its whole name: Biome
+     * writes every array in a `package.json` on several lines. Takes the place of `ext`.
+     */
+    fileName?: string | undefined;
 }
 /**
- * Format text as if it were a file named `format-file<ext>` in `cwd` (default `process.cwd()`), so the project's configuration
- * applies. Only by its extension: settings matched by path, such as Biome's `overrides` and `files.includes`, don't
- * apply, so the result depends only on the text, the extension and the configuration. Biome applies its ignore settings
- * to text only when a file exists at the path, so formatting text as its real destination would change the result once
- * the file is written. Returns the text unchanged if no formatter is installed and none was named.
+ * Format text as if it were a file in `cwd` (default `process.cwd()`), so the project's configuration applies. Only by
+ * its extension, or its `fileName`: settings matched by directory, such as Biome's `overrides` and `files.includes`,
+ * don't apply, so the result depends only on the text, the name and the configuration. Biome applies its ignore
+ * settings to text only when a file exists at the path, so formatting text as its real destination would change the
+ * result once the file is written. Returns the text unchanged if no formatter is installed and none was named.
  *
  * @rejects {FormatFileError} if the formatter fails, such as on a syntax error or an invalid config
  * @rejects {FormatterNotInstalledError} if the `formatter` named isn't installed

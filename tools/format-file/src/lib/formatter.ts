@@ -138,9 +138,12 @@ export class Formatter {
     }
 
     async #formatText(text: string, options: TextFormatterOptions = {}): Promise<string> {
-        // A path that doesn't exist, so the result doesn't depend on the disk (see `TextFormatter`)
         const cwd = Path.resolve(options.cwd ?? '.');
-        const filePath = Path.join(cwd, `format-file${options.ext ?? '.js'}`);
+        // A path that doesn't exist, so the result doesn't depend on the disk (see `TextFormatter`)
+        const filePath =
+            options.fileName === undefined
+                ? Path.join(cwd, `format-file${options.ext ?? '.js'}`)
+                : Path.join(cwd, 'format-file.text', options.fileName);
         const formatters = await this.#getFormatters(cwd, options);
         if (options.unsafeFallback !== true) {
             const [preferred] = formatters;

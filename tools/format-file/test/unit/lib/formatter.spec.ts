@@ -450,6 +450,19 @@ suite('Formatter', function (this: Suite) {
             ).to.equal('function f() {\n   return 1;\n}\n');
         });
 
+        withTmpCwd.test('Formats by file name, whatever is on disk', async ctx => {
+            const text = '{"files":["dist"]}';
+            const options = { fileName: 'package.json' };
+            const expected = '{\n\t"files": [\n\t\t"dist"\n\t]\n}\n';
+
+            expect(await createFormatters().formatter.formatText(text, options)).to.equal(expected);
+
+            // Biome would leave the text of a file it ignores as it is
+            await ctx.write('biome.json', '{ "files": { "includes": ["**", "!package.json"] } }');
+            await ctx.write('package.json', '{}');
+            expect(await createFormatters().formatter.formatText(text, options)).to.equal(expected);
+        });
+
         withTmpCwd.test('Formats by extension', async () => {
             expect(
                 await createFormatters().formatter.formatText('{"a":1}', { ext: '.json' })

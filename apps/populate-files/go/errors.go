@@ -12,7 +12,7 @@ var (
 	ErrCheck = errors.New("files not up to date")
 	// ErrOwnership is an existing file that may not be overwritten or removed without Force, as an *OwnershipError.
 	ErrOwnership = errors.New("file not owned")
-	// ErrDuplicateFile is the same path populated twice in one call.
+	// ErrDuplicateFile is the same path populated twice in one call, or a file at the path of the Manifest.
 	ErrDuplicateFile = errors.New("file is populated more than once")
 	// ErrInvalidOptions is options that don't fit together, such as Clean without a Manifest.
 	ErrInvalidOptions = errors.New("invalid options")

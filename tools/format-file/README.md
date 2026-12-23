@@ -134,7 +134,7 @@ await formatFiles(['./src/generated.ts', './src/other.ts']);
 
 Formats a raw text string as if it were a file in `cwd`, so the project's formatter configuration applies, and returns the formatted result. If no formatter is installed (and none is named), the text is returned unchanged.
 
-The text is formatted by its extension only: settings matched by path, like Biome's `overrides` and `files.includes`, don't apply, so the result depends only on the text, the extension and the configuration. Formatting it as its real destination would make it depend on the disk instead, since Biome applies its ignore settings to text only when a file exists at that path.
+The text is formatted by its extension only, or by its name when `fileName` gives one: settings matched by directory, like Biome's `overrides` and `files.includes`, don't apply, so the result depends only on the text, the name and the configuration. Formatting it as its real destination would make it depend on the disk instead, since Biome applies its ignore settings to text only when a file exists at that path.
 
 **Parameters**
 
@@ -157,12 +157,13 @@ const formatted = await formatText('export    const  foo={abc:1}', { ext: '.ts' 
 
 Extends [FileFormatterOptions](#fileformatteroptions) with:
 
-| Option           | Type                                                                                                                                               | Default         | Description                                     |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ----------------------------------------------- |
-| `formatter`      | `'biome' \| 'prettier' \| 'inherit'`                                                                                                               | `'inherit'`     | Formatter to use.                               |
-| `unsafeFallback` | `boolean`                                                                                                                                          | `false`         | As for [files](#fileformatteroptions).          |
-| `cwd`            | `string`                                                                                                                                           | `process.cwd()` | As for [files](#fileformatteroptions).          |
-| `ext`            | `'.json'`, `'.jsonc'` or `` `.${'' \| 'c' \| 'm'}${'js' \| 'ts'}${'' \| 'x'}` `` (`.js`, `.ts`, `.mjs`, `.mts`, `.cjs`, `.cts`, `.jsx`, `.tsx`, …) | `'.js'`         | File extension used to select formatting rules. |
+| Option           | Type                                                                                                                                               | Default         | Description                                                                                                                                                                                     |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `formatter`      | `'biome' \| 'prettier' \| 'inherit'`                                                                                                               | `'inherit'`     | Formatter to use.                                                                                                                                                                               |
+| `unsafeFallback` | `boolean`                                                                                                                                          | `false`         | As for [files](#fileformatteroptions).                                                                                                                                                          |
+| `cwd`            | `string`                                                                                                                                           | `process.cwd()` | As for [files](#fileformatteroptions).                                                                                                                                                          |
+| `fileName`       | `string`                                                                                                                                           | —               | Name of the file the text is for, without its directory. Takes the place of `ext`. Some files are formatted by their whole name: Biome writes every array in a `package.json` on several lines. |
+| `ext`            | `'.json'`, `'.jsonc'` or `` `.${'' \| 'c' \| 'm'}${'js' \| 'ts'}${'' \| 'x'}` `` (`.js`, `.ts`, `.mjs`, `.mts`, `.cjs`, `.cts`, `.jsx`, `.tsx`, …) | `'.js'`         | File extension used to select formatting rules.                                                                                                                                                 |
 
 ---
 

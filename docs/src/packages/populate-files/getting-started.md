@@ -43,7 +43,7 @@ await populateFiles(
 ```
 
 - `filePath` is resolved from `targetDir`, which is resolved from `cwd` (the current directory by default). Missing directories are created.
-- A string or a `Uint8Array` is written as is. Any other object is serialized as JSON indented by 2 spaces with a trailing newline, then formatted with your project's Biome or Prettier config, if either is installed. `content` can also be a `Promise` of any of these.
+- A string or a `Uint8Array` is written as is. Any other object is serialized as JSON indented by 2 spaces with a trailing newline, then formatted with your project's Biome or Prettier config, if either is installed, as a file of that name. `content` can also be a `Promise` of any of these.
 - A file whose content is already the same isn't written again, so its modification time doesn't change. Text is the same when the file only has `\r\n` line breaks where the content has `\n`, as Git checks files out on Windows with `core.autocrlf`. Bytes must match exactly.
 
 Commit the generated files, like any other source file.
@@ -56,7 +56,7 @@ Run the same script in CI. There it checks instead of writing, computing every f
 PopulateFilesCheckError: File /repo/generated/config.json not up to date. Reason: content-changed (line 3: expected "  \"port\": 8080", found "  \"port\": 3000")
 ```
 
-`check` is on by default when populate-files detects CI (with [ci-info](https://www.npmjs.com/package/ci-info)). Pass `check: true` or `check: false` to choose yourself.
+`check` is on by default when populate-files detects CI (with [ci-info](https://www.npmjs.com/package/ci-info)). So a script that has to write files in CI, such as a build step, must pass `check: false`. Pass `check: true` to check anywhere.
 
 ## Remove files that are no longer generated
 

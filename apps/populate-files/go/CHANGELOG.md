@@ -6,6 +6,7 @@
 - The manifest is written after every other file, and stale files are removed after the new ones are written rather than before.
 - Signed files use [generated-signature 0.2.0](../../../tools/generated-signature/go/CHANGELOG.md#020): `.mdx` files get an MDX comment, more file types can be signed, and the signature line goes after Dockerfile directives, a CSS `@charset` and a byte order mark. Files already signed are still recognized.
 - An existing file that has CRLF line breaks where text content has LF is up to date, so a check passes in a checkout with `core.autocrlf`. The same goes for the manifest.
+- A file at the path of the `Manifest` fails with `ErrDuplicateFile`. Both were written to it.
 
 ## 0.2.0
 
