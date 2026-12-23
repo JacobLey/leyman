@@ -48,7 +48,8 @@ export const connectAgent = async (
     });
     const client = new Client(
         { name: 'demo-agent', version: '1.0.0' },
-        options.legacy === true ? { versionNegotiation: { mode: 'legacy' } } : {}
+        // Pinned, as the SDK's default is the 2025-era handshake
+        { versionNegotiation: { mode: options.legacy === true ? 'legacy' : { pin: '2026-07-28' } } }
     );
     let transport = new StreamableHTTPClientTransport(new URL(url), { authProvider: provider });
 

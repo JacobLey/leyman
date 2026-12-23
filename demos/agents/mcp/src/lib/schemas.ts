@@ -47,7 +47,11 @@ const noteOutput = (keys: readonly (keyof Note)[]): JsonSchemaType => ({
     additionalProperties: false,
 });
 
-export const findNotesInput = fromJsonSchema<{ readonly q?: string; readonly limit?: number }>({
+export const findNotesInput = fromJsonSchema<{
+    readonly q?: string;
+    readonly limit?: number;
+    readonly cursor?: string;
+}>({
     type: 'object',
     properties: {
         q: {
@@ -59,13 +63,21 @@ export const findNotesInput = fromJsonSchema<{ readonly q?: string; readonly lim
             default: defaultFindLimit,
             description: 'How many to list, newest first',
         },
+        // Without the API's limits: an agent only passes on what it was given, and the API refuses anything else
+        cursor: { type: 'string', description: 'nextCursor, for the notes after those' },
     },
     additionalProperties: false,
 });
 
-export const findNotesOutput = fromJsonSchema<{ readonly notes: readonly NoteSummary[] }>({
+export const findNotesOutput = fromJsonSchema<{
+    readonly notes: readonly NoteSummary[];
+    readonly nextCursor?: string;
+}>({
     type: 'object',
-    properties: { notes: { type: 'array', items: noteOutput(['id', 'title', 'createdAt']) } },
+    properties: {
+        notes: { type: 'array', items: noteOutput(['id', 'title', 'createdAt']) },
+        nextCursor: { type: 'string' },
+    },
     required: ['notes'],
     additionalProperties: false,
 });

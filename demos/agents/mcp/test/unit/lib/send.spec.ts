@@ -1,9 +1,20 @@
+import { once } from 'node:events';
 import { setTimeout } from 'node:timers/promises';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import PQueue from 'p-queue';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
 import { notesApiSend } from '#internal/lib/send.js';
 import { listen } from '#test/helpers/serve.js';
+
+/**
+ * Collects garbage now, as a busy server does all the time.
+ */
+const collectGarbage = (): void => {
+    setFlagsFromString('--expose-gc');
+    (runInNewContext('gc') as () => void)();
+};
 
 suite('notesApiSend', () => {
     const withApi = beforeEach(async () => ({ api: await listen(), received: [] as string[] }));
@@ -57,5 +68,42 @@ suite('notesApiSend', () => {
 
         expect(await response.text()).to.equal('done');
         expect(received).to.deep.equal(['GET', 'GET']);
+    });
+
+    suite('Once garbage was collected while an attempt waits for its answer', () => {
+        const withHanging = withApi.beforeEach(({ api, received }) => {
+            const arrived = new EventTarget();
+            api.use(async request => {
+                received.push(request.method);
+                arrived.dispatchEvent(new Event('request'));
+                return new Promise(() => {});
+            });
+            return { arrived };
+        });
+
+        withHanging.test('Stops, when its signal aborts', async ({ api, arrived, received }) => {
+            const controller = new AbortController();
+            const reason = new Error('Cancelled');
+            const send = notesApiSend({ timeoutMs: 60_000, signal: controller.signal });
+
+            const sent = send(new Request(api.url));
+            await once(arrived, 'request');
+            collectGarbage();
+            controller.abort(reason);
+
+            await expect(sent).to.be.rejectedWith(reason);
+            expect(received).to.deep.equal(['GET']);
+        });
+
+        withHanging.test('Still times out', async ({ api, arrived, received }) => {
+            const send = notesApiSend({ timeoutMs: 100 });
+
+            const sent = send(new Request(api.url, { method: 'POST' }));
+            await once(arrived, 'request');
+            collectGarbage();
+
+            await expect(sent).to.be.rejectedWith(/timed out/v);
+            expect(received).to.deep.equal(['POST']);
+        });
     });
 });

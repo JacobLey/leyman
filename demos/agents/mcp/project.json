@@ -16,6 +16,24 @@
       ]
     },
     "coverage-report": {},
+    "dev": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node dist-test/dev.js",
+        "cwd": "{projectRoot}"
+      },
+      "continuous": true,
+      "dependsOn": [
+        "build",
+        "tsc-test",
+        {
+          "projects": [
+            "@leyman/demo-agents-cli"
+          ],
+          "target": "build"
+        }
+      ]
+    },
     "sync-injected": {},
     "install:_": {},
     "install": {},

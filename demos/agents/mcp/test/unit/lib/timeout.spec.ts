@@ -1,24 +1,25 @@
-import type { Send } from '@leyman/demo-fetch-middleware';
 import { isTimeoutError } from 'ky';
 import sinon from 'sinon';
 import { expect } from '@leyman/expect';
 import { afterEach, beforeEach, suite } from 'mocha-chain';
-import { attemptTimeout } from '#internal/lib/timeout.js';
+import { sendAttempt } from '#internal/lib/timeout.js';
 
 /**
- * A send that never answers, and rejects with its request's abort reason once aborted, as `fetch` does.
+ * A `fetch` that never answers, and rejects with its signal's reason once aborted.
  *
- * @param request - What it's sent
+ * @param _input - What it's sent
+ * @param init - With the signal
  * @returns Never resolves
  */
-const hangingSend: Send = async request =>
+const hangingFetch: typeof fetch = async (_input, init) =>
     new Promise((_resolve, reject) => {
-        request.signal.addEventListener('abort', () => {
-            reject(request.signal.reason as Error);
+        const signal = init!.signal!;
+        signal.addEventListener('abort', () => {
+            reject(signal.reason as Error);
         });
     });
 
-suite('attemptTimeout', () => {
+suite('sendAttempt', () => {
     // Only the timer it sets: streams and promises still run as they do
     const withClock = beforeEach(() => ({
         clock: sinon.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }),
@@ -30,7 +31,7 @@ suite('attemptTimeout', () => {
     withClock.test(
         "Rejects with Ky's TimeoutError, for the request, once the send takes too long",
         async ({ clock }) => {
-            const timed = attemptTimeout(1000)(hangingSend);
+            const timed = sendAttempt({ timeoutMs: 1000, fetch: hangingFetch });
 
             const sent = timed(new Request('http://example.test/slow'));
             const rejected = expect(sent).to.be.rejected;
@@ -49,9 +50,12 @@ suite('attemptTimeout', () => {
         async ({ clock }) => {
             const answer = Promise.withResolvers<Response>();
             let signal: AbortSignal | null = null;
-            const timed = attemptTimeout(1000)(async request => {
-                ({ signal } = request);
-                return answer.promise;
+            const timed = sendAttempt({
+                timeoutMs: 1000,
+                fetch: async (_input, init) => {
+                    signal = init!.signal!;
+                    return answer.promise;
+                },
             });
 
             const sent = timed(new Request('http://example.test'));
@@ -65,15 +69,31 @@ suite('attemptTimeout', () => {
         }
     );
 
-    withClock.test("Rejects with the caller's reason when the caller aborts", async ({ clock }) => {
-        const controller = new AbortController();
-        const reason = new Error('Cancelled');
-        const timed = attemptTimeout(1000)(hangingSend);
+    for (const [name, attempt] of [
+        [
+            "its caller's signal",
+            async (signal: AbortSignal) =>
+                sendAttempt({ signal, timeoutMs: 1000, fetch: hangingFetch })(
+                    new Request('http://example.test')
+                ),
+        ],
+        [
+            "its request's signal",
+            async (signal: AbortSignal) =>
+                sendAttempt({ timeoutMs: 1000, fetch: hangingFetch })(
+                    new Request('http://example.test', { signal })
+                ),
+        ],
+    ] as const) {
+        withClock.test(`Rejects with the reason ${name} aborts with`, async ({ clock }) => {
+            const controller = new AbortController();
+            const reason = new Error('Cancelled');
 
-        const sent = timed(new Request('http://example.test', { signal: controller.signal }));
-        controller.abort(reason);
+            const sent = attempt(controller.signal);
+            controller.abort(reason);
 
-        await expect(sent).to.be.rejectedWith(reason);
-        expect(clock.countTimers()).to.equal(0);
-    });
+            await expect(sent).to.be.rejectedWith(reason);
+            expect(clock.countTimers()).to.equal(0);
+        });
+    }
 });

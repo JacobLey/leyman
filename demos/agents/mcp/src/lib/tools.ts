@@ -3,7 +3,7 @@ import type { CallToolResult, McpServer } from '@modelcontextprotocol/server';
 import type { NotesClient } from '@leyman/demo-openapi-client';
 import { randomUUID } from 'node:crypto';
 import { requireScopes } from '@modelcontextprotocol/server';
-import { NotesMcpApiError } from './errors.js';
+import { NotesMcpApiError, NotesMcpAuthorizationServerError } from './errors.js';
 import {
     defaultFindLimit,
     findNotesInput,
@@ -37,25 +37,85 @@ const fixable = (text: string): CallToolResult => ({
     isError: true,
 });
 
+const serviceFailed = 'The notes service failed. Try again later.';
+
+/**
+ * What a tool's answer is when the API didn't do what was asked. A `400` says what's wrong with the input, which the
+ * agent can fix. Any other status is the service's failure.
+ *
+ * @param operationId - What the API was asked
+ * @param answer - What it answered
+ * @param answer.status - An HTTP status the spec documents
+ * @param answer.body - Its `ApiError`
+ * @returns Tool result, for a `400`
+ * @throws {NotesMcpApiError} For any other status
+ */
+const refused = (
+    operationId: string,
+    answer: { readonly status: number; readonly body: { readonly message: string } }
+): CallToolResult => {
+    if (answer.status === 400) {
+        return fixable(`The notes API refused it: ${answer.body.message}`);
+    }
+    throw new NotesMcpApiError(operationId, answer.status);
+};
+
+/**
+ * The statuses that refuse a request before it does anything: the caller's token, or a body that's too large.
+ */
+const notRun: ReadonlySet<number> = new Set([401, 403, 413]);
+
+/**
+ * What the agent is told when adding a note fails. Unless the failure is known to have come before the note was added
+ * (no token to send, or the API refused it), it may have been: a gateway or a timeout can lose the answer to a note
+ * the API did add, on the last try as on the first. Calling the tool again would send a new `Idempotency-Key`, and add
+ * a second.
+ *
+ * @param error - What went wrong
+ * @returns What to say
+ */
+const addFailure = (error: Error): string =>
+    error instanceof NotesMcpAuthorizationServerError ||
+    (error instanceof NotesMcpApiError && notRun.has(error.status))
+        ? serviceFailed
+        : 'The notes service failed, and may have added the note all the same. Look for it with find_notes before adding it again.';
+
+/**
+ * The part of a tool call's context the tools use.
+ */
+interface CallContext {
+    readonly mcpReq: {
+        /**
+         * Aborts when the agent cancels the call, or disconnects.
+         */
+        readonly signal: AbortSignal;
+    };
+}
+
 /**
  * Runs a tool, and turns any failure it can't explain into one the agent can: the service failed, so try later.
- * What actually went wrong (an API status, a network error) is reported, never shown to the agent.
+ * What actually went wrong (an API status, a network error) is reported, never shown to the agent. A call the agent
+ * canceled is neither: nothing failed, and nobody reads its result.
  *
  * @param onError - Reports the failure
- * @param run - The tool
+ * @param run - The tool. Its signal aborts when the agent no longer waits for the call
+ * @param describe - What to tell the agent about a failure
  * @returns The tool, failing safely
  */
 const guarded =
     <Args>(
         onError: (error: Error) => void,
-        run: (args: Args) => Promise<CallToolResult>
-    ): ((args: Args) => Promise<CallToolResult>) =>
-    async args => {
+        run: (args: Args, signal: AbortSignal) => Promise<CallToolResult>,
+        describe: (error: Error) => string = () => serviceFailed
+    ): ((args: Args, context: CallContext) => Promise<CallToolResult>) =>
+    async (args, { mcpReq: { signal } }) => {
         try {
-            return await run(args);
+            return await run(args, signal);
         } catch (error) {
-            onError(error as Error);
-            return fixable('The notes service failed. Try again later.');
+            if (!signal.aborted) {
+                onError(error as Error);
+            }
+            return fixable(describe(error as Error));
         }
     };
 
@@ -85,14 +145,25 @@ export const registerNoteTools = (
         },
         guarded(
             onError,
-            async ({ q, limit = defaultFindLimit }: { q?: string; limit?: number }) => {
-                const listed = await notes.call('listNotes', {
-                    query: q === undefined ? { limit } : { q, limit },
-                });
+            async (
+                {
+                    q,
+                    limit = defaultFindLimit,
+                    cursor,
+                }: { q?: string; limit?: number; cursor?: string },
+                signal
+            ) => {
+                const listed = await notes.call(
+                    'listNotes',
+                    { query: { q, limit, cursor } },
+                    { signal }
+                );
                 if (listed.status !== 200) {
-                    throw new NotesMcpApiError('listNotes', listed.status);
+                    return refused('listNotes', listed);
                 }
+                const { nextCursor } = listed.body;
                 return success({
+                    ...(nextCursor !== undefined && { nextCursor }),
                     notes: listed.body.items.map(({ id, title, createdAt }) => ({
                         id,
                         title,
@@ -113,13 +184,13 @@ export const registerNoteTools = (
             outputSchema: readNoteOutput,
             annotations: { readOnlyHint: true, openWorldHint: false },
         },
-        guarded(onError, async ({ id }: { id: string }) => {
-            const read = await notes.call('getNote', { path: { noteId: id } });
+        guarded(onError, async ({ id }: { id: string }, signal) => {
+            const read = await notes.call('getNote', { path: { noteId: id } }, { signal });
             if (read.status === 404) {
                 return fixable(`No note has the id ${id}. find_notes lists the ids there are.`);
             }
             if (read.status !== 200) {
-                throw new NotesMcpApiError('getNote', read.status);
+                return refused('getNote', read);
             }
             // Only what the output schema names, so a property the API adds later can't fail the tool's output
             const { title, body, createdAt } = read.body;
@@ -144,17 +215,21 @@ export const registerNoteTools = (
             // every scope the call needs, so a client that doesn't add it to what it has still gets both.
             scopeChallenge: requireScopes('notes:read', 'notes:write'),
         },
-        guarded(onError, async ({ title, body }: { title: string; body: string }) => {
-            // The same key on every send, new for each call of the tool: the API adds the note once, and answers a
-            // retry (when the first answer may have been lost) with it
-            const created = await notes.call('createNote', {
-                body: { title, body },
-                header: { 'Idempotency-Key': randomUUID() },
-            });
-            if (created.status !== 201) {
-                throw new NotesMcpApiError('createNote', created.status);
-            }
-            return success({ id: created.body.id, createdAt: created.body.createdAt });
-        })
+        guarded(
+            onError,
+            async ({ title, body }: { title: string; body: string }, signal) => {
+                // The same key on every send, new for each call of the tool: the API adds the note once, and answers a
+                // retry (when the first answer may have been lost) with it
+                const created = await notes.call(
+                    'createNote',
+                    { body: { title, body }, header: { 'Idempotency-Key': randomUUID() } },
+                    { signal }
+                );
+                return created.status === 201
+                    ? success({ id: created.body.id, createdAt: created.body.createdAt })
+                    : refused('createNote', created);
+            },
+            addFailure
+        )
     );
 };

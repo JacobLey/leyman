@@ -11,6 +11,12 @@ import { suite } from 'mocha-chain';
 import { connectAgent } from '#test/helpers/agent.js';
 import { defaultUser, withStack } from '#test/helpers/stack.js';
 
+/**
+ * What `add_note` says when the note may have been added all the same.
+ */
+const mayBeAdded =
+    'The notes service failed, and may have added the note all the same. Look for it with find_notes before adding it again.';
+
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/v;
 
 /**
@@ -48,8 +54,9 @@ suite('Tools', () => {
             async ({ agent }) => {
                 const { tools } = await agent.client.listTools();
 
-                // About 550 tokens. Raise it on purpose, never by accident.
-                expect(JSON.stringify(tools).length).to.be.at.most(2200);
+                // About 575 tokens. Raise it on purpose, never by accident. `cursor` and `nextCursor` take 110 of the
+                // characters: without them an agent can't reach a note past the newest 100, except by its title.
+                expect(JSON.stringify(tools).length).to.be.at.most(2310);
             }
         );
 
@@ -140,20 +147,13 @@ suite('Tools', () => {
                 arguments: { q: 'goat', limit: 2 },
             });
 
-            expect(result.structuredContent).to.deep.equal({
-                notes: [
-                    {
-                        id: (result.structuredContent as { notes: { id: string }[] }).notes[0]!.id,
-                        title: 'Goat 13',
-                        createdAt: '2026-01-01T00:13:00.000Z',
-                    },
-                    {
-                        id: (result.structuredContent as { notes: { id: string }[] }).notes[1]!.id,
-                        title: 'Goat 11',
-                        createdAt: '2026-01-01T00:11:00.000Z',
-                    },
-                ],
-            });
+            const { notes: found } = result.structuredContent as {
+                readonly notes: readonly NoteSummary[];
+            };
+            expect(found.map(({ title, createdAt }) => ({ title, createdAt }))).to.deep.equal([
+                { title: 'Goat 13', createdAt: '2026-01-01T00:13:00.000Z' },
+                { title: 'Goat 11', createdAt: '2026-01-01T00:11:00.000Z' },
+            ]);
         });
 
         withAgent.test('Rejects a limit the API would', async ({ agent }) => {
@@ -163,6 +163,43 @@ suite('Tools', () => {
             });
 
             expect(result.isError).to.equal(true);
+        });
+
+        withNotes.test('Goes on after the notes it listed', async ({ agent }) => {
+            const find = async (page: Readonly<Record<string, unknown>>) => {
+                const { structuredContent } = await agent.client.callTool({
+                    name: 'find_notes',
+                    arguments: page,
+                });
+                return structuredContent as {
+                    readonly notes: readonly NoteSummary[];
+                    readonly nextCursor?: string;
+                };
+            };
+
+            const first = await find({});
+            const last = await find({ cursor: first.nextCursor });
+
+            expect(last.notes.map(({ title }) => title)).to.deep.equal([
+                'Sheep 4',
+                'Goat 3',
+                'Sheep 2',
+                'Goat 1',
+                'Sheep 0',
+            ]);
+            expect(last).to.not.have.property('nextCursor');
+        });
+
+        withAgent.test('Says why the API refused a made-up cursor', async ({ agent }) => {
+            const result = await agent.client.callTool({
+                name: 'find_notes',
+                arguments: { cursor: 'dolly' },
+            });
+
+            expect(result.isError).to.equal(true);
+            expect(textOf(result)).to.equal(
+                'The notes API refused it: query/cursor must be a nextCursor this API gave'
+            );
         });
     });
 
@@ -234,6 +271,21 @@ suite('Tools', () => {
 
             expect(result.isError).to.equal(true);
         });
+
+        withAgent.test(
+            'Says why the API refused an id that the tool took',
+            async ({ agent, errors }) => {
+                // A UUID to the SDK's validator, and not to the API's
+                const result = await agent.client.callTool({
+                    name: 'read_note',
+                    arguments: { id: 'urn:uuid:00000000-0000-4000-8000-000000000000' },
+                });
+
+                expect(result.isError).to.equal(true);
+                expect(textOf(result)).to.match(/^The notes API refused it: .*uuid/v);
+                expect(errors).to.deep.equal([]);
+            }
+        );
     });
 
     suite('add_note', () => {
@@ -356,7 +408,7 @@ suite('Tools', () => {
                     })
                 );
 
-                expect(textOf(result)).to.equal('The notes service failed. Try again later.');
+                expect(textOf(result)).to.equal(mayBeAdded);
                 expect(errors[0])
                     .to.be.instanceOf(NotesMcpApiError)
                     .and.include({ operationId: 'createNote', status: 409 });
@@ -383,6 +435,7 @@ suite('Tools', () => {
                 );
 
                 expect(result.isError).to.equal(true);
+                expect(textOf(result)).to.equal(mayBeAdded);
                 expect(errors).to.have.length(1);
                 expect(keys).to.have.length(3);
             }
@@ -407,11 +460,35 @@ suite('Tools', () => {
                     })
                 );
 
-                expect(textOf(result)).to.equal('The notes service failed. Try again later.');
+                expect(textOf(result)).to.equal(mayBeAdded);
                 // The API's failure, then the MCP server's
                 expect(errors).to.have.length(2);
                 expect(errors[1]).to.include({ operationId: 'createNote', status: 500 });
                 expect(keys).to.have.length(1);
+            }
+        );
+
+        withAgent.test(
+            'Says the note may have been added, when every answer is lost',
+            async ({ agent, api, apiFetch, db }) => {
+                intercept(api, apiFetch, async (_nth, pass) => {
+                    await pass();
+                    return new Response(null, { status: 502 });
+                });
+
+                const result = await agent.authorized(async () =>
+                    agent.client.callTool({
+                        name: 'add_note',
+                        arguments: { title: 'Dolly', body: '' },
+                    })
+                );
+                const found = await agent.client.callTool({ name: 'find_notes', arguments: {} });
+
+                expect(result.isError).to.equal(true);
+                expect(textOf(result)).to.equal(mayBeAdded);
+                // Where it says to look
+                const [row] = await db.select().from(notes);
+                expect(found.structuredContent).to.have.nested.property('notes[0].id', row!.id);
             }
         );
 
@@ -438,6 +515,41 @@ suite('Tools', () => {
             expect(result.isError).to.equal(true);
             expect(await db.select().from(notes)).to.deep.equal([]);
         });
+    });
+
+    suite('When the agent cancels a call', () => {
+        withAgent.test(
+            "Stops the API's request, without retrying it or reporting it",
+            async ({ agent, api, errors }) => {
+                const controller = new AbortController();
+                const stopped = Promise.withResolvers<undefined>();
+                let requests = 0;
+                api.use(async request => {
+                    requests++;
+                    request.signal.addEventListener('abort', () => {
+                        stopped.resolve(undefined);
+                    });
+                    // The agent's user has seen enough
+                    controller.abort();
+                    await stopped.promise;
+                    // Retried, if anything still waited for it
+                    return new Response(null, { status: 502 });
+                });
+
+                await expect(
+                    agent.client.callTool(
+                        { name: 'find_notes', arguments: {} },
+                        { signal: controller.signal }
+                    )
+                ).to.be.rejectedWith(Error);
+                await stopped.promise;
+                // Longer than the first retry waits
+                await setTimeout(500);
+
+                expect(requests).to.equal(1);
+                expect(errors).to.deep.equal([]);
+            }
+        );
     });
 
     suite('When the API fails', () => {

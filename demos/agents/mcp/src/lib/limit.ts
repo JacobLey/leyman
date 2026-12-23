@@ -7,7 +7,7 @@ import type { Middleware } from '@leyman/demo-fetch-middleware';
  * headers, not its body) or it fails. Composed into Ky's own `fetch`, that's each attempt; outside Ky, it would be
  * the whole call, retries and their delays included.
  *
- * Whatever wraps it counts the wait for a slot, so a timeout meant for the send goes after it (`attemptTimeout`),
+ * Whatever wraps it counts the wait for a slot, so a timeout meant for the send goes after it (`sendAttempt`),
  * not around it: Ky's own `timeout` wraps its whole `fetch` option, so it would count the wait too.
  *
  * A request aborted while it waits leaves the queue, and rejects with the abort's reason.

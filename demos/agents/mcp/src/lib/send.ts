@@ -3,7 +3,7 @@ import type { Middleware, Send } from '@leyman/demo-fetch-middleware';
 import { compose, kySend } from '@leyman/demo-fetch-middleware';
 import { maxRetryAfterMs } from './discovery.js';
 import { limitConcurrency } from './limit.js';
-import { attemptTimeout } from './timeout.js';
+import { sendAttempt } from './timeout.js';
 
 /**
  * How long each attempt to send a request to the notes API may take to answer. Longer than the API holds a retry of
@@ -23,6 +23,10 @@ export interface NotesApiSendOptions {
      * How long each attempt may take to answer, once it has a slot.
      */
     readonly timeoutMs: number;
+    /**
+     * The caller's: once it aborts, the attempt being sent stops, and no other follows.
+     */
+    readonly signal?: AbortSignal | null | undefined;
 }
 
 /**
@@ -35,14 +39,17 @@ export interface NotesApiSendOptions {
  * against the timeout: under a burst, queued attempts wait rather than time out and come back as retries, and an
  * attempt doesn't time out after the API did its work. Ky's own `timeout` is off, as it would time the wait too.
  *
- * @param options - The queue, and the timeout
+ * @param options - The queue, the timeout, and the caller's signal
  * @returns What sends each request
  */
 export const notesApiSend = (options: NotesApiSendOptions): Send => {
     const limit: Middleware[] =
         options.queue === undefined ? [] : [limitConcurrency(options.queue)];
     return kySend({
-        fetch: compose([...limit, attemptTimeout(options.timeoutMs)]),
+        fetch: compose(
+            limit,
+            sendAttempt({ timeoutMs: options.timeoutMs, signal: options.signal })
+        ),
         timeout: false,
         retry: {
             limit: 2,

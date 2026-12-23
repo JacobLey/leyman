@@ -18,6 +18,18 @@ These are worked examples, and none of them is published. Each is still a full p
 | [`mcp`](./mcp) | An MCP server with three tools over the notes API, which checks OAuth tokens and calls the API as the agent's user (token exchange) | [Tools, authorization, and what was learned](./mcp/README.md) |
 | [`cli`](./cli) | The `notes` CLI, where a person logs in once and then each task is one short command, with tokens refreshed inside | [Commands, login, and errors](./cli/README.md) |
 
+## Trying it
+
+One command starts all of it on this machine: the dev OAuth server, the notes API on a database of its own, and the MCP server.
+
+```sh
+nx run @leyman/demo-agents-mcp:dev --tui=false
+```
+
+It needs a Postgres it may create databases on, at `$DATABASE_URL`, which the devcontainer has. Once everything listens, it prints where, and the commands to log in with the CLI and to connect Claude Code to the MCP server. Every login is approved at once, as `dev-user`. Ctrl-C stops it all and drops the database, so each run starts empty.
+
+The three servers take ports 3000 to 3002, and Claude Code's login comes back on 3003. For others, run `node dist-test/dev.js <first port>` in [`mcp`](./mcp) after that. [`test/dev.ts`](./mcp/test/dev.ts) is the script, and the shortest look at how the pieces are configured to trust each other.
+
 ## Why each piece
 
 MCP and a CLI are two ways of doing the same thing. With a shell, `notes list --q sheep` costs an agent a few tokens for a fully authorized request, and an agent without one gets the same from MCP. In both cases the plumbing stays on the tool's side.

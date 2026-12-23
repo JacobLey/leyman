@@ -53,18 +53,24 @@ export const notesApiBinding = (
 ): Binding<typeof notesApiId, [], false> => {
     const exchange = tokenExchange(options);
     // One queue for the whole server, so the cap holds across every agent's client
-    const send = notesApiSend({
-        queue:
-            options.maxConcurrentRequests === undefined
-                ? undefined
-                : new PQueue({ concurrency: options.maxConcurrentRequests }),
-        timeoutMs: apiRequestTimeoutMs,
-    });
+    const queue =
+        options.maxConcurrentRequests === undefined
+            ? undefined
+            : new PQueue({ concurrency: options.maxConcurrentRequests });
     return bind(notesApiId).withInstance(agentToken => {
         const auth = bearer(exchange(agentToken));
         return new NotesClient({
             baseUrl: options.baseUrl,
-            fetch: compose([auth], send),
+            fetch: async (input, init) =>
+                compose(
+                    [auth],
+                    notesApiSend({
+                        queue,
+                        timeoutMs: apiRequestTimeoutMs,
+                        // Handed on as it is, for `sendAttempt`
+                        signal: init?.signal,
+                    })
+                )(input, init),
         });
     });
 };

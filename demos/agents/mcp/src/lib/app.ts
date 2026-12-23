@@ -73,17 +73,15 @@ export const createMcpApp = (
     );
 
     const metadataPath = new URL(metadataUrl);
-    app.get(metadataPath.pathname, context => {
-        // Public metadata: a client running in a browser may read it too
-        context.header('access-control-allow-origin', '*');
-        return context.json({
+    app.get(metadataPath.pathname, context =>
+        context.json({
             resource: config.resourceUrl,
             authorization_servers: [config.issuer],
             scopes_supported: connectScopes,
             bearer_methods_supported: ['header'],
             resource_name: 'Notes',
-        });
-    });
+        })
+    );
 
     const authenticate = requireBearerAuth({
         verifier: {

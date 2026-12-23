@@ -107,7 +107,6 @@ suite('Authorization', () => {
                     bearer_methods_supported: ['header'],
                     resource_name: 'Notes',
                 });
-                expect(response.headers.get('access-control-allow-origin')).to.equal('*');
             }
         );
     });
