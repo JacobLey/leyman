@@ -51,7 +51,7 @@ await dynamodb.listTables({});
 
 The package is ESM only, and runs on Node.js 22.12 or later. Its declarations need Node.js's types (`@types/node`), which also declare `Symbol.asyncDispose` for `await using`. It runs `aws-emulator` from `PATH` unless you pass its path as `binary`.
 
-In a test suite, start the emulator in a hook that runs once (Mocha's root `before`, Vitest's `globalSetup`, or `beforeAll`) and stop it in the matching hook. The emulator starts empty, so tests create the tables and queues they use, ideally under names of their own so they don't need to clean up after each other.
+In tests, start the emulator in a hook that runs once for a suite (Mocha's `before`, Vitest's `beforeAll`) and stop it in the matching hook. With Mocha, declare both hooks inside the suite, or in a function it calls. At the top level of a shared module they belong to the first test file that imports it, so under `--parallel` the emulator stops after that file, and the others in the same process find it gone. An emulator starts in well under a second, but takes about 3 seconds to make a DynamoDB table active, so let suites that need a table share one from an outer suite. The emulator starts empty, so tests create the tables and queues they use, ideally under names of their own so they don't need to clean up after each other.
 
 The emulator's usage telemetry is off for the runs it starts (`-t off`), with no option to change it, since `-t on` can't override `EMULATOR_TELEMETRY` or the emulator's config file anyway. To run the emulator with telemetry, start it from its own command line (`aws-emulator`) instead.
 

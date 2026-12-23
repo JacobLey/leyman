@@ -1,5 +1,5 @@
 ---
-description: Install aws-emulator-launch and AWS Emulator, and start one emulator for a test run.
+description: Install aws-emulator-launch and AWS Emulator, and start an emulator for a test suite.
 ---
 
 # Getting started
@@ -28,25 +28,35 @@ yarn add -D aws-emulator-launch
 aws-emulator-launch is ESM only, and runs in Node.js 22.12 or later.
 :::
 
-## Start one emulator for the run
+## Start an emulator for a suite
 
-Start it in a hook that runs once, and stop it in the matching hook. With [mocha-chain](/packages/mocha-chain/), a `before` at the top level of a module is a root hook, run once per process:
+Start it in a hook, and stop it in the matching one. With [mocha-chain](/packages/mocha-chain/), a helper runs one for the suite that calls it:
 
 ```ts
 import { DynamoDB } from '@aws-sdk/client-dynamodb';
 import { awsClientConfig, launchAwsEmulator } from 'aws-emulator-launch';
 import { before } from 'mocha-chain';
 
-export const withDynamoDb = before(async () => {
-    const emulator = await launchAwsEmulator();
-    const dynamodb = new DynamoDB(awsClientConfig(emulator));
-    return { emulator, dynamodb };
-});
-withDynamoDb.after(async ({ emulator, dynamodb }) => {
-    dynamodb.destroy();
-    await emulator.stop();
-});
+/**
+ * An emulator for the suite it's called in, and a client for it.
+ */
+export const withDynamoDb = () => {
+    const withEmulator = before(async () => {
+        const emulator = await launchAwsEmulator();
+        const dynamodb = new DynamoDB(awsClientConfig(emulator));
+        return { emulator, dynamodb };
+    });
+    withEmulator.after(async ({ emulator, dynamodb }) => {
+        dynamodb.destroy();
+        await emulator.stop();
+    });
+    return withEmulator;
+};
 ```
+
+Keep both hooks inside the function. At the top level of the helper they would belong to the first test file that imports it: with Mocha's `--parallel`, where a process runs several files, the emulator would stop after that file, and the others would find it gone.
+
+An emulator starts in well under a second, so each suite can have its own. A DynamoDB table takes longer: the emulator needs about 3 seconds to make one active. Create it once in an outer suite, and let the suites nested in it share it.
 
 `awsClientConfig()` gives the client the emulator's endpoint, region and keys, trusts only its certificate authority, and fixes every setting the SDK would otherwise read from your environment or `~/.aws/config`, such as `AWS_USE_FIPS_ENDPOINT`.
 
