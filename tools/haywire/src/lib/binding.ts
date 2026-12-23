@@ -95,11 +95,52 @@ type NormalizedOutputId<T extends GenericHaywireId> = HaywireId<
     false,
     false
 >;
+const normalizedOutputIds = new WeakMap<GenericHaywireId, GenericHaywireId>();
+
+/**
+ * Find the id a value is bound and cached as: without `supplier` and `deferred`, and with `list('multi')` as `list()`.
+ *
+ * Every request does, so the answer is kept for each id.
+ *
+ * @param id - id as declared or requested
+ * @returns output id, always the same one
+ */
 export const normalizeOutputId = <T extends GenericHaywireId>(id: T): NormalizedOutputId<T> => {
-    const direct = id.supplier(false).deferred(false);
-    return (
-        id.annotations.list === false ? direct.list(false) : direct.list(true)
-    ) as NormalizedOutputId<T>;
+    let outputId = normalizedOutputIds.get(id);
+    if (!outputId) {
+        const direct = id.supplier(false).deferred(false);
+        outputId = id.annotations.list === false ? direct.list(false) : direct.list(true);
+        normalizedOutputIds.set(id, outputId);
+    }
+    return outputId as NormalizedOutputId<T>;
+};
+
+/**
+ * Find ids bound for a missing one that don't satisfy it, as they allow `null` or `undefined` where it doesn't.
+ *
+ * @param missingIds - output ids that nothing provides
+ * @param outputIds - output ids that are bound
+ * @returns map of missing id to the ids bound for it, without the ids that aren't bound at all
+ */
+export const findLaxerIds = (
+    missingIds: readonly GenericHaywireId[],
+    outputIds: Iterable<GenericHaywireId>
+): Map<GenericHaywireId, GenericHaywireId[]> => {
+    const boundIds = Map.groupBy(new Set(outputIds), outputId => outputId.baseId());
+    const laxerIds = new Map<GenericHaywireId, GenericHaywireId[]>();
+    for (const missingId of missingIds) {
+        const { nullable, undefinable } = missingId.annotations;
+        const laxer = boundIds
+            .get(missingId.baseId())
+            ?.filter(
+                ({ annotations }) =>
+                    (annotations.nullable && !nullable) || (annotations.undefinable && !undefinable)
+            );
+        if (laxer) {
+            laxerIds.set(missingId, laxer);
+        }
+    }
+    return laxerIds;
 };
 
 /**
@@ -560,7 +601,15 @@ type AsyncPromiseOutput<OutputId extends GenericHaywireId> =
 const idOrClassToIds = <Dependencies extends readonly (GenericHaywireId | IsClass)[]>(
     ids: readonly [...Dependencies]
 ): IdOrClassToIds<Dependencies> =>
-    ids.map(id => unsafeIdentifier(id as GenericHaywireId)) as IdOrClassToIds<Dependencies>;
+    ids.map((id, index) => {
+        // Otherwise a new id, that nothing can be bound to
+        if ((id as unknown) === undefined) {
+            throw new TypeError(
+                `Dependency ${index + 1} is undefined. Modules that import each other can run before the class or id is defined.`
+            );
+        }
+        return unsafeIdentifier(id as GenericHaywireId);
+    }) as IdOrClassToIds<Dependencies>;
 
 /**
  * Binding builder that has output + dependencies, and needs the provider.

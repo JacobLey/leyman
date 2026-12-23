@@ -11,6 +11,7 @@ import type {
     Names,
     Supplier,
 } from '#types';
+import { describeValue } from '#errors';
 
 declare const abstractPrivateId: unique symbol;
 export interface AbstractPrivateClass {
@@ -491,12 +492,17 @@ export class HaywireId<
                 );
             }
         } else if (idOrNameOrClass) {
+            if (typeof idOrNameOrClass !== 'function') {
+                throw new TypeError(
+                    `Expected a class, or an id of this copy of haywire, not ${describeValue(idOrNameOrClass)}. An id created by another installed copy of haywire can't be used.`
+                );
+            }
             const cachedId = classToIdCache.get(idOrNameOrClass);
             if (cachedId) {
                 return cachedId;
             }
             const id = new HaywireId<T2, Constructor2, Named2, false, false, false, false, false>(
-                idOrNameOrClass.name,
+                idOrNameOrClass.name || '(anonymous class)',
                 idOrNameOrClass as Constructor2
             );
             classToIdCache.set(idOrNameOrClass, id);

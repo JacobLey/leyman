@@ -35,7 +35,7 @@ import type {
     IsClass,
     NonExtendable,
 } from '#types';
-import { collectDependentIds, normalizeOutputId, TempBinding } from '#binding';
+import { collectDependentIds, findLaxerIds, normalizeOutputId, TempBinding } from '#binding';
 import {
     cacheCreation,
     createCreation,
@@ -189,8 +189,7 @@ const createContainerSym = Symbol('createContainer');
 const preloadSyncSym = Symbol('preloadSync');
 const getSyncSym = Symbol('getSync');
 const addBoundInstancesSym = Symbol('addBoundInstances');
-const getIdToBindingSym = Symbol('getIdToBinding');
-const getIdToListBindingsSym = Symbol('getIdToListBindings');
+const getBoundIdSym = Symbol('getBoundId');
 /* eslint-enable unicorn/no-non-function-verb-prefix */
 
 /**
@@ -1030,13 +1029,7 @@ export class Container<Outputs extends [Extendable]> {
     public async getAsync<Id extends GenericHaywireId>(
         idOrClass: Id
     ): Promise<StripAnnotations<HaywireIdType<Id>, 'deferred' | 'supplier'>> {
-        const id = normalizeOutputId(unsafeIdentifier(idOrClass));
-        const hasBindings = id.annotations.list
-            ? this[getIdToListBindingsSym].has(id)
-            : this[getIdToBindingSym].has(id);
-        if (!hasBindings) {
-            throw new HaywireProviderMissingError([id]);
-        }
+        const id = this.#getBoundId(idOrClass);
         await this.preloadAsync();
         const requestCache: ScopeCache = new Map();
         return this.#getMaybeSyncId(id, requestCache, requestCache) as Promise<
@@ -1162,20 +1155,12 @@ export class Container<Outputs extends [Extendable]> {
     #checkForDependenciesOutput(): void {
         const dependentIds = collectDependentIds(this.#bindings);
 
-        const noProviderFoundIds: GenericOutputHaywireId[] = [];
-
-        for (const dependencyId of dependentIds.keys()) {
-            if (isListId(dependencyId)) {
-                if (!this.#idToListBindings.has(dependencyId)) {
-                    noProviderFoundIds.push(dependencyId);
-                }
-            } else if (!this.#idToBinding.has(dependencyId)) {
-                noProviderFoundIds.push(dependencyId);
-            }
-        }
-
-        if (noProviderFoundIds.length > 0) {
-            throw new HaywireProviderMissingError(noProviderFoundIds, dependentIds);
+        const missingIds = dependentIds
+            .keys()
+            .filter(id => !this.#isBound(id))
+            .toArray();
+        if (missingIds.length > 0) {
+            throw this.#providerMissingError(missingIds, dependentIds);
         }
     }
 
@@ -2329,15 +2314,41 @@ export class Container<Outputs extends [Extendable]> {
         return this.#getSyncId.bind(this);
     }
 
-    protected get [getIdToBindingSym](): ReadonlyMap<GenericOutputHaywireId, GenericBinding> {
-        return this.#idToBinding;
+    protected get [getBoundIdSym](): (idOrClass: GenericHaywireId) => GenericOutputHaywireId {
+        return this.#getBoundId.bind(this);
     }
 
-    protected get [getIdToListBindingsSym](): ReadonlyMap<
-        GenericOutputHaywireId,
-        readonly GenericBinding[]
-    > {
-        return this.#idToListBindings;
+    /**
+     * Find the output id that a requested id or class is bound as.
+     *
+     * @param idOrClass - what the caller asked the container for
+     * @returns output id
+     * @throws {HaywireProviderMissingError} when nothing is bound for it
+     */
+    #getBoundId(idOrClass: GenericHaywireId): GenericOutputHaywireId {
+        const id = normalizeOutputId(unsafeIdentifier(idOrClass)) as GenericOutputHaywireId;
+        if (!this.#isBound(id)) {
+            throw this.#providerMissingError([id]);
+        }
+        return id;
+    }
+
+    #isBound(outputId: GenericOutputHaywireId): boolean {
+        return isListId(outputId)
+            ? this.#idToListBindings.has(outputId)
+            : this.#idToBinding.has(outputId);
+    }
+
+    #providerMissingError(
+        missingIds: GenericOutputHaywireId[],
+        dependentIds?: HaywireProviderMissingError['dependentIds']
+    ): HaywireProviderMissingError {
+        const outputIds = [...this.#bindings].map(binding => binding.outputId);
+        return new HaywireProviderMissingError(
+            missingIds,
+            dependentIds,
+            findLaxerIds(missingIds, outputIds)
+        );
     }
 }
 
@@ -2388,13 +2399,7 @@ export class SyncContainer<Outputs extends [Extendable]> extends Container<Outpu
         ? HaywireIdType<OutputHaywireId<IdOrClass>>
         : RequestedType<IdOrClass>;
     public get<Id extends GenericHaywireId>(idOrClass: Id): HaywireIdType<OutputHaywireId<Id>> {
-        const id = normalizeOutputId(unsafeIdentifier(idOrClass));
-        const hasBindings = id.annotations.list
-            ? this[getIdToListBindingsSym].has(id)
-            : this[getIdToBindingSym].has(id);
-        if (!hasBindings) {
-            throw new HaywireProviderMissingError([id]);
-        }
+        const id = this[getBoundIdSym](idOrClass);
         this[preloadSyncSym]();
         const requestCache: ScopeCache = new Map();
         return this[getSyncSym](id, requestCache, requestCache) as HaywireIdType<

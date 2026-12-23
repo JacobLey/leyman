@@ -31,20 +31,20 @@ const hideRequestPath = (error: Error, requestPath: readonly GenericHaywireId[])
 };
 
 /**
- * Describe a thrown value for a message. Never throws, so a strange value can't hide the error it is part of.
+ * Describe a value for a message. Never throws, so a strange value can't hide the error it is part of.
  *
- * @param cause - thrown value
- * @returns the error's message, otherwise the value as a string
+ * @param value - any value, such as one a provider threw
+ * @returns an error's message, otherwise the value as a string
  */
-const describeCause = (cause: unknown): string => {
-    if (Error.isError(cause)) {
-        return cause.message;
+export const describeValue = (value: unknown): string => {
+    if (Error.isError(value)) {
+        return value.message;
     }
     try {
-        return String(cause);
+        return String(value);
     } catch {
         // For example `Object.create(null)`, which has no `toString()`
-        return typeof cause;
+        return typeof value;
     }
 };
 
@@ -236,16 +236,28 @@ export class HaywireProviderMissingError extends HaywireContainerValidationError
      * Has no entry for an id that was requested from the container directly.
      */
     public readonly dependentIds: ReadonlyMap<GenericHaywireId, readonly GenericHaywireId[]>;
+    /**
+     * Output ids that are bound for each missing id, but allow `null` or `undefined` where it doesn't.
+     * Has no entry for an id that isn't bound at all.
+     */
+    public readonly laxerIds: ReadonlyMap<GenericHaywireId, readonly GenericHaywireId[]>;
     public constructor(
         dependencyIds: HaywireProviderMissingError['dependencyIds'],
-        dependentIds: HaywireProviderMissingError['dependentIds'] = new Map()
+        // eslint-disable-next-line unicorn/prefer-options-parameter -- Already published as the second parameter
+        dependentIds: HaywireProviderMissingError['dependentIds'] = new Map(),
+        laxerIds: HaywireProviderMissingError['laxerIds'] = new Map()
     ) {
         super(
             `Providers missing for container: ${dependencyIds
                 .map(id => {
-                    const dependents = dependentIds.get(id);
-                    return dependents !== undefined && dependents.length > 0
-                        ? `${id.toString()} (needed by ${stringifyIds(dependents)})`
+                    const laxer = laxerIds.get(id) ?? [];
+                    const dependents = dependentIds.get(id) ?? [];
+                    const details = [
+                        laxer.length > 0 && `only bound as ${stringifyIds(laxer)}`,
+                        dependents.length > 0 && `needed by ${stringifyIds(dependents)}`,
+                    ].filter(detail => detail !== false);
+                    return details.length > 0
+                        ? `${id.toString()} (${details.join(', ')})`
                         : id.toString();
                 })
                 .toSorted((a, b) => a.localeCompare(b, 'en'))
@@ -254,6 +266,7 @@ export class HaywireProviderMissingError extends HaywireContainerValidationError
         this.name = 'HaywireProviderMissingError';
         this.dependencyIds = dependencyIds;
         this.dependentIds = dependentIds;
+        this.laxerIds = laxerIds;
     }
 }
 
@@ -361,7 +374,7 @@ export class HaywireInstanceOfResponseError extends HaywireInstanceValidationErr
     }
 
     /**
-     * Describe the wrong value: its class, or its JSON. Never throws, like {@link describeCause}.
+     * Describe the wrong value: its class, or its JSON. Never throws, like {@link describeValue}.
      *
      * @param value - value the provider returned
      * @returns class name, JSON, or the type when neither applies (e.g. a function, a BigInt or a circular object)
@@ -433,7 +446,7 @@ export class HaywireProviderError extends HaywireInstanceValidationError {
         requestPath: HaywireProviderError['requestPath'] = []
     ) {
         super(
-            `Provider for ${outputId.toString()} failed${requestedVia(requestPath)}: ${describeCause(cause)}`,
+            `Provider for ${outputId.toString()} failed${requestedVia(requestPath)}: ${describeValue(cause)}`,
             { cause }
         );
         this.name = 'HaywireProviderError';
@@ -486,7 +499,7 @@ export class HaywireMultiError extends HaywireInstanceValidationError {
                 errors.flatMap(err => (err instanceof HaywireMultiError ? err.causes : [err]))
             ),
         ];
-        super(`Multiple errors: [${causes.map(cause => describeCause(cause)).join(', ')}]`, {
+        super(`Multiple errors: [${causes.map(cause => describeValue(cause)).join(', ')}]`, {
             cause: causes[0],
         });
         this.name = 'HaywireMultiError';

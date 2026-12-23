@@ -195,7 +195,7 @@ suite('module', () => {
                     .to.throw(HaywireContainerValidationError)
                     .contains({
                         message:
-                            'Providers missing for container: <custom-name>(named: AorB, nullable, undefinable) (needed by Baz), haywire-id(named: num) (needed by Baz)',
+                            'Providers missing for container: <custom-name>(named: AorB, nullable, undefinable) (needed by Baz), haywire-id(named: num) (only bound as haywire-id(named: num, nullable), needed by Baz)',
                     });
             });
 
@@ -211,7 +211,7 @@ suite('module', () => {
                     .to.throw(HaywireContainerValidationError)
                     .contains({
                         message:
-                            'Providers missing for container: <custom-name>(named: AorB, nullable, undefinable) (needed by Baz), haywire-id(named: num) (needed by Baz)',
+                            'Providers missing for container: <custom-name>(named: AorB, nullable, undefinable) (needed by Baz), haywire-id(named: num) (only bound as haywire-id(named: num, nullable), needed by Baz)',
                     });
             });
         });
@@ -308,7 +308,7 @@ suite('module', () => {
                     .to.throw(HaywireContainerValidationError)
                     .contains({
                         message:
-                            'Providers missing for container: Foo(named: Symbol(abc)) (needed by haywire-id)',
+                            'Providers missing for container: Foo(named: Symbol(abc)) (only bound as Foo(named: Symbol(abc), nullable, undefinable), needed by haywire-id)',
                     });
             });
 
@@ -324,7 +324,7 @@ suite('module', () => {
                     .to.throw(HaywireContainerValidationError)
                     .contains({
                         message:
-                            'Providers missing for container: Bar(nullable) (needed by Foo(named: Symbol(abc), nullable, undefinable))',
+                            'Providers missing for container: Bar(nullable) (only bound as Bar(undefinable), needed by Foo(named: Symbol(abc), nullable, undefinable))',
                     });
 
                 const nullableAndUndefinableBarModule = createModule(
@@ -438,7 +438,7 @@ suite('module', () => {
                 .to.throw(HaywireContainerValidationError)
                 .contains({
                     message:
-                        'Providers missing for container: haywire-id(named: num, list) (needed by haywire-id(named: consume, nullable, undefinable))',
+                        'Providers missing for container: haywire-id(named: num, list) (only bound as haywire-id(named: num, list, nullable), needed by haywire-id(named: consume, nullable, undefinable))',
                 });
 
             const validModule = createModule(bind(numListId).withFactory(() => 1)).addBinding(

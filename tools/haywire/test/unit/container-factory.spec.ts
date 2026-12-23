@@ -190,8 +190,11 @@ suite('factory', () => {
                     factory.bindInstance(eId.nullable(), new E());
                 })
                     .to.throw(HaywireProviderMissingError)
-                    .with.property('dependencyIds')
-                    .that.deep.equals([eId]);
+                    .that.deep.includes({
+                        message:
+                            'Providers missing for container: E (only bound as E(nullable), needed by c)',
+                        dependencyIds: [eId],
+                    });
             });
         });
     });

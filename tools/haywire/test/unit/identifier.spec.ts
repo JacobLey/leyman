@@ -106,7 +106,7 @@ suite('Generate identifier', () => {
         // @ts-expect-error
         identifier<typeof Foo>(ExtraBar);
 
-        const unknownConstructor: new () => unknown = {} as new () => unknown;
+        const unknownConstructor: new () => unknown = EmptyBar;
         // @ts-expect-error
         identifier(unknownConstructor); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
     });
@@ -118,6 +118,26 @@ suite('Generate identifier', () => {
         expectTypeOf(id).toEqualTypeOf(dupe);
 
         expect(dupe).to.equal(id);
+    });
+
+    test('A class without a name is still named in messages', () => {
+        const id = identifier((() => class extends Map {})());
+        expect(id.toString()).to.equal('(anonymous class)');
+    });
+
+    test('An id of another copy of haywire is refused, rather than taken for a class', () => {
+        // What the other copy's class looks like from here: an object that isn't an instance of this one's
+        const id = identifier<string>('dbUrl');
+        const foreignId = {
+            id: id.id,
+            construct: null,
+            annotations: id.annotations,
+            toString: () => id.toString(),
+        };
+        expect(() => identifier(foreignId as unknown as typeof id)).to.throw(
+            TypeError,
+            "Expected a class, or an id of this copy of haywire, not dbUrl. An id created by another installed copy of haywire can't be used."
+        );
     });
 });
 

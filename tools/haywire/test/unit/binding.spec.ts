@@ -225,6 +225,29 @@ suite('bind', () => {
         });
     });
 
+    suite('An undefined dependency is refused by its position', () => {
+        // As for a class imported from a module that is still running
+        const notYetDefined = undefined as unknown as typeof Foo;
+        const id = identifier<number>();
+        const message =
+            'Dependency 2 is undefined. Modules that import each other can run before the class or id is defined.';
+
+        test('Before the provider', () => {
+            expect(() => bind(id).withDependencies([id, notYetDefined])).to.throw(
+                TypeError,
+                message
+            );
+        });
+
+        test('After the provider', () => {
+            const builder = bind(id).withProvider((value: number, foo: Foo) => value + foo.val);
+            expect(() => builder.withDependencies([id, notYetDefined])).to.throw(
+                TypeError,
+                message
+            );
+        });
+    });
+
     suite('Dependencies are accepted alike before and after the provider', () => {
         const id = identifier<number>();
         const dependencyIds = [

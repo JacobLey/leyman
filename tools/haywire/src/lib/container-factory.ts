@@ -21,7 +21,13 @@ import type {
     ValidateOutputSatisfiesDependency,
 } from '#module';
 import type { Extendable, InstanceOfClass, Invalid, IsClass, ValidateConcrete } from '#types';
-import { collectDependentIds, InstanceBinding, normalizeOutputId, TempBinding } from '#binding';
+import {
+    collectDependentIds,
+    findLaxerIds,
+    InstanceBinding,
+    normalizeOutputId,
+    TempBinding,
+} from '#binding';
 import { addBoundInstances, createAsyncContainer, createSyncContainer } from '#container';
 import { HaywireDuplicateOutputError, HaywireProviderMissingError } from '#errors';
 import { expandOutputId, expandSharedOutputIds, unsafeIdentifier } from '#identifier';
@@ -366,7 +372,11 @@ export class ContainerFactory<
                 : actualOutputs
         );
         if (stillMissing.size > 0) {
-            throw new HaywireProviderMissingError([...stillMissing], this.#dependentIds);
+            throw new HaywireProviderMissingError(
+                [...stillMissing],
+                this.#dependentIds,
+                findLaxerIds([...stillMissing], [normalizedOutputId])
+            );
         }
 
         const binding = new InstanceBinding(outputId, instance);

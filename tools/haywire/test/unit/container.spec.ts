@@ -1166,6 +1166,27 @@ suite('container', () => {
                 );
             });
 
+            test('Binding allows more than was requested', async () => {
+                const id = identifier<number>('count');
+                const container = createContainer(
+                    createModule(bind(id.nullable().undefinable()).withInstance(null))
+                );
+
+                expect(() => {
+                    // @ts-expect-error
+                    container.get(id.nullable());
+                })
+                    .to.throw(HaywireProviderMissingError)
+                    .that.contains({
+                        message:
+                            'Providers missing for container: count(nullable) (only bound as count(nullable, undefinable))',
+                    });
+                await expect(
+                    // @ts-expect-error
+                    container.getAsync(id)
+                ).to.be.rejectedWith('(only bound as count(nullable, undefinable))');
+            });
+
             test('Binding does not exist', async () => {
                 const container = createContainer(
                     createModule(bind(identifier<123>()).withInstance(123))

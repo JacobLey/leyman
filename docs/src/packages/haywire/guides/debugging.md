@@ -23,6 +23,14 @@ A missing binding lists each binding that depends on it:
 Providers missing for container: DB_URL (needed by Database, MigrationRunner)
 ```
 
+A binding that allows `null` or `undefined` doesn't satisfy a dependency that doesn't, so it is named too:
+
+```sh
+Providers missing for container: DB_URL (only bound as DB_URL(nullable), needed by Database)
+```
+
+Two mistakes are refused with a `TypeError` as soon as the binding is declared: an id created by another installed copy of Haywire, which this one doesn't know, and an `undefined` dependency, usually a class imported from a module that imports this one.
+
 A [sync supplier](/packages/haywire/guides/suppliers#sync-suppliers-of-async-values) of a value that can't be built synchronously names the binding that declares the supplier, and the chain of dependencies down to the async binding:
 
 ```sh
