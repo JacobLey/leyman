@@ -107,7 +107,7 @@ suite('cli', () => {
         );
 
         withProject.test(
-            'Prints the stack trace of an unexpected error',
+            'Says which server it could not reach, without a stack trace',
             async ({ project, prefix }) => {
                 const thrown: unknown = await expect(
                     execAsync(`${bin} --no-check --prefix ${prefix} --migrate '${migrate}'`, {
@@ -116,14 +116,36 @@ suite('cli', () => {
                             // eslint-disable-next-line n/no-process-env -- Everything else as the test runs with
                             ...process.env,
                             // Nothing listens on port 1
-                            DATABASE_URL: 'postgres://postgres:postgres@127.0.0.1:1/postgres',
+                            DATABASE_URL: 'postgres://postgres:secret@127.0.0.1:1/postgres',
+                        },
+                    })
+                ).to.be.rejectedWith(Error);
+
+                expect(thrown).to.include({
+                    code: 1,
+                    stderr: 'Could not connect to the Postgres server of DATABASE_URL, at 127.0.0.1:1: connect ECONNREFUSED 127.0.0.1:1\n',
+                });
+            }
+        );
+
+        withProject.test(
+            'Prints the stack trace of an unexpected error',
+            async ({ project, prefix }) => {
+                const thrown: unknown = await expect(
+                    execAsync(`${bin} --no-check --prefix ${prefix} --migrate '${migrate}'`, {
+                        cwd: project.path,
+                        env: {
+                            // eslint-disable-next-line n/no-process-env -- Everything else as the test runs with
+                            ...process.env,
+                            // Connects, and can't create anything
+                            PGOPTIONS: '-c default_transaction_read_only=on',
                         },
                     })
                 ).to.be.rejectedWith(Error);
 
                 expect(thrown)
                     .to.have.property('stderr')
-                    .that.includes('ECONNREFUSED')
+                    .that.includes('cannot execute CREATE DATABASE in a read-only transaction')
                     .and.includes('    at ');
             }
         );
