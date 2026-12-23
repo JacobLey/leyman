@@ -303,6 +303,28 @@ func TestGenerateFileSigned(t *testing.T) {
 	generateFile(t, "a.json", signed)
 }
 
+// An output of another input is out of date, though everything it was generated from is unchanged.
+func TestGenerateFileManifestInput(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"a.json": `{"type": "string"}`, "b.json": `{"type": "integer"}`})
+
+	options := fileOptions(dir)
+	options.Manifest = "manifest.json"
+	options.Output = "out.go"
+
+	generateFile(t, "a.json", options)
+
+	options.Check = true
+
+	generateFile(t, "a.json", options)
+
+	if _, err := genever.GenerateFile(t.Context(), "b.json", options); !errors.Is(err, populatefiles.ErrCheck) {
+		t.Errorf("got %v", err)
+	}
+}
+
 // A check with a manifest finds an output up to date by its manifest entry, without reading its URLs.
 func TestGenerateFileManifest(t *testing.T) {
 	t.Parallel()

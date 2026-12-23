@@ -74,7 +74,8 @@ const fileScheme = "file"
 // schemaExtension is the extension of a schema file, which the output's replaces.
 var schemaExtension = regexp.MustCompile(`(?i)\.(?:json|ya?ml)$`)
 
-// identity is what generated a file, recorded in its manifest entry.
+// identity is what generated a file, recorded in its manifest entry. The entry also has the input's key as `input`, as the
+// files it was generated from don't say which of them that is.
 type identity struct {
 	generator string
 	options   string
@@ -111,6 +112,11 @@ func generatorIdentity(options FileOptions) identity {
 	return identity{generator: "genever-go@" + Version(), options: generatedsignature.ContentHash(encoded)}
 }
 
+// fileURI is the URI of a file, by its absolute path.
+func fileURI(path string) string {
+	return (&url.URL{Scheme: fileScheme, Path: filepath.ToSlash(path)}).String() //nolint:exhaustruct_v5 // A file URL
+}
+
 // inputKey is how an input is recorded: a file relative to the manifest (starting with "."), or else its URI.
 func inputKey(manifestDir, uri string) string {
 	parsed, err := url.Parse(uri)
@@ -130,8 +136,8 @@ func inputKey(manifestDir, uri string) string {
 }
 
 // isUpToDate reports whether the output still matches its manifest entry: by the same generator and options, unedited,
-// and from files with the same content. URLs aren't read again.
-func isUpToDate(manifestPath, output string, generator identity) bool {
+// and from the same input and files with the same content. URLs aren't read again.
+func isUpToDate(manifestPath, output, inputURI string, generator identity) bool {
 	manifestText, manifestErr := os.ReadFile(manifestPath) //nolint:gosec // The manifest asked for
 	outputText, outputErr := os.ReadFile(output)           //nolint:gosec // The output asked for
 
@@ -151,6 +157,7 @@ func isUpToDate(manifestPath, output string, generator identity) bool {
 
 	entry, listed := manifest.Files[filepath.ToSlash(relative)]
 	if !listed || entry.Inputs["generator"] != generator.generator || entry.Inputs["options"] != generator.options ||
+		entry.Inputs["input"] != inputKey(dir, inputURI) ||
 		generatedsignature.VerifyManifestEntry(outputText, entry).Status != generatedsignature.StatusValid {
 		return false
 	}
@@ -239,7 +246,7 @@ func GenerateFile(ctx context.Context, input string, options FileOptions) (FileR
 	cwd, inputPath, output, manifestPath := paths.cwd, paths.input, paths.output, paths.manifest
 
 	generator := generatorIdentity(options)
-	if manifestPath != "" && options.Check && isUpToDate(manifestPath, output, generator) {
+	if manifestPath != "" && options.Check && isUpToDate(manifestPath, output, fileURI(inputPath), generator) {
 		return FileResult{Output: output, Updated: false}, nil
 	}
 
@@ -254,7 +261,7 @@ func GenerateFile(ctx context.Context, input string, options FileOptions) (FileR
 
 	var inputs map[string]string
 	if manifestPath != "" {
-		inputs = manifestInputs(filepath.Dir(manifestPath), generator, sources)
+		inputs = manifestInputs(filepath.Dir(manifestPath), fileURI(inputPath), generator, sources)
 	}
 
 	result, err := populatefiles.PopulateFile(
@@ -278,8 +285,12 @@ func GenerateFile(ctx context.Context, input string, options FileOptions) (FileR
 }
 
 // manifestInputs are what a manifest entry records of what generated the output, and each file and URL read.
-func manifestInputs(manifestDir string, generator identity, sources map[string][]byte) map[string]string {
-	inputs := map[string]string{"generator": generator.generator, "options": generator.options}
+func manifestInputs(
+	manifestDir, inputURI string, generator identity, sources map[string][]byte,
+) map[string]string {
+	inputs := map[string]string{
+		"generator": generator.generator, "input": inputKey(manifestDir, inputURI), "options": generator.options,
+	}
 	for uri, text := range sources {
 		inputs[inputKey(manifestDir, uri)] = generatedsignature.ContentHash(text)
 	}
@@ -356,7 +367,7 @@ func generateFromFile(ctx context.Context, inputPath string, options FileOptions
 		return nil, nil, fmt.Errorf("reading %s: %w", inputPath, err)
 	}
 
-	baseURI := (&url.URL{Scheme: fileScheme, Path: filepath.ToSlash(inputPath)}).String() //nolint:exhaustruct_v5 // A file URL
+	baseURI := fileURI(inputPath)
 	sources := map[string][]byte{baseURI: text}
 
 	root, err := parseInput(inputPath, text)
