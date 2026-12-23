@@ -5805,6 +5805,9 @@ importers:
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
+      '@leyman/lamassu-random-policies':
+        specifier: workspace:^
+        version: file:tools/lamassu/random-policies
       '@leyman/lamassu-test-vectors':
         specifier: workspace:^
         version: file:tools/lamassu/test-vectors
@@ -8629,6 +8632,10 @@ packages:
 
   '@leyman/idempotency-keys-test-vectors@file:tools/idempotency-keys/test-vectors':
     resolution: {directory: tools/idempotency-keys/test-vectors, type: directory}
+
+  '@leyman/lamassu-random-policies@file:tools/lamassu/random-policies':
+    resolution: {directory: tools/lamassu/random-policies, type: directory}
+    engines: {node: '>=22.12.0'}
 
   '@leyman/lamassu-test-vectors@file:tools/lamassu/test-vectors':
     resolution: {directory: tools/lamassu/test-vectors, type: directory}
@@ -17964,6 +17971,10 @@ snapshots:
       - eslint
 
   '@leyman/idempotency-keys-test-vectors@file:tools/idempotency-keys/test-vectors': {}
+
+  '@leyman/lamassu-random-policies@file:tools/lamassu/random-policies':
+    dependencies:
+      '@leyman/seeded-random': file:leyman/seeded-random
 
   '@leyman/lamassu-test-vectors@file:tools/lamassu/test-vectors': {}
 

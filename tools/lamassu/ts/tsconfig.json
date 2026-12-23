@@ -22,6 +22,12 @@
       "path": "../../../apps/juniper"
     },
     {
+      "path": "../../../leyman/seeded-random"
+    },
+    {
+      "path": "../random-policies"
+    },
+    {
       "path": "../../../leyman/expect"
     },
     {

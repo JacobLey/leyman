@@ -1,27 +1,20 @@
 import type { Context } from 'mocha';
+import type { World } from '@leyman/lamassu-random-policies';
+import type { PolicyDescription } from '#internal/lib/describe.js';
 import type { PolicyDocument, ResourceDocument, RuleSetDocument } from '#internal/lib/document.js';
-import type { LoadLogEntry, MemoryWorld } from '#internal/lib/memory.js';
+import type { LoadLogEntry } from '#internal/lib/memory.js';
 import type { CandidateRequest, PageOrder } from '#internal/lib/paging.js';
 import type { Gate, GateOptions, UntypedPolicy } from '#internal/lib/policy.js';
 import type { Authorized } from '#internal/lib/write.js';
-import type { Draw } from '#test/helpers/random-schema.js';
 import type { ReferenceSetting } from '#test/helpers/reference.js';
 import { expect } from '@leyman/expect';
+import { PolicyGenerator } from '@leyman/lamassu-random-policies';
+import { Random } from '@leyman/seeded-random';
 import { suite, test } from 'mocha-chain';
 import { byCodeUnit } from '#internal/lib/document.js';
 import { createGate, definePolicy, describePolicy, memorySources } from '#internal/lib/policy.js';
+import { decode, encodeRow } from '#test/helpers/encoding.js';
 import { rowsAfter } from '#test/helpers/order.js';
-import {
-    decode,
-    drawFreshRow,
-    drawFrom,
-    drawPolicy,
-    drawPrincipal,
-    drawValue,
-    drawWorld,
-    encodeRow,
-    isEven,
-} from '#test/helpers/random-schema.js';
 import { referenceVerdicts, rulesVerdict, subjectOf } from '#test/helpers/reference.js';
 import { isInScope } from '#test/helpers/scope-memory.js';
 
@@ -38,34 +31,81 @@ type LooseGate = Omit<Gate<UntypedPolicy>, 'authorize'> & {
  * One drawn policy, world and principal, a gate over them, and what the reference model needs to decide the same.
  */
 interface Case {
-    readonly draw: Draw;
+    readonly random: Random;
+    readonly generator: PolicyGenerator;
     readonly document: PolicyDocument;
-    readonly world: MemoryWorld;
+    readonly world: World;
     readonly gate: LooseGate;
     readonly log: readonly LoadLogEntry[];
     readonly setting: ReferenceSetting;
 }
 
-const drawCase = (seed: number, hasWrites: boolean): Case => {
-    const draw = drawFrom(seed);
-    const document = drawPolicy(draw, hasWrites);
+/**
+ * The code rule of every resource that has one: a boolean that depends on everything it is given.
+ *
+ * @param row - the columns it declares
+ * @param facts - the facts it declares
+ * @param context - the rule context
+ * @param context.now - the gate's `now`
+ * @returns whether their JSON has an even length
+ */
+const isEven = (row: Row, facts: Row, { now }: { readonly now: number }): boolean =>
+    // A set comes as its loader or caller wrote it, a value twice included
+    JSON.stringify(decode([row, facts, now])).length % 2 === 0;
+
+/**
+ * Leaves out some sources of facts that no deny rule reads, as an app may.
+ *
+ * @param random - decides which
+ * @param world - with every fact
+ * @param required - the facts that must have a source
+ * @returns the rest of the world
+ */
+const withoutSomeFacts = (
+    random: Random,
+    world: World,
+    required: PolicyDescription['required']
+): World => {
+    const given = <T>(facts: Readonly<Record<string, T>>, needed: readonly string[] = []) =>
+        Object.fromEntries(
+            Object.entries(facts).filter(([name]) => needed.includes(name) || random.chance(80))
+        );
+    return {
+        facts: given(world.facts, required.viewerFacts),
+        resources: Object.fromEntries(
+            Object.entries(world.resources).map(([name, { rows, facts }]) => {
+                const needed = Object.hasOwn(required.rowFacts, name)
+                    ? required.rowFacts[name]
+                    : undefined;
+                return [name, { rows, facts: given(facts, needed) }];
+            })
+        ),
+    };
+};
+
+const drawCase = (seed: number): Case => {
+    const random = new Random(seed);
+    const generator = new PolicyGenerator(random);
+    const document = generator.policy();
     const code = Object.fromEntries(
         Object.entries(document.resources)
             .filter(([, resource]) => resource.code.length > 0)
-            .map(([name]) => [name, { isEven }])
+            .map(([name]) => [name, { rule: isEven }])
     );
     const policy = definePolicy(document, { code });
     const { required } = describePolicy(policy);
-    const world = drawWorld(draw, document, required);
-    const principal = drawPrincipal(draw, document);
-    const now = drawValue(draw, 'timestamp') as number;
-    // Writes need a loader for the row they change; reads do without some of those no deny rule needs
-    const withoutLoad = hasWrites
-        ? []
-        : draw.some(
-              Object.keys(document.resources).filter(name => !required.loaders.includes(name)),
-              0.2
-          );
+    const world = withoutSomeFacts(random, generator.world(document), required);
+    const principal = generator.principal(document);
+    const now = generator.value('timestamp') as number;
+    // Writes need a loader for the row they change, and so do some deny rules
+    const withoutLoad = random.some(
+        Object.entries(document.resources)
+            .filter(
+                ([name, { writes }]) => writes === undefined && !required.loaders.includes(name)
+            )
+            .map(([name]) => name),
+        50
+    );
     const { sources, log } = memorySources(policy, world);
     const resources = Object.fromEntries(
         Object.entries(sources.resources as Readonly<Record<string, object>>).map(
@@ -76,7 +116,8 @@ const drawCase = (seed: number, hasWrites: boolean): Case => {
         )
     );
     return {
-        draw,
+        random,
+        generator,
         document,
         world,
         log,
@@ -85,15 +126,15 @@ const drawCase = (seed: number, hasWrites: boolean): Case => {
             principal,
             sources: { ...sources, resources },
             audit: () => {},
-            loadConcurrency: 1 + draw.int(3),
+            loadConcurrency: 1 + random.below(3),
         } as GateOptions<UntypedPolicy>) as unknown as LooseGate,
         setting: { policy: document, world, withoutLoad, principal, now, code },
     };
 };
 
-// Enough to reach every outcome the tests list, and the rare scopes: about one policy in a hundred compares two
-// boolean facts of which one can match no row
-const policyCount = 400;
+// Enough to reach every outcome the tests list, and the rare scopes: about one policy in 150 compares two boolean facts
+// of which one can match no row, in a way that shows in what the scope selects
+const policyCount = 800;
 
 // Runs a check for each of a run of seeds, naming the one that fails: `drawCase` with it makes the same case again.
 const forSeeds = async (check: (seed: number) => Promise<void>): Promise<void> => {
@@ -201,20 +242,20 @@ const deniedChecks = (
 
 // Draws a page's order over the columns the views show, none twice.
 const drawOrder = (
-    draw: Draw,
+    random: Random,
     resource: ResourceDocument,
     views: readonly string[]
 ): readonly PageOrder[] => {
     const shown = new Set(views.flatMap(view => resource.views[view]!.columns));
     const sortable = [...shown].filter(column => !resource.columns[column]!.startsWith('set<'));
-    return draw
+    return random
         .shuffle(sortable)
-        .slice(0, draw.int(3))
+        .slice(0, random.below(3))
         .map(column => ({
             column,
-            direction: draw.pick(['asc', 'desc'] as const),
+            direction: random.pick(['asc', 'desc'] as const),
             ...(resource.columns[column]!.endsWith('?') && {
-                nulls: draw.pick(['first', 'last'] as const),
+                nulls: random.pick(['first', 'last'] as const),
             }),
         }));
 };
@@ -225,13 +266,13 @@ suite('Random policies', () => {
         this.timeout(20_000);
         const seen = new Set<string>();
         await forSeeds(async seed => {
-            const { draw, document, world, gate, log, setting } = drawCase(seed, false);
+            const { random, generator, document, world, gate, log, setting } = drawCase(seed);
             for (const [name, resource] of Object.entries(document.resources)) {
-                const all = world.resources![name]!.rows!;
-                const rows = draw.some(all, 0.7);
-                const names = draw.shuffle(Object.keys(resource.views));
-                const views = names.slice(0, 1 + draw.int(2));
-                const optional = draw.some(names.slice(views.length), 0.5);
+                const all = world.resources[name]!.rows;
+                const rows = random.some(all, 70);
+                const names = random.shuffle(Object.keys(resource.views));
+                const views = names.slice(0, 1 + random.below(2));
+                const optional = random.some(names.slice(views.length), 50);
                 const isVisible = (view: string, row: Row): boolean =>
                     referenceVerdicts(setting, name, [row], [view])[0]!.decision === 'allow';
                 const isReturned = (row: Row): boolean => views.every(view => isVisible(view, row));
@@ -254,12 +295,14 @@ suite('Random policies', () => {
                 });
                 const keyOf = (row: Row): Row =>
                     Object.fromEntries(resource.key.map(column => [column, row[column]]));
-                const given = rows.map(row => encodeRow(draw, resource, row));
+                const given = rows.map(row => encodeRow(random, resource, row));
                 const allowed = rows.filter(row => isReturned(row));
                 const request = { views, optional } as never;
 
                 const filtered = await gate.filter(name, given, request);
-                expect(decode(filtered.visible)).to.deep.equal(allowed.map(row => returned(row)));
+                expect(decode(filtered.visible)).to.deep.equal(
+                    allowed.map(row => decode(returned(row)))
+                );
                 expect(filtered.deniedCount).to.equal(rows.length - allowed.length);
                 seen.add(allowed.length > 0 ? 'a row returned' : 'no row returned');
 
@@ -283,7 +326,7 @@ suite('Random policies', () => {
                         { views, optional, mode: 'filter' } as never
                     );
                     expect(decode((found as { visible: unknown }).visible)).to.deep.equal(
-                        allowed.map(row => returned(row))
+                        allowed.map(row => decode(returned(row)))
                     );
                 }
 
@@ -296,9 +339,9 @@ suite('Random policies', () => {
                                 ([column]) =>
                                     !resource.immutable.includes(column) &&
                                     !resource.key.includes(column) &&
-                                    draw.chance(0.5)
+                                    random.chance(50)
                             )
-                            .map(([column, type]) => [column, drawValue(draw, type)])
+                            .map(([column, type]) => [column, generator.value(type)])
                     ),
                 }));
                 const decided = await gate.fromCopies(name, copies, request);
@@ -335,8 +378,8 @@ suite('Random policies', () => {
                 }
                 seen.add(scope.exact ? 'an exact scope' : 'a widened scope');
 
-                const order = drawOrder(draw, resource, views);
-                const isByKeys = hasLoad && draw.chance(0.4);
+                const order = drawOrder(random, resource, views);
+                const isByKeys = hasLoad && random.chance(40);
                 const paged: unknown[] = [];
                 let after: unknown = null;
                 do {
@@ -346,9 +389,9 @@ suite('Random policies', () => {
                         order,
                         after,
                         cursor: 'unsafePlain',
-                        limit: 1 + draw.int(4),
-                        batchSize: 1 + draw.int(5),
-                        maxFetches: 1 + draw.int(3),
+                        limit: 1 + random.below(4),
+                        batchSize: 1 + random.below(5),
+                        maxFetches: 1 + random.below(3),
                         fetch: ({ after: from, limit, scope: asked }: CandidateRequest) => {
                             const batch = rowsAfter(all, order, resource.key, from)
                                 .filter(row => isInScope(scopeWorld, asked, row))
@@ -362,7 +405,7 @@ suite('Random policies', () => {
                                           ),
                                       })),
                                   }
-                                : batch.map(row => encodeRow(draw, resource, row));
+                                : batch.map(row => encodeRow(random, resource, row));
                         },
                     } as never);
                     paged.push(...page.visible);
@@ -371,7 +414,7 @@ suite('Random policies', () => {
                 expect(decode(paged)).to.deep.equal(
                     rowsAfter(all, order, resource.key, null)
                         .filter(row => isReturned(row))
-                        .map(row => returned(row))
+                        .map(row => decode(returned(row)))
                 );
             }
             expectEachLoadedOnce(log);
@@ -392,29 +435,32 @@ suite('Random policies', () => {
         this.timeout(20_000);
         const seen = new Set<string>();
         await forSeeds(async seed => {
-            const { draw, document, world, gate, log, setting } = drawCase(seed, true);
+            const { random, generator, document, world, gate, log, setting } = drawCase(seed);
             for (const [name, resource] of Object.entries(document.resources)) {
-                const writes = resource.writes!;
-                const op = draw.pick(['create', 'delete', ...Object.keys(writes.ops)]);
+                const { writes } = resource;
+                if (writes === undefined) {
+                    continue;
+                }
+                const op = random.pick(['create', 'delete', ...Object.keys(writes.ops)]);
                 const groups = Object.hasOwn(writes.ops, op) ? writes.ops[op]!.groups : [];
-                const row = op === 'create' ? null : draw.pick(world.resources![name]!.rows!);
+                const row = op === 'create' ? null : random.pick(world.resources[name]!.rows);
                 const patch = Object.fromEntries(
-                    draw
+                    random
                         .some(
                             groups.flatMap(group => writes.groups[group]!.columns),
-                            0.6
+                            60
                         )
-                        .map(column => [column, drawValue(draw, resource.columns[column]!)])
+                        .map(column => [column, generator.value(resource.columns[column]!)])
                 );
-                const fresh = drawFreshRow(draw, resource);
+                const fresh = generator.newRow(resource);
                 const after = row === null ? fresh : { ...row, ...patch };
-                const views = op === 'delete' ? [] : draw.some(Object.keys(resource.views), 0.3);
+                const views = op === 'delete' ? [] : random.some(Object.keys(resource.views), 30);
                 const key = Object.fromEntries(resource.key.map(column => [column, after[column]]));
                 let request: object = { op, key };
                 if (op === 'create') {
-                    request = { op, views, row: encodeRow(draw, resource, fresh) };
+                    request = { op, views, row: encodeRow(random, resource, fresh) };
                 } else if (op !== 'delete') {
-                    request = { op, key, views, patch: encodeRow(draw, resource, patch) };
+                    request = { op, key, views, patch: encodeRow(random, resource, patch) };
                 }
                 const denied = deniedChecks(
                     { ...setting, after: op === 'delete' ? null : after },
