@@ -49,7 +49,8 @@ export class MemoryStore implements IdempotencyStore {
             record?.state === 'running' &&
             record.leaseExpiresAt <= now &&
             record.fingerprint === fingerprint;
-        if (record === undefined || isTakeover) {
+        const isRepeated = record?.state === 'running' && record.token === token;
+        if (record === undefined || isTakeover || isRepeated) {
             const lease = { token, leaseExpiresAt: now + leaseMs, expiresAt: now + ttlMs };
             this.#write(identity, { state: 'running', fingerprint, ...lease });
             return { state: 'claimed' };

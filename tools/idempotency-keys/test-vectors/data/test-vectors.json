@@ -1,5 +1,5 @@
 {
-  "specVersion": "1.1",
+  "specVersion": "1.2",
   "defaults": {
     "ttlMs": 86400000,
     "leaseMs": 60000,
@@ -2412,7 +2412,7 @@
     }
   ],
   "valkeyScripts": {
-    "claim": "local time = redis.call('TIME')\nlocal now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)\nlocal record = redis.call('HMGET', KEYS[1], 'fingerprint', 'lease', 'status', 'headers', 'body')\nif record[3] then\n    return {'completed', record[1], record[3], record[4], record[5]}\nend\nif record[1] and (record[1] ~= ARGV[1] or tonumber(record[2]) > now) then\n    return {'running', record[1]}\nend\nredis.call('DEL', KEYS[1])\nredis.call('HSET', KEYS[1], 'fingerprint', ARGV[1], 'token', ARGV[2], 'lease', string.format('%d', now + tonumber(ARGV[3])))\nredis.call('PEXPIRE', KEYS[1], ARGV[4])\nreturn {'claimed'}\n",
+    "claim": "local time = redis.call('TIME')\nlocal now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)\nlocal record = redis.call('HMGET', KEYS[1], 'fingerprint', 'lease', 'status', 'headers', 'body', 'token')\nif record[3] then\n    return {'completed', record[1], record[3], record[4], record[5]}\nend\nif record[1] and record[6] ~= ARGV[2] and (record[1] ~= ARGV[1] or tonumber(record[2]) > now) then\n    return {'running', record[1]}\nend\nredis.call('DEL', KEYS[1])\nredis.call('HSET', KEYS[1], 'fingerprint', ARGV[1], 'token', ARGV[2], 'lease', string.format('%d', now + tonumber(ARGV[3])))\nredis.call('PEXPIRE', KEYS[1], ARGV[4])\nreturn {'claimed'}\n",
     "complete": "if redis.call('HGET', KEYS[1], 'token') ~= ARGV[1] then\n    return 0\nend\nredis.call('HDEL', KEYS[1], 'token', 'lease')\nredis.call('HSET', KEYS[1], 'status', ARGV[2], 'headers', ARGV[3], 'body', ARGV[4])\nreturn 1\n",
     "release": "if redis.call('HGET', KEYS[1], 'token') ~= ARGV[1] then\n    return 0\nend\nredis.call('DEL', KEYS[1])\nreturn 1\n",
     "renew": "if redis.call('HGET', KEYS[1], 'token') ~= ARGV[1] then\n    return 0\nend\nlocal time = redis.call('TIME')\nlocal now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)\nredis.call('HSET', KEYS[1], 'lease', string.format('%d', now + tonumber(ARGV[2])))\nredis.call('PEXPIRE', KEYS[1], ARGV[3])\nreturn 1\n"

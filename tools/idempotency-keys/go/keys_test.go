@@ -213,6 +213,109 @@ func TestBeginFailsWhenTheStoreDoes(t *testing.T) {
 	}
 }
 
+// lossyStore claims in a store and then loses the answer.
+type lossyStore struct {
+	idempotencykeys.Store
+}
+
+func (s lossyStore) Claim(ctx context.Context, params idempotencykeys.ClaimParams) (idempotencykeys.ClaimResult, error) {
+	if _, err := s.Store.Claim(ctx, params); err != nil {
+		return idempotencykeys.ClaimResult{}, err //nolint:wrapcheck // The store's errors, as they are
+	}
+
+	return idempotencykeys.ClaimResult{}, errStoreDown
+}
+
+func TestBeginFreesAKeyWhoseClaimWasWrittenButFailed(t *testing.T) {
+	t.Parallel()
+
+	store := testEnv.valkeyStore()
+	// Its context ends with the claim, as a caller that hangs up ends it
+	ctx, hangUp := context.WithCancel(t.Context())
+	hangingUp := hookedStore{Store: lossyStore{Store: store}, claimed: func(idempotencykeys.ClaimParams) { hangUp() }}
+
+	if _, err := newKeys(t, hangingUp).Begin(ctx, params()); !errors.Is(err, errStoreDown) {
+		t.Fatalf("got %v, want the store's error", err)
+	}
+
+	if result := begin(t, newKeys(t, store, idempotencykeys.WithWait(0)), params()); result.Outcome != idempotencykeys.OutcomeRun {
+		t.Fatalf("got %s, want a run", result.Outcome)
+	}
+}
+
+func TestBeginLeavesTheKeyAloneWhenAClaimFailsThatNeverHeldIt(t *testing.T) {
+	t.Parallel()
+
+	store := testEnv.valkeyStore()
+	running := begin(t, newKeys(t, store), params())
+
+	if _, err := newKeys(t, lossyStore{Store: store}).Begin(t.Context(), params()); !errors.Is(err, errStoreDown) {
+		t.Fatalf("got %v, want the store's error", err)
+	}
+
+	if result, err := running.Attempt.Respond(t.Context(), response(http.StatusCreated, "created")); err != nil || result != idempotencykeys.RespondStored {
+		t.Fatalf("got %s, %v", result, err)
+	}
+}
+
+// hookedStore runs a store's operations, and calls claimed after each claim.
+type hookedStore struct {
+	idempotencykeys.Store
+
+	claimed func(params idempotencykeys.ClaimParams)
+}
+
+func (s hookedStore) Claim(ctx context.Context, params idempotencykeys.ClaimParams) (idempotencykeys.ClaimResult, error) {
+	defer s.claimed(params)
+
+	return s.Store.Claim(ctx, params) //nolint:wrapcheck // The store's errors, as they are
+}
+
+func TestBeginRunsOneOfManyRequestsAtOnceEachClaimUnderATokenOfItsOwn(t *testing.T) {
+	t.Parallel()
+
+	const requests = 20
+
+	claims := make(chan string, requests*100)
+	// Long enough that each request claims again, more than once
+	keys := newKeys(t, hookedStore{Store: testEnv.valkeyStore(), claimed: func(params idempotencykeys.ClaimParams) {
+		claims <- params.Token
+	}}, idempotencykeys.WithWait(300*time.Millisecond))
+
+	outcomes := make(chan idempotencykeys.Outcome, requests)
+
+	for range requests {
+		go func() {
+			result, _ := keys.Begin(context.Background(), params())
+			outcomes <- result.Outcome
+		}()
+	}
+
+	counts := map[idempotencykeys.Outcome]int{}
+	for range requests {
+		counts[<-outcomes]++
+	}
+
+	if counts[idempotencykeys.OutcomeRun] != 1 || counts[idempotencykeys.OutcomeConflict] != requests-1 {
+		t.Fatalf("got %v", counts)
+	}
+
+	close(claims)
+
+	tokens := map[string]bool{}
+	for token := range claims {
+		if len(token) != 32 || tokens[token] {
+			t.Fatalf("claimed twice with %q", token)
+		}
+
+		tokens[token] = true
+	}
+
+	if len(tokens) <= requests {
+		t.Fatalf("claimed %d times", len(tokens))
+	}
+}
+
 func TestBeginStopsWaitingWhenItsContextEnds(t *testing.T) {
 	t.Parallel()
 

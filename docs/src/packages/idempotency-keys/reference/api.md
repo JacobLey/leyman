@@ -86,6 +86,8 @@ Claims a key, for a framework without `fetch`'s `Request`. A completed request's
 
 Each rejects with the store's error. A failed announcement goes to `onError` instead. `renew()` also rejects with `IdempotencyKeysRenewUnsupportedError` on a store without `renew`. `respond()` also rejects with `IdempotencyKeysResponseError` for a response a replay couldn't send (a status that isn't a whole number from 200 to 599, or a body on a `204`, `205` or `304`), before asking the policy or touching the store, so the attempt still holds the key, to respond again or release.
 
+A store's client that loses the answer to storing a response may send it again, and the second finds the response already stored. `respond()` then answers `'lost'` too, although every retry gets the response.
+
 ### `StoredResponse`
 
 | Field     | Type                                     | Description                                                                                                                                                                       |

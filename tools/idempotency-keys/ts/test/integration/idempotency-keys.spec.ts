@@ -256,6 +256,105 @@ suite('IdempotencyKeys', () => {
     );
 
     withStore.test(
+        'Frees a key whose claim was written but failed, so the next request runs at once',
+        async ({ store, fingerprint }) => {
+            const failure = new Error('The connection dropped before the answer');
+            let isFirst = true;
+            const keys = new IdempotencyKeys({
+                store: {
+                    claim: async params => {
+                        const result = await store.claim(params);
+                        if (isFirst) {
+                            isFirst = false;
+                            throw failure;
+                        }
+                        return result;
+                    },
+                    complete: async (identity, token, stored) =>
+                        store.complete(identity, token, stored),
+                    release: async (identity, token) => store.release(identity, token),
+                },
+                waitMs: 0,
+            });
+            await expect(keys.begin({ ...request, fingerprint })).to.be.rejectedWith(failure);
+            attemptOf(await keys.begin({ ...request, fingerprint }));
+        }
+    );
+
+    withStore.test(
+        'Leaves the key alone when a claim fails that never held it',
+        async ({ store, fingerprint }) => {
+            const holding = new IdempotencyKeys({ store });
+            const running = attemptOf(await holding.begin({ ...request, fingerprint }));
+            const failure = new Error('The connection dropped before the answer');
+            const keys = new IdempotencyKeys({
+                store: {
+                    claim: async params => {
+                        await store.claim(params);
+                        throw failure;
+                    },
+                    complete: async (identity, token, stored) =>
+                        store.complete(identity, token, stored),
+                    release: async (identity, token) => store.release(identity, token),
+                },
+            });
+            await expect(keys.begin({ ...request, fingerprint })).to.be.rejectedWith(failure);
+            expect(await running.respond(response)).to.equal('stored');
+        }
+    );
+
+    withStore.test(
+        'Fails with the claim’s error when the store never answers the release',
+        async ({ fingerprint }) => {
+            const failure = new Error('Store is down');
+            const keys = new IdempotencyKeys({
+                store: {
+                    claim: async () => {
+                        throw failure;
+                    },
+                    complete: async () => false,
+                    release: async () => new Promise(() => {}),
+                },
+            });
+            await expect(keys.begin({ ...request, fingerprint })).to.be.rejectedWith(failure);
+        }
+    );
+
+    withStore.test(
+        'Runs one of many requests at once, each claim under a token of its own',
+        async ({ store, fingerprint }) => {
+            const tokens: string[] = [];
+            const keys = new IdempotencyKeys({
+                store: {
+                    claim: async params => {
+                        tokens.push(params.token);
+                        return store.claim(params);
+                    },
+                    complete: async (identity, token, stored) =>
+                        store.complete(identity, token, stored),
+                    release: async (identity, token) => store.release(identity, token),
+                },
+                // Long enough that each request claims again, more than once
+                waitMs: 300,
+            });
+            const results = await Promise.all(
+                Array.from({ length: 20 }, async () => keys.begin({ ...request, fingerprint }))
+            );
+            const countOf = (expected: string) =>
+                results.filter(({ outcome }) => outcome === expected).length;
+            expect({ run: countOf('run'), conflict: countOf('conflict') }).to.deep.equal({
+                run: 1,
+                conflict: 19,
+            });
+            expect(tokens.length).to.be.greaterThan(20);
+            expect([...new Set(tokens)]).to.deep.equal(tokens);
+            for (const token of tokens) {
+                expect(token).to.match(/^[0-9a-f]{32}$/v);
+            }
+        }
+    );
+
+    withStore.test(
         'Refuses to renew on a store without renew, leaving the attempt running',
         async ({ store, fingerprint }) => {
             const keys = new IdempotencyKeys({

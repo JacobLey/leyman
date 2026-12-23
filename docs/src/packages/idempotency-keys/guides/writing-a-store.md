@@ -29,6 +29,8 @@ It isn't one to deploy: a second instance has a `Map` of its own, and a restart 
 
 **A takeover only happens with a matching fingerprint.** `isTakeover` needs a running record whose lease has run out _and_ the same fingerprint. A request with another fingerprint gets `running`, which the library answers with a `422`, so a key reused on a different request never takes over the first one's record.
 
+**A claim can be repeated.** Database clients retry on their own: one that sends a claim, loses the answer and sends it again finds a record in its way, which is its own. Answering `running` would make the request wait for itself, so `isRepeated` looks at the token. A record that holds the claim's own token is `claimed`, and any other token is another request's. That is safe because the library makes a new random token for every claim, so two requests never share one.
+
 **Reads see every completed write.** A claim after a `complete` or `release`, from any server, must see it. One `Map` does trivially. A database with eventually consistent reads (DynamoDB, a replica) must use its strongly consistent ones.
 
 **A record past its `ttlMs` counts as absent**, to every operation. `#read` returns nothing for an expired record, so a claim writes over it, and `complete`, `release` and `renew` find no token. The record itself stays in the `Map` until then: a store may delete expired records later, or never, as the Postgres store does without `deleteExpired()`. A lease or key has run out once its end time is reached, so the comparisons are `<= now` for running out and `> now` for still valid.

@@ -70,7 +70,8 @@ func (a *Attempt) Identity() string {
 // Keep-Alive) or any Idempotent-Replayed.
 //
 // It returns [RespondStored] or [RespondReleased] by the policy, or [RespondLost] when the lease ran out and another
-// request took over.
+// request took over. It is also RespondLost when the store's client lost the answer to storing it and sent it again: the
+// response is stored, and a retry gets it.
 //
 // A response a replay couldn't send (a status outside 200 to 599, or a body with a 204, 205 or 304) is an error
 // matching [ErrUnsendableResponse], returned before the policy is asked and the store is touched: the attempt still

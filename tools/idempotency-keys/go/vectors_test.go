@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -250,14 +251,14 @@ func notifierCases() []notifierCase {
 	}
 }
 
-func TestScenarioVectors(t *testing.T) {
-	t.Parallel()
+// The stores every scenario runs on.
+type storeCase struct {
+	create func(t *testing.T) idempotencykeys.Store
+	name   string
+}
 
-	vectors := loadVectors(t)
-	stores := []struct {
-		create func(t *testing.T) idempotencykeys.Store
-		name   string
-	}{
+func storeCases() []storeCase {
+	return []storeCase{
 		{
 			create: func(t *testing.T) idempotencykeys.Store {
 				t.Helper()
@@ -270,10 +271,53 @@ func TestScenarioVectors(t *testing.T) {
 		{create: func(*testing.T) idempotencykeys.Store { return testEnv.dynamodbStore() }, name: "DynamoDB store"},
 		{create: func(*testing.T) idempotencykeys.Store { return newMemoryStore() }, name: "example memory store"},
 	}
+}
+
+func TestStoresClaimARecordAgainWithTheTokenThatHoldsItAndNoOther(t *testing.T) {
+	t.Parallel()
+
+	for _, storeCase := range storeCases() {
+		t.Run(storeCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			store := storeCase.create(t)
+			identity, fingerprint, other := strings.Repeat("ab", 32), strings.Repeat("cd", 32), strings.Repeat("ef", 32)
+			expectState := func(token, fingerprint string, want idempotencykeys.ClaimState) {
+				t.Helper()
+
+				result, err := store.Claim(t.Context(), idempotencykeys.ClaimParams{
+					Identity: identity, Fingerprint: fingerprint, Token: token, Lease: time.Minute, TTL: time.Hour,
+				})
+				if err != nil || result.State != want {
+					t.Fatalf("%s: got %s, %v; want %s", token, result.State, err, want)
+				}
+			}
+
+			expectState("t1", fingerprint, idempotencykeys.ClaimClaimed)
+			// The same claim, sent again by a client that lost its answer
+			expectState("t1", fingerprint, idempotencykeys.ClaimClaimed)
+			// Another request, and one with the key on something else
+			expectState("t2", fingerprint, idempotencykeys.ClaimRunning)
+			expectState("t3", other, idempotencykeys.ClaimRunning)
+
+			if stored, err := store.Complete(t.Context(), identity, "t1", response(http.StatusOK, "")); err != nil || !stored {
+				t.Fatalf("got %v, %v", stored, err)
+			}
+
+			// It arrives once the request answered: the response stays
+			expectState("t1", fingerprint, idempotencykeys.ClaimCompleted)
+		})
+	}
+}
+
+func TestScenarioVectors(t *testing.T) {
+	t.Parallel()
+
+	vectors := loadVectors(t)
 	// Bounds the scenarios running at once, as each holds Postgres connections, which every test shares
 	running := make(chan struct{}, 8)
 
-	for _, store := range stores {
+	for _, store := range storeCases() {
 		t.Run(store.name, func(t *testing.T) {
 			t.Parallel()
 

@@ -111,7 +111,7 @@ const names = {
 } as const;
 
 const claimCondition =
-    'attribute_not_exists(#identity) OR #expires_at <= :now OR (#lease_expires_at <= :now AND #fingerprint = :fingerprint)';
+    'attribute_not_exists(#identity) OR #expires_at <= :now OR (#lease_expires_at <= :now AND #fingerprint = :fingerprint) OR #token = :token';
 const tokenCondition = '#token = :token AND #expires_at > :now';
 const completeUpdate =
     'SET #status = :status, #headers = :headers, #body = :body REMOVE #token, #lease_expires_at';
@@ -234,10 +234,12 @@ export class DynamoDbStore implements IdempotencyStore {
                     '#expires_at': names['#expires_at'],
                     '#lease_expires_at': names['#lease_expires_at'],
                     '#fingerprint': names['#fingerprint'],
+                    '#token': names['#token'],
                 },
                 ExpressionAttributeValues: {
                     ':now': { N: String(now) },
                     ':fingerprint': recordFingerprint,
+                    ':token': { S: token },
                 },
                 ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
             });

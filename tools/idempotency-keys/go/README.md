@@ -8,7 +8,7 @@ This module handles that header in a Go server, with `net/http` middleware. The 
 
 A retry that comes in while the first request is still running waits for it to finish, or gets a `409` if the wait runs out. The first request's claim on the key is a lease, so if its server crashes, a waiting request takes over once the lease runs out. A response the first request sends after that isn't stored.
 
-It is the Go side of [idempotency-keys](../ts/). Both implementations follow one [specification](../SPEC.md) for their hashes, rows and notifications, and pass the same [test vectors](../test-vectors/), so Go and TypeScript servers on one store share the same keys. This module implements version 1.1 of the specification, exported as `SpecVersion`.
+It is the Go side of [idempotency-keys](../ts/). Both implementations follow one [specification](../SPEC.md) for their hashes, rows and notifications, and pass the same [test vectors](../test-vectors/), so Go and TypeScript servers on one store share the same keys. This module implements version 1.2 of the specification, exported as `SpecVersion`.
 
 Use the Postgres or DynamoDB store for payments and anything else where a duplicate would really hurt. On Valkey, a failover that loses writes, or a flush, forgets keys, and a retry after that runs again.
 
@@ -204,7 +204,7 @@ A response a replay couldn't send, with a status outside 200 to 599 or a body on
 
 ### Writing a store
 
-`New` takes any `Store`, so you can keep records somewhere other than Postgres, Valkey or DynamoDB. A store only keeps records: the module does the hashing, waiting, policy and notifying. It has to meet the spec's [store contract](../SPEC.md#the-store-contract): each operation is atomic for its identity, an expired record counts as absent, a running record is only taken over by a request with the same fingerprint, `Complete` and `Release` only change a record that still holds their token, and a failure is an error rather than an answer.
+`New` takes any `Store`, so you can keep records somewhere other than Postgres, Valkey or DynamoDB. A store only keeps records: the module does the hashing, waiting, policy and notifying. It has to meet the spec's [store contract](../SPEC.md#the-store-contract): each operation is atomic for its identity, an expired record counts as absent, a running record is only taken over by a request with the same fingerprint, `Complete` and `Release` only change a record that still holds their token, and a failure is an error rather than an answer. If the client you write to retries on its own, a claim can also arrive twice: one that finds its own token in a running record is claimed, since it is the same claim.
 
 Renewing is optional: a store with a `Renew` method too (the `Renewer` interface) can renew attempts, under the same rules as `Complete`. A store that wraps another has to forward `Renew` itself, as embedding the `Store` interface hides it.
 

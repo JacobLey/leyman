@@ -49,7 +49,7 @@ So set `leaseMs` above your slowest handler, or have a request that runs longer 
 
 A request that has a response but fails to store or release it (the store went away) still sends that response to its caller, who then has no reason to retry. `handle()` reports the failure to `onError`, and the key is held until its lease runs out.
 
-A store that fails before the request runs fails the request. `handle()` rejects, and the handler doesn't run unprotected.
+A store that fails before the request runs fails the request. `handle()` rejects, and the handler doesn't run unprotected. The store may have written the claim and lost only its answer, so the key is released first, if the store answers within a second, and a retry can run at once.
 
 ## What a replay sends
 

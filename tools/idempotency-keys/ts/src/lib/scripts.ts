@@ -8,11 +8,11 @@
  */
 export const claimScript = `local time = redis.call('TIME')
 local now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)
-local record = redis.call('HMGET', KEYS[1], 'fingerprint', 'lease', 'status', 'headers', 'body')
+local record = redis.call('HMGET', KEYS[1], 'fingerprint', 'lease', 'status', 'headers', 'body', 'token')
 if record[3] then
     return {'completed', record[1], record[3], record[4], record[5]}
 end
-if record[1] and (record[1] ~= ARGV[1] or tonumber(record[2]) > now) then
+if record[1] and record[6] ~= ARGV[2] and (record[1] ~= ARGV[1] or tonumber(record[2]) > now) then
     return {'running', record[1]}
 end
 redis.call('DEL', KEYS[1])

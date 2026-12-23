@@ -44,7 +44,7 @@ const (
 
 const (
 	claimCondition = "attribute_not_exists(#identity) OR #expires_at <= :now" +
-		" OR (#lease_expires_at <= :now AND #fingerprint = :fingerprint)"
+		" OR (#lease_expires_at <= :now AND #fingerprint = :fingerprint) OR #token = :token"
 	holdsTokenCondition = "#token = :token AND #expires_at > :now" //nolint:gosec // A condition, not a credential
 	completeUpdate      = "SET #status = :status, #headers = :headers, #body = :body REMOVE #token, #lease_expires_at"
 	renewUpdate         = "SET #lease_expires_at = :lease_expires_at, #expires_at = :expires_at, #ttl = :ttl"
@@ -182,10 +182,11 @@ func (s *Store) Claim(ctx context.Context, params idempotencykeys.ClaimParams) (
 			attrTTL:            ttlSeconds(expiresAt),
 		},
 		ConditionExpression:      aws.String(claimCondition),
-		ExpressionAttributeNames: names(attrIdentity, attrExpiresAt, attrLeaseExpiresAt, attrFingerprint),
+		ExpressionAttributeNames: names(attrIdentity, attrExpiresAt, attrLeaseExpiresAt, attrFingerprint, attrToken),
 		ExpressionAttributeValues: map[string]types.AttributeValue{
 			nowValue:       number(start),
 			":fingerprint": &types.AttributeValueMemberB{Value: fingerprint},
+			tokenValue:     &types.AttributeValueMemberS{Value: params.Token},
 		},
 		ReturnValuesOnConditionCheckFailure: types.ReturnValuesOnConditionCheckFailureAllOld,
 	})

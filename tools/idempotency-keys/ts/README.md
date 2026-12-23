@@ -220,6 +220,7 @@ A response a replay couldn't send (a status that isn't a whole number from 200 t
 `store` takes anything implementing `IdempotencyStore`: `claim`, `complete`, `release` and, optionally, `renew` (without it, `attempt.renew()` rejects with `IdempotencyKeysRenewUnsupportedError`), as the [specification](https://github.com/JacobLey/leyman/blob/main/tools/idempotency-keys/SPEC.md#stores) defines them. The library does the hashing, waiting, policy and notifying, so a store only keeps records, and its [contract](https://github.com/JacobLey/leyman/blob/main/tools/idempotency-keys/SPEC.md#the-store-contract) is short:
 
 - Each operation is atomic for its identity: of two concurrent claims on a free key, exactly one gets `claimed`.
+- A claim that finds its own token in a running record is `claimed`: the store's client lost the first answer and sent it again. Every claim has a new random token, so any other token is another request's.
 - Reads see every completed write, from any server.
 - A record past its `ttlMs` counts as absent to every operation, whether or not it was deleted yet.
 - Every time is measured on one clock: the store's own, or else the servers' (then `leaseMs` must also cover the drift between them).

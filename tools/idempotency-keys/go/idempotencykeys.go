@@ -22,7 +22,7 @@ import (
 //
 // It is major.minor: servers whose implementations share a major version share keys, records and notifications, and a
 // minor version only adds what older ones can ignore. It is independent of the module's version.
-const SpecVersion = "1.1"
+const SpecVersion = "1.2"
 
 // Action is how the respond policy ends an attempt.
 type Action string
@@ -90,6 +90,9 @@ const (
 	// Polling, the fallback for a lost notification, starts at this interval and doubles up to the next.
 	firstPoll = 50 * time.Millisecond
 	maxPoll   = time.Second
+
+	// How long a request whose claim failed waits to release it, before it fails.
+	abandonTimeout = time.Second
 
 	tokenBytes = 16
 )
@@ -306,9 +309,24 @@ func identityOf(params BeginParams) (string, error) {
 	return ComputeIdentity(IdentityInput{Operation: operation, Scope: params.Scope, Key: params.Key}), nil
 }
 
+// abandon releases a claim that failed, as the store may have written it and lost only its answer (the context ended
+// first, say): the key would otherwise be held until its lease runs out, with nothing running. A store that is down can't
+// release either, and the lease then covers it, so this gives up quietly, and soon: the claim's own error says what
+// failed.
+func (k *Keys) abandon(ctx context.Context, identity, token string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), abandonTimeout)
+	defer cancel()
+
+	attempt := &Attempt{keys: k, identity: identity, token: token}
+	_, _ = attempt.Release(ctx)
+}
+
 // claim claims the record, again and again while another request with the same fingerprint runs, until it claims,
 // finds something else, or the wait runs out, and returns what it found last and the token of its last claim. A
 // mismatch never waits.
+//
+// A store takes a record holding the claim's token as this claim sent twice, so each claim has a token of its own, made
+// here and never used for another.
 func (k *Keys) claim(
 	ctx context.Context,
 	identity, fingerprint string,
@@ -328,6 +346,8 @@ func (k *Keys) claim(
 			TTL:         k.ttl,
 		})
 		if err != nil {
+			k.abandon(ctx, identity, token)
+
 			return ClaimResult{}, "", err //nolint:wrapcheck // A store's errors say what failed
 		}
 

@@ -87,6 +87,7 @@ ON CONFLICT (identity) DO UPDATE
         status = NULL, headers = NULL, body = NULL
     WHERE ${name}.expires_at <= clock_timestamp()
        OR (${name}.lease_expires_at <= clock_timestamp() AND ${name}.fingerprint = excluded.fingerprint)
+       OR ${name}.token = excluded.token
 RETURNING token`;
         this.#readSql = `SELECT fingerprint, status, headers, body FROM ${name} WHERE identity = $1 AND expires_at > clock_timestamp()`;
         this.#completeSql = `UPDATE ${name} SET status = $3, headers = $4, body = $5, token = NULL, lease_expires_at = NULL

@@ -136,6 +136,32 @@ const firstPollMs = 50;
 const maxPollMs = 1000;
 
 /**
+ * How long a request whose claim failed waits to release it, before it fails.
+ */
+const abandonMs = 1000;
+
+/**
+ * Releases a claim that failed, as the store may have written it and lost only its answer: the key would otherwise be
+ * held until its lease runs out, with nothing running. A store that is down can't release either, and the lease then
+ * covers it, so this gives up quietly, and soon: the claim's own error says what failed.
+ *
+ * @param attempt - Holds the token of the claim
+ */
+const abandon = async (attempt: Attempt): Promise<void> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<void>(resolve => {
+        timer = setTimeout(resolve, abandonMs);
+    });
+    try {
+        await Promise.race([attempt.release(), timeout]);
+    } catch {
+        // Left to its lease
+    } finally {
+        clearTimeout(timer);
+    }
+};
+
+/**
  * Checks a duration option.
  *
  * @param option - Name of the option, for the error
@@ -245,17 +271,7 @@ export class IdempotencyKeys {
             wakeup.wake();
         });
         try {
-            let token = newToken();
-            const claim = async (): Promise<ClaimResult> =>
-                this.#store.claim({
-                    identity,
-                    fingerprint,
-                    token,
-                    leaseMs: this.#leaseMs,
-                    ttlMs: this.#ttlMs,
-                });
-
-            let result = await claim();
+            let { attempt, result } = await this.#claim(identity, fingerprint);
             // Waits while another request with the same fingerprint runs. A mismatch never waits
             let polls = 0;
             while (result.state === 'running' && result.fingerprint === fingerprint) {
@@ -266,15 +282,11 @@ export class IdempotencyKeys {
                 await wakeup.sleep(Math.min(firstPollMs * 2 ** polls, maxPollMs, remaining));
                 polls++;
                 wakeup.reset();
-                token = newToken();
-                result = await claim();
+                ({ attempt, result } = await this.#claim(identity, fingerprint));
             }
 
             if (result.state === 'claimed') {
-                return {
-                    outcome: 'run',
-                    attempt: new Attempt(identity, token, this.#attemptContext),
-                };
+                return { outcome: 'run', attempt };
             }
             if (result.state === 'running' || result.fingerprint !== fingerprint) {
                 return { outcome: 'mismatch' };
@@ -364,5 +376,35 @@ export class IdempotencyKeys {
             statusText: response.statusText,
             headers: response.headers,
         });
+    }
+
+    /**
+     * Claims the record once, under a token of this claim's own. A store takes a record holding the claim's token as this
+     * claim sent twice, so a token is made here, for one claim, and never used for another.
+     *
+     * @param identity - The record's identity
+     * @param fingerprint - The request's fingerprint
+     * @returns What the claim found, and the attempt that holds the record when it claimed it
+     * @rejects {unknown} The store's error, once the claim is released
+     */
+    async #claim(
+        identity: string,
+        fingerprint: string
+    ): Promise<{ readonly attempt: Attempt; readonly result: ClaimResult }> {
+        const token = newToken();
+        const attempt = new Attempt(identity, token, this.#attemptContext);
+        try {
+            const result = await this.#store.claim({
+                identity,
+                fingerprint,
+                token,
+                leaseMs: this.#leaseMs,
+                ttlMs: this.#ttlMs,
+            });
+            return { attempt, result };
+        } catch (error) {
+            await abandon(attempt);
+            throw error;
+        }
     }
 }

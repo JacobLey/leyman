@@ -3,6 +3,8 @@
 ## 0.4.0
 
 - `Handle` runs a request with a key to its end when its caller hangs up. Its handler used to get the caller's context, so a dropped connection canceled its work, and the `500` it answered with was stored and replayed to every retry. The handler's context now keeps the request's values but not its cancellation or deadline: a deadline set by middleware outside `Handle` no longer reaches it, so set one inside the handler. Requests without a key are unchanged.
+- A claim whose answer is lost no longer holds its key until the lease runs out. A client that lost the answer and sent the claim again (the AWS SDK and valkey-go do) finds its own token and is told it has the key, where it was told another request was running, so nothing ran and every retry got a `409`. When a claim fails, for a store error or because the caller hung up, `Begin` also releases it before returning the error, waiting at most a second. A `Store` of your own whose client retries should do the first too: a claim that finds its own token in a running record is claimed.
+- `SpecVersion` is `"1.2"`: in all three stores, a claim that finds its own token has the key. Records are laid out as before, so servers on 1.0 and 1.1 share keys with it.
 
 ## 0.3.1
 

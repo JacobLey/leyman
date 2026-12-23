@@ -85,6 +85,36 @@ suite('Test vectors', () => {
             const withContext = withDatabase().beforeEach(valkeyContext).beforeEach(dynamoDb);
             withContext.afterEach(closeValkey);
 
+            withContext.test(
+                'Claims a record again with the token that holds it, and with no other',
+                async context => {
+                    const store = createStore(context);
+                    const claim = async (token: string, fingerprint = 'f'.repeat(64)) =>
+                        store.claim({
+                            fingerprint,
+                            identity: 'a'.repeat(64),
+                            token: token.repeat(32),
+                            leaseMs: 60_000,
+                            ttlMs: 86_400_000,
+                        });
+                    const running = { state: 'running', fingerprint: 'f'.repeat(64) };
+
+                    expect(await claim('1')).to.deep.equal({ state: 'claimed' });
+                    // The same claim, sent again by a client that lost its answer
+                    expect(await claim('1')).to.deep.equal({ state: 'claimed' });
+                    // Another request, and one with the key on something else
+                    expect(await claim('2')).to.deep.equal(running);
+                    expect(await claim('3', 'e'.repeat(64))).to.deep.equal(running);
+
+                    const stored = { status: 200, headers: [], body: new Uint8Array() };
+                    expect(await store.complete('a'.repeat(64), '1'.repeat(32), stored)).to.equal(
+                        true
+                    );
+                    // It arrives once the request answered: the response stays
+                    expect(await claim('1')).to.have.property('state', 'completed');
+                }
+            );
+
             for (const [notifierName, createNotifier] of notifiers) {
                 // A suite of its own, so the notifier closes before the connections it uses
                 suite(`${notifierName} notifier`, () => {

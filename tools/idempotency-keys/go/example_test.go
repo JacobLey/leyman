@@ -51,7 +51,9 @@ func (s *memoryStore) Claim(_ context.Context, params idempotencykeys.ClaimParam
 
 		return idempotencykeys.ClaimResult{Response: response, State: idempotencykeys.ClaimCompleted, Fingerprint: record.Fingerprint}, nil
 	// A takeover only happens with a matching fingerprint, so a mismatch never disturbs the request holding the key
-	case record != nil && (record.Fingerprint != params.Fingerprint || now.Before(record.LeaseExpires)):
+	// A record that already holds this claim's own token is this claim, sent twice, so it is claimed below
+	case record != nil && record.Token != params.Token &&
+		(record.Fingerprint != params.Fingerprint || now.Before(record.LeaseExpires)):
 		return idempotencykeys.ClaimResult{Response: nil, State: idempotencykeys.ClaimRunning, Fingerprint: record.Fingerprint}, nil
 	}
 

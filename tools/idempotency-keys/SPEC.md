@@ -1,6 +1,6 @@
 # idempotency-keys specification
 
-Version 1.1
+Version 1.2
 
 This document describes what every implementation of idempotency-keys does, and everything two implementations have
 to agree on: the hashes, what they write to a store, and the notification that wakes a waiting request. Because both
@@ -101,6 +101,8 @@ token and lease) or **completed** (holding a response). A request goes through t
 1. **Claim.** With no record, or one whose key has expired, the request writes a running record and runs. With a running
    record whose lease has expired and whose fingerprint matches, it takes the record over, under a new token, and runs.
    Otherwise the record stays as it is. A store that can't be reached fails the request: it never runs unprotected.
+   Such a claim may have been written before it failed (its answer was lost), which would hold the key until the lease
+   runs out with nothing running, so the request releases the token it claimed with before it fails, if it can.
 2. **Compare.** If the record (running or completed) has another fingerprint: `422`. This comes before waiting, so a
    mismatch never waits.
 3. **Wait or replay.** A completed record's response is replayed: its status, headers and body, plus the header
@@ -151,12 +153,18 @@ each implementation: it is the fallback for a lost notification, so it only affe
 
 ## Stores
 
-Each store implements these operations. `token` is 16 random bytes, as 32 lower-case hex characters, new for every
-claim and takeover.
+Each store implements these operations. `token` is 16 bytes from a cryptographically secure random source, as 32
+lower-case hex characters, new for every claim and takeover. It stands for one claim of one request: an implementation
+makes it itself, right before the claim, never takes it from a caller, never derives it from the request, and never uses
+it for a second claim, so two requests can't have the same one. (A machine restored more than once from one memory
+snapshot has to reseed its random source before serving, for this as for its TLS keys.)
 
 - `claim(identity, fingerprint, token, leaseMs, ttlMs)` returns `claimed`, `running` with the record's fingerprint, or
   `completed` with its fingerprint and response, as in step 1. A takeover only happens with a matching fingerprint: a
-  mismatch must answer `422` without disturbing the request that holds the record.
+  mismatch must answer `422` without disturbing the request that holds the record. A running record that already holds
+  `token` is claimed again, by writing it again: the same claim was sent twice, by a client that lost the first answer
+  and retried on its own, as the AWS SDKs and most Valkey clients do. Answering `running` would have a request wait for
+  itself.
 - `complete(identity, token, response)` stores the response if the record holds `token`, and says whether it did.
 - `release(identity, token)` deletes the record if it holds `token`, and says whether it did.
 - `renew(identity, token, leaseMs, ttlMs)` sets the record's lease to run out `leaseMs` from now and its key to expire
@@ -172,6 +180,8 @@ waiting, the response policy, notifying), so a store only keeps records.
   entirely before the other: of two concurrent claims on a free key, exactly one gets `claimed`. A store gets this from a
   transaction, a single conditional write (compare-and-set), or a script the store runs alone. Operations on different
   identities don't interact.
+- **A claim can be repeated.** A claim that finds its own token in a running record is `claimed`, and any other token is
+  another request's. This matters for a store whose client retries on its own.
 - **Reads see every completed write.** A claim that follows a `complete` or `release` (from any server) sees it. A store
   with eventually consistent reads must use its strongly consistent ones.
 - **A record past its `ttlMs` counts as absent**, to every operation, from the moment it expires: a claim writes over
@@ -234,6 +244,7 @@ ON CONFLICT (identity) DO UPDATE
         status = NULL, headers = NULL, body = NULL
     WHERE idempotency_keys.expires_at <= clock_timestamp()
        OR (idempotency_keys.lease_expires_at <= clock_timestamp() AND idempotency_keys.fingerprint = excluded.fingerprint)
+       OR idempotency_keys.token = excluded.token
 RETURNING token
 ```
 
@@ -327,10 +338,10 @@ A claim is one `PutItem` of a running record (`identity`, `fingerprint`, `token`
 `ttl`), replacing any item there, with `ReturnValuesOnConditionCheckFailure` set to `ALL_OLD`:
 
 ```
-attribute_not_exists(#identity) OR #expires_at <= :now OR (#lease_expires_at <= :now AND #fingerprint = :fingerprint)
+attribute_not_exists(#identity) OR #expires_at <= :now OR (#lease_expires_at <= :now AND #fingerprint = :fingerprint) OR #token = :token
 ```
 
-A write is a claim. A failed condition returns the item it found, which is unexpired: `running` with its
+`:token` is the claim's own, the one in the item written. A write is a claim. A failed condition returns the item it found, which is unexpired: `running` with its
 `fingerprint` when it has no `status`, `completed` otherwise. So a claim is one request, with no read after it.
 
 Completing, releasing and renewing all have the condition
@@ -377,6 +388,14 @@ The version is `major.minor`. A major version changes something on the wire, in 
 different majors can't share keys. A minor version adds something an older implementation can ignore. A wording fix
 changes neither. The spec's version is independent of the packages' versions, and each implementation exports the
 version it implements.
+
+### 1.2
+
+A claim that finds its own token in a running record is `claimed`, not `running`, so a client that lost a claim's answer
+and sent it again doesn't leave its request waiting for itself. This adds a condition to the Postgres claim, the Valkey
+claim script and the DynamoDB claim. A request also releases a claim that failed. What a record holds is unchanged, and a
+token never belongs to two requests, so servers on 1.0, 1.1 and 1.2 share keys: one on an older version only keeps the
+old answer for its own claims.
 
 ### 1.1
 

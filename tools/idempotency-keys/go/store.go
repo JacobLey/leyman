@@ -21,7 +21,7 @@ type ClaimParams struct {
 	Identity string
 	// Fingerprint is the request's fingerprint, as 64 hex characters.
 	Fingerprint string
-	// Token is 32 hex characters, new for every claim.
+	// Token is 32 hex characters, new for every claim, so it stands for one claim of one request.
 	Token string
 	// Lease is how long the claim holds the key, a whole number of milliseconds.
 	Lease time.Duration
@@ -61,7 +61,8 @@ type ClaimResult struct {
 // handler. Its layout is its own, so servers in other languages share it only if they implement it too.
 type Store interface {
 	// Claim claims the record for a request, or says what holds it: claimed when there is no record, an expired one, or
-	// a running one with the same fingerprint whose lease ran out.
+	// a running one with the same fingerprint whose lease ran out. A running record that already holds the claim's own
+	// token is claimed too: the store's client lost the first answer and sent the claim again.
 	Claim(ctx context.Context, params ClaimParams) (ClaimResult, error)
 	// Complete stores the response if the record still holds the token, and says whether it did.
 	Complete(ctx context.Context, identity, token string, response StoredResponse) (bool, error)

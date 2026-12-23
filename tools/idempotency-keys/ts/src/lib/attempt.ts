@@ -26,7 +26,7 @@ export interface ClaimParams {
      */
     readonly fingerprint: string;
     /**
-     * 32 hex characters, new for every claim.
+     * 32 hex characters, new for every claim, so it stands for one claim of one request.
      */
     readonly token: string;
     readonly leaseMs: number;
@@ -72,7 +72,8 @@ export type ClaimResult =
  */
 export interface IdempotencyStore {
     /**
-     * Claims the record for a request, or says what holds it.
+     * Claims the record for a request, or says what holds it. A running record that already holds the claim's own
+     * `token` is `claimed`: the store's client lost the first answer and sent the claim again.
      */
     readonly claim: (params: ClaimParams) => Promise<ClaimResult>;
     /**
@@ -170,7 +171,8 @@ export interface IdempotencyAttempt {
      * `keep-alive`) or any `idempotent-replayed`.
      *
      * @returns `stored` or `released` by the policy, or `lost` when the lease ran out and another request took over,
-     * so nothing changed
+     * so nothing changed. Also `lost` when the store's client lost the answer to storing it and sent it again: the
+     * response is stored, and a retry gets it
      * @rejects {IdempotencyKeysResponseError} For a response a replay couldn't send (a status that isn't an integer
      * from 200 to 599, or a body with a `204`, `205` or `304`), before the policy is asked or the store touched: the
      * attempt still holds the key, to respond again or release

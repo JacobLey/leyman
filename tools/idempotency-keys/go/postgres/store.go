@@ -119,6 +119,7 @@ ON CONFLICT (identity) DO UPDATE
         status = NULL, headers = NULL, body = NULL
     WHERE ` + table + `.expires_at <= clock_timestamp()
        OR (` + table + `.lease_expires_at <= clock_timestamp() AND ` + table + `.fingerprint = excluded.fingerprint)
+       OR ` + table + `.token = excluded.token
 RETURNING token`,
 		readSQL: `SELECT fingerprint, status, headers, body FROM ` + table + `
 WHERE identity = $1 AND expires_at > clock_timestamp()`,
