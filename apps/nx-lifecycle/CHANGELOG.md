@@ -1,5 +1,68 @@
 # nx-lifecycle
 
+## 1.6.0
+
+### Minor Changes
+
+- faa2d37: Warn when a stage depends on a name that is neither a stage nor a target of any project, which Nx runs nothing for. The executor and CLI also warn when a `package.json` script has the name of a stage, as Nx runs the script instead, and no longer call a bound script or a target of another plugin a typo.
+- 37d5d7a: Reject a stage with a field other than `hooks` and `dependsOn`. A misspelled `dependsOn` was ignored, so the stage didn't wait for anything.
+
+### Patch Changes
+
+- faa2d37: Take `check` and `dryRun` from the config file in the CLI, as the README says, unless a flag is given. The CLI ignored them and wrote the files.
+- df8312f: Fail rather than erase a `project.json` target with the name of a stage or hook the first time the lifecycle is written, such as a `build` with its own `dependsOn` and `inputs`.
+- Updated dependencies [995ec74]
+- Updated dependencies [1352b39]
+- Updated dependencies [7990397]
+- Updated dependencies [3e30fd0]
+- Updated dependencies [e9642f5]
+- Updated dependencies [d5ec540]
+- Updated dependencies [0df48a1]
+- Updated dependencies [f70904d]
+- Updated dependencies [9e1eba2]
+- Updated dependencies [d06bf4a]
+- Updated dependencies [f55f74e]
+- Updated dependencies [1687477]
+- Updated dependencies [1a96250]
+- Updated dependencies [52f62cb]
+- Updated dependencies [6cd853b]
+- Updated dependencies [291197d]
+- Updated dependencies [e03c6e2]
+- Updated dependencies [df31f19]
+- Updated dependencies [4a93d79]
+- Updated dependencies [d753bd7]
+- Updated dependencies [6cd853b]
+- Updated dependencies [32886fc]
+- Updated dependencies [08ad5b0]
+- Updated dependencies [130368c]
+- Updated dependencies [29fffc5]
+- Updated dependencies [8811a78]
+- Updated dependencies [19f2d1e]
+- Updated dependencies [611118b]
+- Updated dependencies [37cc2eb]
+- Updated dependencies [eba7dbd]
+- Updated dependencies [c6ffeeb]
+- Updated dependencies [eb8a8f5]
+- Updated dependencies [725e28b]
+- Updated dependencies [611118b]
+- Updated dependencies [003aa0b]
+- Updated dependencies [caaddd0]
+- Updated dependencies [9128617]
+- Updated dependencies [725e28b]
+- Updated dependencies [d138b73]
+- Updated dependencies [fd1f46b]
+- Updated dependencies [37d5d7a]
+- Updated dependencies [990f7f7]
+- Updated dependencies [a8a2616]
+  - haywire@2.1.0
+  - juniper@2.11.0
+  - unknown-error@0.3.0
+  - juniper-validator@0.8.2
+  - format-file@2.2.0
+  - parse-cwd@2.1.6
+  - entry-script@4.4.0
+  - lifecycle-planner@0.2.0
+
 ## 1.5.4
 
 ### Patch Changes

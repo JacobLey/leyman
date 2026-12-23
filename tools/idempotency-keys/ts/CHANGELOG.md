@@ -1,5 +1,37 @@
 # idempotency-keys
 
+## 0.4.0
+
+### Minor Changes
+
+- 955c89a: Breaking: `onError` is required. When a response can't be stored, its caller still gets it, but the key runs again once its lease runs out, and `onError` is the only thing that says so. It used to be ignored unless you passed one.
+  
+  Report the error wherever your server's errors go:
+  
+  ```diff
+  -new IdempotencyKeys({ store })
+  +new IdempotencyKeys({ store, onError: error => console.error(error) })
+  ```
+  
+  `onError: () => {}` keeps ignoring it.
+- 7fe8e7d: `handle()` works for requests longer than their lease, and stops waiting for callers that are gone.
+  
+  - A handler gets a second argument with `renew()`, to call between its steps when it may run longer than `leaseMs`. It resolves to `false` once another request took over, so the handler should stop. Only `begin()`'s attempt could renew before. A handler that already takes an optional second argument of its own should be wrapped: `async request => handler(request)`.
+  - `begin()` takes a `signal` that ends its wait on a running request, and `handle()` passes the request's own. When a caller hangs up while its request waits, `handle()` rejects with the signal's reason, where it went on polling the store for up to `waitMs`. A request that holds its key still runs to its end.
+- f6caa13: A claim whose answer is lost no longer holds its key until the lease runs out.
+  
+  - A database client that loses the answer to a claim sends it again (the AWS SDK and ioredis do). The second claim now finds its own token and is told it has the key, where it was told another request was running, so nothing ran and every retry got a `409`.
+  - When a claim fails, `begin()` and `handle()` release it before rejecting, waiting at most a second, in case the store had written it.
+  
+  A store of your own should do the first too, if its client retries: a claim that finds its own token in a running record is `claimed`. `SPEC_VERSION` is `1.2`, which adds that rule to the claims of the built-in stores. Records are laid out as before, so servers on earlier versions share keys with this one.
+
+### Patch Changes
+
+- 9cf80d5: `handle()` runs a request with a key to its end when its caller hangs up. `run` used to get the caller's own request, so a dropped connection aborted its `signal`, and the failure a handler answered with was stored and replayed to every retry. It now gets a copy whose `signal` never aborts, with its body unread. Read the request from `run`'s argument, not the one passed to `handle()`. In Hono, assign it to `c.req.raw` before `next()`.
+- 3c0cb31: `PostgresStore`'s `deleteExpired()` can use an index on `expires_at`, if you add one, instead of reading the whole table. It compared with `clock_timestamp()`, which no index serves, and now with `now()`. A deletion inside a long transaction leaves rows that expired since it began.
+  
+  The README and docs now say plainly that a server that dies after its handler's write, and before the response is stored, makes a retry write twice. The docs show how to claim the key, write, and store the response in one Postgres transaction, so that can't happen. They also cover what a database failover loses, DynamoDB global tables, retried `FormData` bodies, and Hono turning a handler's error into a stored `500`.
+
 ## 0.3.2
 
 ### Patch Changes

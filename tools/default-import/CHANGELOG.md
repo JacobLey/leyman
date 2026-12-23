@@ -1,5 +1,11 @@
 # Change Log
 
+## 3.1.5
+
+### Patch Changes
+
+- 611118b: The description on npm, and the first line of the README, say what the package does and what for.
+
 ## 3.1.4
 
 ### Patch Changes

@@ -1,5 +1,22 @@
 # mocha-chain
 
+## 1.4.0
+
+### Minor Changes
+
+- b89fe8e: Supports Mocha 11, from 11.1.0.
+
+### Patch Changes
+
+- 61d7e64: A test or hook that times out, or a `done` test that throws after it returned, no longer breaks the files run after it in the same process. Hooks and tests can't be declared while another is executing, and one that never settled counted as executing for good, so every later file failed to load with `Cannot create new hook/suite/test while executing a hook/test`. That happened with Mocha's `--parallel` and with Vitest's `isolate: false`.
+- 3daf932: A context key that a later hook returns again has the type that hook returned, as it has its value. It used to be the intersection of both types, so a test could read `user.admin` though the later hook returned a user without it, and a key returned with another type became `never`. A test that relied on that no longer compiles: it was reading something that isn't there.
+- 02974c8: A hook passed as a named function is reported by that name, as in Mocha (`"before each" hook: insertUser`), and a test without a callback is reported as pending, rather than failing its file.
+- 611118b: The description on npm, and the first line of the README, say what the package does and what for.
+- Updated dependencies [61d7e64]
+- Updated dependencies [3daf932]
+- Updated dependencies [02974c8]
+  - test-chain-core@0.3.0
+
 ## 1.3.1
 
 ### Patch Changes

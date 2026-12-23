@@ -1,5 +1,33 @@
 # pg-dolly-schema
 
+## 0.2.3
+
+### Patch Changes
+
+- 67ba4f7: Start the README's commands with `npx`, as a CLI installed in a project isn't on the shell's path.
+- eb8b79a: `dumpSchema()` no longer changes text inside the dump. It used to collapse runs of blank lines everywhere, and drop any line starting with `\restrict`, so a function, default, comment or row holding either came back different from what the database had. Now it only drops the lines that vary from the header and the end, and the rest is as `pg_dump` wrote it.
+  
+  The blank lines `pg_dump` puts between statements are therefore kept, so an existing `schema.sql` differs from a new dump in blank lines alone, and `pg-dolly-schema --check` fails on it once. Run `pg-dolly-schema` again and commit the file.
+- d57a13f: When it can't reach the server, or is refused, the CLI says which server and why, rather than printing a stack trace that doesn't mention `DATABASE_URL`.
+- Updated dependencies [90c7975]
+- Updated dependencies [7544026]
+- Updated dependencies [ddcc6e2]
+- Updated dependencies [c05316f]
+- Updated dependencies [cc01ec2]
+- Updated dependencies [32886fc]
+- Updated dependencies [32886fc]
+- Updated dependencies [c05316f]
+- Updated dependencies [eb8b79a]
+- Updated dependencies [611118b]
+- Updated dependencies [c05316f]
+- Updated dependencies [725e28b]
+- Updated dependencies [611118b]
+- Updated dependencies [725e28b]
+- Updated dependencies [c05316f]
+  - populate-files@2.1.4
+  - pg-dolly@0.6.0
+  - entry-script@4.4.0
+
 ## 0.2.2
 
 ### Patch Changes

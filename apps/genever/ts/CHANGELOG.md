@@ -1,5 +1,62 @@
 # genever
 
+## 0.13.0
+
+### Minor Changes
+
+- 0907c55: A `required` property may be declared by any schema of the same value. Strict mode refused `{ "allOf": [{ "$ref": "#/components/schemas/Base" }, { "type": "object", "required": ["id"] }] }`, the usual way to tighten a base type, as `id` isn't in the member's own `properties`. A `$ref`, a member of `allOf`, `anyOf` or `oneOf`, a pattern of `patternProperties` and an `additionalProperties` schema now count too. A key nothing declares still fails.
+  
+  A schema without a `type` has that of the `$ref` or `allOf` beside it, so the member above needs no `"type": "object"`.
+  
+  `{ "additionalProperties": { "type": "string" }, "required": ["a"] }` types `a` as `string` rather than `unknown`, and with `openObjects`, an object of only `dependentRequired` or `dependentSchemas` accepts any other keys.
+- bb174b2: Strict mode reports every mistake in one run, rather than the first. `GeneverStrictModeError` has them all as `violations`, and its message lists up to 20. Its constructor takes the violations.
+  
+  `--allow-keyword markdownDescription` (or `allowKeywords: ['markdownDescription']`) allows an unknown keyword, once for each, so a schema with an editor's own keywords doesn't need `--no-strict`.
+  
+  `--fetch-host example.com schema.json` no longer reads `schema.json` as another host.
+- 9b30832: genever only overwrites its own files. `genever config.json` replaced a hand-written `config.ts` beside it. An output with content genever didn't write now fails with a `PopulateFilesOwnershipError`, unless `--force` (or `force: true`). An output that is the input, or a file it references, always fails, with a `GeneverOutputError`.
+  
+  `genever schema.json -o -` prints the types, and writes nothing.
+- f20c33f: `OperationInput`, `OperationResult` and `OperationRequest` have the body of any JSON media type: `application/json` with parameters, such as `; charset=utf-8`, and those with a `+json` suffix, such as `application/problem+json` and `application/vnd.api+json`. They only read `application/json`, so a problem response's `body` was `undefined`, and a required body of another type could be left out.
+- 58a018b: In OpenAPI, a `discriminator`'s `mapping` narrows its union. Each `oneOf` or `anyOf` branch the `mapping` names gets the values mapped to it, as `Cat & { petType: "cat" }`, where its property is a plain `string`, or an `enum` with other values too. Checking `petType` then tells the branches apart.
+  
+  The result can be narrower than what a validator accepts, which no other type is: a `Cat` whose `petType` isn't a mapped value passes validation, as `discriminator` is only a hint to a validator, but isn't in the type. Nothing changes for a branch the `mapping` doesn't name, or in plain JSON Schema.
+- 0907c55: `patternProperties` with a pattern that isn't a literal prefix, suffix or substring no longer rejects the object's other keys. TypeScript can only give such a pattern an index signature of every key, which then rejected each property of another type: `{ "properties": { "name": { "type": "string" } }, "patternProperties": { "^[a-z]+_id$": { "type": "integer" } }, "additionalProperties": false }` was `{ name?: string } & { [key: string]: number }`, which no object with a `name` is. The index signature now allows the values of every key: `string | number` here, and `unknown` without `additionalProperties`. A pattern of any key, such as `.*`, keeps its own type.
+- b43ac92: OpenAPI's number formats (`{ "type": "integer", "format": "int64" }`, and `int32`, `float` and `double`) pass strict mode, which refused them, as `format` was only allowed on strings. So did most OpenAPI documents, starting with the Petstore example.
+  
+  OpenAPI 3.0's `nullable: true` follows its specification beside an `enum`. `{ "type": "string", "nullable": true, "enum": ["a", null] }` is `"a" | null`, where strict mode failed as `null` isn't a string. Without `null` in the `enum`, `null` isn't a valid value, so the type no longer includes it, and strict mode fails, as `nullable` has no effect.
+
+### Patch Changes
+
+- 950ceda: Three mistakes in the input print what is wrong rather than a stack trace. A `--cwd` that doesn't exist fails with `Invalid --cwd`, a `--manifest` file that isn't a valid manifest with `Invalid --manifest`, and a YAML document whose aliases multiply past the `yaml` package's limit throws a `GeneverUnsupportedError`, which was a `ReferenceError`.
+- 9b30832: `--ci` with a `--manifest` no longer passes when the output was generated from another input. The manifest entry records the input's path, so an entry written by an earlier version is out of date once: run genever without `--ci` to update it.
+- 5d61aad: Inputs that failed in a confusing way, or generated types that don't compile, now work or say what is wrong:
+  
+  - A definition whose name has a character TypeScript doesn't allow in one, such as `area²`, is left with those it does.
+  - A JSON file that starts with a byte order mark is read.
+  - A Swagger 2.0 document fails as not supported, rather than as a schema with an unknown keyword, or without strict mode, as the type `unknown`.
+  - `openapi: 3.1` in YAML, a number, fails with what to write instead.
+- 1008ef6: An object with `additionalProperties: true` (or `patternProperties`) keeps the keys of closed objects beside it when another part of the schema names them too. Strict mode said such a schema has no valid value, and with strict mode off the property was dropped, or the type was `never`. For example, a base schema with `additionalProperties: true` and an `anyOf` of closed branches, extended by an `allOf` member that requires a key of one branch.
+- e1bdcdb: Security fix: a schema loaded from a URL can no longer read files on your machine. A `file:` `$ref` in one was followed, so whoever served the schema could choose files to have written into the generated types, which are then committed or published. Any JSON or YAML file that reads as a schema was in reach. A `file:` `$ref` or `$id` in a schema from a URL now fails with a `GeneverLoadError`.
+- 00b875b: Without strict mode, definitions that refer to each other through `anyOf` no longer take exponentially long. Ten of them did not finish in minutes, and now take a second or so.
+- Updated dependencies [90c7975]
+- Updated dependencies [7544026]
+- Updated dependencies [ddcc6e2]
+- Updated dependencies [cc01ec2]
+- Updated dependencies [32886fc]
+- Updated dependencies [d753bd7]
+- Updated dependencies [32886fc]
+- Updated dependencies [8811a78]
+- Updated dependencies [611118b]
+- Updated dependencies [725e28b]
+- Updated dependencies [611118b]
+- Updated dependencies [725e28b]
+  - populate-files@2.1.4
+  - generated-signature@0.4.0
+  - format-file@2.2.0
+  - parse-cwd@2.1.6
+  - entry-script@4.4.0
+
 ## 0.12.3
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # parse-cwd
 
+## 2.1.6
+
+### Patch Changes
+
+- 8811a78: A `cwd` that is neither a path nor a URL, such as a number, is refused with a `TypeError`. It used to be ignored, and `process.cwd()` returned in its place. A `URL` of another realm or library, such as jsdom's, now works, where it was ignored too.
+- 611118b: The package has more keywords on npm, for the words people search for.
+
 ## 2.1.5
 
 ### Patch Changes

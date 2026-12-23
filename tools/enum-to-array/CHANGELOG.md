@@ -1,5 +1,11 @@
 # enum-to-array
 
+## 2.1.5
+
+### Patch Changes
+
+- 611118b: The package has more keywords on npm, for the words people search for.
+
 ## 2.1.4
 
 ### Patch Changes

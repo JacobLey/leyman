@@ -1,5 +1,30 @@
 # @leyman/check-package
 
+## 0.6.0
+
+### Minor Changes
+
+- 8cd41e1: A problem that is how the package is meant to be can be accepted with a reason, by `--accept <file>` or the `accept` option, and no longer fails the check. An accepted problem that isn't found any more does.
+- f3f7b07: Reports a module that the published JavaScript or `.d.ts` files import, but that isn't there once the package is installed: a package only in `devDependencies`, or a relative file that `files` leaves out. Both work in the workspace, so nothing noticed until a user installed it. It follows the imports from the entry points, and leaves out modules that may be missing, such as one loaded in a `try` with a `catch`.
+- ae14727: A README that npm would cut off is reported. npm shows only the first 65,536 characters of one, so the end of a longer README, often its API reference, is missing from the package's page. Like any other problem, it can be accepted with `--accept`.
+
+### Patch Changes
+
+- 08fd7dc: Packages that are fine no longer fail:
+  
+  - `engines.node` can be any range with an oldest version, like `^20.19.0 || >=22.12.0`. Only `>=` was accepted.
+  - A package with only a `bin` needs no types, and an export that isn't code, like `./styles.css`, isn't resolved as a module.
+  - A `prepack` or `prepare` script can print to stdout, which failed with a `SyntaxError`. When such a script fails, its output is in the error.
+  - A directory with nothing for Git to track, like a cache that ignores itself, doesn't have to be published.
+  
+  `.gitignore` rules match case exactly, as in Git on Linux, so an unpublished `Logs/` isn't hidden by a `logs` rule. Are The Types Wrong's problems name the file and import they are about, once for all the resolutions they are found under, and an error of `tsc` leaves out the list of every declaration.
+- Updated dependencies [8811a78]
+- Updated dependencies [725e28b]
+- Updated dependencies [611118b]
+- Updated dependencies [725e28b]
+  - parse-cwd@2.1.6
+  - entry-script@4.4.0
+
 ## 0.5.0
 
 ### Minor Changes

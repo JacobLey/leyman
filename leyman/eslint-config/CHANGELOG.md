@@ -1,5 +1,16 @@
 # @leyman/eslint-config
 
+## 0.10.0
+
+### Minor Changes
+
+- 57ed534: A disable comment that no longer suppresses anything is an error. It was a warning, which ESLint exits 0 on, so a stale one went unnoticed. `eslint --fix` removes them.
+
+### Patch Changes
+
+- 4a662fa: Six more problems are reported once: a `match` that should be `exec`, a regex that should be `startsWith` or `endsWith`, `delete` on an array element, `sort` without a comparator, a named import of `default`, and a `var` used outside its block. Each came from two or more rules saying the same.
+- 4d0bf84: `ajv` is no longer a dependency. The `package.json` passed to the config is checked as strictly without it, and the error names every problem on one line: `Not a valid package.json file: name is missing, engines.node must be a string`.
+
 ## 0.9.0
 
 ### Minor Changes

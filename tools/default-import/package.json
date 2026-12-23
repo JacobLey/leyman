@@ -1,6 +1,6 @@
 {
   "name": "default-import",
-  "version": "3.1.4",
+  "version": "3.1.5",
   "description": "Get the real default export of a CommonJS module from ESM, when the import gives you { default: ... } instead.",
   "engines": {
     "node": ">=22.12.0"

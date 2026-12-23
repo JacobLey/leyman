@@ -1,5 +1,20 @@
 # pg-dolly
 
+## 0.6.0
+
+### Minor Changes
+
+- c05316f: `connect()` rejects with a `PgDollyConnectionError` when the server can't be reached or refuses the connection. Its message says which server, whether that came from `DATABASE_URL`, and why. `pg`'s own error is its `cause`.
+- c05316f: A clone can be dropped before `close()`, with `database.drop()` or `await using`, to free its disk space: about 8 MB each, held until the run closes. It leaves a clone that was kept, so it can follow every test.
+
+### Patch Changes
+
+- c05316f: `keep()` takes effect at once. A clone kept by a run that was killed before `close()` used to be dropped by the next run.
+- c05316f: `connect()` leaves the databases of other roles alone, rather than failing on one it can't drop. When another role built the template with the same prefix, `template()` rejects with a `PgDollyTemplateOwnerError`, which says to use another prefix.
+- eb8b79a: `dumpSchema()` no longer changes text inside the dump. It used to collapse runs of blank lines everywhere, and drop any line starting with `\restrict`, so a function, default, comment or row holding either came back different from what the database had. Now it only drops the lines that vary from the header and the end, and the rest is as `pg_dump` wrote it.
+  
+  The blank lines `pg_dump` puts between statements are therefore kept, so an existing `schema.sql` differs from a new dump in blank lines alone, and `pg-dolly-schema --check` fails on it once. Run `pg-dolly-schema` again and commit the file.
+
 ## 0.5.1
 
 ### Patch Changes

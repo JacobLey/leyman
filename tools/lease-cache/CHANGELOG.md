@@ -1,5 +1,23 @@
 # lease-cache
 
+## 0.5.0
+
+### Minor Changes
+
+- 8c32f05: A duration too long to work is refused with a `LeaseCacheDurationError`. A `pollMs` above 2,147,483,647 checked every millisecond, as Node.js fires a longer timer at once, and a `ttlMs` past what Valkey accepts looked like Valkey failing.
+  
+  A stored value that isn't JSON makes a read reject with the new `LeaseCacheEntryError`, which names the key, rather than with a bare `SyntaxError`. It means something else writes under the cache's prefix.
+- d8d831e: When Valkey fails, reads and `invalidate()` reject with a `LeaseCacheUnavailableError`, and `onUnavailable` is called with one. The client's own error, which they gave before, is its `cause`. A cache in front can now tell an outage from an error of the loader, of a `ttlMs` function or of a refused key, which need no fallback.
+- 0180b42: Reads of one key that wait in the same process now share their checks for the value. With 500 readers waiting on one load, Valkey runs 521 scripts rather than 9,982.
+  
+  Reads that ran out of `waitMs` share a load too, if it started after they did, so a load that takes longer than `waitMs` no longer runs once per reader. The 500 readers above make 2 loads rather than 500. Each read still gets a value of its own.
+- 83224f4: `onLeaseExpired` is called when a load outlived its lease, with the key and how long it took. Such a load returns its value but caches nothing, so a key whose loads are always slower than `leaseMs` is never cached, and until now only the `source` of `read()` told. Raise `leaseMs` above the time it reports.
+
+### Patch Changes
+
+- b791602: A read no longer waits on its own lease after its connection drops. A client such as ioredis sends a command again when the connection was lost before the reply, and the second run found the lease the first one took. The read then waited until `waitMs` or `leaseMs` on a load nobody had started, and so did every other read of the key.
+- 8288788: The README's examples limit how long the client waits for Valkey. With most clients' defaults, a read hung while Valkey was down, with `onUnavailable` too: over a minute with ioredis, and forever when Valkey accepted connections but never answered.
+
 ## 0.4.6
 
 ### Patch Changes
