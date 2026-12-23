@@ -101,7 +101,7 @@ The [Getting started](https://jacobley.github.io/leyman/packages/haywire/getting
 
 ## Concepts
 
-Each of these has a guide on the docs site, with more examples. What follows is the short form, with the rules that are easy to miss.
+This is the short form of the guides on the docs site, with the rules that are easy to miss.
 
 ### Type tracking
 
