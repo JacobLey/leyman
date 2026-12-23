@@ -4,7 +4,7 @@ description: The stampede and invalidation race in read-through caches, how leas
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:34701c1e323b08470dc1d550515bf47c Generated from tools/lease-cache/WHY-LEASE-CACHE.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit tools/lease-cache/WHY-LEASE-CACHE.md instead, and the description only here. -->
+<!-- @generated-signature v1:00d604c06bf0e28a65f030955aa31e95 Generated from tools/lease-cache/WHY-LEASE-CACHE.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit tools/lease-cache/WHY-LEASE-CACHE.md instead, and the description only here. -->
 
 # Why lease-cache?
 
@@ -66,7 +66,7 @@ The fill that loses its lease still returns what it loaded to its own caller. Th
 
 **What is safe without extra care:**
 
-- **A load that outlives its lease.** Another reader may take the lease and load too. That costs a duplicate load but can't cache a wrong value, since the first reader's fill then fails its check. Set `leaseMs` above the usual load time to keep it rare.
+- **A load that outlives its lease.** Another reader may take the lease and load too. That costs a duplicate load but can't cache a wrong value, since the first reader's fill then fails its check. Set `leaseMs` above the usual load time to keep it rare. `onLeaseExpired` tells when it happens.
 - **Clocks.** Lease and value expiry are measured by Valkey, so the clients' clocks don't affect correctness.
 - **A reader that stops waiting** (`waitMs`) loads without a lease, and so never caches. Its value is current when its read began.
 - **Stale values** (`staleMs`) are only returned to readers that would otherwise wait, and aren't cached as the value, so the claim above still holds. Each fill deletes the stale value, so a reader is never handed one older than a value cached since.

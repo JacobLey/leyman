@@ -760,6 +760,51 @@ suite('LeaseCache', () => {
                     }
                 );
 
+                withConnection.test(
+                    'Reports a load that outlived its lease',
+                    async ({ instance }) => {
+                        const expired: [string, number][] = [];
+                        const cache = instance({
+                            leaseMs: 50,
+                            onLeaseExpired: (key, elapsedMs) => {
+                                expired.push([key, elapsedMs]);
+                            },
+                        });
+
+                        const read = await cache.read('key', async () => {
+                            await delay(75);
+                            return 'slow';
+                        });
+
+                        expect(read).to.include({ value: 'slow', source: 'lost' });
+                        expect(expired).to.have.lengthOf(1);
+                        const [[key, elapsedMs]] = expired as [[string, number]];
+                        expect(key).to.equal('key');
+                        expect(elapsedMs).to.be.at.least(50);
+                    }
+                );
+
+                withConnection.test(
+                    "Doesn't report a load that an invalidation outdated",
+                    async ({ instance }) => {
+                        const expired: string[] = [];
+                        const cache = instance({
+                            leaseMs: 60_000,
+                            onLeaseExpired: key => {
+                                expired.push(key);
+                            },
+                        });
+
+                        const read = await cache.read('key', async () => {
+                            await cache.invalidate('key');
+                            return 'old';
+                        });
+
+                        expect(read).to.include({ value: 'old', source: 'lost' });
+                        expect(expired).to.deep.equal([]);
+                    }
+                );
+
                 withConnection.test('Says a stale value was not cached', async ({ instance }) => {
                     const [first, second] = [
                         instance({ staleMs: 60_000 }),

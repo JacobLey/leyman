@@ -93,6 +93,16 @@ export interface LeaseCacheOptions {
      */
     readonly onWait?: (key: string) => void;
     /**
+     * Called when a load outlived its lease, so what it loaded wasn't cached. If a key's loads usually do, it is never
+     * cached, and nothing else says so: raise `leaseMs` above how long they take.
+     *
+     * Not called for a load that lost its lease to `invalidate()` before then, which is what an invalidation is for.
+     *
+     * @param key - Identifies the value
+     * @param elapsedMs - How long after taking the lease the value was there to cache. At least `leaseMs`
+     */
+    readonly onLeaseExpired?: (key: string, elapsedMs: number) => void;
+    /**
      * Called when Valkey fails (it is down, or a command times out). Given, a read then loads the value without
      * caching it (`source: 'unavailable'`), so reads keep working while Valkey is down. Without it, the read
      * rejects with that error. The client's own error is its `cause`.
@@ -367,6 +377,7 @@ export class LeaseCache {
             }
 
             if (state === 'lease') {
+                const leasedAt = performance.now();
                 let loaded: T;
                 let serialized: string;
                 let loadedTtlMs: number;
@@ -397,9 +408,16 @@ export class LeaseCache {
                     // Loaded already, so not loaded again
                     return this.#unavailable(filled.error, key, async () => loaded);
                 }
-                return filled.result === 1
-                    ? { value: loaded, source: 'filled', ttlMs: loadedTtlMs }
-                    : { value: loaded, source: 'lost', ttlMs: 0 };
+                if (filled.result === 1) {
+                    return { value: loaded, source: 'filled', ttlMs: loadedTtlMs };
+                }
+                // Valkey can't tell a lease that ran out from one an invalidation deleted, but time can: until
+                // `leaseMs` have passed it was an invalidation, and after that the lease is gone either way
+                const elapsedMs = performance.now() - leasedAt;
+                if (elapsedMs >= leaseMs) {
+                    this.#options.onLeaseExpired?.(key, elapsedMs);
+                }
+                return { value: loaded, source: 'lost', ttlMs: 0 };
             }
 
             if (value !== null) {

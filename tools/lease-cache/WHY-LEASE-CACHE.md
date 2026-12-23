@@ -58,7 +58,7 @@ The fill that loses its lease still returns what it loaded to its own caller. Th
 
 **What is safe without extra care:**
 
-- **A load that outlives its lease.** Another reader may take the lease and load too. That costs a duplicate load but can't cache a wrong value, since the first reader's fill then fails its check. Set `leaseMs` above the usual load time to keep it rare.
+- **A load that outlives its lease.** Another reader may take the lease and load too. That costs a duplicate load but can't cache a wrong value, since the first reader's fill then fails its check. Set `leaseMs` above the usual load time to keep it rare. `onLeaseExpired` tells when it happens.
 - **Clocks.** Lease and value expiry are measured by Valkey, so the clients' clocks don't affect correctness.
 - **A reader that stops waiting** (`waitMs`) loads without a lease, and so never caches. Its value is current when its read began.
 - **Stale values** (`staleMs`) are only returned to readers that would otherwise wait, and aren't cached as the value, so the claim above still holds. Each fill deletes the stale value, so a reader is never handed one older than a value cached since.
