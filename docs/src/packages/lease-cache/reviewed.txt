@@ -2,8 +2,8 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- lease-cache`, never by hand.
-f953c42a6586663df2f0b21bba5a7067a9c5682a8c3f7a116b6f95457e68f453  tools/lease-cache/README.md
+1ebeee994f221541b3d7f0f36fe6304b872de543a8651098a9c30f4d81c6b982  tools/lease-cache/README.md
 b40c62413b047dd6f4e04dc08d2ccf9a55100cbff3e4fc92bcf2050aa7933631  tools/lease-cache/WHY-LEASE-CACHE.md
-43cd393251e31e1679a9b5e7b6504edc8cd46758947b472885555d77576296f7  tools/lease-cache/dist/lease-cache.d.ts
-f001db3d34e911a7331f12315aa6d5bcb93326bf67bf1628cc44d3f04755c6ac  tools/lease-cache/dist/lib/errors.d.ts
-9f5fcc490487d449b6da25a410a352c6c78dd289439770c8815bdcb664e945f5  tools/lease-cache/dist/lib/lease-cache.d.ts
+6f1b726f21b5978d65e6ecf0bb4c7c1e998c1dc9ea6479ee96747c10ca59f088  tools/lease-cache/dist/lease-cache.d.ts
+81e52d994cd8ff99a5fa5bbf850a7ad7cd152085142b203e214400f2c106b459  tools/lease-cache/dist/lib/errors.d.ts
+33e22c86f6cdd6617c8a19aa4f471add0fa802a20e00e6d7b41bded4e2016c25  tools/lease-cache/dist/lib/lease-cache.d.ts

@@ -211,7 +211,7 @@ To keep caching through an outage, put a cache in front that keeps values in mem
 | `onWait`        | `(key: string) => void`                                    | Optional. Called once for each read that waits on another's load, e.g. to count saved loads.                                                                                                                                                                               |
 | `onUnavailable` | `(error: LeaseCacheUnavailableError, key: string) => void` | Optional. Called when Valkey fails. Given, reads load without caching rather than reject, so they keep working while Valkey is down.                                                                                                                                       |
 
-Durations are rounded up to whole milliseconds. Each must be a finite number above 0 (`waitMs` and `staleMs` may be 0), or the constructor throws `LeaseCacheDurationError`.
+Durations are rounded up to whole milliseconds. Each must be above 0 (`waitMs` and `staleMs` may be 0) and at most `Number.MAX_SAFE_INTEGER`, or for `pollMs` 2,147,483,647 (about 25 days), the longest a timer waits. Otherwise the constructor throws `LeaseCacheDurationError`.
 
 #### `cache.get(key, load, options?)`
 
@@ -266,13 +266,14 @@ The guarantee assumes that loads read current data. A load from a lagging replic
 
 Every error extends `LeaseCacheError`. Whatever `load` throws is passed on unchanged.
 
-| Error                        | When                                                                                                                                     |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `LeaseCacheDurationError`    | A duration isn't a finite number above 0 (`waitMs` and `staleMs` may be 0), including one computed by `ttlMs`. Has `option` and `value`. |
-| `LeaseCacheKeyError`         | A key is empty or starts with `}`, so its hash tag would be empty (see [Clients](#clients)). Has `key`.                                  |
-| `LeaseCachePrefixError`      | The prefix contains `{`, which would change the keys' hash tag. Has `prefix`.                                                            |
-| `LeaseCacheUnavailableError` | Valkey failed, or its client gave up on it. Has `key`, and the client's error as `cause`.                                                |
-| `LeaseCacheValueError`       | `load` returned something JSON can't store, e.g. `undefined`. Has `key`.                                                                 |
+| Error                        | When                                                                                                                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LeaseCacheDurationError`    | A duration isn't above 0 (`waitMs` and `staleMs` may be 0), or is too long, including one computed by `ttlMs`. Has `option` and `value`.                                                    |
+| `LeaseCacheEntryError`       | What is stored for a key isn't JSON, so something else writes under the same prefix. Reads of the key fail until it expires or is invalidated. Has `key`, and the `SyntaxError` as `cause`. |
+| `LeaseCacheKeyError`         | A key is empty or starts with `}`, so its hash tag would be empty (see [Clients](#clients)). Has `key`.                                                                                     |
+| `LeaseCachePrefixError`      | The prefix contains `{`, which would change the keys' hash tag. Has `prefix`.                                                                                                               |
+| `LeaseCacheUnavailableError` | Valkey failed, or its client gave up on it. Has `key`, and the client's error as `cause`.                                                                                                   |
+| `LeaseCacheValueError`       | `load` returned something JSON can't store, e.g. `undefined`. Has `key`.                                                                                                                    |
 
 ## Compared to alternatives
 

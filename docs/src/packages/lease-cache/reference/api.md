@@ -18,7 +18,7 @@ description: LeaseCache, its options, get, read and invalidate, its errors, and 
 | `onWait`        | `(key: string) => void`                                    | —         | Called once for each read that finds another reader loading the key, and waits on it. For example, to count the loads that leases saved.                                                                                                                         |
 | `onUnavailable` | `(error: LeaseCacheUnavailableError, key: string) => void` | —         | Called when Valkey fails. Given, a read loads the value without caching it rather than reject, so reads keep working while Valkey is down. The client has to give up first: see [When Valkey is down](/packages/lease-cache/guides/clients#when-valkey-is-down). |
 
-Durations are rounded up to whole milliseconds, as Valkey takes. Each must be a finite number above 0, except `waitMs` and `staleMs`, which may be 0: otherwise the constructor throws [`LeaseCacheDurationError`](#errors).
+Durations are rounded up to whole milliseconds, as Valkey takes. Each must be above 0, except `waitMs` and `staleMs`, which may be 0, and at most `Number.MAX_SAFE_INTEGER`, or for `pollMs` 2,147,483,647 (about 25 days), the longest a timer waits. Otherwise the constructor throws [`LeaseCacheDurationError`](#errors).
 
 ## `cache.get(key, load, options?)`
 
@@ -96,13 +96,14 @@ Rejects with [`LeaseCacheUnavailableError`](#errors) when Valkey fails, even wit
 
 Every error `lease-cache` throws extends `LeaseCacheError`. What `load` throws is passed on as it is.
 
-| Error                        | When                                                                                                  |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `LeaseCacheDurationError`    | A duration isn't a finite number above 0 (`waitMs` and `staleMs` may be 0). Has `option` and `value`. |
-| `LeaseCacheKeyError`         | A key is empty or starts with `}`, so its hash tag would be empty. Has `key`.                         |
-| `LeaseCachePrefixError`      | The prefix contains `{`, which would change the keys' hash tag. Has `prefix`.                         |
-| `LeaseCacheUnavailableError` | Valkey failed, or its client gave up on it. Has `key`, and the client's error as `cause`.             |
-| `LeaseCacheValueError`       | `load` returned something JSON can't store, e.g. `undefined`. Has `key`.                              |
+| Error                        | When                                                                                                                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LeaseCacheDurationError`    | A duration isn't above 0 (`waitMs` and `staleMs` may be 0), or is too long. Has `option` and `value`.                                                                                       |
+| `LeaseCacheEntryError`       | What is stored for a key isn't JSON, so something else writes under the same prefix. Reads of the key fail until it expires or is invalidated. Has `key`, and the `SyntaxError` as `cause`. |
+| `LeaseCacheKeyError`         | A key is empty or starts with `}`, so its hash tag would be empty. Has `key`.                                                                                                               |
+| `LeaseCachePrefixError`      | The prefix contains `{`, which would change the keys' hash tag. Has `prefix`.                                                                                                               |
+| `LeaseCacheUnavailableError` | Valkey failed, or its client gave up on it. Has `key`, and the client's error as `cause`.                                                                                                   |
+| `LeaseCacheValueError`       | `load` returned something JSON can't store, e.g. `undefined`. Has `key`.                                                                                                                    |
 
 ## `Json`
 

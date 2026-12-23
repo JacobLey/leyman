@@ -1,5 +1,6 @@
 export {
     LeaseCacheDurationError,
+    LeaseCacheEntryError,
     LeaseCacheError,
     LeaseCacheKeyError,
     LeaseCachePrefixError,

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import {
     LeaseCacheDurationError,
+    LeaseCacheEntryError,
     LeaseCacheKeyError,
     LeaseCachePrefixError,
     LeaseCacheUnavailableError,
@@ -139,18 +140,30 @@ export interface ReadResult<T> {
 }
 
 /**
+ * Longest a timer can wait: Node.js fires a longer one right away.
+ */
+const longestTimerMs = 2_147_483_647;
+
+/**
  * Valkey takes whole milliseconds, so durations are rounded up.
  *
  * @param option - Name of the duration, for the error
  * @param value - Duration in milliseconds
  * @param minimum - Lowest valid value: `1`, or `0` where it means "off"
+ * @param [maximum] - Highest valid value. Above the default, a number is no longer exact
  * @returns Rounded duration
- * @throws {LeaseCacheDurationError} When not a finite number of at least `minimum`
+ * @throws {LeaseCacheDurationError} When not a finite number from `minimum` to `maximum`
  */
-const duration = (option: string, value: number, minimum: 0 | 1): number => {
+const duration = (
+    option: string,
+    value: number,
+    minimum: 0 | 1,
+    maximum: number = Number.MAX_SAFE_INTEGER
+): number => {
     const rounded = Math.ceil(value);
-    if (!Number.isFinite(rounded) || rounded < minimum) {
-        throw new LeaseCacheDurationError(option, value, minimum);
+    // Also false for `NaN`
+    if (!(rounded >= minimum && rounded <= maximum)) {
+        throw new LeaseCacheDurationError(option, value, minimum, maximum);
     }
     return rounded;
 };
@@ -169,6 +182,22 @@ const serialize = (key: string, value: unknown): string => {
         throw new LeaseCacheValueError(key);
     }
     return serialized;
+};
+
+/**
+ * Reads a stored value.
+ *
+ * @param key - Identifies the value, for the error
+ * @param stored - What Valkey holds
+ * @returns Value
+ * @throws {LeaseCacheEntryError} When it isn't JSON
+ */
+const parse = (key: string, stored: string): unknown => {
+    try {
+        return JSON.parse(stored);
+    } catch (error) {
+        throw new LeaseCacheEntryError(key, error);
+    }
 };
 
 /**
@@ -216,7 +245,7 @@ export class LeaseCache {
     /**
      * @param options - Connection, and timing of values and leases
      * @throws {LeaseCacheDurationError} When a duration isn't a finite number above 0 (`waitMs` and `staleMs` may
-     * be 0)
+     * be 0), or is too long
      * @throws {LeaseCachePrefixError} When the prefix contains `{`
      */
     public constructor(options: LeaseCacheOptions) {
@@ -227,7 +256,7 @@ export class LeaseCache {
             ...options,
             ttlMs: duration('ttlMs', options.ttlMs, 1),
             leaseMs: duration('leaseMs', options.leaseMs, 1),
-            pollMs: duration('pollMs', options.pollMs, 1),
+            pollMs: duration('pollMs', options.pollMs, 1, longestTimerMs),
             waitMs: duration('waitMs', options.waitMs, 0),
             staleMs: duration('staleMs', options.staleMs ?? 0, 0),
         };
@@ -240,7 +269,8 @@ export class LeaseCache {
      * @param load - Loads the value from the source of truth
      * @param [options] - How long to cache this value
      * @returns Cached or loaded value
-     * @throws {LeaseCacheDurationError} When `ttlMs` isn't a finite number above 0
+     * @throws {LeaseCacheDurationError} When `ttlMs` isn't a finite number above 0, or is too long
+     * @throws {LeaseCacheEntryError} When what is stored for the key isn't JSON
      * @throws {LeaseCacheValueError} When `load` returns something JSON can't store
      * @throws {LeaseCacheKeyError} When the key is empty, or starts with `}`
      * @throws {LeaseCacheUnavailableError} When Valkey fails, without `onUnavailable`
@@ -284,7 +314,8 @@ export class LeaseCache {
      * @param load - Loads the value from the source of truth
      * @param [options] - How long to cache this value
      * @returns Cached or loaded value, where it came from, and how long it is cached
-     * @rejects {LeaseCacheDurationError} When `ttlMs` isn't a finite number above 0
+     * @rejects {LeaseCacheDurationError} When `ttlMs` isn't a finite number above 0, or is too long
+     * @rejects {LeaseCacheEntryError} When what is stored for the key isn't JSON
      * @rejects {LeaseCacheValueError} When `load` returns something JSON can't store
      * @rejects {LeaseCacheKeyError} When the key is empty, or starts with `}`
      * @rejects {LeaseCacheUnavailableError} When Valkey fails, without `onUnavailable`
@@ -332,7 +363,7 @@ export class LeaseCache {
             const [state, value, remainingMs] = read.result;
 
             if (state === 'hit') {
-                return { value: JSON.parse(value) as T, source: 'hit', ttlMs: remainingMs };
+                return { value: parse(key, value) as T, source: 'hit', ttlMs: remainingMs };
             }
 
             if (state === 'lease') {
@@ -373,7 +404,7 @@ export class LeaseCache {
 
             if (value !== null) {
                 // Stale, kept by an invalidation for readers that would otherwise wait
-                return { value: JSON.parse(value) as T, source: 'stale', ttlMs: 0 };
+                return { value: parse(key, value) as T, source: 'stale', ttlMs: 0 };
             }
             const leftMs = deadline - performance.now();
             if (leftMs <= 0) {

@@ -10,6 +10,7 @@ import { expect } from '@leyman/expect';
 import {
     LeaseCache,
     LeaseCacheDurationError,
+    LeaseCacheEntryError,
     LeaseCacheError,
     LeaseCacheKeyError,
     LeaseCachePrefixError,
@@ -62,6 +63,30 @@ suite('LeaseCache', () => {
             expect(() => new LeaseCache({ ...options, pollMs: Number.NaN })).to.throw(
                 LeaseCacheDurationError,
                 'Invalid pollMs: NaN. It must be a finite number above 0.'
+            );
+        });
+
+        for (const [option, maximum] of [
+            ['ttlMs', Number.MAX_SAFE_INTEGER],
+            ['leaseMs', Number.MAX_SAFE_INTEGER],
+            ['waitMs', Number.MAX_SAFE_INTEGER],
+            ['staleMs', Number.MAX_SAFE_INTEGER],
+            // The longest a timer can wait
+            ['pollMs', 2 ** 31 - 1],
+        ] as const) {
+            test(`Rejects a ${option} that is too long`, () => {
+                expect(() => new LeaseCache({ ...options, [option]: maximum })).to.not.throw();
+                expect(() => new LeaseCache({ ...options, [option]: maximum + 1 })).to.throw(
+                    LeaseCacheDurationError,
+                    `Invalid ${option}: ${maximum + 1}. It must be at most ${maximum}.`
+                );
+            });
+        }
+
+        test('Rejects a duration without end', () => {
+            expect(() => new LeaseCache({ ...options, ttlMs: Infinity })).to.throw(
+                LeaseCacheDurationError,
+                'Invalid ttlMs: Infinity. It must be a finite number above 0.'
             );
         });
 
@@ -304,6 +329,15 @@ suite('LeaseCache', () => {
             };
         };
         const options = { prefix: 'unused', ttlMs: 1000, leaseMs: 1000, pollMs: 1, waitMs: 60_000 };
+
+        test('Stop waiting after waitMs, however long pollMs is', async () => {
+            const { connection } = answering(() => ['wait', null]);
+            const cache = new LeaseCache({ ...options, connection, pollMs: 60_000, waitMs: 20 });
+
+            const read = await cache.read('key', async () => 'value');
+
+            expect(read).to.include({ source: 'timeout' });
+        });
 
         test('Share the checks they wait for', async () => {
             // Every read finds the lease taken, then the next check finds the value
@@ -602,6 +636,23 @@ suite('LeaseCache', () => {
                         ).to.be.rejectedWith(LeaseCacheValueError);
 
                         expect(await cache.get('key', async () => 'next')).to.equal('next');
+                    }
+                );
+
+                withConnection.test(
+                    'Rejects a stored value that is not JSON, without loading',
+                    async ({ instance, prefix, valkey }) => {
+                        const storedKey = [prefix, '{key}', 'value'].join(':');
+                        await valkey.set(storedKey, 'not JSON', 'PX', 60_000);
+
+                        const error: unknown = await expect(
+                            instance().get('key', async () => 'value')
+                        ).to.be.rejectedWith(
+                            LeaseCacheEntryError,
+                            'The value stored for key "key" isn\'t JSON'
+                        );
+                        expect(error).to.include({ key: 'key' });
+                        expect(error).to.have.property('cause').that.is.an.instanceOf(SyntaxError);
                     }
                 );
 
