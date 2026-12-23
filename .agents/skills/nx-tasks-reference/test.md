@@ -52,7 +52,9 @@ Runs the crate's tests under `cargo llvm-cov`, writing a summary to `coverage/ll
 
 ### `go-test`
 
-Runs `go test -cover ./...`, writing Go's coverage profile to `cover.out` (gitignored). Inferred by gonx (see [Go projects](./SKILL.md#go-projects)). Hashes `^dependency-files` too, since a Go module can `//go:embed` files (like `data/`) that gonx's `goSource` input does not cover, and `^rustSource`, for a crate's `.wasm` it embeds from `dist/` (see `demos/blake3-go`).
+Runs `go test -count=1 -cover ./...`, writing Go's coverage profile to `cover.out` (gitignored). Inferred by gonx (see [Go projects](./SKILL.md#go-projects)). Hashes `^dependency-files` too, since a Go module can `//go:embed` files (like `data/`) that gonx's `goSource` input does not cover, and `^rustSource`, for a crate's `.wasm` it embeds from `dist/` (see `demos/blake3-go`).
+
+`-count=1` turns off Go's own cache of test results, which [doesn't recheck files outside the module](https://github.com/golang/go/blob/go1.25.0/src/cmd/go/internal/test/test.go), so it replays a pass after test vectors in another project change. Nx's cache hashes them. Pass it to a `go test` run by hand too.
 
 **Add when:** Never: inferred for every Go project.
 

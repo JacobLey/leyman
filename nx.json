@@ -1159,6 +1159,7 @@
     },
     "go-test": {
       "options": {
+        "count": 1,
         "cover": true,
         "coverProfile": "cover.out"
       },
