@@ -28,6 +28,9 @@ export declare const generateEccPublicKey: (
  *
  * Performs symmetric encryption under the hood using specified algorithm.
  *
+ * Two parties' messages have the same key in both directions, so one can be sent back to its sender, and still decrypts.
+ * Name the sender and the receiver in `additionalData` to refuse it.
+ *
  * @param params - required parameters
  * @param params.data - data to encrypt
  * @param params.privateKey - "sender's" private key
@@ -87,7 +90,8 @@ export declare const eccEncrypt: (
  * @param params.encrypted - encrypted data. See output of `eccEncrypt`
  * @param params.iv - initialization vector. See output of `eccEncrypt`.
  * @param params.privateKey - "receiver's" private key
- * @param params.publicKey - "sender's" public key. See output of `eccEncrypt`.
+ * @param params.publicKey - "sender's" public key. `eccEncrypt` returns it, but anyone can put their own beside a
+ * message, so to know who sent it, pass one you already know.
  * @param [options] - optional
  * @param [options.curve] - curve algorithm, defaults to p256
  * @param [options.encryption] - symmetric encryption algorithm to use, defaults to `aes-256-gcm`

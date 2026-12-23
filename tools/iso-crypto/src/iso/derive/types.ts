@@ -21,7 +21,8 @@ interface BaseDeriveOptions {
 export interface Pbkdf2Options extends BaseDeriveOptions {
     algorithm?: 'PBKDF2' | undefined;
     /**
-     * Number of iterations, defaults to 600,000 (OWASP's recommendation for PBKDF2 with SHA256).
+     * Number of iterations, defaults to 600,000 (OWASP's recommendation for PBKDF2 with SHA256) whatever the hash. It
+     * recommends 220,000 with SHA512, and 1,400,000 with SHA1.
      * Higher is slower, for both you and an attacker.
      */
     iterations?: number | undefined;

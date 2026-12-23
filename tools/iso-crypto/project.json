@@ -10,7 +10,16 @@
     "update-ts-references": {},
     "tsc": {},
     "tsc-test": {},
-    "mocha-unit-test": {},
+    "mocha-unit-test": {
+      "inputs": [
+        "test-source",
+        "{projectRoot}/README.md",
+        "^dependency-files",
+        {
+          "env": "MOCHA_TIMEOUT"
+        }
+      ]
+    },
     "coverage-report": {},
     "sync-injected": {},
     "mutation-test": {

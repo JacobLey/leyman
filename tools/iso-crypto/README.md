@@ -97,6 +97,8 @@ Node.js and browsers both have cryptography built in, but with different APIs. N
 - ✅ aes-128-gcm
 - ✅ aes-256-gcm
 
+Only GCM is authenticated: it detects a change to the content, and `decrypt` rejects. CBC and CTR are there for data and systems that already use them. With either, whoever can change the content can change what it decrypts to, and with CBC, whoever can send content to be decrypted and see whether its padding was valid (from an error, or the time it took) can work out the message without the key. Sign their output with `hmac`, and check the signature before decrypting, if nothing else protects it.
+
 192-bit keys are deprecated, because Chromium-based browsers (Chrome, Edge, …) do not support them, so `aes-192-*` rejects there with an `IsoCryptoInputError`. They still work on Node.js, Firefox and Safari, so existing data stays readable, but use 128 or 256 bits for anything new. GCM only accepts 128 or 256 bits.
 
 ### Key Derivation
@@ -169,14 +171,21 @@ import { decode, verifyHmac } from 'iso-crypto';
 // The part of the secret after `whsec_` is base64
 const secret = decode({ text: 'MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw', encoding: 'base64' });
 
-// A header can carry several space-separated signatures, check each
-const [signature = ''] = headers['webhook-signature'].split(' ');
+const data = `${headers['webhook-id']}.${headers['webhook-timestamp']}.${body}`;
 
-const isValid: boolean = await verifyHmac({
-    data: `${headers['webhook-id']}.${headers['webhook-timestamp']}.${body}`,
-    secret,
-    signature: { text: signature.replace('v1,', ''), encoding: 'base64' },
-});
+const isSignature = async (text: string): Promise<boolean> => {
+    try {
+        return await verifyHmac({ data, secret, signature: { text, encoding: 'base64' } });
+    } catch {
+        // Not base64
+        return false;
+    }
+};
+
+// The header can carry several signatures, separated by spaces, as when the sender changes its secret. Any may match.
+const signatures = headers['webhook-signature'].split(' ').filter(text => text.startsWith('v1,'));
+const matches = await Promise.all(signatures.map(async text => isSignature(text.slice(3))));
+const isValid = matches.includes(true);
 ```
 
 Check the timestamp is recent as well, or an old request can be replayed. To sign instead, `hmac` returns the signature:
@@ -258,15 +267,24 @@ import { eccDecrypt, eccEncrypt, encode, generateEccPrivateKey, generateEccPubli
 const anne: Uint8Array<ArrayBuffer> = await generateEccPrivateKey();
 const bob: Uint8Array<ArrayBuffer> = await generateEccPrivateKey();
 
-const fromAnneEncrypted = await eccEncrypt({
-    data: 'Hello, would you like a cup to tea?',
-    privateKey: anne,
-    publicKey: generateEccPublicKey(bob),
-});
-const fromAnneDecrypted = encode(await eccDecrypt({
-    ...fromAnneEncrypted,
-    privateKey: bob,
-})); // 'Hello, would you like a cup to tea?'
+// Both directions use the same key, so say which one a message is for
+const fromAnneEncrypted = await eccEncrypt(
+    {
+        data: 'Hello, would you like a cup to tea?',
+        privateKey: anne,
+        publicKey: generateEccPublicKey(bob),
+    },
+    { additionalData: 'anne to bob' }
+);
+const fromAnneDecrypted = encode(await eccDecrypt(
+    {
+        ...fromAnneEncrypted,
+        // The key Bob knows to be Anne's, rather than the one that came with the message
+        publicKey: generateEccPublicKey(anne),
+        privateKey: bob,
+    },
+    { additionalData: 'anne to bob' }
+)); // 'Hello, would you like a cup to tea?'
 
 const fromBobEncrypted = await eccEncrypt(
     {
@@ -275,6 +293,7 @@ const fromBobEncrypted = await eccEncrypt(
         publicKey: generateEccPublicKey(anne),
     },
     {
+        additionalData: 'bob to anne',
         encryption: {
             cipher: 'AES',
             size: 128,
@@ -285,9 +304,11 @@ const fromBobEncrypted = await eccEncrypt(
 const fromBobDecrypted = encode(await eccDecrypt(
     {
         ...fromBobEncrypted,
+        publicKey: generateEccPublicKey(bob),
         privateKey: anne,
     },
     {
+        additionalData: 'bob to anne',
         encryption: {
             cipher: 'AES',
             size: 128,
@@ -318,17 +339,20 @@ Every function reads its inputs before it returns, asynchronous ones included, a
 
 Algorithm options are literal types. An options object declared on its own widens `'AES'` to `string` and `128` to `number`, which is a type error when passed in. Annotate it (`const encryption: Encryption = { ... }`), add `as const`, or write it inline in the call. The `Sizes`, `Ciphers`, `Modes` and `Algorithms` enums are exported and accepted in place of the literals.
 
-Any method that performs hashing can take the Hash algorithm as an option. The default algorithm is `SHA256`. In any case where hashing _should not_ be used (e.g. custom hashing already implemented), declare the `raw` option.
+Any method that performs hashing can take the Hash algorithm as an option. The default algorithm is `SHA256`. In any case where hashing _should not_ be used, because the secret is already a random key of the right size, declare the `raw` option.
 
 e.g.
 
 ```ts
-import { encrypt } from 'iso-crypto';
+import { encrypt, randomBytes } from 'iso-crypto';
+
+// AES-256 takes a key of 32 bytes
+const key = await randomBytes(32);
 
 await encrypt(
     {
         data: 'My message',
-        secret: 'Already hashed',
+        secret: key,
     },
     {
         hash: 'raw',
@@ -445,6 +469,8 @@ The key length is specified by the algorithm (e.g. `aes-256-ctr` requires 32 byt
 
 These algorithms also require an effectively random "Initialization Vector" (a.k.a. `iv`). This buffer is not necessarily private, but it must not be known ahead of time, and should never be reused. Encryption methods in `iso-crypto` will generate this `iv` internally from a random number generator (see `randomBytes`) and exposed in the output alongside the encrypted data.
 
+With GCM, an IV used twice with one key gives away both messages, and lets anyone forge others. The IV is 12 random bytes, so two are only likely to be the same after a very large number of messages. NIST's limit is 2^32 messages (about 4 billion) for one key ([SP 800-38D, section 8.3](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-38d.pdf)). Well before that, change the key, or derive one for each user or file with `deriveKey` and HKDF.
+
 Given that the same secret it used to both encrypt and decrypt a message, it is not appropriate for sending messages between multiple parties. Instead, it should be used only in cases where the data is being stored/transferred by an untrusted third party and then re-read by original party (e.g. storing sensitive files on a third party server).
 
 ### Asymmetric Encryption
@@ -474,6 +500,14 @@ This module focuses on the point mathematics required by ECC (relying on native 
 With GCM, the AES key is derived from the shared secret with HKDF-SHA256 (no salt, with `iso-crypto ECDH <curve> AES-<size>-GCM` as the `info`). The shared secret is a curve coordinate rather than uniformly random bytes, and the `info` keeps one key pair from producing the same key for two algorithms.
 
 With CBC and CTR, the shared secret is used as the key directly (trimmed to the key size), as it always has been, so existing data stays readable. No `hash` option applies to ECC encryption.
+
+The AES key depends only on the two key pairs, so it is the same for every message between two parties, and in both directions. That has three consequences:
+
+- A message can be sent back to its sender, or repeated to its receiver, and still decrypts. Name the sender and the receiver in `additionalData`, as in [the example](#ecc), and a message number or an ID the receiver remembers, where a repeat would do harm.
+- There is no forward secrecy. Whoever gets either private key can read every message between the two, past ones included. Where that matters, make a new key pair for each session.
+- GCM's limit of 2^32 messages for one key counts the messages of both parties together.
+
+`eccDecrypt` shows that a message came from someone who has the private key of the `publicKey` it is given (or the receiver's own). `eccEncrypt` returns the sender's public key with the message for convenience, but anyone can put their own there, so check that it is one you know before you trust the message to be from them.
 
 Any public keys returned by this module will use the compressed form of a public key by default, however both forms are accepted as input. The hybrid form of ANSI X9.62 (an uncompressed key whose prefix, `06` or `07`, also gives the parity of y) is not: SEC 1 doesn't define it, and Web Crypto in Chromium and Firefox refuses it, so every function that takes a public key throws an `IsoCryptoInputError` for one on both platforms. Replace its prefix with `04` to pass it uncompressed. Each of them checks the key's form before Node.js or Web Crypto sees it, and throws an `IsoCryptoInputError` for a key in neither form, such as one with another prefix or of another curve's length.
 
@@ -566,6 +600,8 @@ const encrypted = await encrypt({ data, secret }, { encryption, additionalData: 
 await decrypt({ ...encrypted, secret }, { encryption, additionalData: `user:${userId}` });
 ```
 
+It also stops a message between two parties from being sent back to its sender: see [ECDH](#implementation).
+
 Other modes don't authenticate anything, so they throw an `IsoCryptoInputError` rather than ignore it.
 
 ### hmac(params: { data: InputText; secret: InputText }, options?: { hash?: HashAlgorithm })
@@ -588,13 +624,13 @@ Asynchronously derives a key of a fixed size from a secret. Use the result as th
 
 `salt` is a random value (e.g. `randomBytes(16)`) stored alongside whatever the key protects, so equal secrets derive different keys.
 
-| Option       | Type                 | Default    | Description                                                                                                                                           |
-| ------------ | -------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `algorithm`  | `'PBKDF2' \| 'HKDF'` | `'PBKDF2'` | PBKDF2 is deliberately slow, for passwords. HKDF is fast, for secrets that are already random, such as an ECDH shared secret.                         |
-| `hash`       | `HashAlgorithm`      | SHA256     | Hash the derivation is built on: `{ algorithm: 'SHA1' }` or `{ algorithm: 'SHA2', size: 256 \| 384 \| 512 }`. Unlike `Hash`, `'raw'` is not accepted. |
-| `size`       | `number`             | `256`      | Size of the key in bits, a positive multiple of 8.                                                                                                    |
-| `iterations` | `number`             | `600_000`  | PBKDF2 only. OWASP's recommendation for PBKDF2 with SHA256.                                                                                           |
-| `info`       | `InputText`          | `''`       | HKDF only. Context for the key, so one secret can derive several unrelated keys.                                                                      |
+| Option       | Type                 | Default    | Description                                                                                                                                                                                                                                             |
+| ------------ | -------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `algorithm`  | `'PBKDF2' \| 'HKDF'` | `'PBKDF2'` | PBKDF2 is deliberately slow, for passwords. HKDF is fast, for secrets that are already random, such as an ECDH shared secret.                                                                                                                           |
+| `hash`       | `HashAlgorithm`      | SHA256     | Hash the derivation is built on: `{ algorithm: 'SHA1' }` or `{ algorithm: 'SHA2', size: 256 \| 384 \| 512 }`. Unlike `Hash`, `'raw'` is not accepted.                                                                                                   |
+| `size`       | `number`             | `256`      | Size of the key in bits, a positive multiple of 8.                                                                                                                                                                                                      |
+| `iterations` | `number`             | `600_000`  | PBKDF2 only. The default is [OWASP's recommendation](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2) with SHA256, and doesn't change with the `hash`. OWASP's is 220,000 with SHA512, and 1,400,000 with SHA1. |
+| `info`       | `InputText`          | `''`       | HKDF only. Context for the key, so one secret can derive several unrelated keys.                                                                                                                                                                        |
 
 Throws an `IsoCryptoInputError` for a `size` that isn't a positive multiple of 8, or `iterations` that aren't a positive integer up to 2,147,483,647 (the most `node:crypto` runs). Every option is checked against its type whatever the algorithm, so `iterations` under HKDF, or `info` under PBKDF2, still throws for `null` or a value of the wrong type, though the algorithm doesn't use it. As for every option, the default is for `undefined` (or leaving the option out) alone. HKDF derives at most 255 blocks of its hash, e.g. 65,280 bits with SHA256, and throws an `IsoCryptoInputError` for a larger `size`.
 
