@@ -23,7 +23,7 @@ yarn add -D mocha-chain
 :::
 
 ::: tip
-mocha-chain wraps Mocha, which is a peer dependency, along with `@types/mocha`. It is ESM only, for Node.js 22.12 or later, so test files must be ES modules. Run tests with `mocha` as usual, without changing its configuration.
+mocha-chain wraps Mocha (11.1 or later), which is a peer dependency, along with `@types/mocha`. It is ESM only, for Node.js 22.12 or later, so test files must be ES modules. Run tests with `mocha` as usual, without changing its configuration.
 :::
 
 The package ships a skill for coding agents, `skills/mocha-chain/SKILL.md`, which covers chaining context and which hooks run for which tests. pnpm (12.11 or later) links it into your agent's skills once you approve it: `pnpm approve`, or `mocha-chain: { skills: true }` under `permissions` in `pnpm-workspace.yaml`.
