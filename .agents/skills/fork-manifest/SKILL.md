@@ -114,6 +114,7 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | `scripts/commands/yolo-claude` | the agent without prompts, in the container |
 | `leyman/main/scripts/nx-run-lock.mjs` | the Nx plugin that keeps two runs from building in one worktree at once |
 | `leyman/main/test/nx-run-lock.test.mjs` | tests the run lock against the real Nx |
+| `leyman/main/test/nx-cache-server.test.mjs` | tests the shared Nx cache's server against stand-ins for the hosted cache and GitHub |
 | `leyman/main/scripts/visible-files.mjs` | lists the files Git would see from the .gitignore files, for the checks that read the workspace |
 | `leyman/main/scripts/skill-frontmatter.mjs` | reads a skill's frontmatter, for check-skill-references and the skills table |
 | `scripts/worktree` | creates and opens worktrees from the host |

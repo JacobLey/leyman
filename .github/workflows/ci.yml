@@ -71,6 +71,10 @@ jobs:
       # Here for the same reason. With `CI` set it writes nothing, and fails on a version that differs from its source
       - name: Check written versions
         run: node leyman/main/scripts/populate-versions.mjs
+
+      # Here for the same reason, and before this job starts that server
+      - name: Test Nx cache server
+        run: node --test leyman/main/test/nx-cache-server.test.mjs
       # fork-manifest:end
 
       # Here for the same reason, and because it lists files with git, which that source also leaves out

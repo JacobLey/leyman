@@ -297,6 +297,10 @@
       "why": "tests the run lock against the real Nx"
     },
     {
+      "path": "leyman/main/test/nx-cache-server.test.mjs",
+      "why": "tests the shared Nx cache's server against stand-ins for the hosted cache and GitHub"
+    },
+    {
       "path": "leyman/main/scripts/visible-files.mjs",
       "why": "lists the files Git would see from the .gitignore files, for the checks that read the workspace"
     },

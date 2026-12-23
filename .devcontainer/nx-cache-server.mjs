@@ -31,7 +31,9 @@
  *   `refreshAfterDays`).
  * - The upstream failing is a miss, never an error: Nx runs the task instead. After a few failures to reach it in a
  *   row it isn't asked again for a minute, so being offline doesn't cost a wait per task.
- * - An upload that fails with a server error or a broken connection is sent once more.
+ * - An upload that fails with a server error or a broken connection is sent once more. One failure is one line,
+ *   `Writing <hash> ... upstream failed`, and on exit so are all the uploads skipped while the upstream wasn't asked,
+ *   `Writing <count> results upstream failed`: CI turns each such line into a warning.
  *
  * A number it can't read, such as `5GB`, stops it at startup, before it deletes anything.
  *
@@ -52,24 +54,26 @@ const cacheDir = process.env.NX_CACHE_SERVER_DIR ?? '/cache';
  *
  * @param name - the variable
  * @param unit - what it counts, for the error
+ * @param canBeZero - whether 0 means something
  * @returns the number, or null when it isn't set
- * @throws {Error} when it isn't a plain number above 0
+ * @throws {Error} when it isn't a plain number, or is a 0 that means nothing
  */
-const readNumber = (name, unit) => {
+const readNumber = (name, unit, canBeZero = false) => {
     const text = process.env[name] ?? '';
     if (text === '') {
         return null;
     }
-    if (!/^\d+(?:\.\d+)?$/v.test(text) || Number(text) === 0) {
+    if (!/^\d+(?:\.\d+)?$/v.test(text) || (Number(text) === 0 && !canBeZero)) {
         throw new Error(
-            `${name} must be a number above 0 (${unit}), written without a unit, got ${JSON.stringify(text)}`
+            `${name} must be a number${canBeZero ? '' : ' above 0'} (${unit}), written without a unit, got ${JSON.stringify(text)}`
         );
     }
     return Number(text);
 };
 
 const dayMs = 24 * 60 * 60 * 1000;
-const port = readNumber('NX_CACHE_SERVER_PORT', 'a port') ?? 3000;
+// As anywhere, port 0 is any free one, which the line logged once it listens names
+const port = readNumber('NX_CACHE_SERVER_PORT', 'a port', true) ?? 3000;
 const maxAgeMs = (readNumber('NX_CACHE_SERVER_MAX_AGE_DAYS', 'days') ?? 7) * dayMs;
 const maxSizeGb = readNumber('NX_CACHE_SERVER_MAX_SIZE_GB', 'gigabytes');
 const maxSizeBytes = maxSizeGb === null ? null : maxSizeGb * 1024 * 1024 * 1024;
@@ -200,6 +204,8 @@ const writeAtomically = async (file, stream, storedAt) => {
 let upstreamFailures = 0;
 let upstreamPausedUntil = 0;
 const isUpstreamPaused = () => Date.now() < upstreamPausedUntil;
+// Uploads skipped during a pause, reported together on exit
+let skippedUploads = 0;
 
 const recordUpstreamAnswer = () => {
     upstreamFailures = 0;
@@ -335,6 +341,7 @@ const sendUpstream = async (hash, file, size) => {
  */
 const writeUpstream = async (hash, file, isRetry = false) => {
     if (isUpstreamPaused()) {
+        skippedUploads++;
         return false;
     }
     try {
@@ -412,7 +419,7 @@ const queueRefresh = (hash, file) => {
     }
 };
 
-const server = createServer(async (req, res) => {
+const handle = async (req, res) => {
     // Never reuse connections: Dagger's host service tunnel (CI) doesn't forward the server closing an
     // idle keep-alive connection, so Nx would send its next request into a dead socket and hang forever.
     res.setHeader('connection', 'close');
@@ -464,6 +471,14 @@ const server = createServer(async (req, res) => {
             res.writeHead(500).end();
         }
     }
+};
+
+// A request outlives its connection by a moment, in which a read queues its refresh, so exiting waits for these
+const handling = new Set();
+
+const server = createServer((req, res) => {
+    const handled = handle(req, res).finally(() => handling.delete(handled));
+    handling.add(handled);
 });
 
 await sweep();
@@ -475,15 +490,23 @@ server.listen(port, () => {
     const writing =
         refreshAfterMs === null ? ' (writing to it)' : ' (writing to it, and refreshing results)';
     const tier = upstream ? `, in front of ${upstream}${writesUpstream ? writing : ''}` : '';
-    console.log(`Nx cache server listening on :${port}, storing in ${cacheDir}${tier}`);
+    console.log(
+        `Nx cache server listening on :${server.address().port}, storing in ${cacheDir}${tier}`
+    );
 });
 
 const shutdown = () =>
     server.close(async () => {
+        await Promise.all(handling);
         if (queuedRefreshes.size > 0) {
             console.log('Finishing refreshes before exiting');
         }
         await Promise.all(refreshWorkers);
+        if (skippedUploads > 0) {
+            console.error(
+                `Writing ${skippedUploads} results upstream failed: skipped while it couldn't be reached`
+            );
+        }
         process.exit(0);
     });
 process.on('SIGTERM', shutdown);

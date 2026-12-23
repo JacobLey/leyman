@@ -36,4 +36,9 @@ export default [
             'n/no-sync': 'off',
         },
     },
+    {
+        // As `@leyman/eslint-config` has it for tests in TypeScript
+        files: ['test/**'],
+        rules: { '@typescript-eslint/no-magic-numbers': 'off' },
+    },
 ];
