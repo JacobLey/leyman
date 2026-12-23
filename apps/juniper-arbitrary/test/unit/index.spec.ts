@@ -31,7 +31,7 @@ import {
 import { suite, test } from 'mocha-chain';
 import { Builder } from '#internal/lib/build.js';
 import { filtered, LazyArbitrary, uniqueArray } from '#internal/lib/filtered-arbitrary.js';
-import { canonicalJson } from '#internal/lib/json.js';
+import { canonicalJson, isJsonEqual } from '#internal/lib/json.js';
 import { SchemaIndex } from '#internal/lib/refs.js';
 import { scalarValue, stringUnit } from '#internal/lib/strings.js';
 
@@ -1881,6 +1881,43 @@ suite('makeArbitrary', () => {
         });
     });
 
+    suite('Compares objects with a property named valueOf', () => {
+        const named = customSchema<{ valueOf: number }>({
+            type: 'object',
+            properties: { valueOf: { type: 'integer', minimum: 0, maximum: 3 } },
+            required: ['valueOf'],
+        });
+
+        test('uniqueItems', () => {
+            // After a prefix, so the validator is what drops the duplicates
+            const schema = customSchema<{ valueOf: number }[]>({
+                type: 'array',
+                prefixItems: [named.toJSON()],
+                items: named.toJSON(),
+                maxItems: 3,
+                uniqueItems: true,
+            });
+            const values = sample(schema);
+
+            expect(values.some(value => value.length === 3)).to.be.true;
+            for (const value of values) {
+                expect(new Set(value.map(item => canonicalJson(item)))).to.have.property(
+                    'size',
+                    value.length
+                );
+            }
+        });
+
+        test('const', () => {
+            const values = sample(
+                customSchema<object>({ ...named.toJSON(), not: { const: { valueOf: 1 } } })
+            );
+
+            expect(new Set(values.map(value => canonicalJson(value)))).to.include('{"valueOf":2}');
+            expect(values).to.not.deep.include({ valueOf: 1 });
+        });
+    });
+
     suite('Values are plain JSON', () => {
         test('survive a round trip', () => {
             for (const value of sample(mergeSchema())) {
@@ -2482,6 +2519,36 @@ suite('makeArbitrary', () => {
             expect(canonicalJson({ 0: 1 })).to.equal('{"0":1}');
             expect(canonicalJson([])).to.equal('[]');
         });
+    });
+
+    suite('JSON equality', () => {
+        test('compares by value, whatever the order of keys', () => {
+            expect(isJsonEqual({ a: [1, { b: null }], c: 'x' }, { c: 'x', a: [1, { b: null }] })).to
+                .be.true;
+            expect(isJsonEqual({ valueOf: 1, toString: {} }, { toString: {}, valueOf: 1 })).to.be
+                .true;
+        });
+
+        const different: Readonly<Record<string, readonly [unknown, unknown]>> = {
+            'an object and null': [{}, null],
+            'null and an object': [null, {}],
+            'an object and a primitive': [{}, 1],
+            'a primitive and an object': [1, {}],
+            'an array and an object': [[1], { 0: 1 }],
+            'a longer array': [[1], [1, 2]],
+            'items in another order': [
+                [1, 2],
+                [2, 1],
+            ],
+            'another key': [{ a: 1 }, { b: 1 }],
+            'an inherited key': [{ constructor: 1 }, { a: 1 }],
+            'another value': [{ a: { b: 1 } }, { a: { b: '1' } }],
+        };
+        for (const [name, [a, b]] of Object.entries(different)) {
+            test(`tells apart ${name}`, () => {
+                expect(isJsonEqual(a, b)).to.be.false;
+            });
+        }
     });
 
     suite('Scalar values', () => {

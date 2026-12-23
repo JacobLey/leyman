@@ -3,14 +3,17 @@ import type { Arbitrary } from 'fast-check';
 import type { Schema } from 'juniper';
 import type { SchemaNode, SchemaObject } from './flatten.js';
 import { Ajv2020 } from 'ajv/dist/2020.js';
+import ajvEqualModule from 'ajv/dist/runtime/equal.js';
 import ajvFormats from 'ajv-formats';
 import { defaultImport } from 'default-import';
 import { Builder } from './build.js';
 import { UnsatisfiableSchemaError, UnsupportedSchemaError } from './errors.js';
 import { filtered } from './filtered-arbitrary.js';
+import { isJsonEqual } from './json.js';
 import { SchemaIndex } from './refs.js';
 
 const addFormats = defaultImport(ajvFormats);
+const isAjvEqual = defaultImport(ajvEqualModule);
 
 const rootPath = '#';
 
@@ -70,6 +73,12 @@ export const makeArbitrary = <T>(schema: Schema<T>): Arbitrary<T> => {
             validateSchema: false,
         })
     );
+    // Ajv's own equality, for `const`, `enum` and `uniqueItems`, calls the `valueOf` and `toString` of the values it
+    // compares, and throws where JSON has a property by that name, as generated objects do. Ajv looks the function up by
+    // its own, so one registered under that is called instead.
+    // https://github.com/ajv-validator/ajv/issues/2624
+    // https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/compile/util.ts#L173-L178
+    ajv.scope.value('func', { key: isAjvEqual, ref: isJsonEqual });
     let rootValidator: ValidateFunction;
     try {
         // Fails as `compile` would with its own check. Only an async meta-schema returns a promise.
