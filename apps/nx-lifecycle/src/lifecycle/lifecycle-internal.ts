@@ -12,7 +12,7 @@ import { NOOP_EXECUTOR } from './constants.js';
 import { NxLifecycleCheckError, NxLifecycleError, replacedByScriptRemedy } from './errors.js';
 import { normalizeOptions } from './normalizer.js';
 import { planLifecycle, processNxAndProjectJsons } from './processor.js';
-import { findUndefinedTargets } from './typos.js';
+import { findUndefinedDependencies, findUnusedBindings } from './typos.js';
 
 interface LoadedJsonConfig<T> {
     name: string;
@@ -120,14 +120,19 @@ const assertNotReplaced = (
 };
 
 /**
- * Warns of a name no project has a target for, which the written files can't make run.
+ * Refuses a stage that depends on a name no project has a target for, and warns of a bound target none has.
  *
  * @param plan - lifecycle targets and bindings
  * @param context - every project, with the targets Nx finds
+ * @throws {NxLifecycleError} naming each stage and the name it depends on
  */
-const warnUndefined = (plan: LifecyclePlan, { projects }: NxContext): void => {
+const assertDefined = (plan: LifecyclePlan, { projects }: NxContext): void => {
     const targetNames = new Set(projects.flatMap(({ targets = {} }) => Object.keys(targets)));
-    const warnings = findUndefinedTargets(plan, targetNames, { bindings: true });
+    const errors = findUndefinedDependencies(plan, targetNames);
+    if (errors.length > 0) {
+        throw new NxLifecycleError(errors.join('\n'));
+    }
+    const warnings = findUnusedBindings(plan, targetNames);
     for (const warning of warnings) {
         // eslint-disable-next-line no-console -- Reported to the terminal the lifecycle command runs in
         console.warn(warning);
@@ -216,7 +221,7 @@ export const lifecycleInternal = async (
 
     const plan = planLifecycle(normalized);
     assertNotReplaced(plan, context, new Set(projectJsons.map(({ name }) => name)));
-    warnUndefined(plan, context);
+    assertDefined(plan, context);
 
     await saveJsonConfigs({
         jsons: [

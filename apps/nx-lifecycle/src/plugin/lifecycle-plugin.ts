@@ -16,7 +16,7 @@ import { deepEqual } from 'fast-equals';
 import { NOOP_EXECUTOR, stageOutputs } from '#internal/lifecycle/constants.js';
 import { replacedByScriptRemedy } from '#internal/lifecycle/errors.js';
 import { planLifecycle } from '#internal/lifecycle/processor.js';
-import { findUndefinedTargets } from '#internal/lifecycle/typos.js';
+import { findUndefinedDependencies, findUnusedBindings } from '#internal/lifecycle/typos.js';
 import { assertProjectJson } from '#schemas';
 import { assertLifecyclePluginOptions } from './schema.js';
 
@@ -223,12 +223,13 @@ export const createNodes: CreateNodes<LifecyclePluginOptions> = [
 /**
  * Nx applies `nx.json` `targetDefaults` and `project.json` on top of inferred targets,
  * replacing `dependsOn` rather than merging it.
- * This runs on the merged configuration, and fails if a bound target lost its wiring.
+ * This runs on the merged configuration, and fails if a bound target lost its wiring,
+ * or a stage depends on a target that doesn't exist.
  *
  * @param options - plugin options from `nx.json`
  * @param context - merged project configurations
  * @returns no extra dependencies
- * @throws {Error} when options are invalid, or a bound target lost its wiring
+ * @throws {Error} when options are invalid, a bound target lost its wiring, or a stage depends on an unknown name
  */
 export const createDependencies = (
     options: LifecyclePluginOptions | undefined,
@@ -253,22 +254,23 @@ export const createDependencies = (
         }
     }
 
-    if (errors.size > 0) {
+    const problems = [
+        ...findUndefinedDependencies(lifecyclePlan, definedTargets).map(error => `- ${error}`),
+        ...errors
+            .entries()
+            .map(([error, projectNames]) => `- ${error}\n  Projects: ${projectNames.join(', ')}`),
+    ];
+    if (problems.length > 0) {
         throw new Error(
-            [
-                'nx-lifecycle targets are not wired as configured:',
-                ...[...errors].map(
-                    ([error, projectNames]) => `- ${error}\n  Projects: ${projectNames.join(', ')}`
-                ),
-            ].join('\n')
+            ['nx-lifecycle targets are not wired as configured:', ...problems].join('\n')
         );
     }
 
-    const warnings = findUndefinedTargets(lifecyclePlan, definedTargets, {
-        bindings: options?.warnUnusedBindings !== false,
-    });
-    for (const warning of warnings) {
-        logger.warn(warning);
+    if (options?.warnUnusedBindings !== false) {
+        const warnings = findUnusedBindings(lifecyclePlan, definedTargets);
+        for (const warning of warnings) {
+            logger.warn(warning);
+        }
     }
 
     return [];

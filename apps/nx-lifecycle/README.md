@@ -237,7 +237,7 @@ Declares the abstract workflow stages that `nx-lifecycle` will own. Each key is 
 
 **Note:** If a stage declares `hooks`, bindings must reference a specific hook (`build:run`), not the stage name alone (`build`). A stage without hooks still generates an anchor: `lint:_ → eslint → lint`.
 
-The config is checked whenever Nx builds the project graph, and fails for a binding that names a hook that doesn't exist, a stage that has hooks, an anchor (`build:_`) or a lifecycle target, for a stage `dependsOn` on another stage's anchor or hook, for a field of a stage other than `hooks` and `dependsOn`, and for hook and stage names that don't form distinct targets: an empty hook, a hook listed twice, a hook named `_` (the anchor), or a stage whose name another stage's target already has (stage `build:run` beside `build`'s hook `run`).
+The config is checked whenever Nx builds the project graph, and fails for a binding that names a hook that doesn't exist, a stage that has hooks, an anchor (`build:_`) or a lifecycle target, for a stage `dependsOn` on another stage's anchor or hook, or on a name that is neither a stage nor a target of any project (for which Nx would run nothing), for a field of a stage other than `hooks` and `dependsOn`, and for hook and stage names that don't form distinct targets: an empty hook, a hook listed twice, a hook named `_` (the anchor), or a stage whose name another stage's target already has (stage `build:run` beside `build`'s hook `run`).
 
 ```json
 {
@@ -308,7 +308,7 @@ Multiple targets from different languages or toolchains can bind to the same hoo
 }
 ```
 
-A binding applies to every project that defines the target, through `targetDefaults` or its own `project.json`. A project opts in by defining it (e.g. `"tsc": {}`). A warning is logged for a binding whose target no project has, since it is usually a typo. The plugin's `"warnUnusedBindings": false` turns it off, for bindings that cover targets projects add later. A stage `dependsOn` that names neither a stage nor a target of any project is a warning too, as Nx would run nothing for it.
+A binding applies to every project that defines the target, through `targetDefaults` or its own `project.json`. A project opts in by defining it (e.g. `"tsc": {}`). A warning is logged for a binding whose target no project has, since it is usually a typo. The plugin's `"warnUnusedBindings": false` turns it off, for bindings that cover targets projects add later.
 
 #### Project-specific dependencies
 
@@ -426,7 +426,8 @@ Stages and bindings come from the [plugin](#plugin) options in `nx.json`, or els
 The CLI exits with code 1, and prints a message naming the file and what to change, when:
 
 - the config file is missing, isn't JSON, or doesn't match the schema;
-- its stages and bindings can't work together, or a `project.json` target or `package.json` script has the name of a lifecycle target;
+- its stages and bindings can't work together, or a stage depends on a name that is neither a stage nor a target of any project;
+- a `project.json` target or `package.json` script has the name of a lifecycle target;
 - a target of yours depends on an anchor or hook;
 - `--cwd` doesn't exist, or is passed twice;
 - `nx.json` or a `project.json` isn't valid, or can't be read.

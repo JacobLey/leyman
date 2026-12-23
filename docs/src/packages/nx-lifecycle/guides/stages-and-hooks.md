@@ -94,17 +94,18 @@ export const options = {
 
 nx-lifecycle checks the stages and bindings whenever Nx builds the project graph, and fails when:
 
-| Problem                                           | Example                                          |
-| ------------------------------------------------- | ------------------------------------------------ |
-| A binding names a hook that doesn't exist         | `"tsc": "build:compile"`, with no `compile` hook |
-| A binding names a stage that has hooks            | `"tsc": "build"`, when `build` has hooks         |
-| A binding names an anchor                         | `"tsc": "build:_"`                               |
-| A bound target has the name of a lifecycle target | `"build:run": "test:run"`                        |
-| A stage depends on another stage's anchor or hook | `"dependsOn": ["^build:post"]`                   |
-| A stage lists a hook twice                        | `"hooks": ["run", "run"]`                        |
-| A hook is empty, or named `_` (the anchor)        | `"hooks": ["_"]`                                 |
-| Two stages generate the same target               | stage `build:run` beside `build`'s hook `run`    |
+| Problem                                                                                                         | Example                                          |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| A binding names a hook that doesn't exist                                                                       | `"tsc": "build:compile"`, with no `compile` hook |
+| A binding names a stage that has hooks                                                                          | `"tsc": "build"`, when `build` has hooks         |
+| A binding names an anchor                                                                                       | `"tsc": "build:_"`                               |
+| A bound target has the name of a lifecycle target                                                               | `"build:run": "test:run"`                        |
+| A stage depends on another stage's anchor or hook                                                               | `"dependsOn": ["^build:post"]`                   |
+| A stage depends on an unknown name, neither a stage nor a target of any project, for which Nx would run nothing | `"dependsOn": ["biuld"]`                         |
+| A stage lists a hook twice                                                                                      | `"hooks": ["run", "run"]`                        |
+| A hook is empty, or named `_` (the anchor)                                                                      | `"hooks": ["_"]`                                 |
+| Two stages generate the same target                                                                             | stage `build:run` beside `build`'s hook `run`    |
 
 A stage with a field other than `hooks` and `dependsOn` is an error as well, so a misspelled `dependsOn` can't go unnoticed.
 
-Two mistakes are warnings, not errors. One is a stage that depends on a name that is neither a stage nor a target of any project, which Nx runs nothing for. The other is a bound target that no project has, since it is usually a typo. The plugin's [`warnUnusedBindings: false`](/packages/nx-lifecycle/reference/configuration#warnunusedbindings) turns the second off.
+A bound target that no project has is a warning, since it is usually a typo. The plugin's [`warnUnusedBindings: false`](/packages/nx-lifecycle/reference/configuration#warnunusedbindings) turns it off.

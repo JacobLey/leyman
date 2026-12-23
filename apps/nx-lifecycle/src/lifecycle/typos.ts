@@ -23,33 +23,21 @@ const doesExist = (taskName: string, isDefined: (targetName: string) => boolean)
 };
 
 /**
- * Warnings for names in the lifecycle that no project has a target for. Nx runs nothing for them, without an error, so
- * a typo would only show as a stage that runs too early or without a task.
+ * Dependencies of stages on a name that is neither a stage nor a target of any project. Nx runs nothing for one, without
+ * an error, so a stage with a typo would only run too early.
  *
- * @param plan - lifecycle targets and bindings
+ * @param plan - lifecycle targets
  * @param targetNames - every target of every project
- * @param options - which to report
- * @param options.bindings - report bound targets, and not only the dependencies of stages
- * @returns warnings, one for each name
+ * @returns errors, one for each dependency
  */
-export const findUndefinedTargets = (
-    { boundTargets, lifecycleTargets }: LifecyclePlan,
-    targetNames: ReadonlySet<string>,
-    { bindings }: { readonly bindings: boolean }
+export const findUndefinedDependencies = (
+    { lifecycleTargets }: LifecyclePlan,
+    targetNames: ReadonlySet<string>
 ): string[] => {
     const isDefined = (targetName: string): boolean =>
         targetNames.has(targetName) || lifecycleTargets.has(targetName);
 
-    const unbound = bindings
-        ? boundTargets
-              .keys()
-              .filter(targetName => !targetNames.has(targetName))
-              .map(
-                  targetName =>
-                      `Bound target ${targetName} is not defined in any project. Is it a typo?`
-              )
-        : [];
-    const unmet = lifecycleTargets
+    return lifecycleTargets
         .values()
         .filter(({ kind }) => kind === 'anchor')
         .flatMap(({ stage, dependsOn }) =>
@@ -59,8 +47,27 @@ export const findUndefinedTargets = (
                 )
                 .map(
                     dependency =>
-                        `Stage ${stage} depends on ${nxDependencyFormat.getLabel(dependency)}, which is not a stage, or a target of any project. Is it a typo?`
+                        `Stage ${stage} depends on ${nxDependencyFormat.getLabel(dependency)}, which is not a stage, or a target of any project, so Nx would run nothing for it. Correct the name, or remove it from the dependsOn of the stage`
                 )
-        );
-    return [...unbound, ...unmet];
+        )
+        .toArray();
 };
+
+/**
+ * Bound targets that no project has, which is usually a typo. Nx runs nothing for one, without an error.
+ *
+ * @param plan - which targets are bound
+ * @param targetNames - every target of every project
+ * @returns warnings, one for each target
+ */
+export const findUnusedBindings = (
+    { boundTargets }: LifecyclePlan,
+    targetNames: ReadonlySet<string>
+): string[] =>
+    boundTargets
+        .keys()
+        .filter(targetName => !targetNames.has(targetName))
+        .map(
+            targetName => `Bound target ${targetName} is not defined in any project. Is it a typo?`
+        )
+        .toArray();

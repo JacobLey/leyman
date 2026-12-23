@@ -466,7 +466,7 @@ suite('Nx workspace', () => {
         );
 
         withConfig.test(
-            'Warns of names no project has',
+            'Warns of a bound target no project has',
             async function (this: Context, { root, lifecycle }) {
                 this.timeout(60_000);
                 await writeJson(Path.join(root, 'packages/a/package.json'), {
@@ -474,17 +474,37 @@ suite('Nx workspace', () => {
                     scripts: { unit: 'echo unit' },
                 });
                 await writeJson(Path.join(root, 'lifecycle.json'), {
-                    stages: { ...stages, test: { dependsOn: ['biuld'] } },
+                    stages: { ...stages, test: {} },
                     // `unit` is only a package.json script
                     bindings: { ...bindings, unit: 'test', lnit: 'test' },
                 });
 
                 const { stderr } = await lifecycle(['--write']);
 
-                expect(stderr.trim().split('\n')).to.deep.equal([
-                    'Bound target lnit is not defined in any project. Is it a typo?',
-                    'Stage test depends on biuld, which is not a stage, or a target of any project. Is it a typo?',
-                ]);
+                expect(stderr).to.equal(
+                    'Bound target lnit is not defined in any project. Is it a typo?\n'
+                );
+            }
+        );
+
+        withConfig.test(
+            'Refuses a stage that depends on an unknown name, before writing anything',
+            async function (this: Context, { root, lifecycle }) {
+                this.timeout(60_000);
+                await writeJson(Path.join(root, 'lifecycle.json'), {
+                    stages: { ...stages, test: { dependsOn: ['biuld', 'compile'] } },
+                    bindings,
+                });
+
+                const thrown: unknown = await expect(lifecycle(['--write'])).to.be.rejectedWith(
+                    Error
+                );
+
+                expect(thrown).to.have.property(
+                    'stderr',
+                    'Stage test depends on biuld, which is not a stage, or a target of any project, so Nx would run nothing for it. Correct the name, or remove it from the dependsOn of the stage\n'
+                );
+                expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.equal('{}');
             }
         );
 

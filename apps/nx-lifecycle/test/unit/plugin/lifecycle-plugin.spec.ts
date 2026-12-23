@@ -366,7 +366,7 @@ suite('LifecyclePlugin', () => {
             expect(ctx.warn.callCount).to.equal(0);
         });
 
-        withWorkspace.test('Warns about a stage that waits for nothing', ctx => {
+        withWorkspace.test('Refuses a stage that waits for nothing', () => {
             const project = {
                 targets: {
                     'build:_': {
@@ -376,26 +376,26 @@ suite('LifecyclePlugin', () => {
                     build: { executor: 'nx:noop', dependsOn: ['build:_'] },
                 },
             };
-            createDependencies(
-                {
-                    stages: {
-                        build: {
-                            dependsOn: ['^biuld', { target: 'codgen', projects: ['foo'] }],
+            expect(() =>
+                createDependencies(
+                    {
+                        stages: {
+                            build: {
+                                dependsOn: ['^biuld', { target: 'codgen', projects: ['foo'] }],
+                            },
                         },
+                        bindings: {},
                     },
-                    bindings: {},
-                    warnUnusedBindings: false,
-                },
-                contextFor({ foo: project })
+                    contextFor({ foo: project })
+                )
+            ).to.throw(
+                Error,
+                [
+                    'nx-lifecycle targets are not wired as configured:',
+                    '- Stage build depends on ^biuld, which is not a stage, or a target of any project, so Nx would run nothing for it. Correct the name, or remove it from the dependsOn of the stage',
+                    '- Stage build depends on codgen, which is not a stage, or a target of any project, so Nx would run nothing for it. Correct the name, or remove it from the dependsOn of the stage',
+                ].join('\n')
             );
-            expect(ctx.warn.args).to.deep.equal([
-                [
-                    'Stage build depends on ^biuld, which is not a stage, or a target of any project. Is it a typo?',
-                ],
-                [
-                    'Stage build depends on codgen, which is not a stage, or a target of any project. Is it a typo?',
-                ],
-            ]);
         });
 
         withWorkspace.test('Accepts every way to name a dependency of a stage', ctx => {

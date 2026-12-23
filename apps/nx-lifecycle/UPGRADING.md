@@ -10,6 +10,12 @@ The executor and the command used to remove every `dependsOn` entry on an anchor
 
 This is for you if you added such an entry since the files were last written. Entries written before that are already gone, so also look for targets that lost a dependency they need. Depend on the stage instead (`build`, or `^build`), or remove the entry. What nx-lifecycle wrote itself is still replaced when stages and bindings change. A merge can bring back an entry it wrote for older bindings, which now fails too: remove it.
 
+### A stage that depends on an unknown name fails
+
+A `dependsOn` of a stage that names neither a stage nor a target of any project, such as `biuld`, used to be a warning. Nx runs nothing for it, so the stage started too early and still passed. With the Nx daemon running, the warning only reached its log. The plugin, the executor and the command now fail.
+
+This is for you if a stage has such an entry, from a typo or a target that is gone. Correct the name, or remove the entry.
+
 ### `nx` and `@nx/devkit` are peer dependencies
 
 They used to be regular dependencies, at the version of Nx that nx-lifecycle was built with. In a workspace on another version, that installed a second Nx, which built the project graph for the plugin. nx-lifecycle now runs with the Nx of your workspace, which can be 22, 23 or 24.
