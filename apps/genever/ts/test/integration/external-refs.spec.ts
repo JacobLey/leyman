@@ -644,6 +644,56 @@ suite('external references', () => {
             }
         });
 
+        withTmpDir.test('reads no files a URL refers to', async ctx => {
+            await ctx.writeJson('secret.json', { enum: ['secret'] });
+            const directory = pathToFileURL(ctx.resolve('.')).href;
+            const secret = `${directory}/secret.json`;
+            const url = 'https://example.test/a.json';
+            const refused = `Could not load "${secret}", referenced from "${url}": a URL can't refer to files`;
+            const identified = `Could not load "${url}": it identifies as "${secret}", which only a file can (`;
+            for (const [schema, others, message] of [
+                [{ $ref: secret }, {}, refused],
+                // Whether or not the input reads it too
+                [{ $ref: secret }, { a: { $ref: 'secret.json' } }, refused],
+                [
+                    { $ref: `${directory}/input.json#/$defs/a` },
+                    {},
+                    `Could not load "${directory}/input.json", referenced from "${url}": a URL can't refer to files`,
+                ],
+                // A schema in an OpenAPI document
+                [
+                    { openapi: '3.1.0', components: { schemas: { A: { $ref: secret } } } },
+                    {},
+                    refused,
+                ],
+                // It can't stand in for a file either
+                [{ $id: secret, type: 'string' }, {}, identified],
+                [{ $defs: { a: { $id: secret } } }, { a: { $ref: 'secret.json' } }, identified],
+                [
+                    { openapi: '3.1.0', components: { schemas: { A: { $id: secret } } } },
+                    {},
+                    identified,
+                ],
+            ] as const) {
+                await ctx.writeJson('input.json', {
+                    type: 'object',
+                    properties: { ...others, b: { $ref: url } },
+                });
+                const fake = fakeFetch({
+                    redirects: {},
+                    schemas: { [url]: JSON.stringify(schema) },
+                });
+                try {
+                    await expect(geneverFile(ctx.resolve('input.json'))).to.be.rejectedWith(
+                        GeneverLoadError,
+                        message
+                    );
+                } finally {
+                    fake.restore();
+                }
+            }
+        });
+
         withTmpDir.test('does not follow redirects to files', async ctx => {
             const fake = fakeFetch({
                 redirects: { 'https://example.test/a.json': 'file:///etc/passwd' },

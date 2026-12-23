@@ -120,7 +120,12 @@ interface Reference {
 /**
  * A resource that failed to load, and the `$ref` that needed it.
  */
-interface Failure extends Unloadable, Omit<Reference, 'fragment' | 'kind'> {}
+interface Failure extends Unloadable, Omit<Reference, 'fragment' | 'kind'> {
+    /**
+     * Whether it is refused, even if another loaded schema declares its URI.
+     */
+    readonly isRefused?: boolean;
+}
 
 /**
  * An OpenAPI file being loaded.
@@ -153,6 +158,8 @@ export interface Bundle {
      */
     readonly aliases: ReadonlySet<string>;
 }
+
+const isFile = (uri: string): boolean => uri.startsWith('file:');
 
 // eslint-disable-next-line @typescript-eslint/no-magic-numbers -- the HTTP statuses that redirect
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
@@ -446,14 +453,23 @@ export const loadReferences = async (input: unknown, options: LoadOptions): Prom
      * @param objectReferences - reference objects found
      * @param referencedFrom - URI of the file, which reference objects resolve against
      * @param readFrom - URI the file was read from, after redirects
+     * @param loadedFor - reference the file was loaded for, or `null` for the input
      */
     const queueReferences = (
         index: DocumentIndex,
         objectReferences: readonly ObjectReference[],
         referencedFrom: string,
-        readFrom: string
+        readFrom: string,
+        loadedFor: Reference | null
     ): void => {
         for (const resource of index.resources.keys()) {
+            if (loadedFor !== null && isFile(resource) && !isFile(readFrom)) {
+                failures.push({
+                    ...loadedFor,
+                    isRefused: true,
+                    reason: `it identifies as "${resource}", which only a file can`,
+                });
+            }
             known.set(resource, readFrom);
         }
         const references: Reference[] = index.references
@@ -487,11 +503,12 @@ export const loadReferences = async (input: unknown, options: LoadOptions): Prom
     /**
      * Find the schemas of objects in an OpenAPI file, and queue their references.
      *
-     * @param uri - URI of the file, which its references resolve against
      * @param file - file the parts are in, which the new schemas are added to
      * @param parts - schemas and reference objects found in it
+     * @param reference - reference that leads to the parts
      */
-    const addParts = (uri: string, file: LoadingFile, parts: OpenApiParts): void => {
+    const addParts = (file: LoadingFile, parts: OpenApiParts, reference: Reference): void => {
+        const { uri } = reference;
         // A schema in one already found is indexed with it, under the right base URI
         const schemas = parts.schemas.filter(({ pointer }) =>
             file.schemas.every(
@@ -503,7 +520,8 @@ export const loadReferences = async (input: unknown, options: LoadOptions): Prom
             indexDocument(file.document, schemas, { baseUri: uri }),
             parts.references,
             uri,
-            uri
+            uri,
+            reference
         );
     };
 
@@ -513,14 +531,15 @@ export const loadReferences = async (input: unknown, options: LoadOptions): Prom
      * @param file - file the reference is into
      * @param reference - reference to an object in it, and what kind of object
      */
-    const walk = (file: LoadingFile, { fragment, kind, uri }: Reference): void => {
+    const walk = (file: LoadingFile, reference: Reference): void => {
+        const { fragment, kind } = reference;
         // A reference to nothing, or to an anchor, is reported where it's used, if it doesn't resolve
         const target = locate({ pointer: '#', schema: file.document }, fragment);
         if (!target || file.walked.has(`${kind} ${target.pointer}`)) {
             return;
         }
         file.walked.add(`${kind} ${target.pointer}`);
-        addParts(uri, file, objectParts(target, kind));
+        addParts(file, objectParts(target, kind), reference);
     };
 
     const load = async (reference: Reference): Promise<void> => {
@@ -551,7 +570,7 @@ export const loadReferences = async (input: unknown, options: LoadOptions): Prom
             files.set(uri, file);
             known.set(uri, uri);
             if (dialect !== null) {
-                addParts(uri, file, documentParts(read.parsed, false));
+                addParts(file, documentParts(read.parsed, false), reference);
             }
             walk(file, reference);
             return;
@@ -584,7 +603,7 @@ export const loadReferences = async (input: unknown, options: LoadOptions): Prom
         resources.push(...loaded.schemas);
         // Referred to by its URL, even if its `$id` is another
         known.set(uri, read.uri);
-        queueReferences(loaded.index, [], uri, read.uri);
+        queueReferences(loaded.index, [], uri, read.uri, reference);
     };
 
     const inputParts = options.isDocument
@@ -594,12 +613,20 @@ export const loadReferences = async (input: unknown, options: LoadOptions): Prom
         indexDocument(input, inputParts.schemas, { baseUri: options.baseUri }),
         inputParts.references,
         options.baseUri,
-        options.baseUri
+        options.baseUri,
+        null
     );
     while (pending.length > 0) {
         const reference = pending.pop()!;
         const file = files.get(reference.uri);
-        if (file) {
+        if (isFile(reference.uri) && !isFile(reference.referencedFrom)) {
+            // Whoever serves the URL would otherwise choose files of this machine to write into the types
+            failures.push({
+                ...reference,
+                isRefused: true,
+                reason: "a URL can't refer to files",
+            });
+        } else if (file) {
             walk(file, reference);
         } else if (!known.has(reference.uri) && !attempted.has(reference.uri)) {
             attempted.add(reference.uri);
@@ -608,7 +635,7 @@ export const loadReferences = async (input: unknown, options: LoadOptions): Prom
     }
 
     // A resource may fail to load from its URI, but be declared by `$id` in another loaded schema
-    const failure = failures.find(({ uri }) => !known.has(uri));
+    const failure = failures.find(({ isRefused = false, uri }) => isRefused || !known.has(uri));
     if (failure) {
         const { pointer, reason, referencedFrom, uri } = failure;
         // Other errors' pointers are into the input, so name the file only when it's another
