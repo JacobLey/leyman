@@ -208,6 +208,104 @@ suite('OpenAPI documents', () => {
             ).not.to.throw();
         });
 
+        suite('its mapping gives each branch its values', () => {
+            const tagged = (kind: Record<string, unknown>): Record<string, unknown> => ({
+                type: 'object',
+                properties: { kind },
+                required: ['kind'],
+            });
+            const mapping = {
+                cat: '#/components/schemas/Cat',
+                kitten: 'Cat',
+                dog: '#/components/schemas/Dog',
+            };
+            const mapped = { oneOf: branches, discriminator: { mapping, propertyName: 'kind' } };
+
+            test('where the property is any string', () => {
+                for (const [openApi, keyword] of [
+                    ['3.0.3', 'oneOf'],
+                    ['3.1.0', 'anyOf'],
+                ] as const) {
+                    expectGenerated(
+                        document(openApi, {
+                            Base: tagged({ type: 'string', description: 'Which pet' }),
+                            Pet: { discriminator: mapped.discriminator, [keyword]: branches },
+                            Cat: { allOf: [{ $ref: '#/components/schemas/Base' }] },
+                            Dog: tagged({ type: 'string' }),
+                        }),
+                        { Pet: '{ kind: "cat" | "kitten" } | { kind: "dog" }' }
+                    );
+                }
+            });
+
+            test('where the property is one of the values of every branch', () => {
+                expectGenerated(
+                    document('3.0.3', {
+                        Kind: { type: 'string', enum: ['cat', 'dog', 'kitten'] },
+                        Pet: mapped,
+                        Cat: tagged({ $ref: '#/components/schemas/Kind' }),
+                        Dog: tagged({ $ref: '#/components/schemas/Kind' }),
+                    }),
+                    { Pet: '{ kind: "cat" | "kitten" } | { kind: "dog" }' }
+                );
+            });
+
+            test('leaving a property that is not required optional', () => {
+                expectGenerated(
+                    document('3.0.3', {
+                        Pet: mapped,
+                        Cat: { type: 'object', properties: { kind: { type: 'string' } } },
+                        Dog: tagged({ type: 'string' }),
+                    }),
+                    { Pet: '{ kind?: "cat" | "kitten" } | { kind: "dog" }' },
+                    { strict: false }
+                );
+            });
+
+            test('unless the property says otherwise, or the branch is not mapped', () => {
+                expectGenerated(
+                    document('3.1.0', {
+                        Pet: {
+                            oneOf: [
+                                ...branches,
+                                { $ref: '#/components/schemas/Bird' },
+                                { $ref: '#/components/schemas/Fish' },
+                                { $ref: '#/components/schemas/Any' },
+                                tagged({ type: 'string' }),
+                                false,
+                            ],
+                            discriminator: {
+                                propertyName: 'kind',
+                                mapping: { ...mapping, fish: 'Fish', any: 'Any', lost: 'Lost' },
+                            },
+                        },
+                        Cat: tagged({ const: 'feline' }),
+                        Dog: tagged({ type: 'string', pattern: '^dog-' }),
+                        Bird: tagged({ type: 'string' }),
+                        Fish: { type: 'object', additionalProperties: false },
+                        Any: true,
+                    }),
+                    {
+                        // eslint-disable-next-line no-template-curly-in-string -- A template literal type, as TypeScript source
+                        Pet: '{ kind: "feline" } | { kind: `dog-${string}` } | { kind: string } | Record<string, never> | unknown',
+                    },
+                    { strict: false }
+                );
+            });
+
+            test('in OpenAPI only, as JSON Schema has no mapping', () => {
+                expectGenerated(
+                    {
+                        ...mapped,
+                        oneOf: [{ $ref: '#/$defs/Cat' }],
+                        discriminator: { propertyName: 'kind', mapping: { cat: '#/$defs/Cat' } },
+                        $defs: { Cat: tagged({ type: 'string' }) },
+                    },
+                    { Schema: '{ kind: string }' }
+                );
+            });
+        });
+
         test('a branch does not require the property', () => {
             expect(() =>
                 genever(

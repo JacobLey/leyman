@@ -16,7 +16,8 @@ genever reads any JSON or YAML file with an `openapi` version as a document:
 - A `$ref` to `#/components/schemas/User` is the type `User`.
 - The version decides the dialect: OpenAPI 3.0 schemas may use `nullable`, and OpenAPI 3.1 schemas are JSON Schema 2020-12.
 - In OpenAPI 3.0, a schema with a `$ref` is a Reference Object, whose other keywords are ignored ([OpenAPI 3.0.3](https://spec.openapis.org/oas/v3.0.3#reference-object)): `{ "$ref": "#/components/schemas/User", "nullable": true }` is `User`, and strict mode fails on the `nullable`. Write `{ "allOf": [{ "$ref": "#/components/schemas/User" }], "nullable": true }` for `User | null`. In OpenAPI 3.1, the keywords beside a `$ref` apply.
-- OpenAPI's own keywords, `discriminator`, `xml`, `externalDocs` and `example`, are allowed in strict mode, and don't change the type. `example` is written as a JSDoc `@example`.
+- OpenAPI's own keywords, `discriminator`, `xml`, `externalDocs` and `example`, are allowed in strict mode. `example` is written as a JSDoc `@example`, and `xml` and `externalDocs` don't change the type.
+- A `discriminator` with a `mapping` tells the branches of a `oneOf` or `anyOf` apart. Each branch the `mapping` names gets the values mapped to it, so the union narrows even when the branch's property is a plain `string`: with `"mapping": { "cat": "#/components/schemas/Cat" }`, the branch is `Cat & { petType: "cat" }`. A branch with a `const` or `enum` of its own keeps it, unless the `enum` has other values too. Without a `mapping`, it doesn't change the type.
 
 ```json
 {

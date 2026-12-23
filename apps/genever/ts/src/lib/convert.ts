@@ -935,22 +935,126 @@ export class Converter {
         const mappingPointer = childPointer(discriminatorPointer, 'mapping');
         const targets = mapping === undefined ? {} : readObject(mapping, mappingPointer);
         for (const value of visitOrder(targets)) {
-            const target = targets[value];
             const targetPointer = childPointer(mappingPointer, value);
-            // A mapping value is a reference, or the name of a schema in the document's components
-            const ref =
-                typeof target === 'string' && !target.includes('/')
-                    ? childPointer('#/components/schemas', target)
-                    : target;
-            try {
-                this.#resolve(ref, childPointer(targetPointer, '$ref'));
-            } catch {
+            if (this.#mappedSchema(targets[value], targetPointer) === null) {
                 this.#strictError(
                     `discriminator mapping "${value}" refers to a schema that does not exist`,
                     targetPointer
                 );
             }
         }
+    }
+
+    /**
+     * The schema a value of a `discriminator`'s `mapping` refers to: by a reference, or by its name in the document's
+     * components.
+     *
+     * @param target - what the value is mapped to
+     * @param pointer - JSON Pointer to it
+     * @returns the schema, or `null` if it does not exist
+     */
+    #mappedSchema(target: unknown, pointer: string): Target | null {
+        const ref =
+            typeof target === 'string' && !target.includes('/')
+                ? childPointer('#/components/schemas', target)
+                : target;
+        try {
+            return this.#resolve(ref, childPointer(pointer, '$ref'));
+        } catch {
+            return null;
+        }
+    }
+
+    /**
+     * What an OpenAPI `discriminator` says of a branch: its property has the values `mapping` maps to the branch's
+     * schema, so the union narrows on it. Only where the branch says less itself, as one whose property is any string,
+     * and doesn't disagree.
+     *
+     * JSON Schema has no `mapping`, so a validator reads nothing from it.
+     *
+     * @param schema - schema with the branches, and any `discriminator`, checked already
+     * @param pointer - JSON Pointer to the schema
+     * @param branch - member of its `anyOf` or `oneOf`
+     * @returns type of an object with the property, or `unknown` if there is nothing to add
+     */
+    #mappedValues(schema: SchemaObject, pointer: string, branch: LocatedSchema): TsType {
+        const discriminator = schema.discriminator as
+            | { readonly mapping?: SchemaObject; readonly propertyName: string }
+            | undefined;
+        if (
+            discriminator?.mapping === undefined ||
+            this.#dialectOf(pointer) === 'draft-2020-12' ||
+            !isSchemaObject(branch.schema) ||
+            branch.schema.$ref === undefined
+        ) {
+            return unknownType;
+        }
+        const { mapping, propertyName: name } = discriminator;
+        const target = this.#resolve(branch.schema.$ref, childPointer(branch.pointer, '$ref'));
+        const mappingPointer = childPointer(childPointer(pointer, 'discriminator'), 'mapping');
+        const values = Object.keys(mapping).filter(
+            value =>
+                this.#mappedSchema(mapping[value], childPointer(mappingPointer, value))?.pointer ===
+                target.pointer
+        );
+        if (values.length === 0 || !this.#canNarrow(target, name, values)) {
+            return unknownType;
+        }
+        return {
+            kind: 'object',
+            index: [],
+            properties: [
+                {
+                    name,
+                    doc: null,
+                    optional: !this.#requires(target.schema, target.pointer, name),
+                    type: union(values.map(value => ({ kind: 'literal', value }))),
+                },
+            ],
+        };
+    }
+
+    /**
+     * Whether a schema allows a property any of some values, and others: every schema for it, in the schema's
+     * `properties` or those of its `$ref` and `allOf`, is any string, or an `enum` with all of them.
+     *
+     * @param located - schema of an object
+     * @param name - property name
+     * @param values - values of the property
+     * @returns true if the values narrow the property's type
+     */
+    #canNarrow(located: LocatedSchema, name: string, values: readonly string[]): boolean {
+        const seen = new Set<string>();
+        const visit = ({ pointer, schema }: LocatedSchema, find: string | null): boolean[] => {
+            if (!isSchemaObject(schema) || seen.has(pointer)) {
+                return [];
+            }
+            seen.add(pointer);
+            const applied = this.#inDialect(schema, pointer);
+            const found = [
+                ...this.#referenced(applied, pointer),
+                ...subschemas(applied, pointer, 'allOf'),
+            ].flatMap(member => visit(member, find));
+            if (find !== null) {
+                const property = subschemas(applied, pointer, 'properties').filter(
+                    ({ pointer: propertyPointer }) =>
+                        propertyPointer === childPointer(childPointer(pointer, 'properties'), find)
+                );
+                return [...found, ...property.flatMap(member => visit(member, null))];
+            }
+            if (applied.enum === undefined && applied.const === undefined) {
+                return applied.type === undefined
+                    ? found
+                    : [...found, applied.type === 'string' && applied.pattern === undefined];
+            }
+            const allowed = Array.isArray(applied.enum) ? (applied.enum as unknown[]) : [];
+            return [
+                ...found,
+                allowed.length > values.length && values.every(value => allowed.includes(value)),
+            ];
+        };
+        const allowing = visit(located, name);
+        return allowing.length > 0 && allowing.every(Boolean);
     }
 
     /**
@@ -1010,11 +1114,7 @@ export class Converter {
      * @param scope - context inherited from parent schemas
      * @returns types of the nearest that says, or `null` if none do, or no keyword needs them
      */
-    #impliedTypes(
-        schema: SchemaObject,
-        pointer: string,
-        scope: Scope
-    ): readonly JsonType[] | null {
+    #impliedTypes(schema: SchemaObject, pointer: string, scope: Scope): readonly JsonType[] | null {
         if (Object.keys(schema).every(keyword => !typeKeywords.has(keyword))) {
             return null;
         }
@@ -1449,9 +1549,19 @@ export class Converter {
     #compositions(schema: SchemaObject, pointer: string, scope: Scope): TsType[] {
         const convertAll = (keyword: 'allOf' | 'anyOf' | 'oneOf'): TsType[] => {
             const keywordPointer = childPointer(pointer, keyword);
-            return readSchemaArray(schema[keyword], keywordPointer).map((member, i) =>
-                this.#convert(member, childPointer(keywordPointer, i), scope)
-            );
+            return readSchemaArray(schema[keyword], keywordPointer).map((member, i) => {
+                const memberPointer = childPointer(keywordPointer, i);
+                const type = this.#convert(member, memberPointer, scope);
+                return keyword === 'allOf'
+                    ? type
+                    : intersection([
+                          type,
+                          this.#mappedValues(schema, pointer, {
+                              pointer: memberPointer,
+                              schema: member,
+                          }),
+                      ]);
+            });
         };
         return [
             ...(schema.allOf === undefined ? [] : convertAll('allOf')),

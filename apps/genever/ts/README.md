@@ -135,7 +135,7 @@ npx genever schema.json --manifest generated.json --ci    # in CI: no network ne
 
 ### OpenAPI documents
 
-An OpenAPI 3.0 or 3.1 document (a JSON or YAML file with an `openapi` version) is read too. Each of its `components.schemas` becomes an exported type named after its key, and there is no root type. The version decides the dialect: 3.0 schemas may use `nullable`, and 3.1 schemas are JSON Schema 2020-12. Either may use OpenAPI's own keywords (`discriminator`, `xml`, `externalDocs`, `example`), which don't change the type.
+An OpenAPI 3.0 or 3.1 document (a JSON or YAML file with an `openapi` version) is read too. Each of its `components.schemas` becomes an exported type named after its key, and there is no root type. The version decides the dialect: 3.0 schemas may use `nullable`, and 3.1 schemas are JSON Schema 2020-12. Either may use OpenAPI's own keywords (`discriminator`, `xml`, `externalDocs`, `example`), which don't change the type, except for a `discriminator`'s `mapping`: each `oneOf` or `anyOf` branch it names gets the values mapped to it, such as `Cat & { petType: "cat" }`, so the union narrows even when the branch's property is a plain `string`.
 
 ```sh
 npx genever openapi.yaml -o src/api-types.ts
@@ -249,7 +249,7 @@ A property named after a member of `Object.prototype`, such as `toString` or `co
 
 - `$dynamicRef` and `$recursiveRef` throw `GeneverUnsupportedError`. `genever()` only reads one document, so with it, a `$ref` to another file does too (see [References to other files](#references-to-other-files)). References may use `$id` and `$anchor`.
 - `unevaluatedItems` and `contains` are accepted, but don't change the type, nor does `unevaluatedProperties` other than `false` or `{ "not": {} }`.
-- `discriminator` is accepted in plain JSON Schema too, since [Juniper](https://jacobley.github.io/leyman/packages/juniper/) and Ajv use it there, and doesn't change the type: the branches narrow on the property as a union does. Strict mode checks it can tell the branches apart: the property must be required, by the schema or by every `oneOf`/`anyOf` branch, and every `mapping` target must exist. Its values aren't checked, as OpenAPI may take them from component names.
+- `discriminator` is accepted in plain JSON Schema too, since [Juniper](https://jacobley.github.io/leyman/packages/juniper/) and Ajv use it there, and doesn't change the type there: the branches narrow on the property as a union does. Strict mode checks it can tell the branches apart: the property must be required, by the schema or by every `oneOf`/`anyOf` branch, and every `mapping` target must exist. Its values aren't checked, as OpenAPI may take them from component names.
 - Swagger 2.0 and OpenAPI 3.2 documents.
 - An OpenAPI document's `webhooks` and operations' `callbacks` have no types, though their schemas in `components` do.
 
@@ -294,7 +294,7 @@ Every schema Juniper builds passes.
 
 ### Without strict mode
 
-Disable strict mode (`strict: false`, `--no-strict`) for schemas you don't control. The generated type then follows what a validator accepts, and is never narrower:
+Disable strict mode (`strict: false`, `--no-strict`) for schemas you don't control. The generated type then follows what a validator accepts, and is never narrower, apart from an OpenAPI `discriminator`'s [`mapping`](#openapi-documents):
 
 - Unknown keywords, and keywords that don't apply to the type, are ignored.
 - A schema without a `type` accepts every type. `{ "properties": { "a": … } }` is the object type, or any string, number, boolean, `null` or array.
