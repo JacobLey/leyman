@@ -20,6 +20,7 @@ export const compilerOptions: Readonly<ts.CompilerOptions> = {
     strict: true,
     target: ts.ScriptTarget.ESNext,
     types: [],
+    verbatimModuleSyntax: true,
 };
 
 /**

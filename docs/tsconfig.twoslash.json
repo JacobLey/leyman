@@ -12,6 +12,7 @@
     "skipLibCheck": true,
     "strict": true,
     "target": "ESNext",
-    "types": []
+    "types": [],
+    "verbatimModuleSyntax": true
   }
 }

@@ -20,7 +20,7 @@ suite('checkReadme', () => {
     test('Locates each error in the README', function (this: Context) {
         this.timeout(30_000);
         expect(checkReadme({ packageRoot, readme: 'wrong.md' })).to.deep.equal({
-            checked: 6,
+            checked: 7,
             ignored: 0,
             problems: [
                 "wrong.md:10:5 - error TS2345: Argument of type 'string' is not assignable to parameter of type 'number'.",
@@ -32,6 +32,7 @@ suite('checkReadme', () => {
                     '    wrong.md:44:13 - error TS2554: Expected 2 arguments, but got 3.',
                 ].join('\n'),
                 'wrong.md:52:23 - error TS1110: Type expected.',
+                "wrong.md:62:15 - error TS1484: 'Operands' is a type and must be imported using a type-only import when 'verbatimModuleSyntax' is enabled.",
             ],
         });
     });

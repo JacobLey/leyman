@@ -57,3 +57,10 @@ declare module 'numbers' {
 ```ts
 import { one } from 'numbers';
 ```
+
+```ts
+import { add, Operands } from 'fixture-package';
+
+const operands: Operands = [1, 2];
+add(...operands);
+```

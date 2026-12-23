@@ -30,9 +30,10 @@ npm i default-import
 ## Example
 
 <!-- twoslash
-// @filename: a.cts
-export const named = 456;
-export default 123;
+// @filename: a.d.cts
+export declare const named: 456;
+declare const value: 123;
+export default value;
 // @filename: index.ts
 -->
 
