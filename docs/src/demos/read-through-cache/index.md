@@ -4,7 +4,7 @@ description: A read-through cache on Valkey built from BentoCache and lease-cach
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:34ea9d97b79ad6bde4ffed935fc750e0 Generated from demos/read-through-cache/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/read-through-cache/README.md instead, and the description only here. -->
+<!-- @generated-signature v1:ff726e56dd0ff2fa745a1fd115fe9996 Generated from demos/read-through-cache/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/read-through-cache/README.md instead, and the description only here. -->
 
 # Read-through cache
 
@@ -174,7 +174,7 @@ What happens depends on the shared tier, and on whether there is a memory tier.
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | BentoCache's own tier, no memory tier     | Every read fails (`E_L2_CACHE_ERROR`).                                                                              |
 | BentoCache's own tier, with a memory tier | Reads skip Valkey, since BentoCache ignores its errors when it has a memory tier, and keeps what it loads there.    |
-| lease-cache                               | Every read fails (`E_FACTORY_ERROR`, with Valkey's error as its cause).                                             |
+| lease-cache                               | Every read fails (`E_FACTORY_ERROR`, caused by lease-cache's `LeaseCacheUnavailableError`).                         |
 | lease-cache, with `fallback`              | Reads keep working, from an LRU in each instance's memory ([`lru-cache`](https://www.npmjs.com/package/lru-cache)). |
 
 `leases: { ..., fallback: { maxItems, ttlMs, onUnavailable? } }` keeps a loaded value in an LRU for `ttlMs` when Valkey fails, and reads from it until Valkey is back. It's separate from the memory tier, which only keeps what lease-cache cached. While Valkey is down, the cache behaves differently:
@@ -191,7 +191,7 @@ Each of those reads still tries Valkey first. A node that is down but still acce
 
 - One breaker per node. With `shards`, keys on the other nodes are read as usual. BentoCache has its own breaker (`l2CircuitBreakerDuration`), but it covers the whole L2 tier, so one node down would stop reads from every node, and it only covers BentoCache's own tier. This one sits in [`ShardedValkeyDriver`](https://github.com/JacobLey/leyman/blob/main/demos/read-through-cache/src/lib/sharded-valkey-driver.ts) and in the lease-cache tier.
 - Invalidations are tried anyway. One skipped while the node is already back would leave the old value cached on it, which costs more than the wait.
-- Only Valkey's failures count. A loader that throws, or lease-cache refusing an option, leaves the node alone. Failures of calls already on their way when the breaker opened don't keep it open longer.
+- Only Valkey's failures count. A loader that throws, or lease-cache refusing a key or a TTL, leaves the node alone. lease-cache tells them apart: it rejects with `LeaseCacheUnavailableError` when Valkey failed, and only then. Failures of calls already on their way when the breaker opened don't keep it open longer.
 - Each container has its own breakers, as each process sees failures for itself.
 - It reads the time from `now` (`Date.now` by default), so the tests set the time rather than waiting `breakMs` out. BentoCache's breaker reads `Date.now()` itself, which a test can't control without faking timers for the whole process.
 

@@ -4,7 +4,7 @@ import type { Binding } from 'haywire';
 import type { GetOptions, Json, LeaseCacheOptions } from 'lease-cache';
 import { LRUCache } from 'lru-cache';
 import { bind, singletonScope } from 'haywire';
-import { LeaseCache, LeaseCacheError } from 'lease-cache';
+import { LeaseCache, LeaseCacheUnavailableError } from 'lease-cache';
 import { ValkeyCircuitOpenError } from './circuit-breaker.js';
 import { cacheConfigId, circuitBreakerId, sharedTierId, valkeyTopologyId } from './ids.js';
 import { ShardedValkeyDriver } from './sharded-valkey-driver.js';
@@ -146,19 +146,12 @@ export const leaseCacheTierBinding = (
                     load: () => Promise<T>,
                     readOptions: GetOptions<T>
                 ): Promise<SharedLoad<T>> => {
-                    // Tells Valkey's errors from the loader's, and keeps what was loaded before Valkey failed
-                    const attempt: { loaded?: { readonly value: T }; hasFailed: boolean } = {
-                        hasFailed: false,
-                    };
+                    // Keeps what was loaded before Valkey failed
+                    let loaded: { readonly value: T } | undefined;
                     const tracked = async (): Promise<T> => {
-                        try {
-                            const value = await load();
-                            attempt.loaded = { value };
-                            return value;
-                        } catch (error) {
-                            attempt.hasFailed = true;
-                            throw error;
-                        }
+                        const value = await load();
+                        loaded = { value };
+                        return value;
                     };
                     const connection = topology.connectionFor(key);
                     try {
@@ -167,11 +160,11 @@ export const leaseCacheTierBinding = (
                         // lease-cache didn't cache (a load that lost its lease, a stale value)
                         return await cacheOn(connection).read(key, tracked, readOptions);
                     } catch (error) {
-                        if (attempt.hasFailed || error instanceof LeaseCacheError) {
-                            throw error;
-                        }
-                        if (!(error instanceof ValkeyCircuitOpenError)) {
+                        if (error instanceof LeaseCacheUnavailableError) {
                             breaker.failed(connection);
+                        } else if (!(error instanceof ValkeyCircuitOpenError)) {
+                            // The loader's, or an option or key lease-cache refused
+                            throw error;
                         }
                         if (!memory) {
                             throw error;
@@ -180,10 +173,10 @@ export const leaseCacheTierBinding = (
                         // A key holds the same kind of value on every read (see `resource()`). Not set again on a
                         // hit, which would restart its TTL: a value read often would never expire.
                         const kept = memory.get(key) as { readonly value: T } | undefined;
-                        if (kept && !attempt.loaded) {
+                        if (kept && !loaded) {
                             return { value: kept.value, ttlMs: 0 };
                         }
-                        const value = attempt.loaded ? attempt.loaded.value : await load();
+                        const value = loaded ? loaded.value : await load();
                         memory.set(key, { value });
                         // Kept by the fallback alone: BentoCache's tiers would keep it past an invalidation
                         return { value, ttlMs: 0 };
@@ -199,7 +192,9 @@ export const leaseCacheTierBinding = (
                             try {
                                 await cacheOn(connection).invalidate(key);
                             } catch (error) {
-                                breaker.failed(connection);
+                                if (error instanceof LeaseCacheUnavailableError) {
+                                    breaker.failed(connection);
+                                }
                                 throw error;
                             }
                         })

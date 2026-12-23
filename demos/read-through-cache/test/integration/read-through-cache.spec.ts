@@ -843,6 +843,43 @@ suite('ReadThroughCache', () => {
             }
         );
 
+        withBreaker.test(
+            "Doesn't skip a node for an error that isn't Valkey's",
+            async ({ baseline, breaker, instance }) => {
+                const reported: unknown[] = [];
+                const cache = instance(
+                    baseline.replaceBinding(breaker).replaceBinding(
+                        leaseCacheTierBinding({
+                            ...lease,
+                            fallback: {
+                                maxItems: 100,
+                                ttlMs: 60_000,
+                                onUnavailable: error => {
+                                    reported.push(error);
+                                },
+                            },
+                        })
+                    )
+                );
+                const failure = new TypeError('Not a number');
+
+                expect(
+                    await causeOf(
+                        cache.get('key', async () => 'value', {
+                            ttlMs: () => {
+                                throw failure;
+                            },
+                        })
+                    )
+                ).to.equal(failure);
+                // An empty key, which lease-cache refuses
+                await expect(cache.invalidate('')).to.be.rejected;
+                await cache.get('other', async () => 'value');
+
+                expect(reported).to.deep.equal([]);
+            }
+        );
+
         suite('Invalidations, tried while a node is skipped', () => {
             const withFailing = withBreaker.beforeEach(async ({ baseline, breaker }) => {
                 // Fails at once once disconnected, rather than queue commands until it reconnects
