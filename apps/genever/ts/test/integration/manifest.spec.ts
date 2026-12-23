@@ -26,7 +26,11 @@ suite('manifest', () => {
                 },
             }),
         ]);
-        const options = { manifest: 'manifest.json', cwd: ctx.tmpDir.path } as const;
+        const options = {
+            check: false,
+            manifest: 'manifest.json',
+            cwd: ctx.tmpDir.path,
+        } as const;
         await geneverFile('input.json', options);
         return { ...ctx, server, options };
     });

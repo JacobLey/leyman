@@ -46,7 +46,6 @@
     "genever": "./bin.mjs"
   },
   "dependencies": {
-    "ci-info": "catalog:",
     "entry-script": "workspace:^",
     "format-file": "workspace:^",
     "generated-signature": "workspace:^",

@@ -1,5 +1,4 @@
 import Path from 'node:path';
-import { isCI } from 'ci-info';
 import { YAMLError } from 'yaml';
 import yargs from 'yargs';
 import { EntryScript, ExpectedError } from 'entry-script';
@@ -43,10 +42,8 @@ const isSystemError = (error: unknown): boolean =>
 const toCliError = (error: unknown, input: string): unknown => {
     if (error instanceof PopulateFilesCheckError) {
         return new ExpectedError(
-            'The output file is out of date. Run genever without --ci to update it',
-            {
-                cause: error,
-            }
+            `${error.message}
+To update it, run the same command with --write`
         );
     }
     if (error instanceof PopulateFilesOwnershipError) {
@@ -103,7 +100,7 @@ export default class Cli extends EntryScript {
             .version(packageJson.default.version)
             .command(
                 '$0 <input>',
-                'Write TypeScript types for a JSON Schema file, or the schemas of an OpenAPI document',
+                'Check the TypeScript types generated from a JSON Schema file, or the schemas of an OpenAPI document, or write them with --write',
                 command =>
                     command
                         .positional('input', {
@@ -182,14 +179,21 @@ export default class Cli extends EntryScript {
                                 // One each time, or it would take the input after it as another
                                 nargs: 1,
                             },
-                            ci: {
+                            write: {
                                 describe:
-                                    'Fail if the output file is not up to date. Implies --dry-run. Defaults to true on CI, and false elsewhere',
+                                    'Write the output file. Without it, nothing is written, and a file that is out of date fails',
+                                type: 'boolean',
+                            },
+                            check: {
+                                alias: 'ci',
+                                describe:
+                                    'Fail if the output file is out of date, as without --write. --no-check is the same as --write',
                                 type: 'boolean',
                             },
                             dryRun: {
                                 alias: 'dry-run',
-                                describe: 'Do not write the output file',
+                                describe:
+                                    'Print the path of the output file if it would change, without writing it or failing, unless --check is given',
                                 type: 'boolean',
                                 default: false,
                             },
@@ -207,10 +211,12 @@ export default class Cli extends EntryScript {
                             },
                             manifest: {
                                 describe:
-                                    'Record the output, and hashes of its inputs, in this manifest. With --ci, an output still matching it is up to date without fetching URLs',
+                                    'Record the output, and hashes of its inputs, in this manifest. An output still matching it is up to date without fetching URLs, except with --write',
                                 type: 'string',
                             },
                         })
+                        // Neither has a default, so a flag that is given as false still conflicts
+                        .conflicts('write', 'check')
                         .strict(),
                 async options => {
                     // Checked here rather than in a builder `.check()`, whose failure still runs the handler when
@@ -255,7 +261,8 @@ export default class Cli extends EntryScript {
                     };
                     if (options.output === '-') {
                         const [outputOption] = Object.entries({
-                            '--ci': options.ci,
+                            '--write': options.write,
+                            '--check': options.check,
                             '--dry-run': options.dryRun,
                             '--force': options.force,
                             '--manifest': options.manifest !== undefined,
@@ -281,7 +288,9 @@ export default class Cli extends EntryScript {
                     try {
                         const { output, updated } = await geneverFile(options.input, {
                             ...generateOptions,
-                            check: options.ci ?? isCI,
+                            // A dry run writes nothing either way, so it only checks when asked to
+                            check:
+                                options.write === true ? false : (options.check ?? !options.dryRun),
                             cwd,
                             dryRun: options.dryRun,
                             force: options.force,

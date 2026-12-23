@@ -11,16 +11,27 @@ import { startSchemaServer } from './lib/server.js';
 
 const execAsync = promisify(exec);
 
+// What the command needs to run, and to record its coverage
+/* eslint-disable n/no-process-env -- Only these are passed on, so the tests are the same in CI and outside of it */
+const withoutCi = {
+    NODE_V8_COVERAGE: process.env.NODE_V8_COVERAGE,
+    PATH: process.env.PATH,
+};
+/* eslint-enable n/no-process-env */
+const inCi = { ...withoutCi, CI: 'true' };
+
 /**
  * Runs a command that must fail.
  *
  * @param command - shell command, expected to exit with an error
+ * @param [env] - environment to run it in, by default this process's
  * @returns its exit code and output
  */
 const execFailure = async (
-    command: string
+    command: string,
+    env?: Readonly<Record<string, string | undefined>>
 ): Promise<{ code: number; stderr: string; stdout: string }> => {
-    const thrown: unknown = await expect(execAsync(command)).to.be.rejectedWith(Error);
+    const thrown: unknown = await expect(execAsync(command, { env })).to.be.rejectedWith(Error);
     const { code, stderr, stdout } = thrown as { code: number; stderr: string; stdout: string };
     return { code, stderr, stdout };
 };
@@ -29,7 +40,9 @@ suite('cli', () => {
     test('--help', async () => {
         const result = await execAsync('./bin.mjs --help');
 
-        expect(result.stdout).to.contain('Write TypeScript types for a JSON Schema file');
+        expect(result.stdout).to.contain(
+            'Check the TypeScript types generated from a JSON Schema file'
+        );
         expect(result.stderr).to.equal('');
     });
 
@@ -41,7 +54,7 @@ suite('cli', () => {
     });
 
     test('input is required', async () => {
-        const thrown: unknown = await expect(execAsync('./bin.mjs --ci=false')).to.be.rejectedWith(
+        const thrown: unknown = await expect(execAsync('./bin.mjs --write')).to.be.rejectedWith(
             Error
         );
         expect(thrown).to.have.property('stderr').that.includes('Not enough non-option arguments');
@@ -56,9 +69,7 @@ suite('cli', () => {
         withTmpDir.test('writes types next to the schema, and logs the file', async ctx => {
             await ctx.writeJson('user.json', userSchema);
 
-            const result = await execAsync(
-                `./bin.mjs user.json --ci=false --cwd ${ctx.tmpDir.path}`
-            );
+            const result = await execAsync(`./bin.mjs user.json --write --cwd ${ctx.tmpDir.path}`);
 
             expect(result.stdout).to.equal(`${ctx.resolve('user.ts')}\n`);
             expect(result.stderr).to.equal('');
@@ -69,7 +80,7 @@ suite('cli', () => {
             await ctx.writeJson('user.json', userSchema);
 
             await execAsync(
-                `./bin.mjs user.json -o types/user-types.ts --name User --ci=false --cwd ${ctx.tmpDir.path}`
+                `./bin.mjs user.json -o types/user-types.ts --name User --write --cwd ${ctx.tmpDir.path}`
             );
 
             expect(await ctx.read('types/user-types.ts')).to.contain('export type User');
@@ -80,7 +91,7 @@ suite('cli', () => {
             await writeFile(ctx.resolve('user.ts'), 'handwritten\n');
 
             await execAsync(
-                `./bin.mjs user.json --signed --force --ci=false --cwd ${ctx.tmpDir.path}`
+                `./bin.mjs user.json --signed --force --write --cwd ${ctx.tmpDir.path}`
             );
 
             expect(verify(await ctx.read('user.ts'))).to.deep.equal({ status: 'valid' });
@@ -89,7 +100,7 @@ suite('cli', () => {
         withTmpDir.test('does not overwrite a file it did not write, unless --force', async ctx => {
             await ctx.writeJson('user.json', userSchema);
             await writeFile(ctx.resolve('user.ts'), 'handwritten\n');
-            const command = `./bin.mjs user.json --ci=false --cwd ${ctx.tmpDir.path}`;
+            const command = `./bin.mjs user.json --write --cwd ${ctx.tmpDir.path}`;
 
             expect(await execFailure(command)).to.deep.equal({
                 code: 1,
@@ -112,7 +123,7 @@ suite('cli', () => {
 
             expect(
                 await execFailure(
-                    `./bin.mjs user.json -o user.json --force --ci=false --cwd ${ctx.tmpDir.path}`
+                    `./bin.mjs user.json -o user.json --force --write --cwd ${ctx.tmpDir.path}`
                 )
             ).to.deep.equal({
                 code: 1,
@@ -128,7 +139,7 @@ suite('cli', () => {
         suite('--output -', () => {
             withTmpDir.test('prints the types, and writes nothing', async ctx => {
                 await ctx.writeJson('user.json', userSchema);
-                await execAsync(`./bin.mjs user.json --ci=false --cwd ${ctx.tmpDir.path}`);
+                await execAsync(`./bin.mjs user.json --write --cwd ${ctx.tmpDir.path}`);
                 const written = await ctx.read('user.ts');
                 await rm(ctx.resolve('user.ts'));
 
@@ -144,7 +155,9 @@ suite('cli', () => {
                 await ctx.writeJson('user.json', userSchema);
 
                 for (const [flag, name] of [
-                    ['--ci', '--ci'],
+                    ['--write', '--write'],
+                    ['--check', '--check'],
+                    ['--ci', '--check'],
                     ['--dry-run', '--dry-run'],
                     ['--force', '--force'],
                     ['--manifest generated.json', '--manifest'],
@@ -176,18 +189,16 @@ suite('cli', () => {
 
         withTmpDir.test('does not log files that are up to date', async ctx => {
             await ctx.writeJson('user.json', userSchema);
-            await execAsync(`./bin.mjs user.json --ci=false --cwd ${ctx.tmpDir.path}`);
+            await execAsync(`./bin.mjs user.json --write --cwd ${ctx.tmpDir.path}`);
 
-            const result = await execAsync(
-                `./bin.mjs user.json --ci=false --cwd ${ctx.tmpDir.path}`
-            );
+            const result = await execAsync(`./bin.mjs user.json --write --cwd ${ctx.tmpDir.path}`);
 
             expect(result.stdout).to.equal('');
         });
 
         withTmpDir.test('--ci passes when up to date', async ctx => {
             await ctx.writeJson('user.json', userSchema);
-            await execAsync(`./bin.mjs user.json --ci=false --cwd ${ctx.tmpDir.path}`);
+            await execAsync(`./bin.mjs user.json --write --cwd ${ctx.tmpDir.path}`);
 
             const result = await execAsync(`./bin.mjs user.json --ci --cwd ${ctx.tmpDir.path}`);
 
@@ -195,39 +206,81 @@ suite('cli', () => {
             expect(result.stderr).to.equal('');
         });
 
-        withTmpDir.test('--ci is the default in CI', async ctx => {
-            await ctx.writeJson('user.json', userSchema);
+        for (const [where, env] of [
+            ['in CI', inCi],
+            ['outside of CI', withoutCi],
+        ] as const) {
+            for (const flags of ['', '--check', '--ci', '--dry-run --check']) {
+                withTmpDir.test(
+                    `checks with ${flags || 'no flag'} ${where}, and ends with how to write`,
+                    async ctx => {
+                        await ctx.writeJson('user.json', userSchema);
 
-            const { code, stderr } = await execFailure(
-                `CI=true ./bin.mjs user.json --cwd ${ctx.tmpDir.path}`
-            );
+                        expect(
+                            await execFailure(
+                                `./bin.mjs user.json ${flags} --cwd ${ctx.tmpDir.path}`,
+                                env
+                            )
+                        ).to.deep.equal({
+                            code: 1,
+                            stderr: [
+                                `File ${ctx.resolve('user.ts')} not up to date. Reason: file-not-exist`,
+                                'To update it, run the same command with --write',
+                                '',
+                            ].join('\n'),
+                            stdout: '',
+                        });
+                        await expect(access(ctx.resolve('user.ts'))).to.be.rejectedWith(Error);
+                    }
+                );
+            }
 
-            expect(code).to.equal(1);
-            expect(stderr).to.contain('The output file is out of date');
-        });
+            for (const flag of ['--write', '--no-check', '--no-ci']) {
+                withTmpDir.test(`writes with ${flag} ${where}`, async ctx => {
+                    await ctx.writeJson('user.json', userSchema);
 
-        withTmpDir.test('--ci fails when out of date, without a stack', async ctx => {
-            await ctx.writeJson('user.json', userSchema);
+                    const { stdout } = await execAsync(
+                        `./bin.mjs user.json ${flag} --cwd ${ctx.tmpDir.path}`,
+                        { env }
+                    );
 
-            expect(
-                await execFailure(`./bin.mjs user.json --ci --cwd ${ctx.tmpDir.path}`)
-            ).to.deep.equal({
-                code: 1,
-                stderr: [
-                    'The output file is out of date. Run genever without --ci to update it',
-                    `Caused by: PopulateFilesCheckError: File ${ctx.resolve('user.ts')} not up to date. Reason: file-not-exist`,
-                    '',
-                ].join('\n'),
-                stdout: '',
+                    expect(stdout).to.equal(`${ctx.resolve('user.ts')}\n`);
+                    await access(ctx.resolve('user.ts'));
+                });
+            }
+
+            withTmpDir.test(`--dry-run neither writes nor fails ${where}`, async ctx => {
+                await ctx.writeJson('user.json', userSchema);
+
+                const { stdout } = await execAsync(
+                    `./bin.mjs user.json --dry-run --cwd ${ctx.tmpDir.path}`,
+                    { env }
+                );
+
+                expect(stdout).to.equal(`${ctx.resolve('user.ts')}\n`);
+                await expect(access(ctx.resolve('user.ts'))).to.be.rejectedWith(Error);
             });
-            await expect(access(ctx.resolve('user.ts'))).to.be.rejectedWith(Error);
-        });
+        }
+
+        for (const flags of ['--write --check', '--write --ci', '--write --no-ci']) {
+            withTmpDir.test(`refuses ${flags}`, async ctx => {
+                await ctx.writeJson('user.json', userSchema);
+
+                const { code, stderr } = await execFailure(
+                    `./bin.mjs user.json ${flags} --cwd ${ctx.tmpDir.path}`
+                );
+
+                expect(code).to.equal(1);
+                expect(stderr).to.contain('mutually exclusive');
+                await expect(access(ctx.resolve('user.ts'))).to.be.rejectedWith(Error);
+            });
+        }
 
         withTmpDir.test(
             '--manifest refuses to overwrite an edited file, unless --force',
             async ctx => {
                 await ctx.writeJson('user.json', userSchema);
-                const command = `./bin.mjs user.json --manifest generated.json --ci=false --cwd ${ctx.tmpDir.path}`;
+                const command = `./bin.mjs user.json --manifest generated.json --write --cwd ${ctx.tmpDir.path}`;
                 await execAsync(command);
                 await writeFile(ctx.resolve('user.ts'), 'handwritten\n');
 
@@ -250,7 +303,7 @@ suite('cli', () => {
 
         withTmpDir.test('fails on a missing input, without a stack', async ctx => {
             expect(
-                await execFailure(`./bin.mjs user.json --ci=false --cwd ${ctx.tmpDir.path}`)
+                await execFailure(`./bin.mjs user.json --write --cwd ${ctx.tmpDir.path}`)
             ).to.deep.equal({
                 code: 1,
                 stderr: [
@@ -266,7 +319,7 @@ suite('cli', () => {
             await writeFile(ctx.resolve('user.json'), '{');
 
             const { code, stderr } = await execFailure(
-                `./bin.mjs user.json --ci=false --cwd ${ctx.tmpDir.path}`
+                `./bin.mjs user.json --write --cwd ${ctx.tmpDir.path}`
             );
 
             expect(code).to.equal(1);
@@ -277,7 +330,7 @@ suite('cli', () => {
 
         withTmpDir.test('fails on a --cwd that does not exist, without a stack', async ctx => {
             expect(
-                await execFailure(`./bin.mjs user.json --ci=false --cwd ${ctx.resolve('nowhere')}`)
+                await execFailure(`./bin.mjs user.json --write --cwd ${ctx.resolve('nowhere')}`)
             ).to.deep.equal({
                 code: 1,
                 stderr: [
@@ -296,7 +349,7 @@ suite('cli', () => {
 
             expect(
                 await execFailure(
-                    `./bin.mjs user.json --ci=false --manifest manifest.json --cwd ${ctx.tmpDir.path}`
+                    `./bin.mjs user.json --write --manifest manifest.json --cwd ${ctx.tmpDir.path}`
                 )
             ).to.deep.equal({
                 code: 1,
@@ -313,20 +366,12 @@ suite('cli', () => {
             );
 
             const { code, stderr } = await execFailure(
-                `cd ${ctx.tmpDir.path} && ${Path.resolve('bin.mjs')} user.json --ci=false`
+                `cd ${ctx.tmpDir.path} && ${Path.resolve('bin.mjs')} user.json --write`
             );
 
             expect(code).to.equal(1);
             expect(stderr).to.contain('Error: The config is broken');
             expect(stderr).to.contain('prettier.config.mjs:1:7');
-        });
-
-        withTmpDir.test('--dry-run does not write', async ctx => {
-            await ctx.writeJson('user.json', userSchema);
-
-            await execAsync(`./bin.mjs user.json --ci=false --dry-run --cwd ${ctx.tmpDir.path}`);
-
-            await expect(access(ctx.resolve('user.ts'))).to.be.rejectedWith(Error);
         });
 
         withTmpDir.test('fails on an invalid schema', async ctx => {
@@ -336,7 +381,7 @@ suite('cli', () => {
             });
 
             expect(
-                await execFailure(`./bin.mjs user.json --ci=false --cwd ${ctx.tmpDir.path}`)
+                await execFailure(`./bin.mjs user.json --write --cwd ${ctx.tmpDir.path}`)
             ).to.deep.equal({
                 code: 1,
                 stderr: [
@@ -356,7 +401,7 @@ suite('cli', () => {
                 components: { schemas: { User: userSchema } },
             });
 
-            await execAsync(`./bin.mjs openapi.json --ci=false --cwd ${ctx.tmpDir.path}`);
+            await execAsync(`./bin.mjs openapi.json --write --cwd ${ctx.tmpDir.path}`);
 
             expect(await ctx.read('openapi.ts')).to.contain('export type User');
         });
@@ -365,7 +410,7 @@ suite('cli', () => {
             await ctx.writeJson('user.json', { type: 'array', minItems: 1 });
 
             await execAsync(
-                `./bin.mjs user.json --ci=false --typed-min-items 0 --cwd ${ctx.tmpDir.path}`
+                `./bin.mjs user.json --write --typed-min-items 0 --cwd ${ctx.tmpDir.path}`
             );
 
             expect(await ctx.read('user.ts')).not.to.contain('[unknown');
@@ -376,7 +421,7 @@ suite('cli', () => {
 
             expect(
                 await execFailure(
-                    `./bin.mjs user.json --ci=false --typed-min-items -1 --cwd ${ctx.tmpDir.path}`
+                    `./bin.mjs user.json --write --typed-min-items -1 --cwd ${ctx.tmpDir.path}`
                 )
             ).to.deep.equal({
                 code: 1,
@@ -389,7 +434,7 @@ suite('cli', () => {
             await ctx.writeJson('user.json', { ...userSchema, foo: 1, bar: 2, baz: 3 });
 
             // Before the input, which it doesn't take as another
-            const command = `./bin.mjs --ci=false --cwd ${ctx.tmpDir.path} --allow-keyword foo`;
+            const command = `./bin.mjs --write --cwd ${ctx.tmpDir.path} --allow-keyword foo`;
             expect(await execFailure(`${command} user.json`)).to.deep.equal({
                 code: 1,
                 stderr: [
@@ -410,7 +455,7 @@ suite('cli', () => {
 
             expect(
                 await execFailure(
-                    `./bin.mjs user.json --ci=false --no-strict --allow-keyword foo --cwd ${ctx.tmpDir.path}`
+                    `./bin.mjs user.json --write --no-strict --allow-keyword foo --cwd ${ctx.tmpDir.path}`
                 )
             ).to.deep.equal({
                 code: 1,
@@ -422,7 +467,7 @@ suite('cli', () => {
         withTmpDir.test('--no-strict', async ctx => {
             await ctx.writeJson('user.json', { type: 'string', unknownKeyword: true });
 
-            await execAsync(`./bin.mjs user.json --ci=false --no-strict --cwd ${ctx.tmpDir.path}`);
+            await execAsync(`./bin.mjs user.json --write --no-strict --cwd ${ctx.tmpDir.path}`);
 
             expect(await ctx.read('user.ts')).to.contain('export type Schema');
         });
@@ -430,9 +475,7 @@ suite('cli', () => {
         withTmpDir.test('--open-api-30', async ctx => {
             await ctx.writeJson('user.json', { type: 'string', nullable: true });
 
-            await execAsync(
-                `./bin.mjs user.json --ci=false --open-api-30 --cwd ${ctx.tmpDir.path}`
-            );
+            await execAsync(`./bin.mjs user.json --write --open-api-30 --cwd ${ctx.tmpDir.path}`);
 
             expect(await ctx.read('user.ts')).to.contain('null');
         });
@@ -453,7 +496,7 @@ suite('cli', () => {
                 try {
                     await ctx.writeJson('user.json', { $ref: `${server.url}/remote.json` });
                     return await execAsync(
-                        `./bin.mjs user.json --ci=false ${flags} --cwd ${ctx.tmpDir.path}`
+                        `./bin.mjs user.json --write ${flags} --cwd ${ctx.tmpDir.path}`
                     );
                 } finally {
                     await server.close();
@@ -470,7 +513,7 @@ suite('cli', () => {
                 await ctx.writeJson('user.json', userSchema);
 
                 await execAsync(
-                    `./bin.mjs --ci=false --cwd ${ctx.tmpDir.path} --fetch-host example.test user.json`
+                    `./bin.mjs --write --cwd ${ctx.tmpDir.path} --fetch-host example.test user.json`
                 );
 
                 expect(await ctx.read('user.ts')).to.contain('export type Schema');
@@ -488,7 +531,7 @@ suite('cli', () => {
 
                 expect(
                     await execFailure(
-                        `./bin.mjs user.json --ci=false --fetch-host 'a b' --cwd ${ctx.tmpDir.path}`
+                        `./bin.mjs user.json --write --fetch-host 'a b' --cwd ${ctx.tmpDir.path}`
                     )
                 ).to.deep.equal({
                     code: 1,
@@ -509,7 +552,7 @@ suite('cli', () => {
 
                 const thrown: unknown = await expect(
                     execAsync(
-                        `./bin.mjs user.json --ci=false --no-fetch --fetch-host example.test --cwd ${ctx.tmpDir.path}`
+                        `./bin.mjs user.json --write --no-fetch --fetch-host example.test --cwd ${ctx.tmpDir.path}`
                     )
                 ).to.be.rejectedWith(Error);
                 expect(thrown)

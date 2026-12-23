@@ -98,7 +98,7 @@ suite('OpenAPI documents split across files', () => {
      * @returns generated TypeScript source
      */
     const generate = async (ctx: TmpDirContext, input: string, output: string): Promise<string> => {
-        await geneverFile(input, { output: ctx.resolve(output) });
+        await geneverFile(input, { check: false, output: ctx.resolve(output) });
         return ctx.read(output);
     };
 
@@ -385,7 +385,10 @@ suite('OpenAPI documents split across files', () => {
             for (const [name, content] of Object.entries(files)) {
                 await ctx.writeJson(name, content);
             }
-            return geneverFile(ctx.resolve('api.json'), { output: ctx.resolve('api.ts') });
+            return geneverFile(ctx.resolve('api.json'), {
+                check: false,
+                output: ctx.resolve('api.ts'),
+            });
         };
 
         withTmpDir.test('name the file the error is in', async ctx => {

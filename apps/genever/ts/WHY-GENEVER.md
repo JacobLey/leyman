@@ -16,7 +16,7 @@ The first is inference, by a TypeScript type that reads the schema (`FromSchema<
 
 The second is generation, by a tool that reads the file and writes TypeScript. It needs a build step, but works on any file, and the output is ordinary types, which are fast to check, readable in a diff and have no runtime dependency.
 
-genever generates the types. You run it, commit the output, and `--ci` checks that it stays in sync.
+genever generates the types. You run it with `--write`, commit the output, and run it without `--write` in CI to check that it stays in sync.
 
 ## Compared to alternatives
 

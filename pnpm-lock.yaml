@@ -875,9 +875,6 @@ importers:
 
   apps/genever/ts:
     dependencies:
-      ci-info:
-        specifier: 'catalog:'
-        version: 4.5.0
       entry-script:
         specifier: workspace:^
         version: file:tools/entry-script

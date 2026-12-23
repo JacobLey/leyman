@@ -29,7 +29,7 @@ genever requires Node.js 24.22.1 or later: it fetches remote schemas, and earlie
 ## Generate types
 
 ```sh
-npx genever schemas/user.json --name User
+npx genever schemas/user.json --name User --write
 ```
 
 genever writes `schemas/user.ts` next to the schema (or `-o` to choose the path), and prints the file it wrote:
@@ -65,12 +65,12 @@ If the schema has a mistake, such as a misspelled keyword, genever fails with a 
 Commit the generated file, and check it is up to date in CI:
 
 ```sh
-npx genever schemas/user.json --name User --ci
+npx genever schemas/user.json --name User
 ```
 
-`--ci` generates the types without writing, and fails if the file would change. It is on by default when genever detects CI (with [ci-info](https://www.npmjs.com/package/ci-info)), so the same command writes locally and checks in CI.
+Without `--write`, genever generates the types without writing them, and fails if the file would change.
 
-In an Nx workspace, a cached target per schema does that before compiling:
+In an Nx workspace, a cached target per schema writes the types before compiling, and checks them in CI:
 
 ```json
 // project.json
@@ -79,16 +79,22 @@ In an Nx workspace, a cached target per schema does that before compiling:
         "genever": {
             "executor": "nx:run-commands",
             "options": {
-                "command": "genever schemas/user.json --name User",
+                "command": "genever schemas/user.json --name User $(test -n \"$CI\" || echo --write)",
                 "cwd": "{projectRoot}"
             },
             "cache": true,
-            "inputs": ["{projectRoot}/schemas/user.json"],
+            "inputs": [
+                "{projectRoot}/schemas/user.json",
+                "{projectRoot}/schemas/user.ts",
+                { "env": "CI" }
+            ],
             "outputs": ["{projectRoot}/schemas/user.ts"]
         }
     }
 }
 ```
+
+`$(test -n "$CI" || echo --write)` adds `--write` only when `CI` is empty, in a POSIX shell. It works in an npm script too. `CI` is an input, so a run that wrote the file is never replayed as a check that passed.
 
 ## Next steps
 

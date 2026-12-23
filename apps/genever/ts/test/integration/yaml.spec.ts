@@ -24,7 +24,7 @@ suite('YAML', () => {
     });
 
     withTmpDir.test('a YAML schema, referencing YAML and JSON files', async ctx => {
-        await geneverFile(data('root.yaml'), { output: ctx.resolve('root.ts') });
+        await geneverFile(data('root.yaml'), { check: false, output: ctx.resolve('root.ts') });
 
         expectTypes(await ctx.read('root.ts'), {
             Schema: '{ home: Address; work?: Address; item?: Item }',
@@ -35,7 +35,10 @@ suite('YAML', () => {
     });
 
     withTmpDir.test('an OpenAPI document', async ctx => {
-        await geneverFile(data('openapi.yaml'), { output: ctx.resolve('openapi.ts') });
+        await geneverFile(data('openapi.yaml'), {
+            check: false,
+            output: ctx.resolve('openapi.ts'),
+        });
 
         expectTypes(await ctx.read('openapi.ts'), {
             User: '{ nickname?: string | null; item?: Item }',
@@ -47,11 +50,11 @@ suite('YAML', () => {
         await writeFile(ctx.resolve('first.yaml'), 'type: string');
         await writeFile(ctx.resolve('second.yml'), 'type: string');
 
-        expect(await geneverFile(ctx.resolve('first.yaml'))).to.have.property(
+        expect(await geneverFile(ctx.resolve('first.yaml'), { check: false })).to.have.property(
             'output',
             ctx.resolve('first.ts')
         );
-        expect(await geneverFile(ctx.resolve('second.yml'))).to.have.property(
+        expect(await geneverFile(ctx.resolve('second.yml'), { check: false })).to.have.property(
             'output',
             ctx.resolve('second.ts')
         );
@@ -66,7 +69,10 @@ suite('YAML', () => {
                     ctx.resolve('input.yaml'),
                     `type: object\nproperties: { switch: { $ref: "${server.url}/as-yaml/remote3" } }`
                 );
-                await geneverFile(ctx.resolve('input.yaml'), { output: ctx.resolve('input.ts') });
+                await geneverFile(ctx.resolve('input.yaml'), {
+                    check: false,
+                    output: ctx.resolve('input.ts'),
+                });
 
                 expectTypes(await ctx.read('input.ts'), {
                     Schema: '{ switch?: Remote3 }',
@@ -92,7 +98,10 @@ suite('YAML', () => {
         text: string
     ): Promise<string> => {
         await writeFile(ctx.resolve('input.yaml'), text);
-        await geneverFile(ctx.resolve('input.yaml'), { output: ctx.resolve('input.ts') });
+        await geneverFile(ctx.resolve('input.yaml'), {
+            check: false,
+            output: ctx.resolve('input.ts'),
+        });
         return ctx.read('input.ts');
     };
 
@@ -179,7 +188,10 @@ suite('YAML', () => {
             await writeFile(ctx.resolve('input.yaml'), '&self\nanyOf: [*self, { type: string }]');
 
             await expect(
-                geneverFile(ctx.resolve('input.yaml'), { output: ctx.resolve('input.ts') })
+                geneverFile(ctx.resolve('input.yaml'), {
+                    check: false,
+                    output: ctx.resolve('input.ts'),
+                })
             ).to.be.rejectedWith(GeneverStrictModeError, /refers back/v);
         });
 
@@ -195,7 +207,10 @@ suite('YAML', () => {
             );
 
             await expect(
-                geneverFile(ctx.resolve('input.yaml'), { output: ctx.resolve('input.ts') })
+                geneverFile(ctx.resolve('input.yaml'), {
+                    check: false,
+                    output: ctx.resolve('input.ts'),
+                })
             ).to.be.rejectedWith(GeneverUnsupportedError, /\$id in between/v);
         });
     });
@@ -214,7 +229,10 @@ suite('YAML', () => {
                 await writeFile(ctx.resolve('input.yaml'), text);
 
                 await expect(
-                    geneverFile(ctx.resolve('input.yaml'), { output: ctx.resolve('input.ts') })
+                    geneverFile(ctx.resolve('input.yaml'), {
+                        check: false,
+                        output: ctx.resolve('input.ts'),
+                    })
                 ).to.be.rejectedWith(YAMLError);
             });
         }
@@ -235,7 +253,10 @@ suite('YAML', () => {
                 await writeFile(ctx.resolve('input.yaml'), text!);
 
                 const thrown: unknown = await expect(
-                    geneverFile(ctx.resolve('input.yaml'), { output: ctx.resolve('input.ts') })
+                    geneverFile(ctx.resolve('input.yaml'), {
+                        check: false,
+                        output: ctx.resolve('input.ts'),
+                    })
                 ).to.be.rejectedWith(GeneverInvalidSchemaError);
                 expect(thrown).to.have.property('pointer', pointer);
             });
@@ -246,7 +267,10 @@ suite('YAML', () => {
             await writeFile(ctx.resolve('broken.yaml'), 'maximum: .inf');
 
             const thrown: unknown = await expect(
-                geneverFile(ctx.resolve('input.yaml'), { output: ctx.resolve('input.ts') })
+                geneverFile(ctx.resolve('input.yaml'), {
+                    check: false,
+                    output: ctx.resolve('input.ts'),
+                })
             ).to.be.rejectedWith(GeneverLoadError, /not valid YAML: YAML number Infinity/v);
             expect((thrown as Error).cause).to.be.instanceOf(GeneverInvalidSchemaError);
         });

@@ -34,7 +34,7 @@ suite('external references', () => {
         output: string,
         options: { name?: string } = {}
     ): Promise<string> => {
-        await geneverFile(input, { output, ...options });
+        await geneverFile(input, { check: false, output, ...options });
         return readFile(output, 'utf8');
     };
 
@@ -269,6 +269,7 @@ suite('external references', () => {
         async ctx => {
             // `elsewhere` is never loaded (fetch is off), but another file declares it
             await geneverFile(data('assorted.json'), {
+                check: false,
                 output: ctx.resolve('assorted.ts'),
                 fetch: false,
             });
@@ -301,6 +302,7 @@ suite('external references', () => {
                 definitions: { Item: { id: 'item.json', type: 'string' } },
             });
             await geneverFile(ctx.resolve('input.json'), {
+                check: false,
                 output: ctx.resolve('input.ts'),
                 fetch: false,
             });
@@ -324,6 +326,7 @@ suite('external references', () => {
                 definitions: { B: { id: 'https://example.test/b', type: 'number' } },
             });
             await geneverFile(ctx.resolve('input.json'), {
+                check: false,
                 output: ctx.resolve('input.ts'),
                 fetch: false,
             });
@@ -350,6 +353,7 @@ suite('external references', () => {
 
                 const thrown: unknown = await expect(
                     geneverFile(ctx.resolve('input.json'), {
+                        check: false,
                         output: ctx.resolve('input.ts'),
                         fetch: false,
                     })
@@ -389,6 +393,7 @@ suite('external references', () => {
                 properties: { a: { $ref: url } },
             });
             await geneverFile(ctx.resolve('input.json'), {
+                check: false,
                 output: ctx.resolve('input.ts'),
                 fetch,
             });
@@ -499,6 +504,7 @@ suite('external references', () => {
                     },
                 });
                 await geneverFile(ctx.resolve('input.json'), {
+                    check: false,
                     output: ctx.resolve('input.ts'),
                     fetch: ['example.test'],
                 });
@@ -619,6 +625,7 @@ suite('external references', () => {
                 });
                 await expect(
                     geneverFile(ctx.resolve('input.json'), {
+                        check: false,
                         output: ctx.resolve('input.ts'),
                         fetch: ['example.test'],
                     })
@@ -684,10 +691,9 @@ suite('external references', () => {
                     schemas: { [url]: JSON.stringify(schema) },
                 });
                 try {
-                    await expect(geneverFile(ctx.resolve('input.json'))).to.be.rejectedWith(
-                        GeneverLoadError,
-                        message
-                    );
+                    await expect(
+                        geneverFile(ctx.resolve('input.json'), { check: false })
+                    ).to.be.rejectedWith(GeneverLoadError, message);
                 } finally {
                     fake.restore();
                 }
@@ -728,6 +734,7 @@ suite('external references', () => {
             try {
                 await ctx.writeJson('input.json', { $ref: `${server.url}/remote.json` });
                 await geneverFile(ctx.resolve('input.json'), {
+                    check: false,
                     output: ctx.resolve('input.ts'),
                     fetch: [host],
                 });
@@ -762,7 +769,10 @@ suite('external references', () => {
                 await writeFile(ctx.resolve('array.json'), '[]');
 
                 const thrown: unknown = await expect(
-                    geneverFile(ctx.resolve('input.json'), { output: ctx.resolve('input.ts') })
+                    geneverFile(ctx.resolve('input.json'), {
+                        check: false,
+                        output: ctx.resolve('input.ts'),
+                    })
                 ).to.be.rejectedWith(GeneverLoadError);
                 const { cause } = thrown as { cause?: Error };
                 expect(cause?.name).to.equal(causeName ?? undefined);
@@ -778,7 +788,10 @@ suite('external references', () => {
             await ctx.writeJson('b.json', { $id: 'a.json', type: 'number' });
 
             const thrown: unknown = await expect(
-                geneverFile(ctx.resolve('input.json'), { output: ctx.resolve('input.ts') })
+                geneverFile(ctx.resolve('input.json'), {
+                    check: false,
+                    output: ctx.resolve('input.ts'),
+                })
             ).to.be.rejectedWith(GeneverLoadError);
             const a = pathToFileURL(ctx.resolve('a.json')).href;
             const b = pathToFileURL(ctx.resolve('b.json')).href;
@@ -793,7 +806,10 @@ suite('external references', () => {
             await ctx.writeJson('a.json', { $id: 'input.json', type: 'string' });
 
             await expect(
-                geneverFile(ctx.resolve('input.json'), { output: ctx.resolve('input.ts') })
+                geneverFile(ctx.resolve('input.json'), {
+                    check: false,
+                    output: ctx.resolve('input.ts'),
+                })
             ).to.be.rejectedWith(GeneverLoadError, /it identifies as ".*\/input\.json"/v);
         });
 
@@ -807,6 +823,7 @@ suite('external references', () => {
 
                 await expect(
                     geneverFile(ctx.resolve('input.json'), {
+                        check: false,
                         output: ctx.resolve('input.ts'),
                         fetch: false,
                     })
@@ -826,6 +843,7 @@ suite('external references', () => {
 
                 const thrown: unknown = await expect(
                     geneverFile(ctx.resolve('input.json'), {
+                        check: false,
                         output: ctx.resolve('input.ts'),
                         strict: false,
                     })
@@ -845,7 +863,10 @@ suite('external references', () => {
             await ctx.writeJson('input.json', { $ref: './missing.json' });
 
             const thrown: unknown = await expect(
-                geneverFile(ctx.resolve('input.json'), { output: ctx.resolve('input.ts') })
+                geneverFile(ctx.resolve('input.json'), {
+                    check: false,
+                    output: ctx.resolve('input.ts'),
+                })
             ).to.be.rejectedWith(GeneverLoadError);
             // Says why, and names no file it was referenced from, as the pointer is into the input
             const missing = pathToFileURL(ctx.resolve('missing.json')).href;
@@ -860,6 +881,7 @@ suite('external references', () => {
 
             const thrown: unknown = await expect(
                 geneverFile(ctx.resolve('input.json'), {
+                    check: false,
                     output: ctx.resolve('input.ts'),
                     strict: false,
                 })
@@ -874,14 +896,14 @@ suite('external references', () => {
 
     withTmpDir.test('a file that does not exist', async ctx => {
         const thrown: unknown = await expect(
-            geneverFile(data('missing.json'), { output: ctx.resolve('missing.ts') })
+            geneverFile(data('missing.json'), { check: false, output: ctx.resolve('missing.ts') })
         ).to.be.rejectedWith(GeneverLoadError);
         expect((thrown as Error).cause).to.have.property('code', 'ENOENT');
     });
 
     withTmpDir.test('loads again after a failure', async ctx => {
         await expect(
-            geneverFile(data('missing.json'), { output: ctx.resolve('missing.ts') })
+            geneverFile(data('missing.json'), { check: false, output: ctx.resolve('missing.ts') })
         ).to.be.rejectedWith(GeneverLoadError);
 
         expect(await generateTo(data('no-defs.json'), ctx.resolve('no-defs.ts'))).to.contain(

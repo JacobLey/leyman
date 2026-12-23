@@ -21,6 +21,7 @@ import { isYaml, parseText } from './lib/parse.js';
 
 /**
  * @import { GeneverError, GeneverLoadError } from './lib/errors.js'
+ * @import { PopulateFilesCheckError } from 'populate-files'
  * @import { YAMLError } from 'yaml'
  */
 
@@ -29,9 +30,9 @@ import { isYaml, parseText } from './lib/parse.js';
  */
 export interface GeneverFileOptions extends Omit<GeneverOptions, 'baseUri'> {
     /**
-     * Fail, rather than write, if the output file is not up to date.
+     * Fail if the output file is not up to date, rather than write it. It is only written with `false`.
      *
-     * @default false
+     * @default true, or false with `dryRun`
      */
     check?: boolean;
     /**
@@ -53,7 +54,8 @@ export interface GeneverFileOptions extends Omit<GeneverOptions, 'baseUri'> {
      */
     fetch?: boolean | readonly string[];
     /**
-     * Do not write the output file.
+     * Do not write the output file, nor fail if it is out of date, unless `check` is `true`. `updated` says whether it
+     * would change.
      *
      * @default false
      */
@@ -73,7 +75,7 @@ export interface GeneverFileOptions extends Omit<GeneverOptions, 'baseUri'> {
     signed?: boolean;
     /**
      * Path of a manifest (relative to `cwd`) to record the output in, with hashes of its inputs:
-     * the files and URLs read, genever's version and the options. With `check`, an output whose
+     * the files and URLs read, genever's version and the options. When checking, an output whose
      * manifest entry still matches is up to date without loading anything, so remote URLs are
      * not fetched: they are only re-fetched when generating. See populate-files' `manifest`.
      */
@@ -169,12 +171,14 @@ const assertGenerated = async (filePath: string): Promise<void> => {
 };
 
 /**
- * Generate a TypeScript file of types from a JSON Schema file, or OpenAPI document, in JSON or YAML.
+ * Generate TypeScript types from a JSON Schema file, or OpenAPI document, in JSON or YAML, and check the output file
+ * holds them, or with `check: false` write it.
  * Files and URLs it references are bundled into it first, so they become types in the same file.
  *
  * @param input - path to the JSON Schema file, or OpenAPI document. A `.yaml` or `.yml` file is read as YAML
  * @param [options] - optional, see {@link GeneverFileOptions}
  * @returns path of the output file, and whether it changed
+ * @rejects {PopulateFilesCheckError} with `check` (the default), if the output file is not up to date
  * @rejects {GeneverError} if the schema is invalid, breaks a strict mode rule, or is not supported
  * @rejects {GeneverLoadError} if a referenced file or URL can't be loaded
  * @rejects {TypeError} if `fetch` lists something that is not a host, or `typedMinItems` is not a non-negative integer
@@ -188,6 +192,7 @@ export const geneverFile = async (
 ): Promise<{ output: string; updated: boolean }> => {
     // Checked before anything is read, as an output whose manifest entry matches is up to date without generating
     readTypedMinItems(options.typedMinItems);
+    const shouldCheck = options.check ?? options.dryRun !== true;
     const cwd = await parseCwd(options.cwd ?? null);
     const inputPath = Path.resolve(cwd, input);
     const output = Path.resolve(
@@ -201,7 +206,7 @@ export const geneverFile = async (
     const identity = await generatorIdentity(options);
     if (
         manifestPath !== null &&
-        options.check === true &&
+        shouldCheck &&
         (await isUpToDate({ manifestPath, output, baseUri, identity }))
     ) {
         return { output, updated: false };
@@ -212,7 +217,7 @@ export const geneverFile = async (
     // With a manifest or a signature, populate-files decides, from the output's hash
     if (
         manifestPath === null &&
-        options.check !== true &&
+        !shouldCheck &&
         options.force !== true &&
         options.signed !== true
     ) {
@@ -228,7 +233,8 @@ export const geneverFile = async (
             ? { content, filePath: output, signed: true, ...manifestInputs }
             : { content, filePath: output, ...manifestInputs },
         {
-            check: options.check ?? false,
+            // Left out by default, so that the error says how to write
+            ...(options.check !== undefined && { check: options.check }),
             dryRun: options.dryRun ?? false,
             force: options.force ?? false,
             manifest: manifestPath,

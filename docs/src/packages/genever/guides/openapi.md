@@ -7,7 +7,7 @@ description: Generate a type for every component schema of an OpenAPI 3.0 or 3.1
 Most schemas arrive inside an OpenAPI document. Pass the document itself:
 
 ```sh
-npx genever openapi.yaml -o src/api-types.ts
+npx genever openapi.yaml -o src/api-types.ts --write
 ```
 
 genever reads any JSON or YAML file with an `openapi` version as a document:

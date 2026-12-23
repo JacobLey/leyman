@@ -36,7 +36,7 @@ Loaded files are embedded with an absolute `$id`, following the bundling process
 { "title": "Address", "type": "object", "properties": { "city": { "type": "string" } } }
 ```
 
-`npx genever user.json --name User` writes one `user.ts`:
+`npx genever user.json --name User --write` writes one `user.ts`:
 
 ```ts
 export type User = {
@@ -49,7 +49,7 @@ export type Address = {
 };
 ```
 
-Run genever again whenever a referenced file changes: `--ci` checks the generated file against every file it references, as of the run.
+Run genever with `--write` again whenever a referenced file changes. Without it, genever checks the generated file against every file it references, as of the run.
 
 ## A split OpenAPI document
 
@@ -74,15 +74,15 @@ get:
     '404': { $ref: '../common.yaml#/components/responses/NotFound' }
 ```
 
-`common.yaml` is an OpenAPI document of its own, with `components.schemas.Pet` and `components.responses.NotFound`. `npx genever api.yaml` writes the same types as for one file with all three in it: `Paths`, `Operations` and `Pet`, and any schema `NotFound` uses. Components of `common.yaml` that aren't used are left out, and so are its `paths`.
+`common.yaml` is an OpenAPI document of its own, with `components.schemas.Pet` and `components.responses.NotFound`. `npx genever api.yaml --write` writes the same types as for one file with all three in it: `Paths`, `Operations` and `Pet`, and any schema `NotFound` uses. Components of `common.yaml` that aren't used are left out, and so are its `paths`.
 
 ## Checking without fetching
 
-`--ci` regenerates the file, so it fetches every URL again, and fails when a remote schema changed even though nothing in the repository did. With `--manifest generated.json` (or `manifest`), genever also records the output in a [populate-files manifest](/packages/populate-files/guides/manifest), with the input's path, hashes of everything it read, its own version, and the options. `--ci` with the same manifest then passes without loading anything if all of these hold: the input's path, the version and the options match, the output is unedited, and every _file_ it read is unchanged. URLs are trusted as recorded. Otherwise it regenerates as usual, and fails with what is out of date. Run genever without `--ci` to pick up remote changes, which then show up as a diff in review.
+A check regenerates the file, so it fetches every URL again, and fails when a remote schema changed even though nothing in the repository did. With `--manifest generated.json` (or `manifest`), genever also records the output in a [populate-files manifest](/packages/populate-files/guides/manifest), with the input's path, hashes of everything it read, its own version, and the options. A check with the same manifest then passes without loading anything if all of these hold: the input's path, the version and the options match, the output is unedited, and every _file_ it read is unchanged. URLs are trusted as recorded. Otherwise it regenerates as usual, and fails with what is out of date. Run genever with `--write` to pick up remote changes, which then show up as a diff in review.
 
 The manifest also records a hash of the output, so, as with `--signed`, an output edited by hand is not overwritten: genever fails rather than lose the edit. `--force` overwrites it anyway.
 
 ```sh
-npx genever schema.json --manifest generated.json         # writes schema.ts and generated.json
-npx genever schema.json --manifest generated.json --ci    # in CI: no network needed
+npx genever schema.json --manifest generated.json --write    # writes schema.ts and generated.json
+npx genever schema.json --manifest generated.json            # in CI: no network needed
 ```

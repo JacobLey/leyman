@@ -17,7 +17,7 @@ const user = objectSchema({
     required: ['id'],
 });
 
-// Written to user.json, then `genever user.json --name User` writes:
+// Written to user.json, then `genever user.json --name User --write` writes:
 // export type User = {
 //     id: `usr_${string}`;
 //     tags?: [string, ...string[]];

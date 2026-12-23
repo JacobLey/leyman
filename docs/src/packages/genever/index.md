@@ -27,7 +27,7 @@ Point it at a schema:
 }
 ```
 
-Run `npx genever user.json --name User`, and it writes `user.ts`:
+Run `npx genever user.json --name User --write`, and it writes `user.ts`:
 
 ```ts
 export type User = {
@@ -46,7 +46,7 @@ export type User = {
 };
 ```
 
-Commit the result, and run `genever --ci` in CI to fail when it is out of date.
+Commit the result, and run the same command without `--write` in CI, where it fails when the file is out of date.
 
 **[Get started →](/packages/genever/getting-started)**
 

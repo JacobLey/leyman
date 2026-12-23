@@ -18,7 +18,7 @@ suite('geneverFile', () => {
     withTmpDir.test('writes formatted types that compile', async ctx => {
         await ctx.writeJson('user.json', userSchema);
 
-        const result = await geneverFile(ctx.resolve('user.json'));
+        const result = await geneverFile(ctx.resolve('user.json'), { check: false });
 
         expect(result).to.deep.equal({ output: ctx.resolve('user.ts'), updated: true });
         expect(
@@ -38,7 +38,11 @@ suite('geneverFile', () => {
     withTmpDir.test('resolves paths from cwd', async ctx => {
         await ctx.writeJson('user.json', userSchema);
 
-        const result = await geneverFile('user.json', { cwd: ctx.tmpDir.path, output: 'out.ts' });
+        const result = await geneverFile('user.json', {
+            check: false,
+            cwd: ctx.tmpDir.path,
+            output: 'out.ts',
+        });
 
         expect(result.output).to.equal(Path.join(ctx.tmpDir.path, 'out.ts'));
     });
@@ -58,9 +62,9 @@ suite('geneverFile', () => {
 
     withTmpDir.test('is not updated when up to date', async ctx => {
         await ctx.writeJson('user.json', userSchema);
-        await geneverFile(ctx.resolve('user.json'));
+        await geneverFile(ctx.resolve('user.json'), { check: false });
 
-        const result = await geneverFile(ctx.resolve('user.json'));
+        const result = await geneverFile(ctx.resolve('user.json'), { check: false });
 
         expect(result.updated).to.equal(false);
     });
@@ -73,9 +77,28 @@ suite('geneverFile', () => {
         );
     });
 
+    withTmpDir.test('checks by default, and says how to write', async ctx => {
+        await ctx.writeJson('user.json', userSchema);
+
+        await expect(geneverFile(ctx.resolve('user.json'))).to.be.rejectedWith(
+            PopulateFilesCheckError,
+            'file-not-exist. Pass `check: false` to write the changes.'
+        );
+
+        await expect(ctx.read('user.ts')).to.be.rejectedWith(Error, 'ENOENT');
+    });
+
+    withTmpDir.test('checks with dryRun when check is true', async ctx => {
+        await ctx.writeJson('user.json', userSchema);
+
+        await expect(
+            geneverFile(ctx.resolve('user.json'), { check: true, dryRun: true })
+        ).to.be.rejectedWith(PopulateFilesCheckError, 'file-not-exist');
+    });
+
     withTmpDir.test('checks typedMinItems before reading the input', async ctx => {
         const error: unknown = await expect(
-            geneverFile('missing.json', { cwd: ctx.tmpDir.path, typedMinItems: -1 })
+            geneverFile('missing.json', { check: false, cwd: ctx.tmpDir.path, typedMinItems: -1 })
         ).to.be.rejectedWith(TypeError);
 
         expect((error as TypeError).message).to.equal(
@@ -101,7 +124,7 @@ suite('geneverFile', () => {
             await writeFile(ctx.resolve(name), text);
         }
         for (const input of ['json.json', 'yaml.yaml']) {
-            await geneverFile(ctx.resolve(input));
+            await geneverFile(ctx.resolve(input), { check: false });
         }
     });
 
@@ -123,7 +146,7 @@ suite('geneverFile', () => {
         withTmpDir.test('is not overwritten', async ctx => {
             for (const isDryRun of [false, true]) {
                 await expect(
-                    geneverFile(ctx.resolve('user.json'), { dryRun: isDryRun })
+                    geneverFile(ctx.resolve('user.json'), { check: false, dryRun: isDryRun })
                 ).to.be.rejectedWith(
                     PopulateFilesOwnershipError,
                     'exists but is not marked as generated'
@@ -141,7 +164,7 @@ suite('geneverFile', () => {
         });
 
         withTmpDir.test('is overwritten with force', async ctx => {
-            await geneverFile(ctx.resolve('user.json'), { force: true });
+            await geneverFile(ctx.resolve('user.json'), { check: false, force: true });
 
             expect(await ctx.read('user.ts')).to.contain('export type Schema');
         });
@@ -149,7 +172,7 @@ suite('geneverFile', () => {
         withTmpDir.test('is overwritten when it is empty', async ctx => {
             await writeFile(ctx.resolve('user.ts'), '\n');
 
-            await geneverFile(ctx.resolve('user.json'));
+            await geneverFile(ctx.resolve('user.json'), { check: false });
 
             expect(await ctx.read('user.ts')).to.contain('export type Schema');
         });
@@ -166,7 +189,12 @@ suite('geneverFile', () => {
         withTmpDir.test('is refused, even with force', async ctx => {
             for (const output of ['user.json', './user.json', 'link.ts', 'id.json']) {
                 await expect(
-                    geneverFile('user.json', { cwd: ctx.tmpDir.path, force: true, output })
+                    geneverFile('user.json', {
+                        check: false,
+                        cwd: ctx.tmpDir.path,
+                        force: true,
+                        output,
+                    })
                 ).to.be.rejectedWith(
                     GeneverOutputError,
                     `The output is a schema the types are generated from: ${ctx.resolve(output)}`
@@ -190,7 +218,7 @@ suite('geneverFile', () => {
         });
 
         withTmpDir.test('reads referenced files as OpenAPI 3.0 schemas too', async ctx => {
-            await geneverFile(ctx.resolve('input.json'), { openApi30: true });
+            await geneverFile(ctx.resolve('input.json'), { check: false, openApi30: true });
 
             expect(
                 typeCheck({
@@ -207,20 +235,19 @@ suite('geneverFile', () => {
         });
 
         withTmpDir.test('is off by default, also for referenced files', async ctx => {
-            await expect(geneverFile(ctx.resolve('input.json'))).to.be.rejectedWith(
-                GeneverStrictModeError,
-                'Unknown keyword "nullable"'
-            );
+            await expect(
+                geneverFile(ctx.resolve('input.json'), { check: false })
+            ).to.be.rejectedWith(GeneverStrictModeError, 'Unknown keyword "nullable"');
         });
     });
 
     suite('signed', () => {
         withTmpDir.test('is off by default, so an edited file is overwritten', async ctx => {
             await ctx.writeJson('user.json', userSchema);
-            await geneverFile(ctx.resolve('user.json'));
+            await geneverFile(ctx.resolve('user.json'), { check: false });
             await writeFile(ctx.resolve('user.ts'), `${await ctx.read('user.ts')}// edit\n`);
 
-            const result = await geneverFile(ctx.resolve('user.json'));
+            const result = await geneverFile(ctx.resolve('user.json'), { check: false });
 
             expect(result.updated).to.equal(true);
             expect(verify(await ctx.read('user.ts'))).to.deep.equal({ status: 'unsigned' });
@@ -229,27 +256,31 @@ suite('geneverFile', () => {
         withTmpDir.test('writes a signed file', async ctx => {
             await ctx.writeJson('user.json', userSchema);
 
-            await geneverFile(ctx.resolve('user.json'), { signed: true });
+            await geneverFile(ctx.resolve('user.json'), { check: false, signed: true });
 
             expect(verify(await ctx.read('user.ts'))).to.deep.equal({ status: 'valid' });
         });
 
         withTmpDir.test('refuses to overwrite an edited file', async ctx => {
             await ctx.writeJson('user.json', userSchema);
-            await geneverFile(ctx.resolve('user.json'), { signed: true });
+            await geneverFile(ctx.resolve('user.json'), { check: false, signed: true });
             await writeFile(ctx.resolve('user.ts'), `${await ctx.read('user.ts')}// edit\n`);
 
             await expect(
-                geneverFile(ctx.resolve('user.json'), { signed: true })
+                geneverFile(ctx.resolve('user.json'), { check: false, signed: true })
             ).to.be.rejectedWith(PopulateFilesOwnershipError);
         });
 
         withTmpDir.test('overwrites an edited file with force', async ctx => {
             await ctx.writeJson('user.json', userSchema);
-            await geneverFile(ctx.resolve('user.json'), { signed: true });
+            await geneverFile(ctx.resolve('user.json'), { check: false, signed: true });
             await writeFile(ctx.resolve('user.ts'), `${await ctx.read('user.ts')}// edit\n`);
 
-            await geneverFile(ctx.resolve('user.json'), { signed: true, force: true });
+            await geneverFile(ctx.resolve('user.json'), {
+                check: false,
+                signed: true,
+                force: true,
+            });
 
             expect(verify(await ctx.read('user.ts'))).to.deep.equal({ status: 'valid' });
         });
