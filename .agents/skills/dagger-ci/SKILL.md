@@ -130,22 +130,24 @@ Old majors are not maintained on an ongoing basis. Each `name@version` tag is a 
 First check who it would help (npm's per-version downloads). If almost nobody is on that major, an advisory may be enough. Otherwise:
 
 1. If the latest major is affected, fix it on `main` first, with a regression test.
-2. Cut `release/<package>-<major>.x` from the **newest** tag of that major, in a new worktree. An older starting point would reuse version numbers already on npm, and `publish` silently skips those.
-3. If the tag predates release branches, its CI won't run them, so make the first commit a small hand port. A cherry-pick conflicts, and nothing more is needed for a one-off:
+2. Pick where to cut `release/<package>-<major>.x` from, in a new worktree:
+   - **The newest tag of that major**, if `pnpm install --frozen-lockfile` still works there and it has a `ci.yml` that publishes. An older tag would reuse version numbers already on npm, and `publish` silently skips those.
+   - **`origin/main` otherwise**, as for `punycode-esm@1.0.16`. Put the package's old `src`, `README.md` and `CHANGELOG.md` back, keep today's project files and test setup, and give `package.json` its old `engines` and `exports`, with the new version. Delete the pending changesets, and write the changelog entry by hand: steps 3 to 5 don't apply. Turn off newer lint rules for the old source rather than rewriting it. A Node.js floor `main` has dropped has to be supported again, in a commit of its own (`check-package`, `swc-compile` and the floor checks each name what they miss). Check that the packed tarball differs from the published one only by the fix, and that every other public package's version is already on npm, since `publish` releases any that isn't.
+3. When cutting from a tag that predates release branches, its CI won't run on them, so make the first commit a small hand port. A cherry-pick conflicts, and nothing more is needed for a one-off:
    - `ci.yml`: add `release/*` to `on.push.branches`, and let the `publish` job's `if` accept `refs/heads/release/*`
    - `ci.yml`: if its `Tag releases` step pushes with `GITHUB_TOKEN`, push to the `RELEASE_TAG_TOKEN` URL as the current step does, and set `persist-credentials: false` on the job's checkout, or the checkout's credential is used instead (a release branch's workflows differ from main's, so `GITHUB_TOKEN`'s push would be refused after npm has published). Keep how the step reads the publish output: its format changed, and the current step's parsing finds nothing in the old one, silently tagging nothing
    - `dagger/main.go`: add `--tag release-<major>` to the `npm publish` command, or npm refuses a version below `latest`
 4. Apply the fix and a changeset, and delete any pending changesets the tag already had. Don't fix unrelated breakage from age. Rerun a timeout in an unrelated package first, as old tags keep their flaky tests; remove a package whose unrelated tests really no longer pass from the branch instead.
 5. Run `changeset version` on the branch, the one place to run it by hand: the `version` job is `main` only. Check that only the intended packages were bumped.
-6. Run `test-ci`, `dagger-test` and `dagger call --mod ./dagger publish --dry-run`, and open a PR into the branch, which runs `test`. The push after it merges runs `floors` before `publish`.
-7. Allow that one branch to use the `npm` environment. Without this, `publish` fails at the environment and nothing is released.
+6. Allow that one branch to use the `npm` environment. Do it before pushing: without it, `publish` fails at the environment and nothing is released.
 
    ```bash
    gh api --method POST repos/{owner}/{repo}/environments/npm/deployment-branch-policies \
      -f name='release/<package>-<major>.x' -f type=branch
    ```
 
-8. Merge. `test` and `publish` run, and `publish` uses the `release-<major>` dist-tag and pushes the release tag. Check the output says `published` for what you expected. The version can take a minute or two to appear on npm. `version`, `docs` and `nx-cache` stay `main` only, so the docs site is untouched.
+7. Run `test-ci`, `dagger-test` and `dagger call --mod ./dagger publish --dry-run`, then push the branch, or open a PR into it to have the change reviewed. Any push to the branch runs `test`, then `floors`, then `publish`.
+8. Once CI passes, `publish` uses the `release-<major>` dist-tag and pushes the release tag. Check that the output says `published` for what you expected and nothing else. The version can take a minute or two to appear on npm. `version`, `docs` and `nx-cache` stay `main` only, so the docs site is untouched.
 9. Remove the branch from the environment, and delete the branch; its release tag keeps the code. Don't merge it into `main`.
 
    ```bash
