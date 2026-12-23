@@ -1,9 +1,15 @@
-import type { ApplierInput, PageOrder, PolicyDocument, Principal, ResourceDocument } from 'lamassu';
+import type {
+    FactType,
+    PolicyDocument,
+    PolicyGenerator,
+    Principal,
+    ResourceDocument,
+    Row,
+} from '@leyman/lamassu-random-policies';
+import type { Random } from '@leyman/seeded-random';
+import type { ApplierInput, PageOrder } from 'lamassu';
 import type { MemoryWorld } from 'lamassu/testing';
-import type { Draw } from '#test/helpers/draw.js';
-import type { GeneratedPolicy } from '#test/helpers/policy.js';
-import type { Row } from '#test/helpers/values.js';
-import { isNullable, isSet, randomValue } from '#test/helpers/values.js';
+import { spoiled, spoiledWorld } from '#test/helpers/mistakes.js';
 
 /**
  * Random cases, as SPEC.md section 11 writes them: a world of rows and facts, a principal, and the calls made on one
@@ -99,85 +105,21 @@ const uniqueBy = <T>(items: readonly T[], id: (item: T) => unknown): T[] => {
     return byId.values().toArray();
 };
 
-const randomRow = (draw: Draw, resource: ResourceDocument, wrong = 0): Row =>
-    Object.fromEntries(
-        Object.entries(resource.columns).map(([column, type]) => [
-            column,
-            randomValue(draw, type, wrong),
-        ])
-    );
-
-type ResourceWorld = NonNullable<MemoryWorld['resources']>[string];
-
-/**
- * Draws a resource's rows and the answers of its facts' loaders, for keys the rows have and some others. Keys are always
- * of their columns' types, as `memorySources` takes no world without.
- *
- * @param draw - the random source
- * @param resource - its declaration
- * @param wrong - how often a value is of the wrong type, or an answer is missing, out of 100
- * @returns the rows and facts
- */
-const randomResourceWorld = (
-    draw: Draw,
-    resource: ResourceDocument,
-    wrong: number
-): Required<ResourceWorld> => {
-    const rows = uniqueBy(
-        draw.list(5, () => randomRow(draw, resource), 1),
-        row => keyOf(resource.key, row)
-    );
-    const facts = draw.some(resource.facts, 94).map(({ name, key, type }) => {
-        const keys = uniqueBy(
-            [...rows, ...draw.list(3, () => randomRow(draw, resource))].map(row => keyOf(key, row)),
-            each => each
-        ).filter(each => !Object.values(each).includes(null));
-        const answers = draw
-            .some(keys, 100 - wrong)
-            .map(each => ({ key: each, value: randomValue(draw, type, wrong) }));
-        return [name, answers] as const;
-    });
-    return {
-        rows:
-            wrong === 0
-                ? rows
-                : rows.map(row => ({
-                      ...randomRow(draw, resource, wrong),
-                      ...keyOf(resource.key, row),
-                  })),
-        facts: Object.fromEntries(facts),
-    };
-};
-
-const randomPrincipal = (draw: Draw, document: PolicyDocument): Principal => {
-    const subject = document.subject === 'string' ? draw.pick(['a', 'b', 'c']) : draw.upTo(2);
-    const scope = draw.some(
-        Object.entries(document.resources).flatMap(([name, { views }]) =>
-            Object.keys(views).map(view => `${name}.${view}`)
-        ),
-        75
-    );
-    return draw.pick<Principal>([
-        { kind: 'user', id: subject },
-        { kind: 'user', id: subject },
-        { kind: 'delegated', user: subject, agent: 'agent', scope },
-        { kind: 'service', name: 'service', about: subject, scope },
-        { kind: 'unbounded-service', name: 'service', reason: 'reindex', scope },
-    ]);
-};
-
 /**
  * Returns the rows a write asks for, as a database would, now and then with one of them gone or with a column changed.
  *
- * @param draw - the random source
- * @param resource - declares the columns a change may fall on
+ * @param random - decides which
+ * @param columns - those a change may fall on
+ * @param other - a row that holds what one is changed to
  * @returns a function from the write to the rows it left
  */
-const randomApplier = (draw: Draw, resource: ResourceDocument): ApplyCall['returns'] => {
-    const isGone = draw.chance(10);
-    const changed = draw.chance(20)
-        ? keyOf([draw.pick(Object.keys(resource.columns))], randomRow(draw, resource))
-        : {};
+const randomApplier = (
+    random: Random,
+    columns: readonly string[],
+    other: Row
+): ApplyCall['returns'] => {
+    const isGone = random.chance(20);
+    const changed = random.chance(20) ? keyOf([random.pick(columns)], other) : {};
     return write => {
         const rows =
             write.kind === 'create'
@@ -191,27 +133,30 @@ const randomApplier = (draw: Draw, resource: ResourceDocument): ApplyCall['retur
  * Draws the calls on one resource, from what its rows and policy make worth asking.
  */
 class CallDrawer {
-    readonly #draw: Draw;
+    readonly #random: Random;
+    readonly #generator: PolicyGenerator;
     readonly #resource: string;
     readonly #document: ResourceDocument;
     readonly #rows: readonly Row[];
     readonly #wrong: number;
 
-    public constructor(
-        draw: Draw,
-        {
-            resource,
-            document,
-            rows,
-            wrong,
-        }: {
-            readonly resource: string;
-            readonly document: ResourceDocument;
-            readonly rows: readonly Row[];
-            readonly wrong: number;
-        }
-    ) {
-        this.#draw = draw;
+    public constructor({
+        random,
+        generator,
+        resource,
+        document,
+        rows,
+        wrong,
+    }: {
+        readonly random: Random;
+        readonly generator: PolicyGenerator;
+        readonly resource: string;
+        readonly document: ResourceDocument;
+        readonly rows: readonly Row[];
+        readonly wrong: number;
+    }) {
+        this.#random = random;
+        this.#generator = generator;
         this.#resource = resource;
         this.#document = document;
         this.#rows = rows;
@@ -230,7 +175,7 @@ class CallDrawer {
                     call: 'countExact',
                     resource: this.#resource,
                     views: this.#views().views,
-                    count: this.#draw.pick([0, 3, -1]),
+                    count: this.#random.pick([0, 3, -1]),
                 },
             ],
         ];
@@ -238,20 +183,43 @@ class CallDrawer {
         if (writes !== undefined) {
             const write = (): GeneratedCall[] => [
                 this.#write(writes),
-                ...this.#draw.some<GeneratedCall>(
-                    [{ call: 'apply', returns: randomApplier(this.#draw, this.#document) }],
-                    40
+                ...this.#random.some<GeneratedCall>(
+                    [
+                        {
+                            call: 'apply',
+                            returns: randomApplier(
+                                this.#random,
+                                Object.keys(this.#document.columns),
+                                this.#generator.row(this.#document)
+                            ),
+                        },
+                    ],
+                    60
                 ),
             ];
             draws.push(write, write, write, write, write);
         }
-        return this.#draw.pick(draws)();
+        return this.#random.pick(draws)();
+    }
+
+    #value(type: FactType): unknown {
+        return spoiled(this.#random, this.#wrong, this.#generator.value(type), type);
+    }
+
+    #newRow(): Row {
+        const { columns } = this.#document;
+        return Object.fromEntries(
+            Object.entries(this.#generator.newRow(this.#document)).map(([column, value]) => [
+                column,
+                spoiled(this.#random, this.#wrong, value, columns[column]!),
+            ])
+        );
     }
 
     #views(): { readonly views: readonly string[]; readonly optional?: readonly string[] } {
-        const all = this.#draw.shuffle(Object.keys(this.#document.views));
-        const required = this.#draw.upTo(all.length, 1);
-        const optional = this.#draw.some(all.slice(required), 40);
+        const all = this.#random.shuffle(Object.keys(this.#document.views));
+        const required = 1 + this.#random.below(all.length);
+        const optional = this.#random.some(all.slice(required), 40);
         return { views: all.slice(0, required), ...(optional.length > 0 && { optional }) };
     }
 
@@ -259,37 +227,37 @@ class CallDrawer {
         const { key } = this.#document;
         return keyOf(
             key,
-            this.#draw.chance(80)
-                ? this.#draw.pick(this.#rows)
-                : randomRow(this.#draw, this.#document)
+            this.#random.chance(80)
+                ? this.#random.pick(this.#rows)
+                : this.#generator.row(this.#document)
         );
     }
 
     #keys(min = 0): readonly Row[] {
-        const keys = this.#draw.list(3, () => this.#key(), min);
+        const keys = this.#random.several(min, 3, () => this.#key());
         // A key given twice is an error
-        return this.#draw.chance(90) ? uniqueBy(keys, key => key) : keys;
+        return this.#random.chance(90) ? uniqueBy(keys, key => key) : keys;
     }
 
     #onRows(): GeneratedCall {
         return {
-            call: this.#draw.pick(['explain', 'filter', 'require', 'fromCopies'] as const),
+            call: this.#random.pick(['explain', 'filter', 'require', 'fromCopies'] as const),
             resource: this.#resource,
-            rows: this.#draw.some(this.#rows, 80),
+            rows: this.#random.some(this.#rows, 80),
             ...this.#views(),
         };
     }
 
     #byKeys(): GeneratedCall {
         const resource = this.#resource;
-        return this.#draw.chance(50)
+        return this.#random.chance(50)
             ? { call: 'read', resource, key: this.#key(), ...this.#views() }
             : {
                   call: 'fromKeys',
                   resource,
                   keys: this.#keys(),
                   ...this.#views(),
-                  mode: this.#draw.pick(['filter', 'require'] as const),
+                  mode: this.#random.pick(['filter', 'require'] as const),
               };
     }
 
@@ -297,17 +265,17 @@ class CallDrawer {
         const { columns, views: documents } = this.#document;
         const shown = [...new Set(views.flatMap(view => documents[view]!.columns))];
         // A column no required view shows can't order a page
-        const orderable = (this.#draw.chance(90) ? shown : Object.keys(columns)).filter(
-            column => !isSet(columns[column]!)
+        const orderable = (this.#random.chance(90) ? shown : Object.keys(columns)).filter(
+            column => !columns[column]!.startsWith('set<')
         );
-        return this.#draw
+        return this.#random
             .shuffle(orderable)
-            .slice(0, this.#draw.upTo(2, 1))
+            .slice(0, 1 + this.#random.below(2))
             .map(column => ({
                 column,
-                direction: this.#draw.pick(['asc', 'desc'] as const),
-                ...(isNullable(columns[column]!) && {
-                    nulls: this.#draw.pick(['first', 'last'] as const),
+                direction: this.#random.pick(['asc', 'desc'] as const),
+                ...(columns[column]!.endsWith('?') && {
+                    nulls: this.#random.pick(['first', 'last'] as const),
                 }),
             }));
     }
@@ -317,33 +285,41 @@ class CallDrawer {
         const set = Object.entries(columns)
             .filter(([column]) => !key.includes(column))
             .slice(0, 2)
-            .map(([column, type]) => [column, randomValue(this.#draw, type)] as const);
+            .map(([column, type]) => [column, this.#generator.value(type)] as const);
         return [
             {
-                fetch: this.#draw.upTo(3, 1),
-                key: keyOf(key, this.#draw.pick(this.#rows)),
+                fetch: 1 + this.#random.below(3),
+                key: keyOf(key, this.#random.pick(this.#rows)),
                 set: Object.fromEntries(set),
             },
         ];
     }
 
     #paging(): PagingCall {
-        const isPage = this.#draw.chance(60);
+        const isPage = this.#random.chance(60);
         const views = this.#views();
         // An order or a move is only defined over rows whose values are of their types
         const isSound = this.#wrong === 0;
-        const isOrdered = isPage && isSound && this.#draw.chance(50);
+        const isOrdered = isPage && isSound && this.#random.chance(50);
         return {
             call: isPage ? 'page' : 'countVisible',
             resource: this.#resource,
             views: views.views,
-            fetch: this.#draw.pick(['rows', 'rows', 'rows', 'keys', 'keys', 'repeat', 'overfull']),
-            moves: isSound && this.#draw.chance(20) ? this.#moves() : [],
-            batchSize: this.#draw.upTo(3, 1),
-            maxFetches: this.#draw.upTo(4, 1),
-            ...(isPage && { ...views, limit: this.#draw.upTo(3, 1) }),
+            fetch: this.#random.pick([
+                'rows',
+                'rows',
+                'rows',
+                'keys',
+                'keys',
+                'repeat',
+                'overfull',
+            ]),
+            moves: isSound && this.#random.chance(20) ? this.#moves() : [],
+            batchSize: 1 + this.#random.below(3),
+            maxFetches: 1 + this.#random.below(4),
+            ...(isPage && { ...views, limit: 1 + this.#random.below(3) }),
             ...(isOrdered && { order: this.#order(views.views) }),
-            ...(!isOrdered && this.#draw.chance(20) && { after: this.#key() }),
+            ...(!isOrdered && this.#random.chance(20) && { after: this.#key() }),
         };
     }
 
@@ -354,26 +330,26 @@ class CallDrawer {
         if (names.length === 0) {
             return undefined;
         }
-        const op = this.#draw.pick(names);
+        const op = this.#random.pick(names);
         const groups = writes.ops[op]!.groups.map(name => writes.groups[name]!);
-        const changes = this.#draw
+        const changes = this.#random
             .shuffle(groups.flatMap(group => group.columns.map(column => ({ column, group }))))
-            .slice(0, this.#draw.upTo(3, 1))
+            .slice(0, 1 + this.#random.below(3))
             .map(({ column, group }) => [
                 column,
-                'transitions' in group && this.#draw.chance(70)
-                    ? this.#draw.pick(group.transitions).to
-                    : randomValue(this.#draw, this.#document.columns[column]!, this.#wrong),
+                'transitions' in group && this.#random.chance(70)
+                    ? this.#random.pick(group.transitions).to
+                    : this.#value(this.#document.columns[column]!),
             ]);
         return { op, patch: Object.fromEntries(changes) as Row };
     }
 
     #write(writes: NonNullable<ResourceDocument['writes']>): GeneratedCall {
-        const draw = this.#draw;
+        const random = this.#random;
         const resource = this.#resource;
-        const row = () => randomRow(draw, this.#document, this.#wrong);
-        const views = () => (draw.chance(70) ? { views: [] } : this.#views());
-        const mode = () => draw.pick(['all-or-nothing', 'permitted-only']);
+        const row = () => this.#newRow();
+        const views = () => (random.chance(70) ? { views: [] } : this.#views());
+        const mode = () => random.pick(['all-or-nothing', 'permitted-only']);
         const one = (request: Row): GeneratedCall => ({ resource, request, call: 'authorize' });
         const many = (request: Row): GeneratedCall => ({
             resource,
@@ -384,7 +360,7 @@ class CallDrawer {
             () => one({ op: 'create', row: row(), ...views() }),
             () => one({ op: 'delete', key: this.#key() }),
             () => many({ op: 'delete', keys: this.#keys(1) }),
-            () => many({ op: 'create', rows: draw.list(3, row, 1), ...views() }),
+            () => many({ op: 'create', rows: random.several(1, 3, row), ...views() }),
         ];
         const update = this.#update(writes);
         if (update !== undefined) {
@@ -404,48 +380,45 @@ class CallDrawer {
                 );
             }
         }
-        return draw.pick(draws)();
+        return random.pick(draws)();
     }
 }
 
 /**
  * Draws a case on a policy.
  *
- * @param draw - the random source
- * @param policy - what the calls are made on
- * @param policy.document - a document `definePolicy` accepts
+ * @param random - decides the calls, and what goes wrong
+ * @param generator - drew the policy
+ * @param policy - what the calls are made on: a document `definePolicy` accepts
  * @returns the world, principal and calls
  */
 export const randomCase = (
-    draw: Draw,
-    { document }: Pick<GeneratedPolicy, 'document'>
+    random: Random,
+    generator: PolicyGenerator,
+    policy: PolicyDocument
 ): GeneratedCase => {
-    const wrong = draw.chance(15) ? 3 : 0;
-    const resources = Object.entries(document.resources).map(([resource, each]) => {
-        const world = randomResourceWorld(draw, each, wrong);
-        return {
-            resource,
-            world: { facts: world.facts, ...(draw.chance(93) && { rows: world.rows }) },
-            calls: new CallDrawer(draw, { resource, wrong, document: each, rows: world.rows }),
-        };
-    });
+    const wrong = random.chance(30) ? 4 : 0;
+    const whole = generator.world(policy);
+    const world = spoiledWorld(random, whole, { policy, wrong });
+    const drawers = Object.entries(policy.resources).map(
+        ([resource, document]) =>
+            new CallDrawer({
+                random,
+                generator,
+                resource,
+                document,
+                wrong,
+                rows: world.resources?.[resource]?.rows ?? whole.resources[resource]!.rows,
+            })
+    );
     return {
-        world: {
-            facts: Object.fromEntries(
-                draw
-                    .some(document.facts, 94)
-                    .map(({ name, type }) => [name, randomValue(draw, type, wrong)])
-            ),
-            resources: Object.fromEntries(
-                resources.map(({ resource, world }) => [resource, world])
-            ),
-        },
-        principal: randomPrincipal(draw, document),
-        now: draw.pick([0, 1, 1000, 2000]),
+        world,
+        principal: generator.principal(policy),
+        now: generator.value('timestamp') as number,
         // A mistake may leave a valid policy with no resources
         calls:
-            resources.length === 0
+            drawers.length === 0
                 ? []
-                : draw.list(10, () => draw.pick(resources).calls.draw(), 4).flat(),
+                : random.several(4, 10, () => random.pick(drawers).draw()).flat(),
     };
 };

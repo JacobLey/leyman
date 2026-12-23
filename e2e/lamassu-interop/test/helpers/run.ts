@@ -1,3 +1,4 @@
+import type { Row } from '@leyman/lamassu-random-policies';
 import type {
     AuditEntry,
     CandidateRequest,
@@ -14,8 +15,6 @@ import type {
     GeneratedCase,
     PagingCall,
 } from '#test/helpers/case.js';
-import type { CodeBehavior, CodeMap } from '#test/helpers/policy.js';
-import type { Row } from '#test/helpers/values.js';
 import {
     createGate,
     LamassuApplyError,
@@ -39,6 +38,16 @@ class ThrownByCodeRuleError extends Error {
         this.name = 'ThrownByCodeRuleError';
     }
 }
+
+/**
+ * What a code rule does: the behaviors the test vectors define (SPEC.md section 11), which both harnesses provide.
+ */
+type CodeBehavior = 'even' | 'fact' | 'throw';
+
+/**
+ * A policy's code rules, by resource then name.
+ */
+export type CodeMap = Readonly<Record<string, Readonly<Record<string, CodeBehavior>>>>;
 
 const behaviors: Readonly<Record<CodeBehavior, CodeImplementation>> = {
     even: row => {

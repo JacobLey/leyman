@@ -11,8 +11,8 @@ import { generateVectors, writeVectors } from '#test/helpers/vectors.js';
  * Fixed seeds, so every run checks the same cases. To hunt, run more of them, with more policies each: none of that is
  * part of the test.
  */
-const seeds = [1, 9, 17];
-const policiesPerSeed = 300;
+const seeds = [1, 2, 3];
+const policiesPerSeed = 400;
 
 const goProject = path.join(import.meta.dirname, '../../../../tools/lamassu/go');
 // Built into the package, and gitignored, with the vectors beside it
@@ -44,17 +44,32 @@ const runGoTests = async (directory: string): Promise<string> => {
 
 /**
  * Counts how the calls of the cases went, so a change to the generator or the library can't leave the test comparing
- * only errors.
+ * only errors, or only denials.
  *
  * @param vectors - generated vectors
  * @param vectors.cases - their cases
- * @returns how many calls of each method returned
+ * @returns how many calls of each method returned, and with what, and how many failed with each error
  */
-const answered = ({ cases }: GeneratedVectors): ReadonlyMap<string, number> => {
-    const calls = cases.flatMap(each => each.calls).filter(call => call.error === undefined);
-    return new Map(
-        [...Map.groupBy(calls, call => call.call)].map(([name, of]) => [name, of.length])
-    );
+const outcomesOf = ({ cases }: GeneratedVectors): ReadonlyMap<string, number> => {
+    const outcomes = cases.flatMap(({ createError, calls }) => [
+        ...(createError === undefined ? [] : [`createGate fails: ${createError}`]),
+        ...calls.flatMap(({ call, result, error }) => {
+            const { outcome, exact } = (result ?? {}) as {
+                readonly outcome?: string;
+                readonly exact?: boolean;
+            };
+            return [
+                error === undefined ? call : `fails: ${error}`,
+                ...(outcome === undefined ? [] : [`${call}: ${outcome}`]),
+                ...(exact === undefined ? [] : [`${call}: ${exact ? 'exact' : 'widened'}`]),
+            ];
+        }),
+    ]);
+    const counts = new Map<string, number>();
+    for (const outcome of outcomes) {
+        counts.set(outcome, (counts.get(outcome) ?? 0) + 1);
+    }
+    return counts;
 };
 
 suite('Go answers generated cases as TypeScript does', () => {
@@ -75,24 +90,42 @@ suite('Go answers generated cases as TypeScript does', () => {
             expect(output).to.contain(`generated: ${vectors.cases.length} cases`);
             expect(output).to.contain('skipped 0 cases');
 
-            expect(vectors.invalidPolicies.length).to.be.greaterThan(5);
-            const counts = answered(vectors);
-            for (const call of [
+            expect(vectors.invalidPolicies.length).to.be.greaterThan(50);
+            const counts = outcomesOf(vectors);
+            for (const outcome of [
                 'apply',
                 'authorize',
+                'authorize: approved',
+                'authorize: forbidden',
+                'authorize: invalid',
+                'authorize: not-found',
                 'authorizeMany',
+                'authorizeMany: approved',
+                'authorizeMany: forbidden',
+                'authorizeMany: invalid',
+                'authorizeMany: not-found',
                 'countExact',
                 'countVisible',
+                'createGate fails: usage',
                 'explain',
+                'fails: loader',
+                'fails: row',
+                'fails: thrown',
+                'fails: usage',
                 'filter',
                 'fromCopies',
                 'fromKeys',
                 'page',
                 'read',
                 'require',
-                'scope',
+                'scope: exact',
+                'scope: widened',
             ]) {
-                expect(counts.get(call) ?? 0, call).to.be.greaterThan(20);
+                expect(counts.get(outcome) ?? 0, outcome).to.be.greaterThan(20);
+            }
+            // Rarer, as each takes a write that is approved and then an applier that does it wrong
+            for (const outcome of ['apply: conflict', 'fails: apply']) {
+                expect(counts.get(outcome) ?? 0, outcome).to.be.greaterThan(5);
             }
         });
     }

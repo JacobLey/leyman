@@ -1,12 +1,12 @@
-import type { CodeMap } from '#test/helpers/policy.js';
-import type { CaseVector } from '#test/helpers/run.js';
+import type { PolicyDocument } from '@leyman/lamassu-random-policies';
+import type { CaseVector, CodeMap } from '#test/helpers/run.js';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import * as fc from 'fast-check';
+import { PolicyGenerator } from '@leyman/lamassu-random-policies';
+import { Random } from '@leyman/seeded-random';
 import { definePolicy, describePolicy, LamassuPolicyError, SPEC_VERSION } from 'lamassu';
 import { randomCase } from '#test/helpers/case.js';
-import { Draw } from '#test/helpers/draw.js';
-import { randomPolicy } from '#test/helpers/policy.js';
+import { withMistake } from '#test/helpers/mistakes.js';
 import { implementationsOf, runCase } from '#test/helpers/run.js';
 
 const casesPerPolicy = 4;
@@ -23,6 +23,47 @@ export interface GeneratedVectors {
 }
 
 /**
+ * Says what each code rule of a policy does.
+ *
+ * @param random - decides which
+ * @param policy - declares them
+ * @returns the behaviors, by resource then name
+ */
+const randomCode = (random: Random, policy: PolicyDocument): CodeMap =>
+    Object.fromEntries(
+        Object.entries(policy.resources)
+            .filter(([, { code }]) => code.length > 0)
+            .map(([name, { code }]) => [
+                name,
+                Object.fromEntries(
+                    code.map(rule => [
+                        rule.name,
+                        random.pick(['even', 'even', 'fact', 'fact', 'throw'] as const),
+                    ])
+                ),
+            ])
+    );
+
+const randomPolicy = (random: Random) => {
+    const generator = new PolicyGenerator(random);
+    const drawn = generator.policy();
+    const code = randomCode(random, drawn);
+    const document = random.chance(25) ? withMistake(random, drawn) : drawn;
+    try {
+        const compiled = definePolicy(document, { code: implementationsOf(code) });
+        const cases = Array.from({ length: casesPerPolicy }, () =>
+            randomCase(random, generator, document)
+        );
+        return { document, code, compiled, cases };
+    } catch (error) {
+        if (!(error instanceof LamassuPolicyError)) {
+            throw error;
+        }
+        return { document, code, error: { kind: error.kind, path: error.path } };
+    }
+};
+
+/**
  * Generates policies and cases on them, and runs each on the TypeScript implementation.
  *
  * @param seed - starts the generator: the same one gives the same vectors
@@ -30,26 +71,8 @@ export interface GeneratedVectors {
  * @returns each part, with what TypeScript answered
  */
 export const generateVectors = async (seed: number, count: number): Promise<GeneratedVectors> => {
-    const generated = fc.sample(
-        fc.gen().map(generate => {
-            const draw = new Draw(generate);
-            const policy = randomPolicy(draw);
-            const code = implementationsOf(policy.code);
-            try {
-                const compiled = definePolicy(policy.document, { code });
-                const cases = Array.from({ length: casesPerPolicy }, () =>
-                    randomCase(draw, policy)
-                );
-                return { ...policy, compiled, cases };
-            } catch (error) {
-                if (!(error instanceof LamassuPolicyError)) {
-                    throw error;
-                }
-                return { ...policy, error: { kind: error.kind, path: error.path } };
-            }
-        }),
-        { seed, numRuns: count }
-    );
+    const random = new Random(seed);
+    const generated = Array.from({ length: count }, () => randomPolicy(random));
     const policies: Record<string, unknown> = {};
     const code: Record<string, CodeMap> = {};
     const invalidPolicies: unknown[] = [];

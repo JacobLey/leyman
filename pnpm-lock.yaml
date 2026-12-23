@@ -3668,6 +3668,12 @@ importers:
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
+      '@leyman/lamassu-random-policies':
+        specifier: workspace:^
+        version: file:tools/lamassu/random-policies
+      '@leyman/seeded-random':
+        specifier: workspace:^
+        version: file:leyman/seeded-random
       '@swc/cli':
         specifier: 'catalog:'
         version: 0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@10.2.2)
@@ -3689,9 +3695,6 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.16.0(supports-color@10.2.2)
-      fast-check:
-        specifier: 'catalog:'
-        version: 4.10.3
       lamassu:
         specifier: workspace:^
         version: file:tools/lamassu/ts(fast-check@4.10.3)
@@ -5811,6 +5814,9 @@ importers:
       '@leyman/lamassu-test-vectors':
         specifier: workspace:^
         version: file:tools/lamassu/test-vectors
+      '@leyman/seeded-random':
+        specifier: workspace:^
+        version: file:leyman/seeded-random
       '@swc/cli':
         specifier: 'catalog:'
         version: 0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@10.2.2)
