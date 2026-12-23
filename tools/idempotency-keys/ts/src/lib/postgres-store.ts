@@ -21,7 +21,9 @@ export interface PostgresQueryable {
 
 export interface PostgresStoreOptions {
     /**
-     * Client to run the statements on, usually a pool. The store never closes it.
+     * Client to run the statements on, usually a pool. The store never closes it. On a client inside a transaction, its
+     * records are part of that transaction, so a request's claim and response are committed with the handler's own
+     * writes or not at all.
      */
     readonly client: PostgresQueryable;
     /**

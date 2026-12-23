@@ -26,7 +26,7 @@ While a request waits, it claims the key again 50 ms after its first try, then t
 
 ## `keys.handle(request, options, run)`
 
-Reads the request's `Idempotency-Key`, runs `run(request)` at most once per key, and stores its response by the policy.
+Reads the request's `Idempotency-Key`, runs `run(request)` for the first request with the key, and stores its response by the policy. Another request runs it again only if the first [never answered](/packages/idempotency-keys/guides/responses#requests-that-never-answer) and its lease ran out, or the policy released its response.
 
 | Parameter           | Type                                      | Description                                                     |
 | ------------------- | ----------------------------------------- | --------------------------------------------------------------- |

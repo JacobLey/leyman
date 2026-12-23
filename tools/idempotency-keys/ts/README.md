@@ -17,7 +17,7 @@ It also covers the cases that are easy to get wrong:
 
 - A retry that arrives while the first request is still running waits for it to finish, rather than running alongside it.
 - A key reused on a different request (a different body, say) gets a `422`, not the other request's response.
-- If a server crashes mid-request, its hold on the key expires after a timeout and the next retry runs.
+- If a server crashes mid-request, its hold on the key expires after a timeout and the next retry runs. With Postgres, the key and your own writes can be [one transaction](#if-the-server-dies-mid-request), so the retry never repeats a write that was made.
 - A Go server can share the same keys, since both implementations follow one [specification](https://github.com/JacobLey/leyman/blob/main/tools/idempotency-keys/SPEC.md). This package implements version 1.1 of it, exported as `SPEC_VERSION`.
 
 Use the Postgres or DynamoDB store when a duplicate would really hurt, like a payment. Valkey works too, but a failover or a flush can lose keys, and a retry after that runs again. Any other database can hold the keys through a store of your own, written to a short [contract](#writing-a-store).
@@ -31,6 +31,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 - [Usage](#usage)
   - [Hono](#hono)
   - [Without fetch](#without-fetch)
+  - [If the server dies mid-request](#if-the-server-dies-mid-request)
   - [Which responses are stored](#which-responses-are-stored)
   - [Writing a store](#writing-a-store)
 - [API](#api)
@@ -197,6 +198,14 @@ An attempt that never ends (its server crashed, or the handler threw) holds the 
 
 A request that may run longer than `leaseMs` (a job, say) renews its lease with `attempt.renew()` more often than `leaseMs`, from a heartbeat: each renewal moves the lease to run out `leaseMs` from then, and the key to expire `ttlMs` from then. It resolves to `false` once the attempt no longer holds the key (another request took over, the attempt ended, or the key expired), and the request should then stop, since another may be running it.
 
+### If the server dies mid-request
+
+The key is held by a lease (`leaseMs`), and once it runs out, the next request with the key runs. Most of the time that is right, because the first request never finished. But the handler's write and the stored response are two commits, and a server that dies between them leaves a write nobody recorded, so the retry writes again.
+
+If a second write would hurt and it goes to Postgres, make them one commit. Open a transaction for the request, pass its client to both the handler and `new PostgresStore({ client })`, and commit once `handle()` returns: the claim, the write and the response are then stored together or not at all. The docs have the [whole example and its limits](https://jacobley.github.io/leyman/packages/idempotency-keys/guides/stores#one-transaction-with-your-writes), and it runs as a [test](https://github.com/JacobLey/leyman/blob/main/tools/idempotency-keys/ts/test/integration/transaction.spec.ts).
+
+No store can do that for a call to another service. Pass the key on to a payment provider as its own `Idempotency-Key`, so a repeated call is recognized there.
+
 ### Which responses are stored
 
 By default every response is stored except a `429` (Too Many Requests), which says nothing was done. That includes a `5xx`: a handler that failed halfway may have written something, and running it again could write it twice. If your handlers are transactional, release `5xx` responses too, so a retry runs again:
@@ -251,7 +260,7 @@ Durations are whole milliseconds. **Throws** `IdempotencyKeysOptionError` for a 
 
 #### `.handle(request, options, run)`
 
-Reads the request's `Idempotency-Key`, runs `run(request)` at most once per key, and stores its response by the policy. The fingerprint is the method, the path and query of `request.url`, the `fingerprintHeaders` and the body, read from a clone, so both the request and the copy `run` gets are unread.
+Reads the request's `Idempotency-Key`, runs `run(request)` for the first request with the key, and stores its response by the policy. Another request runs it again only if the first [never answered](#if-the-server-dies-mid-request) and its lease ran out, or the policy released its response. The fingerprint is the method, the path and query of `request.url`, the `fingerprintHeaders` and the body, read from a clone, so both the request and the copy `run` gets are unread.
 
 | Parameter           | Type                                      | Description                                                     |
 | ------------------- | ----------------------------------------- | --------------------------------------------------------------- |

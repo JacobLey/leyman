@@ -21,6 +21,7 @@ Guides, including one [for Go](https://jacobley.github.io/leyman/packages/idempo
 - [Usage](#usage)
   - [Valkey](#valkey)
   - [DynamoDB](#dynamodb)
+  - [If the server dies mid-request](#if-the-server-dies-mid-request)
   - [Without net/http](#without-nethttp)
   - [Renewing a lease](#renewing-a-lease)
   - [Which responses are stored](#which-responses-are-stored)
@@ -140,6 +141,14 @@ DynamoDB has no clock that a condition can read, so the store uses each server's
 A DynamoDB item holds at most 400 KB, so a response bigger than that (less the few attributes around it) can't be stored. `Complete` returns DynamoDB's error, and the key is left to its lease, as when a server crashes.
 
 There is no DynamoDB notifier. Without one, waiting requests poll the store. If you already run Valkey or Postgres, either notifier works with the DynamoDB store.
+
+### If the server dies mid-request
+
+The key is held by a lease (`WithLease`), and once it runs out, the next request with the key runs. Most of the time that is right, because the first request never finished. But the handler's write and the stored response are two commits, and a server that dies between them leaves a write nobody recorded, so the retry writes again.
+
+If a second write would hurt and it goes to Postgres, make them one commit. `postgres.NewStore` takes a `pgx.Tx`, so a request can claim its key, write, and store its response in one transaction, which is committed whole or not at all. The docs have the [example](https://jacobley.github.io/leyman/packages/idempotency-keys/guides/go#one-transaction-with-your-writes) and [its limits](https://jacobley.github.io/leyman/packages/idempotency-keys/guides/stores#one-transaction-with-your-writes), and it runs as a [test](./postgres/transaction_test.go).
+
+No store can do that for a call to another service. Pass the key on to a payment provider as its own `Idempotency-Key`, so a repeated call is recognized there.
 
 ### Without net/http
 

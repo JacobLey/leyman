@@ -41,6 +41,8 @@ So a request with a key runs to its end once it starts. `handle()` gives your ha
 
 A request that fails before it has a response (its server crashed, or the handler threw) neither completes nor releases. Its claim is a lease (`leaseMs`, 60 seconds by default), and once that runs out, a waiting or later request with the same key and fingerprint takes over and runs.
 
+That is what you want for a request that died before it wrote anything. One that died after its write, and before its response was stored, runs again too, and writes twice. If the write is in Postgres, commit it and the key [in one transaction](/packages/idempotency-keys/guides/stores#one-transaction-with-your-writes), and that can't happen. Otherwise, make the write one that is safe to repeat, such as an insert under a unique id made from the key.
+
 So set `leaseMs` above your slowest handler, or have a request that runs longer (through `begin()`) renew its lease with `attempt.renew()` from a heartbeat, more often than `leaseMs`. A request that runs longer than its lease without renewing can be taken over and run twice. Its own caller still gets its response, but it isn't stored, since the request that took over will store its own.
 
 `handle()` rejects with the handler's error, so your framework answers as it would without the library, and the key stays held until the lease runs out.

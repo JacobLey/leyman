@@ -196,22 +196,25 @@ suite('PostgresStore', () => {
     });
 
     withStore.test('Deletes expired rows through an index, when there is one', async ({ pool }) => {
-        await pool.query('CREATE INDEX idempotency_keys_expires_at ON idempotency_keys (expires_at)');
+        await pool.query(
+            'CREATE INDEX idempotency_keys_expires_at ON idempotency_keys (expires_at)'
+        );
         await pool.query(
             `INSERT INTO idempotency_keys (identity, fingerprint, expires_at)
             SELECT sha256(i::text::bytea), sha256('f'), now() + interval '1 day' FROM generate_series(1, 5000) AS i`
         );
         await pool.query('ANALYZE idempotency_keys');
-        const plan: unknown[] = [];
+        const plan: (readonly unknown[])[] = [];
         const client: PostgresQueryable = {
             query: async text => {
                 const { rows } = await pool.query(`EXPLAIN ${text}`);
-                plan.push(...rows);
+                plan.push(rows);
                 return { rows, rowCount: 0 };
             },
         };
 
-        await new PostgresStore({ client }).deleteExpired();
+        const store = new PostgresStore({ client });
+        await store.deleteExpired();
 
         expect(JSON.stringify(plan)).to.include('idempotency_keys_expires_at');
     });
@@ -226,9 +229,11 @@ suite('PostgresStore', () => {
             },
         };
 
-        await new PostgresStore({ client }).deleteExpired();
+        const store = new PostgresStore({ client });
+        await store.deleteExpired();
 
-        expect(spec).to.include(`\`deleteExpired\` is \`${queries[0]}\`.`);
+        expect(queries).to.have.length(1);
+        expect(spec).to.include(`\`deleteExpired\` is \`${queries.join('')}\`.`);
     });
 
     withStore.test('Uses a table of another name, quoted as given', async ({ pool, identity }) => {

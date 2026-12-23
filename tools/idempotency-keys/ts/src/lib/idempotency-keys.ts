@@ -298,8 +298,8 @@ export class IdempotencyKeys {
     }
 
     /**
-     * Handles a request with fetch's `Request` and `Response`: reads its `Idempotency-Key` header, runs `run` at
-     * most once per key, and stores its response by the respond policy. A replay has the header
+     * Handles a request with fetch's `Request` and `Response`: reads its `Idempotency-Key` header, runs `run`
+     * for the first request with the key, and stores its response by the respond policy. A replay has the header
      * `Idempotent-Replayed: true`. Each response is read whole, to store it, so a streamed one is buffered before it is sent.
      *
      * A request without a key runs as is, unless `required`. When `run` rejects, the attempt doesn't end:

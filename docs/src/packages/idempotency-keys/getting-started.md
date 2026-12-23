@@ -118,6 +118,10 @@ app.post(
 
 The middleware assigns `c.res` rather than returning the response, because once the handler has set `c.res`, Hono ignores a middleware's return value ([compose.ts](https://github.com/honojs/hono/blob/v4.13.14/src/compose.ts#L67)), and would send the handler's response, whose body `handle()` already read to store it.
 
+## If the server dies mid-request
+
+The key is held by a lease (`leaseMs`, 60 seconds by default), and once it runs out, the next request with the key runs. A server that dies after its handler wrote, but before the response was stored, therefore writes twice. If a second write would hurt, commit the key and the handler's writes [in one Postgres transaction](/packages/idempotency-keys/guides/stores#one-transaction-with-your-writes).
+
 ## Clean up expired keys
 
 Postgres doesn't delete rows on its own. An expired row is overwritten by the next request with its key, so it does no harm, but the table grows. Call `deleteExpired()` from a scheduled job:

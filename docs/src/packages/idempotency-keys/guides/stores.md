@@ -1,5 +1,5 @@
 ---
-description: The three stores idempotency-keys ships, Postgres and DynamoDB (strict and durable) and Valkey (lax), how to connect each, when not to use Valkey, and bringing your own.
+description: The three stores idempotency-keys ships, Postgres and DynamoDB (strict and durable) and Valkey (lax), how to connect each, committing a key in one Postgres transaction with your own writes, when not to use Valkey, and bringing your own.
 ---
 
 # Stores
@@ -39,6 +39,60 @@ The table comes from [`createTableSql()`](/packages/idempotency-keys/reference/a
 Every time is `clock_timestamp()`, the time of the statement, rather than `now()`, the time its transaction started, because a client inside a long transaction would otherwise write leases that had already run out.
 
 Postgres doesn't delete expired rows on its own. Call `deleteExpired()` from a scheduled job, or leave them to be overwritten by the next request with the key.
+
+### One transaction with your writes
+
+A claim keeps two requests from running at once, but it is a write of its own, and so is storing the response. If a server dies after the handler commits an order and before the response is stored, nothing says the order was made: once the lease runs out, a retry runs and makes a second one. That gap is a few milliseconds, but no lease, store or retry closes it, because the order and the key are two commits.
+
+When the handler writes to the same Postgres database, they can be one. Open a transaction for the request, and give the store and the handler the same client. The claim, the handler's writes and the stored response are then committed together or not at all, so a server that dies at any point leaves either all of them or none, and the order is made exactly once:
+
+```ts
+import type { Pool, PoolClient } from 'pg';
+
+declare const pool: Pool;
+declare const createOrder: (request: Request, client: PoolClient) => Promise<Response>;
+// ---cut---
+import { IdempotencyKeys } from 'idempotency-keys';
+import { PostgresStore } from 'idempotency-keys/postgres';
+
+export const postOrder = async (request: Request, scope: string): Promise<Response> => {
+    const client = await pool.connect();
+    let isDone = false;
+    try {
+        await client.query('BEGIN');
+        // A duplicate waits on the first request's row, in Postgres, so this bounds its wait
+        await client.query("SET LOCAL lock_timeout = '10s'");
+        const keys = new IdempotencyKeys({
+            store: new PostgresStore({ client }),
+            // The response couldn't be stored, so the request fails and nothing is committed
+            onError: error => {
+                throw error;
+            },
+        });
+        // The handler writes through `client`, never the pool
+        const response = await keys.handle(request, { scope }, async req => createOrder(req, client));
+        // A failure leaves nothing behind, its key included, so a retry runs again
+        const didFail = response.status === 429 || response.status >= 500;
+        await client.query(didFail ? 'ROLLBACK' : 'COMMIT');
+        isDone = true;
+        return response;
+    } finally {
+        // Closes the connection of a request that threw, which rolls its transaction back
+        client.release(!isDone);
+    }
+};
+```
+
+What changes when the request is one transaction:
+
+- **A crash frees the key at once.** Postgres rolls the transaction back when its connection drops, so a retry doesn't wait for the lease.
+- **A duplicate waits in Postgres.** The first request's row isn't committed yet, so a duplicate's claim waits on its lock, and `waitMs` never gets a say. `lock_timeout` bounds the wait instead, and the claim then fails with code `55P03`: answer that with a `409`. Each waiting duplicate holds a connection of the pool meanwhile. A notifier has no one to wake.
+- **`onError` has to fail the request.** Once a statement of the transaction fails, Postgres rolls back whatever is sent after it, `COMMIT` included, without an error. A response that couldn't be stored must not reach the caller, since the order it describes is gone.
+- **The transaction is as long as the handler**, so keep slow work out of it, and leave the isolation level at the default, `READ COMMITTED`.
+
+This covers that one database and nothing else. A handler that also calls a payment provider or sends an email can still die between that call and the commit, and the retry makes the call again. Pass the key on, so the other side can tell: most payment APIs take an `Idempotency-Key` of their own, and a message can go through an outbox table written in the same transaction, as in the [outbox relay demo](/demos/outbox-relay/).
+
+The same example runs as a test in [TypeScript](https://github.com/JacobLey/leyman/blob/main/tools/idempotency-keys/ts/test/integration/transaction.spec.ts) and in [Go](https://github.com/JacobLey/leyman/blob/main/tools/idempotency-keys/go/postgres/transaction_test.go), which dies after its write, and checks that there is one order in the end.
 
 ## DynamoDB
 
@@ -99,7 +153,7 @@ Each record is a hash at `<prefix>:<identity>`, expiring with the key (`ttlMs`).
 
 ## Choosing
 
-Use Postgres when the write behind the request must not happen twice: payments, orders, anything a customer would notice twice. It is also the simpler choice when the handlers already use Postgres, since the keys sit in the same database and its backups.
+Use Postgres when the write behind the request must not happen twice: payments, orders, anything a customer would notice twice. It is the only store that can commit the key and the write [in one transaction](#one-transaction-with-your-writes). It is also the simpler choice when the handlers already use Postgres, since the keys sit in the same database and its backups.
 
 Use DynamoDB for the same guarantees when the service already runs on it, or runs without a database server to look after, such as on Lambda, as long as its responses stay under 400 KB.
 

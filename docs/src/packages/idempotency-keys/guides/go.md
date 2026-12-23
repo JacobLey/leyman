@@ -64,6 +64,55 @@ A request with a key runs to its end once it starts, even if [its caller hangs u
 
 Only the headers `next` set or changed are stored. The ones set by middleware before it (a request id, CORS) aren't, so a replay has its own, and the stored ones are sent in place of any of the same name.
 
+## One transaction with your writes
+
+A server that dies after its handler commits, and before the response is stored, leaves a key that a retry runs again. When the handler writes to the same Postgres database, commit both at once: `postgres.NewStore` takes a `pgx.Tx`, so the claim, the handler's writes and the stored response are one transaction. Use `Begin` rather than the middleware, which sends the response before you could commit:
+
+```go
+var response idempotencykeys.StoredResponse
+
+// Commits when the function returns nil, and otherwise rolls back
+err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+	// A duplicate waits on the first request's row, in Postgres, so this bounds its wait
+	if _, err := tx.Exec(ctx, "SET LOCAL lock_timeout = '10s'"); err != nil {
+		return err
+	}
+	store, err := postgres.NewStore(tx, postgres.StoreOptions{})
+	if err != nil {
+		return err
+	}
+	keys, err := idempotencykeys.New(store)
+	if err != nil {
+		return err
+	}
+	result, err := keys.Begin(ctx, params)
+	if err != nil {
+		return err
+	}
+
+	switch result.Outcome {
+	case idempotencykeys.OutcomeReplay:
+		response = *result.Response
+		return nil
+	case idempotencykeys.OutcomeConflict:
+		return errConflict // a 409
+	case idempotencykeys.OutcomeMismatch:
+		return errMismatch // a 422
+	}
+
+	// Writes through tx. An error rolls everything back, the key included, so a retry runs again
+	response, err = createOrder(ctx, tx)
+	if err != nil {
+		return err
+	}
+	_, err = result.Attempt.Respond(ctx, response)
+	return err
+})
+// Send the response only now, once err says it is committed
+```
+
+What that changes, and what it doesn't cover, is in [Stores](/packages/idempotency-keys/guides/stores#one-transaction-with-your-writes). The [test](https://github.com/JacobLey/leyman/blob/main/tools/idempotency-keys/go/postgres/transaction_test.go) dies after its write, and checks that there is one order in the end.
+
 ## Valkey
 
 ```go

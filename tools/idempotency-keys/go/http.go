@@ -118,8 +118,8 @@ func (k *Keys) Middleware(options func(r *http.Request) HandleOptions) func(next
 	}
 }
 
-// Handle serves a request: it reads its Idempotency-Key header, runs next at most once per key, and stores its
-// response by the respond policy. A replay has the header Idempotent-Replayed: true.
+// Handle serves a request: it reads its Idempotency-Key header, runs next for the first request with the key, and
+// stores its response by the respond policy. A replay has the header Idempotent-Replayed: true.
 //
 // The fingerprint is the method, the request target ([RequestTarget] of the raw target, so "/a/../notes" and "/notes"
 // are one), the headers named by [WithFingerprintHeaders] (Host from the request's Host), and the body. Handle reads

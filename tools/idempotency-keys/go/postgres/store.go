@@ -101,7 +101,8 @@ var (
 	_ idempotencykeys.Renewer = (*Store)(nil)
 )
 
-// NewStore is the Postgres store on a connection, usually a pool, which it never closes. The error is an
+// NewStore is the Postgres store on a connection, usually a pool, which it never closes. On a [pgx.Tx], its records are
+// part of that transaction, so a request's claim and response are committed with the handler's own writes or not at all. The error is an
 // [*idempotencykeys.OptionError] for a table name over 63 bytes.
 func NewStore(conn Querier, options StoreOptions) (*Store, error) {
 	table, err := quoteIdentifier("table", options.Table)
