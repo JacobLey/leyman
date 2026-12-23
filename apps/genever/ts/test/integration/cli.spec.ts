@@ -1,6 +1,6 @@
 import type { TmpDirContext } from './lib/fixtures.js';
 import { exec } from 'node:child_process';
-import { access, writeFile } from 'node:fs/promises';
+import { access, readdir, rm, writeFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { promisify } from 'node:util';
 import { expect } from '@leyman/expect';
@@ -86,6 +86,94 @@ suite('cli', () => {
             expect(verify(await ctx.read('user.ts'))).to.deep.equal({ status: 'valid' });
         });
 
+        withTmpDir.test('does not overwrite a file it did not write, unless --force', async ctx => {
+            await ctx.writeJson('user.json', userSchema);
+            await writeFile(ctx.resolve('user.ts'), 'handwritten\n');
+            const command = `./bin.mjs user.json --ci=false --cwd ${ctx.tmpDir.path}`;
+
+            expect(await execFailure(command)).to.deep.equal({
+                code: 1,
+                stderr: [
+                    'The output file may hold edits, so it was not overwritten. Pass --force to overwrite it, or --output to write another',
+                    `Caused by: PopulateFilesOwnershipError: File ${ctx.resolve('user.ts')} exists but is not marked as generated. Pass \`force\` to overwrite it.`,
+                    '',
+                ].join('\n'),
+                stdout: '',
+            });
+            expect(await ctx.read('user.ts')).to.equal('handwritten\n');
+
+            await execAsync(`${command} --force`);
+
+            expect(await ctx.read('user.ts')).to.contain('export type Schema');
+        });
+
+        withTmpDir.test('does not overwrite the input', async ctx => {
+            await ctx.writeJson('user.json', userSchema);
+
+            expect(
+                await execFailure(
+                    `./bin.mjs user.json -o user.json --force --ci=false --cwd ${ctx.tmpDir.path}`
+                )
+            ).to.deep.equal({
+                code: 1,
+                stderr: [
+                    'Could not generate types for user.json',
+                    `Caused by: GeneverOutputError: The output is a schema the types are generated from: ${ctx.resolve('user.json')}`,
+                    '',
+                ].join('\n'),
+                stdout: '',
+            });
+        });
+
+        suite('--output -', () => {
+            withTmpDir.test('prints the types, and writes nothing', async ctx => {
+                await ctx.writeJson('user.json', userSchema);
+                await execAsync(`./bin.mjs user.json --ci=false --cwd ${ctx.tmpDir.path}`);
+                const written = await ctx.read('user.ts');
+                await rm(ctx.resolve('user.ts'));
+
+                const result = await execAsync(
+                    `CI=true ./bin.mjs user.json -o - --cwd ${ctx.tmpDir.path}`
+                );
+
+                expect(result).to.deep.equal({ stderr: '', stdout: written });
+                expect(await readdir(ctx.tmpDir.path)).to.deep.equal(['user.json']);
+            });
+
+            withTmpDir.test('refuses options about the output file', async ctx => {
+                await ctx.writeJson('user.json', userSchema);
+
+                for (const [flag, name] of [
+                    ['--ci', '--ci'],
+                    ['--dry-run', '--dry-run'],
+                    ['--force', '--force'],
+                    ['--manifest generated.json', '--manifest'],
+                    ['--signed', '--signed'],
+                ] as const) {
+                    expect(
+                        await execFailure(
+                            `./bin.mjs user.json -o - ${flag} --cwd ${ctx.tmpDir.path}`
+                        )
+                    ).to.deep.equal({
+                        code: 1,
+                        stderr: `${name} is about the output file, which --output - doesn't write\n`,
+                        stdout: '',
+                    });
+                }
+            });
+
+            withTmpDir.test('fails without a stack', async ctx => {
+                const { code, stderr } = await execFailure(
+                    `./bin.mjs user.json -o - --cwd ${ctx.tmpDir.path}`
+                );
+
+                expect(code).to.equal(1);
+                expect(stderr).to.match(
+                    /^Could not generate types for user\.json\nCaused by: Error: ENOENT[^\n]+\n$/v
+                );
+            });
+        });
+
         withTmpDir.test('does not log files that are up to date', async ctx => {
             await ctx.writeJson('user.json', userSchema);
             await execAsync(`./bin.mjs user.json --ci=false --cwd ${ctx.tmpDir.path}`);
@@ -105,6 +193,17 @@ suite('cli', () => {
 
             expect(result.stdout).to.equal('');
             expect(result.stderr).to.equal('');
+        });
+
+        withTmpDir.test('--ci is the default in CI', async ctx => {
+            await ctx.writeJson('user.json', userSchema);
+
+            const { code, stderr } = await execFailure(
+                `CI=true ./bin.mjs user.json --cwd ${ctx.tmpDir.path}`
+            );
+
+            expect(code).to.equal(1);
+            expect(stderr).to.contain('The output file is out of date');
         });
 
         withTmpDir.test('--ci fails when out of date, without a stack', async ctx => {
@@ -135,7 +234,7 @@ suite('cli', () => {
                 expect(await execFailure(command)).to.deep.equal({
                     code: 1,
                     stderr: [
-                        'The output file may hold edits, so it was not overwritten. Pass --force to overwrite it',
+                        'The output file may hold edits, so it was not overwritten. Pass --force to overwrite it, or --output to write another',
                         `Caused by: PopulateFilesOwnershipError: File ${ctx.resolve('user.ts')} was edited since it was generated. Pass \`force\` to overwrite it.`,
                         '',
                     ].join('\n'),

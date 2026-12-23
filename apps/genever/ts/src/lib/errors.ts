@@ -8,7 +8,7 @@
 const withPointer = (message: string, pointer: string): string => `${message} (at ${pointer})`;
 
 /**
- * Base class of every error genever throws.
+ * Base class of every error genever throws about a schema.
  */
 export abstract class GeneverError extends Error {
     /**
@@ -79,6 +79,20 @@ export class GeneverUnsupportedError extends GeneverError {
     public constructor(message: string, options: ErrorOptions & { pointer: string }) {
         super(withPointer(message, options.pointer), options);
         this.name = 'GeneverUnsupportedError';
+    }
+}
+
+/**
+ * The output file can't be written, as it is the input, or a file it references. Not a {@link GeneverError}, as nothing in the schema is wrong.
+ */
+export class GeneverOutputError extends Error {
+    /**
+     * @param output - absolute path of the output
+     * @param options - error details
+     */
+    public constructor(output: string, options?: ErrorOptions) {
+        super(`The output is a schema the types are generated from: ${output}`, options);
+        this.name = 'GeneverOutputError';
     }
 }
 

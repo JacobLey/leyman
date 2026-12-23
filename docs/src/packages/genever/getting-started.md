@@ -54,6 +54,8 @@ export type Address = {
 };
 ```
 
+A file that is already there and isn't genever's is not overwritten, unless `--force`. To look at the types first, `-o -` prints them.
+
 The file is formatted with your project's Biome or Prettier config, if either is installed.
 
 If the schema has a mistake, such as a misspelled keyword, genever fails with a JSON Pointer to it instead of writing a looser type. See [Strict mode](/packages/genever/guides/strict-mode).

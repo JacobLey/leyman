@@ -7,6 +7,7 @@ export {
     GeneverError,
     GeneverInvalidSchemaError,
     GeneverLoadError,
+    GeneverOutputError,
     GeneverStrictModeError,
     GeneverUnsupportedError,
 } from './lib/errors.js';

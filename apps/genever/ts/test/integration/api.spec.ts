@@ -1,10 +1,10 @@
-import { writeFile } from 'node:fs/promises';
+import { symlink, writeFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { expect } from '@leyman/expect';
 import { verify } from 'generated-signature';
-import { geneverFile, GeneverStrictModeError } from 'genever';
+import { geneverFile, GeneverOutputError, GeneverStrictModeError } from 'genever';
 import { beforeEach, suite } from 'mocha-chain';
-import { PopulateFilesOwnershipError } from 'populate-files';
+import { PopulateFilesCheckError, PopulateFilesOwnershipError } from 'populate-files';
 import { normalizeModule } from '#test/lib/expect-generated.js';
 import { typeCheck } from '#test/lib/type-check.js';
 import { createTmpDir, userSchema } from './lib/fixtures.js';
@@ -99,6 +99,70 @@ suite('geneverFile', () => {
 
         expect(result).to.deep.equal({ output: ctx.resolve('user.ts'), updated: true });
         await expect(ctx.read('user.ts')).to.be.rejectedWith(Error, 'ENOENT');
+    });
+
+    suite('a file genever did not write', () => {
+        withTmpDir.beforeEach(async ctx => {
+            await ctx.writeJson('user.json', userSchema);
+            await writeFile(ctx.resolve('user.ts'), 'export const users = [];\n');
+        });
+
+        withTmpDir.test('is not overwritten', async ctx => {
+            for (const isDryRun of [false, true]) {
+                await expect(
+                    geneverFile(ctx.resolve('user.json'), { dryRun: isDryRun })
+                ).to.be.rejectedWith(
+                    PopulateFilesOwnershipError,
+                    'exists but is not marked as generated'
+                );
+            }
+
+            expect(await ctx.read('user.ts')).to.equal('export const users = [];\n');
+        });
+
+        withTmpDir.test('is out of date for a check', async ctx => {
+            await expect(geneverFile(ctx.resolve('user.json'), { check: true })).to.be.rejectedWith(
+                PopulateFilesCheckError,
+                'content-changed'
+            );
+        });
+
+        withTmpDir.test('is overwritten with force', async ctx => {
+            await geneverFile(ctx.resolve('user.json'), { force: true });
+
+            expect(await ctx.read('user.ts')).to.contain('export type Schema');
+        });
+
+        withTmpDir.test('is overwritten when it is empty', async ctx => {
+            await writeFile(ctx.resolve('user.ts'), '\n');
+
+            await geneverFile(ctx.resolve('user.json'));
+
+            expect(await ctx.read('user.ts')).to.contain('export type Schema');
+        });
+    });
+
+    suite('an output that is a schema it reads', () => {
+        const schema = { ...userSchema, $defs: { Id: { $ref: 'id.json' } } };
+        withTmpDir.beforeEach(async ctx => {
+            await ctx.writeJson('user.json', schema);
+            await ctx.writeJson('id.json', { type: 'string' });
+            await symlink('user.json', ctx.resolve('link.ts'));
+        });
+
+        withTmpDir.test('is refused, even with force', async ctx => {
+            for (const output of ['user.json', './user.json', 'link.ts', 'id.json']) {
+                await expect(
+                    geneverFile('user.json', { cwd: ctx.tmpDir.path, force: true, output })
+                ).to.be.rejectedWith(
+                    GeneverOutputError,
+                    `The output is a schema the types are generated from: ${ctx.resolve(output)}`
+                );
+            }
+
+            expect(JSON.parse(await ctx.read('user.json'))).to.deep.equal(schema);
+            expect(JSON.parse(await ctx.read('id.json'))).to.deep.equal({ type: 'string' });
+        });
     });
 
     suite('openApi30', () => {

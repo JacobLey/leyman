@@ -50,7 +50,7 @@ export const generatorIdentity = async (options: {
 
 /**
  * Manifest key of an input: a file's path relative to the manifest, starting with `.` so it can't
- * be confused with `generator` or `options`, or a URL as is.
+ * be confused with `generator`, `options` or `input`, or a URL as is.
  *
  * @param manifestDir - directory of the manifest
  * @param uri - URI the input was read from
@@ -69,29 +69,39 @@ const inputKey = (manifestDir: string, uri: string): string => {
  *
  * @param params - what produced the output
  * @param params.manifestPath - absolute path of the manifest
+ * @param params.baseUri - URI of the input the output is generated from, the rest being what it references
  * @param params.identity - generator version and options
  * @param params.sources - text of every file and URL read, by URI
  * @returns manifest inputs
  */
 export const recordInputs = ({
     manifestPath,
+    baseUri,
     identity,
     sources,
 }: {
     manifestPath: string;
+    baseUri: string;
     identity: GeneratorIdentity;
     sources: ReadonlyMap<string, string>;
 }): ManifestInputs => {
     const dir = Path.dirname(manifestPath);
     return {
         ...identity,
+        input: inputKey(dir, baseUri),
         ...Object.fromEntries(
             sources.entries().map(([uri, text]) => [inputKey(dir, uri), contentHash(text)])
         ),
     };
 };
 
-const readIfExists = async (filePath: string): Promise<string | null> => {
+/**
+ * Text of a file.
+ *
+ * @param filePath - absolute path
+ * @returns its text, or `null` if it can't be read
+ */
+export const readIfExists = async (filePath: string): Promise<string | null> => {
     try {
         return await readFile(filePath, 'utf8');
     } catch {
@@ -101,7 +111,7 @@ const readIfExists = async (filePath: string): Promise<string | null> => {
 
 /**
  * Whether the output is up to date according to its manifest entry, without regenerating it or
- * fetching anything: same generator and options, output unedited, and every input *file* unchanged.
+ * fetching anything: same generator, options and input path, output unedited, and every input *file* unchanged.
  * Remote URLs are trusted as recorded, and only re-fetched when generating.
  *
  * Any doubt (no manifest, no entry, an unreadable file) answers false, so the caller does a full
@@ -110,16 +120,19 @@ const readIfExists = async (filePath: string): Promise<string | null> => {
  * @param params - what to check
  * @param params.manifestPath - absolute path of the manifest
  * @param params.output - absolute path of the output
+ * @param params.baseUri - URI of the input to generate from
  * @param params.identity - current generator version and options
  * @returns true if known to be up to date
  */
 export const isUpToDate = async ({
     manifestPath,
     output,
+    baseUri,
     identity,
 }: {
     manifestPath: string;
     output: string;
+    baseUri: string;
     identity: GeneratorIdentity;
 }): Promise<boolean> => {
     const [manifestText, outputText] = await Promise.all([
@@ -141,6 +154,7 @@ export const isUpToDate = async ({
     if (
         entry?.inputs?.generator !== identity.generator ||
         entry.inputs.options !== identity.options ||
+        entry.inputs.input !== inputKey(dir, baseUri) ||
         verifyManifestEntry(outputText, entry).status !== 'valid'
     ) {
         return false;

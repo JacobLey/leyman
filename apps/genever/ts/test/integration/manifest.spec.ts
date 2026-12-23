@@ -47,8 +47,10 @@ suite('manifest', () => {
             `${ctx.server.url}/remote.json`,
             `${ctx.server.url}/remote2.json`,
             'generator',
+            'input',
             'options',
         ]);
+        expect(files['input.ts']?.inputs).to.have.property('input', './input.json');
     });
 
     withGenerated.test('check passes without fetching when nothing changed', async ctx => {
@@ -107,6 +109,14 @@ suite('manifest', () => {
         withGenerated.test('the options changed', async ctx => {
             await expect(
                 geneverFile('input.json', { ...ctx.options, check: true, name: 'Other' })
+            ).to.be.rejectedWith(Error, 'content-changed');
+        });
+
+        withGenerated.test('the output was generated from another input', async ctx => {
+            await ctx.writeJson('other.json', { type: 'number' });
+
+            await expect(
+                geneverFile('other.json', { ...ctx.options, output: 'input.ts', check: true })
             ).to.be.rejectedWith(Error, 'content-changed');
         });
 

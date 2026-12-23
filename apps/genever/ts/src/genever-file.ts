@@ -1,21 +1,26 @@
 import type { Directory } from 'parse-cwd';
 import type { GeneverOptions } from './genever.js';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import Path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { formatText } from 'format-file';
 import { parseCwd } from 'parse-cwd';
-import { populateFile } from 'populate-files';
-import { generate } from './genever.js';
+import { populateFile, PopulateFilesOwnershipError } from 'populate-files';
+import { generate, header } from './genever.js';
 import { readTypedMinItems } from './lib/convert.js';
+import { GeneverOutputError } from './lib/errors.js';
 import { fetchTimeout, loadReferences } from './lib/load.js';
-import { generatorIdentity, isUpToDate, recordInputs } from './lib/manifest-inputs.js';
+import {
+    generatorIdentity,
+    isUpToDate,
+    readIfExists,
+    recordInputs,
+} from './lib/manifest-inputs.js';
 import { openApiDialect } from './lib/openapi.js';
 import { isYaml, parseText } from './lib/parse.js';
 
 /**
  * @import { GeneverError, GeneverLoadError } from './lib/errors.js'
- * @import { PopulateFilesOwnershipError } from 'populate-files'
  * @import { YAMLError } from 'yaml'
  */
 
@@ -54,8 +59,7 @@ export interface GeneverFileOptions extends Omit<GeneverOptions, 'baseUri'> {
      */
     dryRun?: boolean;
     /**
-     * With `signed` or `manifest`, overwrite the output file even if it was edited, or (with `signed`) is not
-     * signed yet.
+     * Overwrite the output file even if genever didn't write it, or, with `signed` or `manifest`, if it was edited.
      *
      * @default false
      */
@@ -83,42 +87,19 @@ export interface GeneverFileOptions extends Omit<GeneverOptions, 'baseUri'> {
 }
 
 /**
- * Generate a TypeScript file of types from a JSON Schema file, or OpenAPI document, in JSON or YAML.
- * Files and URLs it references are bundled into it first, so they become types in the same file.
+ * Generate the text of a TypeScript file of types from a file, with the files and URLs it references.
  *
- * @param input - path to the JSON Schema file, or OpenAPI document. A `.yaml` or `.yml` file is read as YAML
- * @param [options] - optional, see {@link GeneverFileOptions}
- * @returns path of the output file, and whether it changed
- * @throws {GeneverError} if the schema is invalid, breaks a strict mode rule, or is not supported
- * @throws {GeneverLoadError} if a referenced file or URL can't be loaded
- * @throws {TypeError} if `fetch` lists something that is not a host, or `typedMinItems` is not a non-negative integer
- * @throws {PopulateFilesOwnershipError} with `signed` or `manifest`, if the output file was edited (or is not signed)
- * @throws {SyntaxError | YAMLError} if the input can't be parsed
+ * @param inputPath - absolute path to the input
+ * @param options - see {@link GeneverFileOptions}
+ * @returns formatted TypeScript source, and the text of every file and URL read, by URI
+ * @rejects {GeneverError} if the schema is invalid, breaks a strict mode rule, is not supported, or can't be loaded
+ * @rejects {TypeError} if `fetch` lists something that is not a host, or `typedMinItems` is not a non-negative integer
+ * @rejects {SyntaxError | YAMLError} if the input can't be parsed
  */
-export const geneverFile = async (
-    input: string,
-    options: GeneverFileOptions = {}
-): Promise<{ output: string; updated: boolean }> => {
-    // Checked before anything is read, as an output whose manifest entry matches is up to date without generating
-    readTypedMinItems(options.typedMinItems);
-    const cwd = await parseCwd(options.cwd ?? null);
-    const inputPath = Path.resolve(cwd, input);
-    const output = Path.resolve(
-        cwd,
-        options.output ?? `${inputPath.replace(/\.(?:json|ya?ml)$/iv, '')}.ts`
-    );
-
-    const manifestPath =
-        options.manifest === undefined ? null : Path.resolve(cwd, options.manifest);
-    const identity = await generatorIdentity(options);
-    if (
-        manifestPath !== null &&
-        options.check === true &&
-        (await isUpToDate({ manifestPath, output, identity }))
-    ) {
-        return { output, updated: false };
-    }
-
+export const generateFile = async (
+    inputPath: string,
+    options: Omit<GeneverFileOptions, 'cwd' | 'output'>
+): Promise<{ content: string; sources: ReadonlyMap<string, string> }> => {
     const baseUri = pathToFileURL(inputPath).href;
     const inputText = await readFile(inputPath, 'utf8');
     const sources = new Map([[baseUri, inputText]]);
@@ -137,11 +118,111 @@ export const geneverFile = async (
     const content = await formatText(generate(bundled, { ...options, baseUri }).text, {
         ext: '.ts',
     });
+    return { content, sources };
+};
+
+/**
+ * Which file a path leads to, through links.
+ *
+ * @param path - absolute path
+ * @returns the file's device and inode, or the path itself if it can't be read
+ */
+const fileIdentity = async (path: string): Promise<string> => {
+    try {
+        const { dev, ino } = await stat(path, { bigint: true });
+        return `${dev}:${ino}`;
+    } catch {
+        return path;
+    }
+};
+
+/**
+ * Check a file isn't one of the schemas read, which writing it would replace.
+ *
+ * @param output - absolute path of the output
+ * @param sources - URI of each file and URL read
+ * @rejects {GeneverOutputError} if it is
+ */
+const assertNotSource = async (output: string, sources: Iterable<string>): Promise<void> => {
+    const paths = [...sources]
+        .filter(uri => uri.startsWith('file:'))
+        .map(uri => fileURLToPath(uri));
+    const [outputFile, ...files] = await Promise.all(
+        [output, ...paths].map(async path => fileIdentity(path))
+    );
+    if (files.some(file => file === outputFile)) {
+        throw new GeneverOutputError(output);
+    }
+};
+
+/**
+ * Check a file is genever's to overwrite: it starts with genever's header, or has nothing to lose.
+ *
+ * @param filePath - absolute path of the output
+ * @rejects {PopulateFilesOwnershipError} if it has other content
+ */
+const assertGenerated = async (filePath: string): Promise<void> => {
+    const existing = await readIfExists(filePath);
+    if (existing !== null && existing.trim() !== '' && !existing.includes(header)) {
+        throw new PopulateFilesOwnershipError({ filePath, reason: 'not-owned' });
+    }
+};
+
+/**
+ * Generate a TypeScript file of types from a JSON Schema file, or OpenAPI document, in JSON or YAML.
+ * Files and URLs it references are bundled into it first, so they become types in the same file.
+ *
+ * @param input - path to the JSON Schema file, or OpenAPI document. A `.yaml` or `.yml` file is read as YAML
+ * @param [options] - optional, see {@link GeneverFileOptions}
+ * @returns path of the output file, and whether it changed
+ * @rejects {GeneverError} if the schema is invalid, breaks a strict mode rule, or is not supported
+ * @rejects {GeneverLoadError} if a referenced file or URL can't be loaded
+ * @rejects {TypeError} if `fetch` lists something that is not a host, or `typedMinItems` is not a non-negative integer
+ * @rejects {GeneverOutputError} if the output is the input, or a file it references
+ * @rejects {PopulateFilesOwnershipError} if the output file is not one genever wrote, or, with `signed` or `manifest`, was edited
+ * @rejects {SyntaxError | YAMLError} if the input can't be parsed
+ */
+export const geneverFile = async (
+    input: string,
+    options: GeneverFileOptions = {}
+): Promise<{ output: string; updated: boolean }> => {
+    // Checked before anything is read, as an output whose manifest entry matches is up to date without generating
+    readTypedMinItems(options.typedMinItems);
+    const cwd = await parseCwd(options.cwd ?? null);
+    const inputPath = Path.resolve(cwd, input);
+    const output = Path.resolve(
+        cwd,
+        options.output ?? `${inputPath.replace(/\.(?:json|ya?ml)$/iv, '')}.ts`
+    );
+
+    const baseUri = pathToFileURL(inputPath).href;
+    const manifestPath =
+        options.manifest === undefined ? null : Path.resolve(cwd, options.manifest);
+    const identity = await generatorIdentity(options);
+    if (
+        manifestPath !== null &&
+        options.check === true &&
+        (await isUpToDate({ manifestPath, output, baseUri, identity }))
+    ) {
+        return { output, updated: false };
+    }
+
+    const { content, sources } = await generateFile(inputPath, options);
+    await assertNotSource(output, sources.keys());
+    // With a manifest or a signature, populate-files decides, from the output's hash
+    if (
+        manifestPath === null &&
+        options.check !== true &&
+        options.force !== true &&
+        options.signed !== true
+    ) {
+        await assertGenerated(output);
+    }
 
     const manifestInputs =
         manifestPath === null
             ? {}
-            : { manifestInputs: recordInputs({ manifestPath, identity, sources }) };
+            : { manifestInputs: recordInputs({ manifestPath, baseUri, identity, sources }) };
     const { updated } = await populateFile(
         options.signed === true
             ? { content, filePath: output, signed: true, ...manifestInputs }

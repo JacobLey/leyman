@@ -78,7 +78,7 @@ get:
 
 ## Checking without fetching
 
-`--ci` regenerates the file, so it fetches every URL again, and fails when a remote schema changed even though nothing in the repository did. With `--manifest generated.json` (or `manifest`), genever also records the output in a [populate-files manifest](/packages/populate-files/guides/manifest), with hashes of everything it read, its own version, and the options. `--ci` with the same manifest then passes without loading anything if all of these hold: the version and options match, the output is unedited, and every _file_ it read is unchanged. URLs are trusted as recorded. Otherwise it regenerates as usual, and fails with what is out of date. Run genever without `--ci` to pick up remote changes, which then show up as a diff in review.
+`--ci` regenerates the file, so it fetches every URL again, and fails when a remote schema changed even though nothing in the repository did. With `--manifest generated.json` (or `manifest`), genever also records the output in a [populate-files manifest](/packages/populate-files/guides/manifest), with the input's path, hashes of everything it read, its own version, and the options. `--ci` with the same manifest then passes without loading anything if all of these hold: the input's path, the version and the options match, the output is unedited, and every _file_ it read is unchanged. URLs are trusted as recorded. Otherwise it regenerates as usual, and fails with what is out of date. Run genever without `--ci` to pick up remote changes, which then show up as a diff in review.
 
 The manifest also records a hash of the output, so, as with `--signed`, an output edited by hand is not overwritten: genever fails rather than lose the edit. `--force` overwrites it anyway.
 

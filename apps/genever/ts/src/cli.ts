@@ -1,3 +1,4 @@
+import Path from 'node:path';
 import { isCI } from 'ci-info';
 import { YAMLError } from 'yaml';
 import yargs from 'yargs';
@@ -5,9 +6,9 @@ import { EntryScript, ExpectedError } from 'entry-script';
 import { GeneratedSignatureManifestError } from 'generated-signature';
 import { parseCwd } from 'parse-cwd';
 import { PopulateFilesCheckError, PopulateFilesOwnershipError } from 'populate-files';
-import { geneverFile } from './genever-file.js';
+import { generateFile, geneverFile } from './genever-file.js';
 import { defaultTypedMinItems, readTypedMinItems } from './lib/convert.js';
-import { GeneverError } from './lib/errors.js';
+import { GeneverError, GeneverOutputError } from './lib/errors.js';
 import { hostFilter } from './lib/hosts.js';
 
 const yargsOutput = (e: Error | undefined, _argv: unknown, log: string): void => {
@@ -50,7 +51,7 @@ const toCliError = (error: unknown, input: string): unknown => {
     }
     if (error instanceof PopulateFilesOwnershipError) {
         return new ExpectedError(
-            'The output file may hold edits, so it was not overwritten. Pass --force to overwrite it',
+            'The output file may hold edits, so it was not overwritten. Pass --force to overwrite it, or --output to write another',
             { cause: error }
         );
     }
@@ -59,6 +60,7 @@ const toCliError = (error: unknown, input: string): unknown => {
     }
     const isExpected =
         error instanceof GeneverError ||
+        error instanceof GeneverOutputError ||
         error instanceof SyntaxError ||
         error instanceof YAMLError ||
         isSystemError(error);
@@ -108,7 +110,7 @@ export default class Cli extends EntryScript {
                             output: {
                                 alias: 'o',
                                 describe:
-                                    'Path of the TypeScript file to write. Defaults to the input path, with a .ts extension',
+                                    'Path of the TypeScript file to write, or - to print it. Defaults to the input path, with a .ts extension',
                                 type: 'string',
                             },
                             name: {
@@ -166,9 +168,8 @@ export default class Cli extends EntryScript {
                             },
                             ci: {
                                 describe:
-                                    'Fail if the output file is not up to date. Implies --dry-run',
+                                    'Fail if the output file is not up to date. Implies --dry-run. Defaults to true on CI, and false elsewhere',
                                 type: 'boolean',
-                                default: isCI,
                             },
                             dryRun: {
                                 alias: 'dry-run',
@@ -184,7 +185,7 @@ export default class Cli extends EntryScript {
                             },
                             force: {
                                 describe:
-                                    'With --signed or --manifest, overwrite the output file even if it was edited',
+                                    "Overwrite the output file even if genever didn't write it or, with --signed or --manifest, if it was edited",
                                 type: 'boolean',
                                 default: false,
                             },
@@ -221,22 +222,50 @@ export default class Cli extends EntryScript {
                         throw new ExpectedError('Invalid --typed-min-items', { cause: error });
                     }
 
+                    const generateOptions = {
+                        fetch: options.fetch ? (options.fetchHost ?? true) : false,
+                        name: options.name,
+                        openApi30: options.openApi30,
+                        openObjects: options.openObjects,
+                        parameterDefaults: options.parameterDefaults,
+                        strict: options.strict,
+                        typedMinItems: options.typedMinItems,
+                    };
+                    if (options.output === '-') {
+                        const [outputOption] = Object.entries({
+                            '--ci': options.ci,
+                            '--dry-run': options.dryRun,
+                            '--force': options.force,
+                            '--manifest': options.manifest !== undefined,
+                            '--signed': options.signed,
+                        }).find(([, isGiven]) => isGiven === true) ?? [null];
+                        if (outputOption !== null) {
+                            throw new ExpectedError(
+                                `${outputOption} is about the output file, which --output - doesn't write`
+                            );
+                        }
+                        try {
+                            const { content } = await generateFile(
+                                Path.resolve(cwd, options.input),
+                                generateOptions
+                            );
+                            process.stdout.write(content);
+                        } catch (error) {
+                            throw toCliError(error, options.input);
+                        }
+                        return;
+                    }
+
                     try {
                         const { output, updated } = await geneverFile(options.input, {
-                            check: options.ci,
+                            ...generateOptions,
+                            check: options.ci ?? isCI,
                             cwd,
                             dryRun: options.dryRun,
                             force: options.force,
                             signed: options.signed,
                             ...(options.manifest !== undefined && { manifest: options.manifest }),
-                            fetch: options.fetch ? (options.fetchHost ?? true) : false,
-                            name: options.name,
-                            openApi30: options.openApi30,
-                            openObjects: options.openObjects,
                             ...(options.output !== undefined && { output: options.output }),
-                            parameterDefaults: options.parameterDefaults,
-                            strict: options.strict,
-                            typedMinItems: options.typedMinItems,
                         });
                         if (updated) {
                             console.log(output);
