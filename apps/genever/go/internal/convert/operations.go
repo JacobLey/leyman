@@ -22,8 +22,16 @@ var inputLocations = []string{locationPath, "query", "header", "cookie"}
 // locationPath is the location of path parameters, which are always required.
 const locationPath = "path"
 
-// jsonMediaType is the media type whose content an operation's input and responses have types for.
-const jsonMediaType = "application/json"
+// isJSONMediaType reports whether content of a media type is one JSON value, which an operation's input and responses
+// have types for: `application/json`, or a type with its suffix, such as `application/problem+json`
+// (https://www.rfc-editor.org/rfc/rfc6839#section-3.1), in any case and with any parameters
+// (https://www.rfc-editor.org/rfc/rfc9110#section-8.3.1). A range such as `*/*` isn't one, as its content may not be JSON.
+func isJSONMediaType(mediaType string) bool {
+	name, _, _ := strings.Cut(strings.ToLower(mediaType), ";")
+	name = strings.TrimSpace(name)
+
+	return name == "application/json" || strings.HasSuffix(name, "+json")
+}
 
 // A parameter of an operation or path item.
 type parameter struct {
@@ -45,7 +53,7 @@ type located struct {
 // A body is the content of a request body or response: its JSON content's type, if it has JSON content.
 type body struct {
 	doc *model.Doc
-	// json is the type of the `application/json` content, or nil without it.
+	// json is the type of the JSON content, or nil without it.
 	json    *model.Type
 	pointer string
 }
@@ -207,8 +215,8 @@ func (b *operationBuilder) media(media jsonv.Value, pointer string) (*model.Type
 	return b.conv.convert(schema, childPointer(pointer, "schema"), emptyScope())
 }
 
-// content converts the `content` of a request body or response, and returns its JSON content's type, or nil without
-// JSON content.
+// content converts the `content` of a request body or response, and returns its JSON content's type, which is
+// any of those of several media types, or nil without JSON content.
 func (b *operationBuilder) content(object located) (*model.Type, error) {
 	content, hasContent := object.value.Get("content")
 	if !hasContent {
@@ -222,7 +230,7 @@ func (b *operationBuilder) content(object located) (*model.Type, error) {
 		return nil, err
 	}
 
-	var jsonType *model.Type
+	var jsonTypes []*model.Type
 
 	for _, mediaType := range contentObject.SortedKeys() {
 		entry, _ := contentObject.Get(mediaType)
@@ -232,12 +240,16 @@ func (b *operationBuilder) content(object located) (*model.Type, error) {
 			return nil, err
 		}
 
-		if mediaType == jsonMediaType {
-			jsonType = converted
+		if isJSONMediaType(mediaType) {
+			jsonTypes = append(jsonTypes, converted)
 		}
 	}
 
-	return jsonType, nil
+	if len(jsonTypes) == 0 {
+		return nil, nil //nolint:nilnil // No JSON content is no type, and no error
+	}
+
+	return model.Union(jsonTypes...), nil
 }
 
 // hasDefault follows a parameter's schema's `$ref`s to one with a `default`, as the TypeScript genever does to find the

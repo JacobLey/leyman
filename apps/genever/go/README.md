@@ -112,11 +112,13 @@ Each operation of an OpenAPI document has these types, named after its `operatio
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `<Id>Input`, e.g. `GetUserInput`                                            | What a call sends: `Body`, its `<Id>Body`, and `Path`, `Query`, `Header` and `Cookie`, each a struct of its parameters. A field is left out when the operation has none of it, and is a pointer when it's optional |
 | `<Id>Request`, e.g. `GetUserRequest`, only with `--parameter-defaults`      | What a handler gets, once a validator filled in parameters' defaults: the input, with each parameter whose schema has a `default` always set. An alias of `<Id>Input` when none has one                            |
-| `<Id>Body`, e.g. `UpdateUserBody`                                           | The `application/json` request body, when the operation has one                                                                                                                                                    |
-| `<Id>Response<Status>`, e.g. `GetUserResponse200`, `GetUserResponseDefault` | The `application/json` body of each response that has one                                                                                                                                                          |
+| `<Id>Body`, e.g. `UpdateUserBody`                                           | The JSON request body, when the operation has one                                                                                                                                                                  |
+| `<Id>Response<Status>`, e.g. `GetUserResponse200`, `GetUserResponseDefault` | The JSON body of each response that has one                                                                                                                                                                        |
 | `<Id>Result`, e.g. `GetUserResult`                                          | What a handler answers with, or a client gets back: a pointer field per response, of which exactly one is set. See [Results](#results)                                                                             |
 
-They are the TypeScript genever's `OperationInput`, `OperationRequest` and `OperationResult`, as Go can't key a type by an `operationId`. Results are named after every other type, so another type never takes a numbered name (`GetUserInput2`) because of one. A path item's parameters apply to each of its operations, and an operation's own parameter replaces one of the same name and location. Other media types and response headers have no types, but their schemas are checked like any other.
+A JSON body is the content of `application/json`, or of a media type with its suffix, such as `application/problem+json`, with or without parameters. With several, it is any of them.
+
+They are the TypeScript genever's `OperationInput`, `OperationRequest` and `OperationResult`, as Go can't key a type by an `operationId`. Results are named after every other type, so another type never takes a numbered name (`GetUserInput2`) because of one. A path item's parameters apply to each of its operations, and an operation's own parameter replaces one of the same name and location. Other content and response headers have no types, but their schemas are checked like any other.
 
 The types only decide which Go value holds a JSON value. They don't validate: check values against the schema with a validator. So outside a union, `encoding/json` leaves the field of a missing required key, or of a `null` its type can't hold, at its zero value.
 
@@ -144,7 +146,7 @@ type GetUserResultDefault struct {
 }
 ```
 
-A response without `application/json` content has no body type, so its field is a `*struct{}`, and a range's or default's struct has only `Status`. A key of `responses` that is no status, such as `600`, `4xx` or an `x-` extension, has no field, as no response can have it.
+A response without JSON content has no body type, so its field is a `*struct{}`, and a range's or default's struct has only `Status`. A key of `responses` that is no status, such as `600`, `4xx` or an `x-` extension, has no field, as no response can have it.
 
 A server answers with `Response()`, and a client reads what it got with `UnmarshalResponse`, so neither needs reflection:
 

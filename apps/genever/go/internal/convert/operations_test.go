@@ -195,6 +195,35 @@ func TestOperationNames(t *testing.T) {
 	}, nil)
 }
 
+// A body is of `application/json`, or of a media type with its suffix, with parameters or not. Of several, it is any of
+// them, as the TypeScript genever's is, and other content, even of a range that includes JSON, has no type.
+func TestOperationMediaTypes(t *testing.T) {
+	t.Parallel()
+
+	types := namedTypes(t, operationsDocument(`{"/a": {"get": {"operationId": "a", "responses": {
+		"200": {"content": {"application/json; charset=utf-8": {"schema": {"type": "string"}}, "text/plain": {}}},
+		"400": {"content": {"application/problem+json": {"schema": {"type": "number"}}}},
+		"404": {"content": {
+			"application/problem+json;charset=utf-8": {"schema": {"type": "number"}},
+			"Application/JSON": {"schema": {"type": "string"}}, "text/json": {"schema": {"type": "boolean"}}
+		}},
+		"500": {"content": {"*/*": {"schema": {"type": "string"}}, "application/xml": {}}}
+	}}}}`, ""))
+
+	for name, expected := range map[string]*model.Type{
+		"AResponse200": model.StringType, "AResponse400": model.NumberType,
+		"AResponse404": model.Union(model.StringType, model.NumberType),
+	} {
+		if got := types[name].Type; got == nil || got.Key() != expected.Key() {
+			t.Errorf("%s is %v", name, got)
+		}
+	}
+
+	if got := types["AResponse500"].Type; got != nil {
+		t.Errorf("AResponse500 is %v", got)
+	}
+}
+
 // A parameter's schema references are followed to one with a default, wherever they end.
 func TestOperationParameterReferences(t *testing.T) {
 	t.Parallel()
