@@ -1,5 +1,9 @@
 # aws-emulator-launch-go
 
+## 0.3.0
+
+- The emulator is stopped when the process that started it ends without calling `Stop`, however it ends: a panic, `go test`'s `-timeout`, `SIGKILL`, or the kernel out of memory. It used to run until its idle timeout, 10 minutes by default. A small `/bin/sh` beside each emulator waits for that, and ends with it. Where there is no `/bin/sh`, the idle timeout still applies.
+
 ## 0.2.0
 
 - A negative `StartTimeout` or `StopTimeout` matches `ErrOption`, before anything starts, as an `IdleTimeout` that isn't whole seconds already did. A timer fires at once on a negative duration, so a negative `StopTimeout` killed the emulator straight after asking it to stop.

@@ -13,7 +13,7 @@ Starts AWS Emulator for tests, on a free port, and returns its endpoint, credent
 
 Ideally each test process starts an emulator of its own, on a port nothing else uses, and stops it at the end. The emulator keeps everything in memory and starts in about 150 ms, so that costs little, and parallel runs never see each other's tables or queues.
 
-`aws-emulator-launch` starts the emulator that way and waits until it serves requests. It returns the endpoint, the region, the run's keys and the certificate authority, and `awsClientConfig()` turns them into an AWS SDK client's configuration that reads nothing from your environment or `~/.aws/config`. Authentication stays on, as it is on AWS, and the emulator gets an idle timeout, so one left behind by a crashed test process exits on its own. It works with any test runner, since it is a plain async function with no dependencies.
+`aws-emulator-launch` starts the emulator that way and waits until it serves requests. It returns the endpoint, the region, the run's keys and the certificate authority, and `awsClientConfig()` turns them into an AWS SDK client's configuration that reads nothing from your environment or `~/.aws/config`. Authentication stays on, as it is on AWS, and the emulator ends with the process that started it, even one that is killed, so a crashed test run leaves none behind. It works with any test runner, since it is a plain async function with no dependencies.
 
 It doesn't install the emulator: install it as AWS describes. It needs version 1.0.290 or later, since earlier releases log a different line once they start. For a local environment you keep running, start the emulator from its own command line instead.
 
@@ -55,9 +55,11 @@ In a test suite, start the emulator in a hook that runs once (Mocha's root `befo
 
 The emulator's usage telemetry is off for the runs it starts (`-t off`), with no option to change it, since `-t on` can't override `EMULATOR_TELEMETRY` or the emulator's config file anyway. To run the emulator with telemetry, start it from its own command line (`aws-emulator`) instead.
 
-An emulator that gets no API call for `idleTimeoutMs` exits on its own, without a word to the test process: the next request fails as a refused connection (`ECONNREFUSED`). The default of 10 minutes is far longer than a suite's pauses between requests, short of stopping at a debugger breakpoint, while an emulator left behind by a crashed test process is gone within minutes. Raise it for a suite that waits longer between requests.
+An emulator that gets no API call for `idleTimeoutMs` exits on its own, without a word to the test process: the next request fails as a refused connection (`ECONNREFUSED`). The default of 10 minutes is far longer than a suite's pauses between requests, short of stopping at a debugger breakpoint. Raise it for a suite that waits longer between requests.
 
-An emulator the process never stopped is killed when the process exits, by `process.exit()` or an uncaught exception, or by a test runner that skipped the hook that stops it. A process killed by a signal (`SIGKILL`, or a `SIGTERM` it doesn't handle) runs no exit listener, so its emulators run until their idle timeout.
+An emulator never outlives the process that started it, and never keeps that process running either. A process that forgets `stop()` still exits once it has nothing left to do, and its emulator is killed with it, as it is after `process.exit()`, an uncaught exception, or a test runner that skipped the hook that stops it.
+
+Node.js can do nothing once it is killed by a signal (`SIGKILL`, a `SIGTERM` it doesn't handle, or the kernel running out of memory). So each emulator has a small `/bin/sh` beside it, named `aws-emulator-lifeline`, which waits for the process to go away. It then stops the emulator as `stop()` would, and ends when the emulator does. Where there is no `/bin/sh`, as on Windows, the emulator of a killed process runs until its idle timeout.
 
 ## API
 

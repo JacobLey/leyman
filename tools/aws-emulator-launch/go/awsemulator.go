@@ -72,9 +72,10 @@ var (
 type Options struct {
 	// Binary is the emulator's executable, a path or a name looked up on PATH: DefaultBinary by default.
 	Binary string
-	// IdleTimeout is how long the emulator runs without an API call before it exits on its own (--idle-timeout), so
-	// one whose process died before calling Stop doesn't run forever: DefaultIdleTimeout by default. The emulator
-	// takes whole seconds, so any other value (or a negative one) is an ErrOption.
+	// IdleTimeout is how long the emulator runs without an API call before it exits on its own (--idle-timeout):
+	// DefaultIdleTimeout by default. It is stopped when its process ends in any way, so this only matters to one
+	// nobody uses while that process runs on. The emulator takes whole seconds, so any other value (or a negative
+	// one) is an ErrOption.
 	IdleTimeout time.Duration
 	// StartTimeout is how long to wait for the startup line, after which the emulator is killed:
 	// DefaultStartTimeout by default. A negative one is an ErrOption.
@@ -152,7 +153,8 @@ type startResult struct {
 }
 
 // Launch starts AWS Emulator on a free port of 127.0.0.1, with authentication on and telemetry off, and waits until
-// it serves requests. Cancelling ctx only stops the start: once Launch returns, the emulator runs until Stop.
+// it serves requests. Cancelling ctx only stops the start: once Launch returns, the emulator runs until Stop, or until
+// this process ends, however it ends.
 func Launch(ctx context.Context, options Options) (*Emulator, error) {
 	binary := cmp.Or(options.Binary, DefaultBinary)
 	startTimeout := cmp.Or(options.StartTimeout, DefaultStartTimeout)
@@ -174,16 +176,7 @@ func Launch(ctx context.Context, options Options) (*Emulator, error) {
 			ErrNotRun, binary, installPage, err)
 	}
 
-	exited := make(chan struct{})
-
-	go func() {
-		// Returns only once the output is written (or waitDelay has passed since the exit), so a startup line it
-		// printed is sent first
-		err := cmd.Wait()
-		results <- startResult{line: noStartupLine, exitErr: err, exited: true}
-
-		close(exited)
-	}()
+	exited := watchExit(cmd, results, stopTimeout)
 
 	kill := func() {
 		_ = cmd.Process.Kill()
@@ -219,6 +212,25 @@ func Launch(ctx context.Context, options Options) (*Emulator, error) {
 
 		return nil, fmt.Errorf("start AWS Emulator: %w", context.Cause(ctx))
 	}
+}
+
+// watchExit sends the exit of a command that has started, and returns a channel closed once no process of it is left:
+// neither the emulator nor its lifeline.
+func watchExit(cmd *exec.Cmd, results chan<- startResult, stopTimeout time.Duration) <-chan struct{} {
+	releaseLifeline := attachLifeline(cmd.Process.Pid, stopTimeout)
+	exited := make(chan struct{})
+
+	go func() {
+		// Returns only once the output is written (or waitDelay has passed since the exit), so a startup line it
+		// printed is sent first
+		err := cmd.Wait()
+		results <- startResult{line: noStartupLine, exitErr: err, exited: true}
+
+		releaseLifeline()
+		close(exited)
+	}()
+
+	return exited
 }
 
 // checkTimeouts refuses a negative start or stop timeout, which a timer fires on at once: no time to start, or

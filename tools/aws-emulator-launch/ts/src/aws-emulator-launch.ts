@@ -10,6 +10,7 @@ import {
     AwsEmulatorOptionError,
     AwsEmulatorStartTimeoutError,
 } from '#internal/lib/errors.js';
+import { attachLifeline, unrefPipe } from '#internal/lib/lifeline.js';
 import { parseIni, parseStartupLine } from '#internal/lib/startup.js';
 
 export type { AwsClientConfig, AwsEmulatorConnection } from '#internal/lib/client-config.js';
@@ -34,9 +35,9 @@ export interface LaunchAwsEmulatorOptions {
      */
     readonly binary?: string;
     /**
-     * Milliseconds without an API call after which the emulator exits on its own (`--idle-timeout`), so one whose
-     * process was killed by a signal before calling `stop()` doesn't run forever. (One whose process exits otherwise is
-     * killed as it exits.) The emulator takes whole seconds, so this must be a positive multiple of 1000.
+     * Milliseconds without an API call after which the emulator exits on its own (`--idle-timeout`). It is stopped when
+     * its process ends in any way, so this only matters to one nobody uses while that process runs on. The emulator takes
+     * whole seconds, so this must be a positive multiple of 1000.
      *
      * @default 600000
      */
@@ -126,7 +127,7 @@ const exitListener = { isAdded: false };
  * Kills the emulators still running as this process exits, so one it never stopped (it called `process.exit()`, threw
  * an uncaught exception, or a test runner skipped the cleanup) doesn't run on until its idle timeout. Only killing
  * works there, as nothing asynchronous runs on `exit`. Node.js runs no `exit` listener for a process killed by a
- * signal, such as `SIGKILL`: then only the idle timeout ends the emulator.
+ * signal, such as `SIGKILL`: then the lifeline stops the emulator.
  */
 const killRunning = (): void => {
     for (const child of running) {
@@ -191,7 +192,7 @@ const iniValue = (file: string, text: string, key: string): string => {
 
 /**
  * Starts AWS Emulator on a free port of 127.0.0.1, with authentication on and telemetry off, and waits until it
- * serves requests.
+ * serves requests. It never outlives this process, and once started never keeps it running.
  *
  * @param options - How to start it
  * @returns Where it serves, its region, keys and certificate authority, and how to stop it
@@ -250,6 +251,10 @@ export const launchAwsEmulator = async (
         process.on('exit', killRunning);
         exitListener.isAdded = true;
     }
+    // One that couldn't be run has no id
+    if (child.pid !== undefined) {
+        attachLifeline(child, stopTimeoutMs);
+    }
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     // 'close' waits for the pipes too, so they're closed a moment after the exit
@@ -270,6 +275,8 @@ export const launchAwsEmulator = async (
     let stopping: Promise<void> | undefined;
     const stop = async (): Promise<void> => {
         stopping ??= (async () => {
+            // Waited for, unlike while it runs
+            child.ref();
             // Each does nothing once it has exited
             child.kill('SIGTERM');
             const killTimer = setTimeout(() => {
@@ -342,6 +349,10 @@ export const launchAwsEmulator = async (
             readNamedFile(startupLine.configFile),
             readNamedFile(credentialsFile),
         ]);
+        // A process that forgets to stop it still ends, and the emulator with it
+        child.unref();
+        unrefPipe(child.stdout);
+        unrefPipe(child.stderr);
         return {
             endpoint: startupLine.endpoint,
             region: iniValue(startupLine.configFile, config, 'region'),

@@ -2,7 +2,8 @@ import type { Context } from 'mocha';
 import type { AwsEmulator } from 'aws-emulator-launch';
 import type { FakeEmulators } from '#test/helpers/fake-emulator.js';
 import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { once } from 'node:events';
+import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { promisify } from 'node:util';
@@ -53,6 +54,60 @@ const isAlive = async (pid: number): Promise<boolean> => {
     const state = stat.slice(stat.lastIndexOf(')') + 2).charAt(0);
     return state !== 'Z';
 };
+
+/**
+ * Finds the process that watches over an emulator, in case the process that started it ends first.
+ *
+ * @param pid - The emulator's process id
+ * @returns Its process id, or `undefined` when none runs
+ */
+const findLifeline = async (pid: number): Promise<number | undefined> => {
+    const entries = await readdir('/proc');
+    const commands = await Promise.all(
+        entries
+            .filter(entry => /^\d+$/v.test(entry))
+            .map(async entry => {
+                try {
+                    return { entry, command: await readFile(`/proc/${entry}/cmdline`, 'utf8') };
+                } catch {
+                    // It ended since it was listed
+                    return { entry, command: '' };
+                }
+            })
+    );
+    const lifeline = commands.find(({ command }) =>
+        command.includes(`\0aws-emulator-lifeline\0${pid}\0`)
+    );
+    return lifeline && Number(lifeline.entry);
+};
+
+/**
+ * Waits for a condition. One that never holds is the test's timeout.
+ *
+ * @param isMet - Checked until it's `true`
+ */
+const until = async (isMet: () => Promise<boolean>): Promise<void> => {
+    while (!(await isMet())) {
+        await setTimeout(10);
+    }
+};
+
+/**
+ * Runs a script in a process of its own, where the package's name resolves to itself.
+ *
+ * @param script - An ES module, which has `launchAwsEmulator`
+ * @returns The process
+ */
+const run = (script: string): ReturnType<typeof execFile> =>
+    execFile(
+        process.execPath,
+        [
+            '--input-type=module',
+            '--eval',
+            `import { launchAwsEmulator } from 'aws-emulator-launch'; ${script}`,
+        ],
+        { cwd: path.join(import.meta.dirname, '..', '..') }
+    );
 
 suite('launchAwsEmulator with a fake emulator', () => {
     const withFakes = before(async () => ({ fakes: await fakeEmulators() }));
@@ -357,6 +412,103 @@ suite('launchAwsEmulator with a fake emulator', () => {
             }
         }
     );
+
+    withFakes.test('Stops it when the process that started it is killed', async ({ fakes }) => {
+        const { binary, pidFile } = await serving(fakes, 'orphaned', [
+            await fakes.writeFiles('orphaned'),
+        ]);
+        const parent = run(
+            `await launchAwsEmulator({ binary: ${JSON.stringify(binary)} }); console.log('started'); setInterval(() => {}, 1000);`
+        );
+        await once(parent.stdout!, 'data');
+        const pid = Number(await readFile(pidFile, 'utf8'));
+        expect(await isAlive(pid)).to.equal(true);
+
+        parent.kill('SIGKILL');
+
+        await until(async () => !(await isAlive(pid)));
+        await until(async () => (await findLifeline(pid)) === undefined);
+    });
+
+    withFakes.test(
+        'Kills it when the process that started it is killed, and it ignores SIGTERM',
+        async ({ fakes }) => {
+            const line = await fakes.writeFiles('stubborn-orphan');
+            const pidFile = path.join(fakes.dir, 'stubborn-orphan.pid');
+            const binary = await fakes.write(
+                'stubborn-orphan',
+                [
+                    "trap '' TERM",
+                    `echo $$ > ${shellQuote(pidFile)}`,
+                    `echo ${shellQuote(line)}`,
+                    'exec sleep 30',
+                ].join('\n')
+            );
+            const parent = run(
+                `await launchAwsEmulator({ binary: ${JSON.stringify(binary)}, stopTimeoutMs: 1 }); console.log('started'); setInterval(() => {}, 1000);`
+            );
+            await once(parent.stdout!, 'data');
+            const pid = Number(await readFile(pidFile, 'utf8'));
+
+            parent.kill('SIGKILL');
+
+            await until(async () => !(await isAlive(pid)));
+        }
+    );
+
+    withFakes.test('Never keeps the process that started it running', async ({ fakes }) => {
+        const { binary, pidFile } = await serving(fakes, 'forgotten', [
+            await fakes.writeFiles('forgotten'),
+        ]);
+
+        const [code] = (await once(
+            run(`await launchAwsEmulator({ binary: ${JSON.stringify(binary)} });`),
+            'exit'
+        )) as [number | null];
+
+        expect(code).to.equal(0);
+        const pid = Number(await readFile(pidFile, 'utf8'));
+        await until(async () => !(await isAlive(pid)));
+    });
+
+    withFakes.test('Keeps the process running while it stops', async ({ fakes }) => {
+        const { binary } = await serving(fakes, 'awaited', [await fakes.writeFiles('awaited')]);
+
+        const parent = run(
+            `const emulator = await launchAwsEmulator({ binary: ${JSON.stringify(binary)} }); await emulator.stop(); console.log('stopped');`
+        );
+        const [output] = (await once(parent.stdout!, 'data')) as [string];
+
+        expect(output).to.equal('stopped\n');
+    });
+
+    withFakes.test('Leaves no process behind once it stopped', async ({ fakes }) => {
+        const { binary, pidFile } = await serving(fakes, 'clean', [
+            await fakes.writeFiles('clean'),
+        ]);
+        const emulator = await launchAwsEmulator({ binary });
+        const pid = Number(await readFile(pidFile, 'utf8'));
+        expect(await findLifeline(pid)).to.be.a('number');
+
+        await emulator.stop();
+
+        await until(async () => (await findLifeline(pid)) === undefined);
+    });
+
+    withFakes.test('Stops it when its lifeline was killed', async ({ fakes }) => {
+        const { binary, pidFile } = await serving(fakes, 'cut-loose', [
+            await fakes.writeFiles('cut-loose'),
+        ]);
+        const emulator = await launchAwsEmulator({ binary });
+        const pid = Number(await readFile(pidFile, 'utf8'));
+        const lifeline = await findLifeline(pid);
+        process.kill(lifeline!, 'SIGKILL');
+        await until(async () => !(await isAlive(lifeline!)));
+
+        await emulator.stop();
+
+        expect(isRunning(pid)).to.equal(false);
+    });
 
     withFakes.test('Stops it, and waits until it has exited', async ({ fakes }) => {
         const { binary, pidFile } = await serving(fakes, 'stops', [

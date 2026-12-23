@@ -33,7 +33,7 @@ func TestMain(m *testing.M) {
 }
 ```
 
-`Launch` runs the emulator on a free port (`-p 0`) of 127.0.0.1 (`-b 127.0.0.1`, the address its certificate covers), authentication on (`-a on`), an idle timeout, and telemetry off (`-t off`), and returns once it has logged the line that says it serves requests. Telemetry has no option, since `-t on` can't override `EMULATOR_TELEMETRY` or the emulator's config file anyway: to run the emulator with telemetry, start it from its own command line instead. Canceling its context stops the start, but not an emulator that already started, which runs until `Stop`.
+`Launch` runs the emulator on a free port (`-p 0`) of 127.0.0.1 (`-b 127.0.0.1`, the address its certificate covers), authentication on (`-a on`), an idle timeout, and telemetry off (`-t off`), and returns once it has logged the line that says it serves requests. Telemetry has no option, since `-t on` can't override `EMULATOR_TELEMETRY` or the emulator's config file anyway: to run the emulator with telemetry, start it from its own command line instead. Canceling its context stops the start, but not an emulator that already started, which runs until `Stop`, or until the process ends.
 
 | `Options` field | Default          | Description                                                                                                                      |
 | --------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -44,7 +44,9 @@ func TestMain(m *testing.M) {
 
 An `*Emulator` has the `Endpoint`, the `Region` of its config file, the run's `Credentials`, and its certificate authority as PEM (`CA`) and as a file (`CAFile`, which the emulator deletes when it stops). `HTTPClient()` returns a client that trusts that certificate authority and no other. `Stop()` sends `SIGTERM`, which makes the emulator delete its files and exit, and returns once it has exited. An emulator still running after `StopTimeout` is killed, leaving its files behind, and a process the emulator started that still holds its output keeps `Stop` waiting a second at most. Calling it again, or after the emulator exited on its own, only waits for that exit.
 
-An emulator that gets no API call for `IdleTimeout` exits on its own, without a word to the test process: the next request fails as a refused connection (`connect: connection refused`). The default of 10 minutes is far longer than a suite's pauses between requests, short of stopping at a debugger breakpoint, while an emulator left behind by a crashed test process is gone within minutes. Raise it for a suite that waits longer between requests.
+An emulator that gets no API call for `IdleTimeout` exits on its own, without a word to the test process: the next request fails as a refused connection (`connect: connection refused`). The default of 10 minutes is far longer than a suite's pauses between requests, short of stopping at a debugger breakpoint. Raise it for a suite that waits longer between requests.
+
+An emulator never outlives the process that started it, however that ends: a panic, `go test`'s `-timeout`, or a signal nothing can handle, such as `SIGKILL`. Each has a small `/bin/sh` beside it, named `aws-emulator-lifeline`, which waits for the process to go away. It then stops the emulator as `Stop` would, and ends when the emulator does. Where there is no `/bin/sh`, the emulator runs until its idle timeout.
 
 Errors match with `errors.Is`, and include the emulator's output where it wrote any:
 

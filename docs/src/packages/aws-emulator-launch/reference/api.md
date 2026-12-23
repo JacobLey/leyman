@@ -19,9 +19,11 @@ Starts AWS Emulator on a free port (`-p 0`) of 127.0.0.1 (`-b 127.0.0.1`, the ad
 
 Telemetry is always off for the runs it starts, since `-t on` can't override `EMULATOR_TELEMETRY` or the emulator's config file anyway. To run the emulator with telemetry, start it from its own command line (`aws-emulator`) instead.
 
-An emulator that gets no API call for `idleTimeoutMs` exits on its own, without a word to the test process: the next request fails as a refused connection (`ECONNREFUSED`). The default of 10 minutes is far longer than a suite's pauses between requests, short of stopping at a debugger breakpoint, while an emulator left behind by a crashed test process is gone within minutes. Raise it for a suite that waits longer between requests.
+An emulator that gets no API call for `idleTimeoutMs` exits on its own, without a word to the test process: the next request fails as a refused connection (`ECONNREFUSED`). The default of 10 minutes is far longer than a suite's pauses between requests, short of stopping at a debugger breakpoint. Raise it for a suite that waits longer between requests.
 
-An emulator the process never stopped is killed when the process exits, by `process.exit()` or an uncaught exception, or by a test runner that skipped the hook that stops it. A process killed by a signal (`SIGKILL`, or a `SIGTERM` it doesn't handle) runs no exit listener, so its emulators run until their idle timeout.
+An emulator never outlives the process that started it, and never keeps that process running either. A process that forgets `stop()` still exits once it has nothing left to do, and its emulator is killed with it, as it is after `process.exit()`, an uncaught exception, or a test runner that skipped the hook that stops it.
+
+Node.js can do nothing once it is killed by a signal (`SIGKILL`, a `SIGTERM` it doesn't handle, or the kernel running out of memory). So each emulator has a small `/bin/sh` beside it, named `aws-emulator-lifeline`, which waits for the process to go away. It then stops the emulator as `stop()` would, and ends when the emulator does. Where there is no `/bin/sh`, as on Windows, the emulator of a killed process runs until its idle timeout.
 
 ## `AwsEmulator`
 
