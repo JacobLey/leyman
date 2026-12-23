@@ -5,6 +5,7 @@ import {
     getInternalTargets,
     planLifecycle,
     rewriteDependsOn,
+    validateDroppedDependencies,
     validateStaleDependencies,
 } from 'lifecycle-planner';
 import { suite, test } from 'mocha-chain';
@@ -138,5 +139,70 @@ suite('rewriteDependsOn', () => {
 
         expectTypeOf(rewritten).toEqualTypeOf<(string | ObjectDependency)[]>();
         expect(rewritten).to.deep.equal([{ target: 'build', dependencies: true }, 'build:_']);
+    });
+});
+
+suite('validateDroppedDependencies', () => {
+    // As written for other bindings, when `test` also had a hook `report`, and `deploy` waited for `notify`
+    const generated = deepFreeze({
+        'build:_': ['^build'],
+        build: ['build:_', 'tsc'],
+        'test:_': ['build'],
+        'test:compile': ['test:_', 'unit'],
+        'test:run': ['test:compile', 'mocha'],
+        'test:report': ['test:run', 'bench'],
+        test: ['test:report'],
+        'deploy:_': ['old', 'notify'],
+        deploy: ['deploy:_'],
+        'old:_': [],
+        old: ['old:_'],
+    });
+    const validate = (targets: Readonly<Record<string, readonly string[]>>): void => {
+        validateDroppedDependencies(
+            {
+                plan,
+                generated,
+                staleTargets: new Set(['test:report', 'old:_', 'old']),
+                targets: Object.entries(targets).map(([name, dependsOn]) => ({
+                    name,
+                    dependsOn,
+                    label: `Task ${name}`,
+                })),
+            },
+            turboFormat
+        );
+    };
+
+    test('Accepts what the lifecycle generated, for these bindings and the ones before', () => {
+        validate({
+            ...generated,
+            mocha: ['^build', 'test:compile'],
+            // Bound to other hooks before
+            unit: ['test:_'],
+            bench: ['test:run'],
+            lint: ['build', '^test', 'web#deploy', 'unknown'],
+        });
+    });
+
+    test('Names every other dependency on an anchor, a hook or a stale target', () => {
+        expect(() => {
+            validate({
+                mocha: ['test:compile', '^test:compile', 'test:run'],
+                lint: ['build:_', 'web#test:run', 'old', '^test:report', 'build'],
+                // In the dependencies of a stage, which binds nothing
+                notify: ['old'],
+            });
+        }).to.throw(
+            Error,
+            [
+                'Task mocha depends on ^test:compile, which is internal to stage test. Depend on ^test instead, or remove the entry',
+                'Task mocha depends on test:run, which is internal to stage test. Depend on test instead, or remove the entry',
+                'Task lint depends on build:_, which is internal to stage build. Depend on build instead, or remove the entry',
+                'Task lint depends on web#test:run, which is internal to stage test. Depend on web#test instead, or remove the entry',
+                'Task lint depends on old, but old is no longer a stage or hook. Depend on a stage there is now, or remove the entry',
+                'Task lint depends on ^test:report, but test:report is no longer a stage or hook. Depend on a stage there is now, or remove the entry',
+                'Task notify depends on old, but old is no longer a stage or hook. Depend on a stage there is now, or remove the entry',
+            ].join('\n')
+        );
     });
 });

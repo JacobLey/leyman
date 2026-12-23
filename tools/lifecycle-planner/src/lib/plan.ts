@@ -5,6 +5,7 @@ import type {
     LifecyclePlan,
     LifecycleTarget,
 } from './types.js';
+import { suggestStage } from './suggest.js';
 
 /**
  * Where a lifecycle target name comes from, for error messages.
@@ -137,12 +138,7 @@ const validateLifecycleDependencies = <Dependency>(
             const lifecycleTarget = lifecycleTargets.get(taskName);
             if (lifecycleTarget && lifecycleTarget.kind !== 'base') {
                 const label = getLabel(dependency);
-                // The task name ends the dependency in each format (`^task`, `pkg#task`), so replace the last one
-                const index = label.lastIndexOf(taskName);
-                const suggested =
-                    index === -1
-                        ? lifecycleTarget.stage
-                        : `${label.slice(0, index)}${lifecycleTarget.stage}${label.slice(index + taskName.length)}`;
+                const suggested = suggestStage({ label, taskName, stage: lifecycleTarget.stage });
                 throw new Error(
                     `Lifecycle stage ${stageName} cannot depend on ${label}, which is internal to stage ${lifecycleTarget.stage}. Depend on ${suggested} instead`
                 );

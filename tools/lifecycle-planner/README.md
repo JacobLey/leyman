@@ -27,6 +27,7 @@ It doesn't read or write config files, or run anything. If you use Nx, use `nx-l
 - [API](#api)
   - [`planLifecycle(config, format)`](#planlifecycleconfig-format)
   - [`rewriteDependsOn(params, format)`](#rewritedependsonparams-format)
+  - [`validateDroppedDependencies(params, format)`](#validatedroppeddependenciesparams-format)
   - [`validateStaleDependencies(params, format)`](#validatestaledependenciesparams-format)
   - [`getInternalTargets(plan)`](#getinternaltargetsplan)
   - [`explainLifecycle(params)`](#explainlifecycleparams)
@@ -123,6 +124,20 @@ Returns the dependencies a target has once the lifecycle is written. It drops ev
 | `format`              | `DependencyFormat<Dependency>` | —       | Required.                                                |
 
 **Returns** `(Dependency | string)[]`: the dependencies kept, in order, then the hook before its own for a bound target.
+
+### `validateDroppedDependencies(params, format)`
+
+`rewriteDependsOn` drops dependencies on anchors, hooks and stale targets, whoever wrote them. Call this first, with every target of the task runner's config, to reject the ones the user wrote: their target would run without what it was told to wait for. The ones the lifecycle generated are accepted, for these bindings or the ones before, as rewriting replaces them.
+
+| Parameter             | Type                                                                           | Default | Description                                                                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `params.plan`         | `LifecyclePlan<Dependency>`                                                    | —       | Required. From `planLifecycle`.                                                                                                                                                      |
+| `params.staleTargets` | `ReadonlySet<string>`                                                          | —       | Required. Names of stale lifecycle targets (see below).                                                                                                                              |
+| `params.generated`    | `Readonly<Record<string, readonly Dependency[]>>`                              | —       | Required. Dependencies of every generated target the config holds, stale ones too, by name: the hook before it, then the targets bound to it. They tell which entries are generated. |
+| `params.targets`      | `readonly { name: string; label: string; dependsOn: readonly Dependency[] }[]` | —       | Required. Every other target. `label` starts its error message, e.g. `Task lint in turbo.json`.                                                                                      |
+| `format`              | `DependencyFormat<Dependency>`                                                 | —       | Required.                                                                                                                                                                            |
+
+**Throws** `Error` that names each such dependency and its target, one on each line, with the stage to depend on instead.
 
 ### `validateStaleDependencies(params, format)`
 

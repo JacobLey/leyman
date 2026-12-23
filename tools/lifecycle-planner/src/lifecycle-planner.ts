@@ -1,6 +1,7 @@
 export {
     getInternalTargets,
     rewriteDependsOn,
+    validateDroppedDependencies,
     validateStaleDependencies,
 } from './lib/dependencies.js';
 export {

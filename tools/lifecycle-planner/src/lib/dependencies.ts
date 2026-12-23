@@ -1,4 +1,5 @@
 import type { DependencyFormat, LifecycleConfig, LifecyclePlan } from './types.js';
+import { suggestStage } from './suggest.js';
 
 /**
  * Anchors and hooks only order the targets of their own stage, so nothing outside the lifecycle depends on them.
@@ -99,4 +100,101 @@ export const rewriteDependsOn = <Dependency>(
         rewritten.push(boundTarget.previousHook);
     }
     return rewritten;
+};
+
+/**
+ * The hook that each target an earlier configuration bound was given to depend on. A generated hook depends on the hook
+ * before it, and then on the targets bound to it. An anchor depends on what its stage does, and nothing is bound to one.
+ *
+ * @param generated - dependencies of the generated targets the task runner's config holds
+ * @param format - how to read the task runner's dependencies
+ * @returns the dependency as it was written, by the name of the bound target
+ */
+const findGeneratedDependencies = <Dependency>(
+    generated: Readonly<Record<string, readonly Dependency[]>>,
+    { getLabel }: DependencyFormat<Dependency>
+): Map<string, Dependency> => {
+    const dependencies = new Map<string, Dependency>();
+    for (const [name, [previousHook, ...boundTargets]] of Object.entries(generated)) {
+        if (!name.endsWith(':_')) {
+            for (const boundTarget of boundTargets) {
+                dependencies.set(getLabel(boundTarget), previousHook!);
+            }
+        }
+    }
+    return dependencies;
+};
+
+/**
+ * Rejects dependencies of the user's that `rewriteDependsOn` would drop: on an anchor or hook, or on a stale lifecycle
+ * target. Their target would run without what it was told to wait for.
+ *
+ * Those that the lifecycle generated, for these bindings or the ones before, are accepted, as rewriting replaces them.
+ *
+ * @param params - required
+ * @param params.plan - lifecycle targets and bound targets
+ * @param params.staleTargets - names of stale lifecycle targets
+ * @param params.generated - dependencies of every generated target the task runner's config holds, stale ones too, by name
+ * @param params.targets - every other target, with its name, its dependencies as configured, and a label for the error
+ * message, e.g. `Task lint in turbo.json`. Lifecycle targets among them are skipped
+ * @param format - how to read the task runner's dependencies
+ * @throws {Error} naming each such dependency and its target
+ */
+export const validateDroppedDependencies = <Dependency>(
+    {
+        plan,
+        staleTargets,
+        generated,
+        targets,
+    }: {
+        readonly plan: LifecyclePlan<NoInfer<Dependency>>;
+        readonly staleTargets: ReadonlySet<string>;
+        readonly generated: Readonly<Record<string, readonly NoInfer<Dependency>[]>>;
+        readonly targets: readonly {
+            readonly name: string;
+            readonly label: string;
+            readonly dependsOn: readonly NoInfer<Dependency>[];
+        }[];
+    },
+    format: DependencyFormat<Dependency>
+): void => {
+    const generatedDependencies = findGeneratedDependencies(generated, format);
+
+    // Why rewriting would drop a dependency, and what to do about it
+    const findProblem = (dependency: Dependency): string | null => {
+        const taskName = format.getTaskName(dependency);
+        if (staleTargets.has(taskName)) {
+            return `but ${taskName} is no longer a stage or hook. Depend on a stage there is now`;
+        }
+        const target = plan.lifecycleTargets.get(taskName);
+        if (!target || target.kind === 'base') {
+            return null;
+        }
+        const suggested = suggestStage({
+            taskName,
+            label: format.getLabel(dependency),
+            stage: target.stage,
+        });
+        return `which is internal to stage ${target.stage}. Depend on ${suggested} instead`;
+    };
+
+    const errors = targets
+        .filter(({ name }) => !plan.lifecycleTargets.has(name) && !Object.hasOwn(generated, name))
+        .flatMap(({ name, label, dependsOn }) =>
+            dependsOn
+                .filter(
+                    dependency =>
+                        dependency !== plan.boundTargets.get(name)?.previousHook &&
+                        dependency !== generatedDependencies.get(name)
+                )
+                .flatMap(dependency => {
+                    const problem = findProblem(dependency);
+                    return problem === null
+                        ? []
+                        : `${label} depends on ${format.getLabel(dependency)}, ${problem}, or remove the entry`;
+                })
+        );
+    if (errors.length > 0) {
+        throw new Error(errors.join('\n'));
+    }
 };
