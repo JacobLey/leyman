@@ -225,12 +225,50 @@ func TestNotDocument(t *testing.T) {
 func TestDocumentVersion(t *testing.T) {
 	t.Parallel()
 
-	for text, version := range map[string]string{`{"openapi": "2.0"}`: `"2.0"`, `{"openapi": 3}`: `"3"`} {
+	for text, expected := range map[string]struct {
+		kind    error
+		message string
+	}{
+		`{"openapi": "2.0"}`:   {gerr.ErrUnsupported, `Only OpenAPI 3.0 and 3.1 documents are supported, found "2.0"`},
+		`{"openapi": "3.2.0"}`: {gerr.ErrUnsupported, `Only OpenAPI 3.0 and 3.1 documents are supported, found "3.2.0"`},
+		// A number is what YAML reads `openapi: 3.1` as
+		`{"openapi": 3.1}`: {gerr.ErrInvalidSchema, `openapi must be a version in quotes, such as "3.1.0", found 3.1`},
+		`{"openapi": 3}`:   {gerr.ErrInvalidSchema, `openapi must be a version in quotes, such as "3.1.0", found 3`},
+		`{"openapi": null}`: {
+			gerr.ErrInvalidSchema, `openapi must be a version in quotes, such as "3.1.0", found null`,
+		},
+		`{"openapi": "3.1"}`: {
+			gerr.ErrInvalidSchema, `openapi must be a version in quotes, such as "3.1.0", found "3.1"`,
+		},
+		`{"openapi": "3"}`: {gerr.ErrInvalidSchema, `openapi must be a version in quotes, such as "3.1.0", found "3"`},
+	} {
 		_, isDocument, err := convert.DocumentDialect(mustParse(t, text))
 
-		var unsupported *gerr.Error
-		if !isDocument || !errors.As(err, &unsupported) || !errors.Is(err, gerr.ErrUnsupported) ||
-			unsupported.Pointer != "#/openapi" || !strings.Contains(err.Error(), version) {
+		var failure *gerr.Error
+		if !isDocument || !errors.As(err, &failure) || !errors.Is(err, expected.kind) ||
+			failure.Pointer != "#/openapi" || !strings.Contains(err.Error(), expected.message) {
+			t.Errorf("%s: got %t, %v", text, isDocument, err)
+		}
+	}
+}
+
+func TestInputDialect(t *testing.T) {
+	t.Parallel()
+
+	for _, text := range []string{`{"swagger": "2.0"}`, `{"swagger": 2, "openapi": "3.1.0"}`} {
+		_, _, err := convert.InputDialect(mustParse(t, text))
+
+		var failure *gerr.Error
+		if !errors.As(err, &failure) || !errors.Is(err, gerr.ErrUnsupported) || failure.Pointer != "#/swagger" ||
+			!strings.Contains(err.Error(), "Swagger 2.0 documents are not supported: convert it to OpenAPI 3.0 or 3.1") {
+			t.Errorf("%s: got %v", text, err)
+		}
+	}
+
+	for text, expected := range map[string]bool{
+		`{"openapi": "3.1.0"}`: true, `{"type": "string"}`: false, `{"swagger": {}}`: false, `true`: false,
+	} {
+		if _, isDocument, err := convert.InputDialect(mustParse(t, text)); isDocument != expected || err != nil {
 			t.Errorf("%s: got %t, %v", text, isDocument, err)
 		}
 	}

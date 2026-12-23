@@ -155,7 +155,7 @@ func Load(ctx context.Context, input jsonv.Value, options LoadOptions) (Bundle, 
 		return none, err
 	}
 
-	inputDialect, isDocument, err := DocumentDialect(input)
+	inputDialect, isDocument, err := InputDialect(input)
 	if err != nil {
 		return none, err
 	}

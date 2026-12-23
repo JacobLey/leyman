@@ -1,6 +1,7 @@
 package convert
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/JacobLey/leyman/apps/genever/go/internal/gerr"
@@ -12,9 +13,13 @@ import (
 //nolint:gochecknoglobals // Never changed
 var methods = []string{"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 
+// shortVersion is an OpenAPI 3 version without all of its numbers.
+var shortVersion = regexp.MustCompile(`^3(?:\.\d+)?$`)
+
 // DocumentDialect reports whether an input is an OpenAPI document rather than a schema, and the dialect of its
 // schemas. A JSON Schema has no `openapi` keyword, so its presence marks a document. A document that is not OpenAPI
-// 3.0 or 3.1 fails with ErrUnsupported.
+// 3.0 or 3.1 fails with ErrUnsupported, and one whose version isn't one OpenAPI has, such as the number YAML reads
+// `openapi: 3.1` as, with ErrInvalidSchema.
 func DocumentDialect(input jsonv.Value) (Dialect, bool, error) {
 	document, isObject := input.(*jsonv.Object)
 	if !isObject {
@@ -27,11 +32,12 @@ func DocumentDialect(input jsonv.Value) (Dialect, bool, error) {
 	}
 
 	versionString, isString := version.(string)
-	if !isString {
-		versionString = jsonv.Stringify(version)
-	}
 
 	switch {
+	case !isString || shortVersion.MatchString(versionString):
+		return Draft202012, true, gerr.Invalid(
+			`openapi must be a version in quotes, such as "3.1.0", found `+jsonv.Stringify(version), "#/openapi",
+		)
 	case strings.HasPrefix(versionString, "3.0."):
 		return OpenAPI30, true, nil
 	case strings.HasPrefix(versionString, "3.1."):
@@ -41,6 +47,23 @@ func DocumentDialect(input jsonv.Value) (Dialect, bool, error) {
 			"Only OpenAPI 3.0 and 3.1 documents are supported, found "+quote(versionString), "#/openapi",
 		)
 	}
+}
+
+// InputDialect is DocumentDialect for the input itself rather than a file it refers to, which may be a Swagger document
+// with a schema to refer to. An input that is one fails with ErrUnsupported.
+func InputDialect(input jsonv.Value) (Dialect, bool, error) {
+	if document, isObject := input.(*jsonv.Object); isObject {
+		swagger, _ := document.Get("swagger")
+
+		switch swagger.(type) {
+		case string, float64:
+			return Draft202012, true, gerr.Unsupported(
+				"Swagger 2.0 documents are not supported: convert it to OpenAPI 3.0 or 3.1", "#/swagger",
+			)
+		}
+	}
+
+	return DocumentDialect(input)
 }
 
 // members are the values of an object, in the order of SortedKeys, or of an array, in order, with their JSON Pointers,

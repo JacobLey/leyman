@@ -249,6 +249,35 @@ func TestGenerateFileOverOwn(t *testing.T) {
 	}
 }
 
+// A Swagger document is only read for the schemas a reference is to.
+func TestGenerateFileSwagger(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"swagger.yaml": "swagger: 2.0\ndefinitions:\n  A:\n    type: string\n",
+		"version.yaml": "openapi: 3.1\npaths: {}\n",
+		"a.json":       `{"$ref": "swagger.yaml#/definitions/A"}`,
+	})
+
+	options := fileOptions(dir)
+	options.NoStrict = true
+
+	generateFile(t, "a.json", options)
+
+	if _, err := genever.GenerateFile(t.Context(), "swagger.yaml", options); !errors.Is(err, genever.ErrUnsupported) {
+		t.Errorf("got %v", err)
+	}
+
+	if _, err := genever.GenerateFile(t.Context(), "version.yaml", options); !errors.Is(err, genever.ErrInvalidSchema) {
+		t.Errorf("got %v", err)
+	}
+
+	if _, err := genever.Generate([]byte(`{"swagger": "2.0"}`), options.Options); !errors.Is(err, genever.ErrUnsupported) {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestGenerateFileSigned(t *testing.T) {
 	t.Parallel()
 

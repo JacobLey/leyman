@@ -156,7 +156,7 @@ func generate(bundle convert.Bundle, options Options) (golang.Output, error) {
 		baseURI = convert.DefaultBaseURI
 	}
 
-	documentDialect, isDocument, err := convert.DocumentDialect(root)
+	documentDialect, isDocument, err := convert.InputDialect(root)
 	if err != nil {
 		return golang.Output{Source: nil, Names: nil}, err //nolint:wrapcheck // An Error, whose kind and pointer callers read
 	}
