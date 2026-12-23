@@ -762,7 +762,9 @@ suite('makeArbitrary', () => {
                     fc.double({ min: -1e30, max: 1e30, noNaN: true }),
                     fc.constantFrom(null, 1, 3, 0.5, 1e20),
                     fc.boolean(),
-                    (minimum, multipleOf, isInteger) => {
+                    // Else the values differ on every run, and a failure can't be replayed
+                    fc.integer(),
+                    (minimum, multipleOf, isInteger, seed) => {
                         let schema = numberSchema().minimum(minimum);
                         if (multipleOf !== null) {
                             schema = schema.multipleOf(multipleOf);
@@ -776,7 +778,7 @@ suite('makeArbitrary', () => {
                             return;
                         }
                         const validate = compile(schema);
-                        const values = fc.sample(makeArbitrary(schema), 20);
+                        const values = fc.sample(makeArbitrary(schema), { numRuns: 20, seed });
                         for (const value of values) {
                             expect(validate(value), JSON.stringify(value)).to.equal(true);
                         }
