@@ -137,7 +137,8 @@ export const targetConfigurations = (
     const script = (name: keyof typeof scriptFiles): string =>
         scripts === undefined ? `leyman-${name}` : `${scripts}/${scriptFiles[name]}`;
     /**
-     * A test target, run under c8 so `coverage-report` can check the coverage of all of them together.
+     * A test target. Node.js writes the coverage of every process it starts, for `coverage-report` to check that of
+     * all of them together. Running under `c8` would write the same files, and then build a report from them.
      *
      * The coverage is stored with the workspace root replaced by a placeholder, since the task hash doesn't
      * include the workspace's path: a result cached elsewhere then still matches the files here, once
@@ -161,7 +162,7 @@ export const targetConfigurations = (
         return {
             ...runCommands(
                 [
-                    `rm -rf ${directory} && NODE_OPTIONS=--enable-source-maps c8 --temp-directory=${directory} --src=$NX_WORKSPACE_ROOT --clean=false --reporter=none ${command} ${forwardedArgs} && ${script('portable-coverage')} store ${directory}`,
+                    `rm -rf ${directory} && NODE_V8_COVERAGE=${directory} NODE_OPTIONS=--enable-source-maps ${command} ${forwardedArgs} && ${script('portable-coverage')} store ${directory}`,
                 ],
                 { parallel: true }
             ),

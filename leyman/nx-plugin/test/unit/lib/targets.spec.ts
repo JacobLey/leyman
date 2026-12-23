@@ -25,10 +25,10 @@ suite('targetConfigurations', () => {
         ]);
         expect(commands(targets['mocha-unit-test'])).to.deep.equal([
             // eslint-disable-next-line no-template-curly-in-string -- The shell's syntax
-            'rm -rf $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit && NODE_OPTIONS=--enable-source-maps c8 --temp-directory=$NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit --src=$NX_WORKSPACE_ROOT --clean=false --reporter=none mocha --config node_modules/@leyman/configs/mocharc.js --timeout ${MOCHA_TIMEOUT:-2000} --recursive "$PWD/dist-test/unit/**/*.spec.*js" {args} && leyman-portable-coverage store $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit',
+            'rm -rf $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit && NODE_V8_COVERAGE=$NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit NODE_OPTIONS=--enable-source-maps mocha --config node_modules/@leyman/configs/mocharc.js --timeout ${MOCHA_TIMEOUT:-2000} --recursive "$PWD/dist-test/unit/**/*.spec.*js" {args} && leyman-portable-coverage store $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit',
         ]);
         expect(commands(targets['vitest-unit-test'])).to.deep.equal([
-            'rm -rf $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit && NODE_OPTIONS=--enable-source-maps c8 --temp-directory=$NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit --src=$NX_WORKSPACE_ROOT --clean=false --reporter=none vitest run --config node_modules/@leyman/configs/vitest.config.js --root . {args} && leyman-portable-coverage store $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit',
+            'rm -rf $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit && NODE_V8_COVERAGE=$NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit NODE_OPTIONS=--enable-source-maps vitest run --config node_modules/@leyman/configs/vitest.config.js --root . {args} && leyman-portable-coverage store $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit',
         ]);
         expect(commands(targets['sync-injected'])).to.deep.equal(['leyman-sync-injected']);
         expect(targets['sync-injected']).to.not.have.property('dependsOn');
@@ -70,7 +70,7 @@ suite('targetConfigurations', () => {
         ]);
         expect(commands(targets['mocha-integration-test'])).to.deep.equal([
             // eslint-disable-next-line no-template-curly-in-string -- The shell's syntax
-            'rm -rf $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/integration && NODE_OPTIONS=--enable-source-maps c8 --temp-directory=$NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/integration --src=$NX_WORKSPACE_ROOT --clean=false --reporter=none mocha --config mocharc.cjs --timeout ${MOCHA_TIMEOUT:-10000} --recursive "$PWD/dist-test/integration/**/*.spec.*js" {args} && $ROOT/scripts/portable-coverage.mjs store $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/integration',
+            'rm -rf $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/integration && NODE_V8_COVERAGE=$NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/integration NODE_OPTIONS=--enable-source-maps mocha --config mocharc.cjs --timeout ${MOCHA_TIMEOUT:-10000} --recursive "$PWD/dist-test/integration/**/*.spec.*js" {args} && $ROOT/scripts/portable-coverage.mjs store $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/integration',
         ]);
     });
 });

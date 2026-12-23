@@ -231,7 +231,7 @@ suite('Nx workspace', () => {
                     mode: 0o755,
                 });
             };
-            await record(Path.join(root, 'bin/c8'));
+            await record(Path.join(root, 'bin/mocha'));
             await record(Path.join(root, 'scripts/portable-coverage.mjs'));
             await writeNxJson({
                 scripts: Path.join(root, 'scripts'),
@@ -264,9 +264,8 @@ suite('Nx workspace', () => {
                 const recorded = await readFile(`${path}.args`, 'utf8');
                 return recorded.split('\n').slice(0, -1);
             };
-            const c8Args = await argsOf(Path.join(root, 'bin/c8'));
-            expect(c8Args.slice(-10)).to.deep.equal([
-                'mocha',
+            const mochaArgs = await argsOf(Path.join(root, 'bin/mocha'));
+            expect(mochaArgs).to.deep.equal([
                 '--config',
                 'node_modules/@leyman/configs/mocharc.js',
                 '--timeout',

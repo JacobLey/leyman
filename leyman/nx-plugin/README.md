@@ -11,7 +11,7 @@ An Nx plugin that infers the build, test, lint and package-check targets of Type
 
 An Nx plugin can infer a project's targets from the files it has, instead of each `project.json` spelling them out.
 
-`@leyman/nx-plugin` does this for TypeScript ESM packages. A project with `src/` and `tsconfig.json` gets `tsc`, one with `test/unit` and Mocha installed gets `mocha-unit-test`, a public one gets `check-package`, and so on. The build compiles with SWC to the ES year of the oldest Node.js that `engines.node` allows, then `tsc` checks types and writes declarations. Each test target runs under c8, and `coverage-report` checks the coverage of all of them together. ESLint and Biome get targets too.
+`@leyman/nx-plugin` does this for TypeScript ESM packages. A project with `src/` and `tsconfig.json` gets `tsc`, one with `test/unit` and Mocha installed gets `mocha-unit-test`, a public one gets `check-package`, and so on. The build compiles with SWC to the ES year of the oldest Node.js that `engines.node` allows, then `tsc` checks types and writes declarations. Each test target records its coverage, and `coverage-report` checks the coverage of all of them together. ESLint and Biome get targets too.
 
 Each target hashes only what its result depends on: its sources, the shared configs, and the built output of its dependencies (rather than their source). So editing a dependency's tests reruns nothing downstream, once Nx reads dependencies from `package.json` alone (which `init` sets, see [Usage](#usage)).
 
@@ -95,9 +95,9 @@ When a package becomes a dependency of another in the workspace, it gets `sync-i
 | `update-ts-references`   | `tsconfig.json`                                                 | Nx's TypeScript sync generator, which keeps `references` in step with dependencies.                                             |
 | `tsc`                    | `tsconfig.json` and `src/`                                      | Clears `dist/`, compiles `src/` with SWC, then `tsc` for types and declarations. Fails if `dist/` isn't a finished build after. |
 | `tsc-test`               | `test/tsconfig.json`                                            | Compiles `test/` into `dist-test/` with SWC, then type-checks it with `tsc -p ./test`.                                          |
-| `mocha-unit-test`        | `test/unit/`, and `mocha` in `devDependencies`                  | Mocha on `dist-test/unit/**/*.spec.*js`, under c8, storing the coverage independent of the workspace path.                      |
-| `mocha-integration-test` | `test/integration/`, and `mocha` in `devDependencies`           | Mocha on `dist-test/integration/**/*.spec.*js`, under c8, storing coverage like `mocha-unit-test`.                              |
-| `vitest-unit-test`       | `test/unit/`, and `vitest` but not `mocha` in `devDependencies` | Vitest on the compiled tests, under c8, storing coverage like `mocha-unit-test`.                                                |
+| `mocha-unit-test`        | `test/unit/`, and `mocha` in `devDependencies`                  | Mocha on `dist-test/unit/**/*.spec.*js`, storing V8's coverage independent of the workspace path.                               |
+| `mocha-integration-test` | `test/integration/`, and `mocha` in `devDependencies`           | Mocha on `dist-test/integration/**/*.spec.*js`, storing coverage like `mocha-unit-test`.                                        |
+| `vitest-unit-test`       | `test/unit/`, and `vitest` but not `mocha` in `devDependencies` | Vitest on the compiled tests, storing coverage like `mocha-unit-test`.                                                          |
 | `coverage-report`        | `tsc` and a test target are                                     | Checks the coverage the test targets wrote, together, against the c8 config's thresholds.                                       |
 | `sync-injected`          | Another project's `package.json` depends on this one            | Mirrors the package into the copies pnpm injected into its dependents (`injectWorkspacePackages`), after a build.               |
 
