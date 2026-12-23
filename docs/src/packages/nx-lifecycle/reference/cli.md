@@ -78,6 +78,7 @@ The CLI exits with code 1, and prints a message naming the file and what to chan
 
 - the config file is missing, isn't JSON, or doesn't match the schema;
 - its stages and bindings can't work together, or a `project.json` target or `package.json` script has the name of a lifecycle target;
+- a target of yours depends on an anchor or hook;
 - `--cwd` doesn't exist, or is passed twice;
 - `nx.json` or a `project.json` isn't valid, or can't be read.
 

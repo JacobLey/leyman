@@ -4,6 +4,12 @@
 
 The changes are in order of how easy each is to miss.
 
+### A dependency on a hook is no longer deleted
+
+The executor and the command used to remove every `dependsOn` entry on an anchor or hook (`build:_`, `build:run`), and write the ones that bound targets need. That included the ones you wrote. A `serve` target that no hook is bound to, with `"dependsOn": ["build:run"]`, was written as `[]`, and then ran without the build. Such an entry now fails, naming the project and target, whether it is `build:run`, `^build:run` or an object.
+
+This is for you if you added such an entry since the files were last written. Entries written before that are already gone, so also look for targets that lost a dependency they need. Depend on the stage instead (`build`, or `^build`), or remove the entry. What nx-lifecycle wrote itself is still replaced when stages and bindings change. A merge can bring back an entry it wrote for older bindings, which now fails too: remove it.
+
 ### `nx` and `@nx/devkit` are peer dependencies
 
 They used to be regular dependencies, at the version of Nx that nx-lifecycle was built with. In a workspace on another version, that installed a second Nx, which built the project graph for the plugin. nx-lifecycle now runs with the Nx of your workspace, which can be 22, 23 or 24.

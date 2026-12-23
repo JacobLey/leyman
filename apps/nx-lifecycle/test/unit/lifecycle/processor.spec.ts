@@ -18,23 +18,37 @@ const deepFreeze = <T>(obj: T): T => {
     return obj;
 };
 
-const idempotentAssertion = ({
-    params,
-    expected,
-}: {
-    params: Parameters<typeof Processor.processNxAndProjectJsons>[0];
-    expected: ReturnType<typeof Processor.processNxAndProjectJsons>;
-}) => {
-    const result = Processor.processNxAndProjectJsons(deepFreeze(params));
-    expect(result).to.deep.equal(expected, 'Result is expected');
+type Params = Omit<Parameters<typeof Processor.processNxAndProjectJsons>[0], 'projectJsons'> & {
+    projectJsons: readonly Processor.NamedProjectJson['projectJson'][];
+};
+type Processed = ReturnType<typeof Processor.processNxAndProjectJsons>;
 
-    const idempotentResult = Processor.processNxAndProjectJsons(
+/**
+ * Process files, none of which may be modified. Projects are named `project-0` and so on, unless the file has a name.
+ *
+ * @param params - as `processNxAndProjectJsons` takes them, but for the names of projects
+ * @returns the processed files
+ */
+const processJsons = (params: Params): Processed =>
+    Processor.processNxAndProjectJsons(
         deepFreeze({
-            options: params.options,
-            nxJson: result.processedNxJson,
-            projectJsons: result.processedProjectJsons,
+            ...params,
+            projectJsons: params.projectJsons.map((projectJson, i) => ({
+                name: projectJson.name ?? `project-${i}`,
+                projectJson,
+            })),
         })
     );
+
+const idempotentAssertion = ({ params, expected }: { params: Params; expected: Processed }) => {
+    const result = processJsons(params);
+    expect(result).to.deep.equal(expected, 'Result is expected');
+
+    const idempotentResult = processJsons({
+        options: params.options,
+        nxJson: result.processedNxJson,
+        projectJsons: result.processedProjectJsons,
+    });
 
     expect(idempotentResult).to.deep.equal(expected, 'Result is idempotent');
 
@@ -488,7 +502,7 @@ suite('Processor', () => {
                             targetDefaults: {
                                 someTarget: {
                                     executor: '<executor>',
-                                    dependsOn: ['standalone:_'],
+                                    dependsOn: [],
                                 },
                                 someOtherTarget: {
                                     configurations: {
@@ -577,70 +591,164 @@ suite('Processor', () => {
             });
         });
 
+        suite('Dependencies on hooks', () => {
+            const stages = {
+                build: { hooks: ['run', 'post'] },
+                test: { hooks: ['run', 'report'], dependsOn: ['build'] },
+            };
+            const { processedNxJson: nxJson, processedProjectJsons: projectJsons } = processJsons({
+                options: {
+                    stages,
+                    bindings: { compile: 'build:post', unit: 'test:run', bench: 'test:report' },
+                },
+                nxJson: { targetDefaults: { unit: {} } },
+                projectJsons: [
+                    {
+                        name: 'web',
+                        targets: {
+                            compile: { dependsOn: ['codegen'] },
+                            unit: { dependsOn: [] },
+                            bench: { dependsOn: ['^compile'] },
+                        },
+                    },
+                ],
+            });
+
+            test('Replaces its own when bindings change', () => {
+                const { processedNxJson, processedProjectJsons } = processJsons({
+                    options: {
+                        // `test:report` is stale, and `bench` no longer bound
+                        stages: { ...stages, test: { ...stages.test, hooks: ['run'] } },
+                        bindings: { compile: 'build:run', unit: 'build:post' },
+                    },
+                    nxJson,
+                    projectJsons,
+                });
+
+                expect(processedProjectJsons[0]!.targets).to.deep.include({
+                    compile: { dependsOn: ['codegen', 'build:_'] },
+                    unit: { dependsOn: ['build:run'] },
+                    bench: { dependsOn: ['^compile'] },
+                });
+                expect(processedNxJson.targetDefaults).to.deep.include({
+                    compile: { dependsOn: ['build:_'] },
+                    unit: { dependsOn: ['build:run'] },
+                    bench: { dependsOn: [] },
+                });
+            });
+
+            test('Refuses those written by hand, in every target of every file', () => {
+                expect(() =>
+                    processJsons({
+                        options: { stages, bindings: { compile: 'build:post' } },
+                        nxJson: {
+                            targetDefaults: {
+                                serve: { dependsOn: ['build', 'build:run'] },
+                            },
+                        },
+                        projectJsons: [
+                            {
+                                name: 'web',
+                                targets: {
+                                    // Its own, but in the wrong form, and of another stage
+                                    compile: { dependsOn: ['build:run', '^build:run', 'test:_'] },
+                                    preview: {
+                                        dependsOn: [
+                                            { target: 'build:post', projects: ['api'] },
+                                            '^build',
+                                        ],
+                                    },
+                                },
+                            },
+                            { targets: { serve: { dependsOn: ['build:run'] } } },
+                        ],
+                    })
+                ).to.throw(
+                    [
+                        'Target serve of nx.json targetDefaults depends on build:run, which is internal to stage build. Depend on build instead, or remove the entry',
+                        'Target compile of web depends on ^build:run, which is internal to stage build. Depend on ^build instead, or remove the entry',
+                        'Target compile of web depends on test:_, which is internal to stage test. Depend on test instead, or remove the entry',
+                        'Target preview of web depends on build:post, which is internal to stage build. Depend on build instead, or remove the entry',
+                        'Target serve of project-1 depends on build:run, which is internal to stage build. Depend on build instead, or remove the entry',
+                    ].join('\n')
+                );
+            });
+
+            test('Refuses one added by hand to files it wrote', () => {
+                const [web] = projectJsons;
+                expect(() =>
+                    processJsons({
+                        nxJson,
+                        options: { stages, bindings: { compile: 'build:post' } },
+                        projectJsons: [
+                            {
+                                ...web,
+                                targets: { ...web!.targets, serve: { dependsOn: ['build:run'] } },
+                            },
+                        ],
+                    })
+                ).to.throw(
+                    'Target serve of web depends on build:run, which is internal to stage build'
+                );
+            });
+        });
+
         suite('failure', () => {
             test('Overlap between stage and nx.json target', () => {
                 expect(() => {
-                    Processor.processNxAndProjectJsons(
-                        deepFreeze({
-                            options: {
-                                stages: {
-                                    overlap: {},
-                                },
-                                bindings: {},
+                    processJsons({
+                        options: {
+                            stages: {
+                                overlap: {},
                             },
-                            nxJson: {
-                                targetDefaults: {
-                                    overlap: {},
-                                },
+                            bindings: {},
+                        },
+                        nxJson: {
+                            targetDefaults: {
+                                overlap: {},
                             },
-                            projectJsons: [{}],
-                        })
-                    );
+                        },
+                        projectJsons: [{}],
+                    });
                 }).to.throw('Overlap in lifecycle hook and target: overlap');
             });
 
             test('Overlap between stage and project.json target', () => {
                 expect(() => {
-                    Processor.processNxAndProjectJsons(
-                        deepFreeze({
-                            options: {
-                                stages: {
-                                    overlap: {},
-                                },
-                                bindings: {},
+                    processJsons({
+                        options: {
+                            stages: {
+                                overlap: {},
                             },
-                            nxJson: {},
-                            projectJsons: [{ targets: { overlap: { executor: '<executor>' } } }],
-                        })
-                    );
+                            bindings: {},
+                        },
+                        nxJson: {},
+                        projectJsons: [{ targets: { overlap: { executor: '<executor>' } } }],
+                    });
                 }).to.throw('Overlap in lifecycle hook and project.json target: overlap');
                 expect(() => {
-                    Processor.processNxAndProjectJsons(
-                        deepFreeze({
-                            options: {
-                                stages: {
-                                    overlap: {},
-                                },
-                                bindings: {},
+                    processJsons({
+                        options: {
+                            stages: {
+                                overlap: {},
                             },
-                            nxJson: {},
-                            projectJsons: [{ targets: { overlap: { command: 'echo' } } }],
-                        })
-                    );
+                            bindings: {},
+                        },
+                        nxJson: {},
+                        projectJsons: [{ targets: { overlap: { command: 'echo' } } }],
+                    });
                 }).to.throw('Overlap in lifecycle hook and project.json target: overlap');
             });
 
             test('Configuration of a stage in project.json, which writing would lose', () => {
                 expect(() => {
-                    Processor.processNxAndProjectJsons(
-                        deepFreeze({
-                            options: { stages: { build: {} }, bindings: {} },
-                            nxJson: {},
-                            projectJsons: [
-                                { name: 'web', targets: { build: { dependsOn: ['codegen'] } } },
-                            ],
-                        })
-                    );
+                    processJsons({
+                        options: { stages: { build: {} }, bindings: {} },
+                        nxJson: {},
+                        projectJsons: [
+                            { name: 'web', targets: { build: { dependsOn: ['codegen'] } } },
+                        ],
+                    });
                 }).to.throw(
                     'Overlap in lifecycle hook and project.json target: build of web. Writing the lifecycle would replace it, so rename the target and bind it to a hook, or remove it'
                 );
@@ -648,25 +756,23 @@ suite('Processor', () => {
 
             test('Stage depends on hook of another stage, as an object', () => {
                 expect(() => {
-                    Processor.processNxAndProjectJsons(
-                        deepFreeze({
-                            options: {
-                                stages: {
-                                    firstStage: {
-                                        hooks: ['hookName'],
-                                    },
-                                    secondStage: {
-                                        dependsOn: [
-                                            { target: 'firstStage:hookName', dependencies: true },
-                                        ],
-                                    },
+                    processJsons({
+                        options: {
+                            stages: {
+                                firstStage: {
+                                    hooks: ['hookName'],
                                 },
-                                bindings: {},
+                                secondStage: {
+                                    dependsOn: [
+                                        { target: 'firstStage:hookName', dependencies: true },
+                                    ],
+                                },
                             },
-                            nxJson: {},
-                            projectJsons: [{}],
-                        })
-                    );
+                            bindings: {},
+                        },
+                        nxJson: {},
+                        projectJsons: [{}],
+                    });
                 }).to.throw(
                     'Lifecycle stage secondStage cannot depend on firstStage:hookName, which is internal to stage firstStage. Depend on firstStage instead'
                 );
@@ -674,28 +780,26 @@ suite('Processor', () => {
 
             test('Stage depends on stale lifecycle target', () => {
                 expect(() => {
-                    Processor.processNxAndProjectJsons(
-                        deepFreeze({
-                            options: {
-                                stages: {
-                                    myStage: {
-                                        dependsOn: ['^removedStage'],
-                                    },
+                    processJsons({
+                        options: {
+                            stages: {
+                                myStage: {
+                                    dependsOn: ['^removedStage'],
                                 },
-                                bindings: {},
                             },
-                            nxJson: {
-                                targetDefaults: {
-                                    removedStage: {
-                                        configurations: {
-                                            __lifecycle: {},
-                                        },
+                            bindings: {},
+                        },
+                        nxJson: {
+                            targetDefaults: {
+                                removedStage: {
+                                    configurations: {
+                                        __lifecycle: {},
                                     },
                                 },
                             },
-                            projectJsons: [{}],
-                        })
-                    );
+                        },
+                        projectJsons: [{}],
+                    });
                 }).to.throw(
                     'Lifecycle stage myStage cannot depend on ^removedStage, which is a stale lifecycle target in nx.json'
                 );

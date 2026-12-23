@@ -2,10 +2,10 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- nx-lifecycle`, never by hand.
-e31435b170acef7335497ee1d1c7e06a3621946199f945a192bb3942f1509eac  apps/nx-lifecycle/README.md
+c740d827b53a8b6461c10bc98e99dfc731f80d317fbd62d570c7dc994c670f0a  apps/nx-lifecycle/README.md
 abba5bf08749d2416e6d52a0f2a0f2a7d8889707f3d89acc25062cc9ec17bbce  apps/nx-lifecycle/WHY-NX-LIFECYCLE.md
 db438a8a3b2dddbcb64c8c65e58c3a0fe2826fe45a44d8caf483cee35af293d0  apps/nx-lifecycle/dist/lifecycle/normalizer.d.ts
-a2a7aac16f2b63578eac46187c2fefba920eb3561b2cd82b288fb97a38ae33a9  apps/nx-lifecycle/dist/lifecycle/processor.d.ts
+b4a02e2c130513991832292e9bf287f5233dbbf9d4ea0b561ded4c0d46a2ce92  apps/nx-lifecycle/dist/lifecycle/processor.d.ts
 a6e0b9c6419c72cc2b8d7fd2146a0dc422b5def007b01cb238c6c9d8a42f2d50  apps/nx-lifecycle/dist/lifecycle/schema.d.ts
 b8f6ff010c23a67398dd0453acbd344aadd38eb5d299b61dbff33a2da94310fa  apps/nx-lifecycle/dist/lifecycle/types.d.ts
 edb12744eea5db57f0174e7d82e3c5b58ee5ff94ff406115fff366ec08db8c66  apps/nx-lifecycle/dist/plugin/index.d.ts

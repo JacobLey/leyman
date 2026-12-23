@@ -205,7 +205,7 @@ export const lifecycleInternal = async (
     try {
         processed = processNxAndProjectJsons({
             nxJson: nxJson.data,
-            projectJsons: projectJsons.map(({ data }) => data),
+            projectJsons: projectJsons.map(({ name, data }) => ({ name, projectJson: data })),
             options: normalized,
         });
     } catch (err) {

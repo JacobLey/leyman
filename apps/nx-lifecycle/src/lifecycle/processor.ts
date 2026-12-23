@@ -55,6 +55,78 @@ const findWrittenTargets = ({ targetDefaults = {} }: NxJson): Set<string> =>
             .map(([targetName]) => targetName)
     );
 
+/**
+ * The hook that each target an earlier configuration bound was given to depend on, read back from `nx.json`: a written
+ * hook depends on the hook before it, and then on the targets bound to it.
+ *
+ * @param nxJson - current `nx.json`
+ * @param writtenTargets - targets written to it
+ * @returns names of hooks, by the name of the target that depends on it
+ */
+const findWrittenDependencies = (
+    { targetDefaults = {} }: NxJson,
+    writtenTargets: ReadonlySet<string>
+): Map<string, Dependency> => {
+    const dependencies = new Map<string, Dependency>();
+    for (const targetName of writtenTargets) {
+        const [previousHook, ...boundTargets] = targetDefaults[targetName]!.dependsOn ?? [];
+        for (const boundTarget of boundTargets) {
+            dependencies.set(getLabel(boundTarget), previousHook!);
+        }
+    }
+    return dependencies;
+};
+
+/**
+ * Refuses dependencies on an anchor or hook that nx-lifecycle didn't write. Rewriting `dependsOn` drops every dependency
+ * on one, so the target would run without what it was told to wait for.
+ *
+ * @param params - required
+ * @param params.targets - every place with targets of the user's, and how to name it in the error
+ * @param params.plan - lifecycle targets and bindings
+ * @param params.writtenTargets - targets nx-lifecycle wrote before, which it replaces or removes whole
+ * @param params.writtenDependencies - hook that nx-lifecycle made each target depend on before
+ * @throws {Error} naming each such dependency, its target and project
+ */
+const assertNoHookDependencies = ({
+    targets,
+    plan: { boundTargets, lifecycleTargets },
+    writtenTargets,
+    writtenDependencies,
+}: {
+    targets: readonly { of: string; targets: AllTargets }[];
+    plan: LifecyclePlan;
+    writtenTargets: ReadonlySet<string>;
+    writtenDependencies: ReadonlyMap<string, Dependency>;
+}): void => {
+    const errors: string[] = [];
+    const isGenerated = (targetName: string, dependency: Dependency): boolean =>
+        dependency === boundTargets.get(targetName)?.previousHook ||
+        dependency === writtenDependencies.get(targetName);
+
+    for (const { of, targets: allTargets } of targets) {
+        for (const [targetName, { dependsOn = [] }] of Object.entries(allTargets)) {
+            if (lifecycleTargets.has(targetName) || writtenTargets.has(targetName)) {
+                continue;
+            }
+            for (const dependency of dependsOn) {
+                const target = lifecycleTargets.get(nxDependencyFormat.getTaskName(dependency));
+                if (!target || target.kind === 'base' || isGenerated(targetName, dependency)) {
+                    continue;
+                }
+                const label = getLabel(dependency);
+                const stage = label.startsWith('^') ? `^${target.stage}` : target.stage;
+                errors.push(
+                    `Target ${targetName} of ${of} depends on ${label}, which is internal to stage ${target.stage}. Depend on ${stage} instead, or remove the entry`
+                );
+            }
+        }
+    }
+    if (errors.length > 0) {
+        throw new Error(errors.join('\n'));
+    }
+};
+
 const processNxJson = ({
     nxJson,
     plan,
@@ -134,13 +206,21 @@ const processNxJson = ({
     };
 };
 
+/**
+ * A `project.json`, with the name Nx has for the project, which the file may leave out.
+ */
+export interface NamedProjectJson {
+    readonly name: string;
+    readonly projectJson: ProjectJson;
+}
+
 const processProjectJson = ({
+    name,
     projectJson,
     plan,
     staleTargets,
     writtenTargets,
-}: {
-    projectJson: ProjectJson;
+}: NamedProjectJson & {
     plan: LifecyclePlan;
     staleTargets: ReadonlySet<string>;
     writtenTargets: ReadonlySet<string>;
@@ -162,9 +242,8 @@ const processProjectJson = ({
                 'command' in target ||
                 (!writtenTargets.has(targetName) && !isEmpty(target))
             ) {
-                const project = projectJson.name === undefined ? '' : ` of ${projectJson.name}`;
                 throw new Error(
-                    `Overlap in lifecycle hook and project.json target: ${targetName}${project}. Writing the lifecycle would replace it, so rename the target and bind it to a hook, or remove it`
+                    `Overlap in lifecycle hook and project.json target: ${targetName} of ${name}. Writing the lifecycle would replace it, so rename the target and bind it to a hook, or remove it`
                 );
             }
             // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- Targets are JSON, written back to the file, so not a `Map`
@@ -201,7 +280,7 @@ export const processNxAndProjectJsons = ({
     options,
 }: {
     nxJson: NxJson;
-    projectJsons: ProjectJson[];
+    projectJsons: readonly NamedProjectJson[];
     options: ProcessorOptions;
 }): {
     processedNxJson: NxJson;
@@ -220,10 +299,23 @@ export const processNxAndProjectJsons = ({
         nxDependencyFormat
     );
 
+    assertNoHookDependencies({
+        plan,
+        writtenTargets,
+        targets: [
+            { of: 'nx.json targetDefaults', targets: nxJson.targetDefaults ?? {} },
+            ...projectJsons.map(({ name, projectJson: { targets = {} } }) => ({
+                targets,
+                of: name,
+            })),
+        ],
+        writtenDependencies: findWrittenDependencies(nxJson, writtenTargets),
+    });
+
     const processedNxJson = processNxJson({ nxJson, plan, staleTargets });
 
-    const processedProjectJsons = projectJsons.map(projectJson =>
-        processProjectJson({ projectJson, plan, staleTargets, writtenTargets })
+    const processedProjectJsons = projectJsons.map(project =>
+        processProjectJson({ ...project, plan, staleTargets, writtenTargets })
     );
 
     const response: ReturnType<typeof processNxAndProjectJsons> = {

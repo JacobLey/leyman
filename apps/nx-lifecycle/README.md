@@ -312,7 +312,7 @@ A binding applies to every project that defines the target, through `targetDefau
 
 #### Project-specific dependencies
 
-With the plugin, see [Overriding inferred targets](#overriding-inferred-targets) instead. With the executor, a project can't change a stage's `dependsOn`, but it can add dependencies to its own bound targets. `nx-lifecycle` keeps any `dependsOn` entry that isn't a lifecycle target and appends the hook dependency after it:
+With the plugin, see [Overriding inferred targets](#overriding-inferred-targets) instead. With the executor, a project can't change a stage's `dependsOn`, but it can add dependencies to its own bound targets. `nx-lifecycle` keeps the entries of its `dependsOn` and appends the hook dependency after them:
 
 ```json
 // project.json
@@ -324,6 +324,8 @@ With the plugin, see [Overriding inferred targets](#overriding-inferred-targets)
     }
 }
 ```
+
+An entry on an anchor or hook, in any target, fails the run, unless `nx-lifecycle` wrote it. Depend on the stage instead (`build` rather than `build:run`).
 
 Use this sparingly. If many projects need the same dependency, it belongs in the stage.
 
@@ -425,6 +427,7 @@ The CLI exits with code 1, and prints a message naming the file and what to chan
 
 - the config file is missing, isn't JSON, or doesn't match the schema;
 - its stages and bindings can't work together, or a `project.json` target or `package.json` script has the name of a lifecycle target;
+- a target of yours depends on an anchor or hook;
 - `--cwd` doesn't exist, or is passed twice;
 - `nx.json` or a `project.json` isn't valid, or can't be read.
 
