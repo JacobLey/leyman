@@ -53,6 +53,8 @@ type generator struct {
 	// recursiveAliases are the named types written as aliases that lead back to themselves, and the name each one's
 	// values are declared as, or "" when they are those of a named type.
 	recursiveAliases map[string]string
+	// shapes are those of the unions whose variants only a value's shape tells apart.
+	shapes *shapes
 	// holds are the fields that hold a named type by value, written as placeholders until every type is declared.
 	holds []hold
 	decls []string
@@ -77,7 +79,7 @@ type hold struct {
 }
 
 func newGenerator() *generator {
-	return &generator{
+	gen := &generator{
 		named:     map[string]*model.Type{},
 		names:     newNamespace(convert.HelperNames...),
 		helpers:   map[string]bool{},
@@ -91,11 +93,15 @@ func newGenerator() *generator {
 		// Filled as types are declared
 		aliasTargets:     map[string]string{},
 		recursiveAliases: map[string]string{},
+		shapes:           nil,
 		holds:            nil,
 		decls:            nil,
 		pointers:         map[string]string{},
 		fieldPointers:    map[fieldKey]string{},
 	}
+	gen.shapes = newShapes(gen)
+
+	return gen
 }
 
 // Generate writes Go source for the named types, in package pkg.
@@ -192,6 +198,10 @@ func (g *generator) file(pkg string) string {
 	}
 
 	g.addHelperImports()
+
+	if g.helpers[helperPick] {
+		body.WriteString(g.shapes.code() + "\n\n")
+	}
 
 	for _, name := range sortedKeys(g.helpers) {
 		body.WriteString(helpers[name].code)

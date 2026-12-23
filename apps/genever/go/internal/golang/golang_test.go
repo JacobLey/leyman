@@ -356,7 +356,7 @@ func untaggedCases() []testCase {
 
 func allCases() []testCase {
 	return slices.Concat(
-		[]testCase{objectCase(), namedCase()}, caseCases(), valueCases(), mixedReferenceCases(), shapeCases(), tupleCases(), unionCases(),
+		[]testCase{objectCase(), namedCase()}, caseCases(), valueCases(), mixedReferenceCases(), shapeCases(), tupleCases(), unionCases(), shapedUnionCases(),
 		untaggedCases(),
 	)
 }
@@ -404,6 +404,51 @@ func valueCases() []testCase {
 			},
 			accept: []string{`{"a": 1}`, `null`, `"x"`},
 			reject: nil,
+		},
+	}
+}
+
+// Unions whose variants only the shape of a value tells apart.
+func shapedUnionCases() []testCase {
+	return []testCase{
+		{
+			// Objects of every kind of property, and of the keys an operation's input ignores
+			name: "shapes",
+			types: []convert.NamedType{
+				named("Schema", model.Union(
+					openObject(model.NeverType, prop("any", model.UnknownType, false), prop("bool", model.BooleanType, true),
+						prop("bools", model.Intersection(ref("Any"), model.BooleanType), true),
+						prop("array", model.Intersection(ref("Any"), model.Array(model.StringType)), true),
+						prop("number", model.Intersection(ref("Any"), model.NumberType), true),
+						prop("string", model.Intersection(ref("Any"), model.StringType), true),
+						prop("null", model.Intersection(ref("Any"), model.NullType), true),
+						prop("gone", model.NeverType, true)),
+					object(prop("any", model.StringType, false), prop("object", model.ObjectType, false)),
+				)),
+				named("Any", model.UnknownType),
+			},
+			accept: []string{
+				`{"any": null, "bool": true, "bools": false, "array": [1, "a"], "number": 1.5, "string": "s", "null": null}`,
+				`{"any": "a", "object": {"a": 1}}`,
+			},
+			reject: []string{
+				`{"any": 1, "bool": 1}`, `{"any": 1, "bools": 1}`, `{"any": 1, "array": {}}`, `{"any": 1, "number": "1"}`,
+				`{"any": 1, "string": 1}`, `{"any": 1, "null": 1}`, `{"any": 1, "bool": null}`,
+				`{"any": 1, "gone": 1}`,
+			},
+		},
+		{
+			// A discriminator doesn't tell apart objects and the values of a type between them
+			name: "taggedbeside",
+			types: []convert.NamedType{
+				named("Schema", model.Union(
+					object(prop("kind", lit("a"), false)), ref("Maybe"),
+					object(prop("kind", lit("b"), false), prop("n", model.NumberType, false)),
+				)),
+				named("Maybe", model.Union(object(prop("kind", lit("c"), false)), model.NullType)),
+			},
+			accept: []string{`{"kind": "a"}`, `{"kind": "b", "n": 1}`, `{"kind": "c"}`, `null`},
+			reject: []string{`{"kind": "d"}`, `{"kind": "a", "n": 1}`, `{"kind": "b", "n": null}`},
 		},
 	}
 }
@@ -953,17 +998,94 @@ func TestGeneratedJSON(t *testing.T) {
 			goStrings(item.reject) + ")\n")
 	}
 
+	if output := runHarness(t, dir, strings.NewReplacer(
+		"{{imports}}", imports.String(), "{{calls}}", calls.String()).Replace(harness)); output != "" {
+		t.Fatal(output)
+	}
+}
+
+// misfitHarness prints the error of each value.
+const misfitHarness = `package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"harness/schema"
+)
+
+func main() {
+	for _, sample := range {{samples}} {
+		var value schema.Schema
+		fmt.Println(json.Unmarshal([]byte(sample), &value))
+	}
+}
+`
+
+// A value no variant holds fails with where it differs from the variant declaring most of its keys.
+func TestUnionErrors(t *testing.T) {
+	t.Parallel()
+
+	inner := openObject(model.IntegerType, prop("a/b", model.BooleanType, true), prop("n", model.NumberType, true))
+
+	output, err := golang.Generate([]convert.NamedType{named("Schema", model.Union(
+		object(prop("a", model.Array(inner), false)),
+		object(prop("a", model.Tuple([]model.Element{element(model.NullType, false)}, nil), false), prop("b", lit("x"), false)),
+		model.Array(model.StringType), model.Array(openObject(model.NullType)),
+	))}, "schema")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := [][2]string{
+		{`{"a": 1}`, `#/a is a number, not an array`},
+		{`{"a": [{"a/b": "s"}]}`, `#/a/0/a~1b is a string, not a boolean`},
+		{`{"a": [{"z": 1.5}]}`, `#/a/0/z is not an int64`},
+		{`{"a": [{"n": 1e999}]}`, `#/a/0/n is out of the range of a float64`},
+		{`{"b": "x"}`, `# has no "a"`},
+		{`{"a": [], "z": 1, "y": 1}`, `# has the unknown property "y"`},
+		{`{"a": [null], "b": "z"}`, `#/b is not one of the values of the schema`},
+		{`{"a": [], "b": "x"}`, `#/a has too few items`},
+		{`{"a": [null, null], "b": "x"}`, `#/a has too many items`},
+		{`[true]`, `#/0 is a boolean, not a string`},
+		{`[[]]`, `#/0 is an array, not a string`},
+		{`["a", {}]`, `#/1 is an object, not a string`},
+		{`[null]`, `#/0 is null, not a string`},
+	}
+
+	samples := make([]string, len(cases))
+
+	var expected strings.Builder
+
+	for i, item := range cases {
+		samples[i] = item[0]
+
+		expected.WriteString("genever: no variant of Schema holds the value: " + item[1] + "\n")
+	}
+
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "schema", "schema.go"), output.Source)
+
+	if got := runHarness(t, dir, strings.ReplaceAll(misfitHarness, "{{samples}}", goStrings(samples))); got != expected.String() {
+		t.Errorf("got\n%s", got)
+	}
+}
+
+// runHarness runs a program in a directory with the generated packages it imports, and returns its output.
+func runHarness(t *testing.T, dir, program string) string {
+	t.Helper()
+
 	writeFile(t, filepath.Join(dir, "go.mod"), []byte("module harness\n\ngo 1.24\n"))
-	writeFile(t, filepath.Join(dir, "main.go"), []byte(strings.NewReplacer(
-		"{{imports}}", imports.String(), "{{calls}}", calls.String()).Replace(harness)))
+	writeFile(t, filepath.Join(dir, "main.go"), []byte(program))
 
 	command := exec.CommandContext(t.Context(), "go", "run", ".")
 	command.Dir = dir
 
 	output, err := command.CombinedOutput()
-	if err != nil || len(output) > 0 {
+	if err != nil {
 		t.Fatalf("%v\n%s", err, output)
 	}
+
+	return string(output)
 }
 
 // goStrings writes strings as a Go slice literal.

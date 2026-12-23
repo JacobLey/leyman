@@ -18,10 +18,6 @@ type variant struct {
 	// tags are the discriminator values of an object variant, of the property tagProperty.
 	tags        []any
 	tagProperty string
-	// required and known are the property names of an object variant, and closed if it has no other properties.
-	required []string
-	known    []string
-	closed   bool
 }
 
 // Kinds of JSON values, as geneverKind returns them, by class.
@@ -48,8 +44,7 @@ func members(typ *model.Type) []*model.Type {
 }
 
 // declareUnion writes a union as a struct holding one of its variants, behind an interface only they implement, and
-// reads its JSON into the variant whose class it is: an object into the variant its discriminator names, or else the
-// one whose required properties it has. A union of only literals of one class is a type of that class instead, as
+// reads its JSON into the variant whose class it is, and of several, the one its discriminator names or its shape fits. A union of only literals of one class is a type of that class instead, as
 // literalVariant declares them: an enum of strings or numbers, or a boolean.
 func (g *generator) declareUnion(name string, doc *model.Doc, typ *model.Type) {
 	all := members(typ)
@@ -80,48 +75,67 @@ func (g *generator) declareUnion(name string, doc *model.Doc, typ *model.Type) {
 	fmt.Fprintf(&decl, "// %s is a variant of %s.\ntype %s interface {\n\t%s()\n}\n\n", iface, name, iface, marker)
 	fmt.Fprintf(&decl, "// MarshalJSON writes the variant.\nfunc (s %s) MarshalJSON() ([]byte, error) {\n"+
 		"\treturn %s.Marshal(s.Value)\n}\n\n", name, g.json())
-	decl.WriteString(g.unionUnmarshal(name, variants))
+	decl.WriteString(g.unionUnmarshal(name, typ, variants))
 	write(decl.String())
 }
 
-// variants makes a variant of each member, and of the literals of each class together.
+// variantMembers groups the members of a union into its variants: each member, and the literals of each class together,
+// in the place of the first.
+func variantMembers(all []*model.Type) [][]*model.Type {
+	groups := [][]*model.Type{}
+	literals := map[model.Class]int{}
+
+	for _, member := range all {
+		if member.Kind == model.KindLiteral {
+			if position, ok := literals[member.Class()]; ok {
+				groups[position] = append(groups[position], member)
+
+				continue
+			}
+
+			literals[member.Class()] = len(groups)
+		}
+
+		groups = append(groups, []*model.Type{member})
+	}
+
+	return groups
+}
+
+// variants makes a variant of each group of variantMembers.
 func (g *generator) variants(union, marker string, all []*model.Type) []variant {
 	tagProperty, tags := g.discriminator(all)
 
-	var (
-		result   []variant
-		literals = map[model.Class][]*model.Type{}
-	)
+	var result []variant
 
-	for position, member := range all {
+	literals := map[int][]*model.Type{}
+
+	for position, group := range variantMembers(all) {
+		member := group[0]
 		if member.Kind == model.KindLiteral {
-			class := member.Class()
-			if literals[class] == nil {
-				// Placeholder, filled in once every literal of the class is known
-				result = append(result, variant{goType: "", class: class, tags: nil, tagProperty: "", required: nil, known: nil, closed: false})
-			}
+			// Named once every other variant is
+			literals[position] = group
 
-			literals[class] = append(literals[class], member)
+			result = append(result, variant{goType: "", class: member.Class(), tags: nil, tagProperty: ""})
 
 			continue
 		}
 
 		hint := union + g.variantSuffix(member)
-		if tags != nil && tags[position] != nil {
-			hint = union + Identifier(fmt.Sprint(tags[position][0]), "Value")
+		memberTags := tags[member]
+
+		if memberTags != nil {
+			hint = union + Identifier(fmt.Sprint(memberTags[0]), "Value")
 		}
 
 		item := g.variantOf(member, hint, marker)
-		if tags != nil {
-			item.tags, item.tagProperty = tags[position], tagProperty
-		}
-
+		item.tags, item.tagProperty = memberTags, tagProperty
 		result = append(result, item)
 	}
 
 	for i, item := range result {
 		if item.goType == "" {
-			result[i].goType = g.literalVariant(union, marker, item.class, literals[item.class])
+			result[i].goType = g.literalVariant(union, marker, item.class, literals[i])
 		}
 	}
 
@@ -156,19 +170,7 @@ func (g *generator) variantSuffix(member *model.Type) string {
 
 // variantOf makes a member of a union a variant: a type of the file with the union's marker method.
 func (g *generator) variantOf(member *model.Type, hint, marker string) variant {
-	result := variant{goType: "", class: g.memberClass(member), tags: nil, tagProperty: "", required: nil, known: nil, closed: false}
-
-	if result.class == model.ClassObject {
-		properties, index := g.shape(member)
-		result.closed = len(index) == 0 || g.indexValue(index).Is(model.Never)
-
-		for _, property := range properties {
-			result.known = append(result.known, property.Name)
-			if !property.Optional {
-				result.required = append(result.required, property.Name)
-			}
-		}
-	}
+	result := variant{goType: "", class: g.memberClass(member), tags: nil, tagProperty: ""}
 
 	if member.Kind == model.KindReference && g.aliases[member.Name] {
 		result.goType = g.wrap(g.names.reserve(hint), g.referenceType(member.Name))
@@ -335,22 +337,18 @@ func goLiteral(value any) string {
 
 // discriminator finds a property every object member of a union requires, with literal values that tell them apart.
 // It returns the property and each member's values, or no tags if there is no such property.
-func (g *generator) discriminator(all []*model.Type) (string, [][]any) {
-	var objects []int
-
-	for i, member := range all {
-		if g.memberClass(member) == model.ClassObject {
-			objects = append(objects, i)
-		}
-	}
+func (g *generator) discriminator(all []*model.Type) (string, map[*model.Type][]any) {
+	objects := slices.DeleteFunc(slices.Clone(all), func(member *model.Type) bool {
+		return g.memberClass(member) != model.ClassObject
+	})
 
 	if len(objects) < 2 { //nolint:mnd // A discriminator tells at least two apart
 		return "", nil
 	}
 
-	first, _ := g.shape(all[objects[0]])
+	first, _ := g.shape(objects[0])
 	for _, candidate := range first {
-		if tags := g.tagsOf(all, objects, candidate.Name); tags != nil {
+		if tags := g.tagsOf(objects, candidate.Name); tags != nil {
 			return candidate.Name, tags
 		}
 	}
@@ -360,12 +358,12 @@ func (g *generator) discriminator(all []*model.Type) (string, [][]any) {
 
 // tagsOf returns each object member's literal values of a property, or nil if one doesn't require it with literal
 // values, or two share a value.
-func (g *generator) tagsOf(all []*model.Type, objects []int, name string) [][]any {
-	tags := make([][]any, len(all))
+func (g *generator) tagsOf(objects []*model.Type, name string) map[*model.Type][]any {
+	tags := map[*model.Type][]any{}
 	seen := map[string]bool{}
 
-	for _, position := range objects {
-		properties, _ := g.shape(all[position])
+	for _, object := range objects {
+		properties, _ := g.shape(object)
 		index := slices.IndexFunc(properties, func(property model.Property) bool { return property.Name == name })
 
 		if index < 0 || properties[index].Optional {
@@ -378,136 +376,113 @@ func (g *generator) tagsOf(all []*model.Type, objects []int, name string) [][]an
 			}
 
 			seen[goLiteral(value.Literal)] = true
-			tags[position] = append(tags[position], value.Literal)
+			tags[object] = append(tags[object], value.Literal)
 		}
 	}
 
 	return tags
 }
 
-// unionUnmarshal reads a value into the first variant of its kind that holds it.
-func (g *generator) unionUnmarshal(name string, variants []variant) string {
+// unionUnmarshal reads a value into the only variant of its kind, or the one its discriminator names, or, of several
+// variants, into the one geneverPick finds its shape fits best.
+func (g *generator) unionUnmarshal(name string, typ *model.Type, variants []variant) string {
 	var body strings.Builder
 
-	fmt.Fprintf(&body, "// UnmarshalJSON reads a value into the variant that holds it.\n"+
-		"func (s *%s) UnmarshalJSON(data []byte) error {\n\tswitch %s(data) {\n", name, g.use(helperKind))
+	// The positions of the variants only a value's shape tells apart
+	picks := map[int]bool{}
 
 	for _, kind := range kinds {
-		var candidates []variant
+		candidates := candidatesOf(variants, kind.class)
 
-		for _, item := range variants {
-			if item.class == kind.class || item.class == model.ClassNone {
-				candidates = append(candidates, item)
+		switch {
+		case len(candidates) == 0:
+		case len(candidates) == 1:
+			fmt.Fprintf(&body, "\tcase '%c':\n%s", kind.kind, g.decodeInto(variants[candidates[0]].goType))
+		case areTagged(variants, candidates):
+			fmt.Fprintf(&body, "\tcase '%c':\n%s", kind.kind, g.decodeTagged(variants, candidates))
+		default:
+			for _, position := range candidates {
+				picks[position] = true
 			}
 		}
-
-		if len(candidates) == 0 {
-			continue
-		}
-
-		fmt.Fprintf(&body, "\tcase '%c':\n", kind.kind)
-		body.WriteString(g.decodeCandidates(kind.class, candidates))
 	}
 
-	fmt.Fprintf(&body, "\t}\n\treturn %s(%q)\n}", g.use(helperNoMatch), name)
+	code := fmt.Sprintf("// UnmarshalJSON reads a value into the variant that holds it.\n"+
+		"func (s *%s) UnmarshalJSON(data []byte) error {\n", name)
+	if body.Len() > 0 {
+		code += fmt.Sprintf("\tswitch %s(data) {\n%s\t}\n", g.use(helperKind), body.String())
+	}
 
-	return body.String()
+	if len(picks) > 0 {
+		code += g.decodePicked(name, g.shapes.of(typ, name), variants, picks)
+	}
+
+	return code + fmt.Sprintf("\treturn %s(%q)\n}", g.use(helperNoMatch), name)
 }
 
-// decodeCandidates reads a value of a class into one of the variants that may hold it. An object goes to the object
-// variants it fits, if any, the best fit first, before the variants of any class are tried in order.
-func (g *generator) decodeCandidates(class model.Class, candidates []variant) string {
-	if len(candidates) == 1 {
-		return g.decodeInto(candidates[0].goType, true)
-	}
+// areTagged reports whether a discriminator tells each of the candidates apart.
+func areTagged(variants []variant, candidates []int) bool {
+	return !slices.ContainsFunc(candidates, func(position int) bool { return variants[position].tags == nil })
+}
 
-	var (
-		body    strings.Builder
-		objects []variant
-		others  []variant
-	)
+// candidatesOf are the positions of the variants that may hold values of a class.
+func candidatesOf(variants []variant, class model.Class) []int {
+	var candidates []int
 
-	for _, item := range candidates {
-		if class == model.ClassObject && item.class == model.ClassObject {
-			objects = append(objects, item)
-		} else {
-			others = append(others, item)
+	for position, item := range variants {
+		if item.class == class || item.class == model.ClassNone {
+			candidates = append(candidates, position)
 		}
 	}
 
-	if len(objects) > 0 {
-		body.WriteString(g.decodeObject(objects))
-	}
-
-	for _, item := range others {
-		body.WriteString(g.decodeInto(item.goType, false))
-	}
-
-	if len(objects) > 0 && objects[0].tags == nil {
-		body.WriteString("\t\tif pickErr != nil {\n\t\t\treturn pickErr\n\t\t}\n")
-	}
-
-	return body.String()
+	return candidates
 }
 
-// decodeInto reads the value into a variant. When it is the only candidate, its error is returned, otherwise the next
-// candidate is tried.
-func (g *generator) decodeInto(goType string, isOnly bool) string {
-	if isOnly {
-		return fmt.Sprintf("\t\tvar value %s\n\t\tif err := %s.Unmarshal(data, &value); err != nil {\n\t\t\treturn err\n"+
-			"\t\t}\n\t\ts.Value = value\n\t\treturn nil\n", goType, g.json())
-	}
-
-	return fmt.Sprintf("\t\t{\n\t\t\tvar value %s\n\t\t\tif err := %s.Unmarshal(data, &value); err == nil {\n"+
-		"\t\t\t\ts.Value = value\n\t\t\t\treturn nil\n\t\t\t}\n\t\t}\n", goType, g.json())
+// decodeInto reads the value into a variant.
+func (g *generator) decodeInto(goType string) string {
+	return fmt.Sprintf("\t\tvar value %s\n\t\tif err := %s.Unmarshal(data, &value); err != nil {\n\t\t\treturn err\n"+
+		"\t\t}\n\t\ts.Value = value\n\t\treturn nil\n", goType, g.json())
 }
 
-// decodeObject reads an object into the variant its discriminator names, or else the one whose properties it has.
-func (g *generator) decodeObject(candidates []variant) string {
+// decodeTagged reads an object into the variant its discriminator names.
+func (g *generator) decodeTagged(variants []variant, candidates []int) string {
 	var body strings.Builder
 
 	encoding := g.json()
 	fmt.Fprintf(&body, "\t\tvar keys map[string]%[1]s.RawMessage\n\t\tif err := %[1]s.Unmarshal(data, &keys); err != nil {\n"+
-		"\t\t\treturn err\n\t\t}\n", encoding)
+		"\t\t\treturn err\n\t\t}\n\t\tvar tag any\n\t\t_ = %[1]s.Unmarshal(keys[%[2]q], &tag)\n\t\tswitch tag {\n",
+		encoding, variants[candidates[0]].tagProperty)
 
-	if candidates[0].tags != nil {
-		tagProperty := candidates[0].tagProperty
-		fmt.Fprintf(&body, "\t\tvar tag any\n\t\t_ = %s.Unmarshal(keys[%q], &tag)\n\t\tswitch tag {\n", encoding, tagProperty)
+	for _, position := range candidates {
+		item := variants[position]
+		values := make([]string, len(item.tags))
 
-		for _, item := range candidates {
-			values := make([]string, len(item.tags))
-			for i, tag := range item.tags {
-				values[i] = taggedLiteral(tag)
-			}
-
-			fmt.Fprintf(&body, "\t\tcase %s:\n%s", strings.Join(values, ", "), indent(g.decodeInto(item.goType, true)))
+		for i, tag := range item.tags {
+			values[i] = taggedLiteral(tag)
 		}
 
-		body.WriteString("\t\t}\n")
-
-		return body.String()
+		fmt.Fprintf(&body, "\t\tcase %s:\n%s", strings.Join(values, ", "), indent(g.decodeInto(item.goType)))
 	}
 
-	// Each variant that may hold the keys is tried in turn, as the value may be valid by another than the one that
-	// fits its keys best: of `{"anyOf": [{"properties": {"a": {"type": "string"}}, "additionalProperties": false},
-	// {"properties": {"b": {}}}]}`, `{"a": 1}` is valid by the second. If none decodes, the first one's error is
-	// returned, after any variant of every class
-	body.WriteString("\t\tvar pickErr error\n")
-	fmt.Fprintf(&body, "\t\tfor _, variant := range %s(keys", g.use(helperPick))
+	body.WriteString("\t\t}\n")
 
-	for _, item := range candidates {
-		fmt.Fprintf(&body, ", geneverVariant{required: %s, known: %s, closed: %t}",
-			stringSlice(item.required), stringSlice(item.known), item.closed)
+	return body.String()
+}
+
+// decodePicked reads the value into the variant geneverPick finds, of those of a kind several variants are.
+func (g *generator) decodePicked(name, shape string, variants []variant, picks map[int]bool) string {
+	var body strings.Builder
+
+	fmt.Fprintf(&body, "\tvariant, err := %s(data, %q, %q)\n\tif err != nil {\n\t\treturn err\n\t}\n\tswitch variant {\n",
+		g.use(helperPick), name, shape)
+
+	for i, item := range variants {
+		if picks[i] {
+			fmt.Fprintf(&body, "\tcase %d:\n%s", i, g.decodeInto(item.goType))
+		}
 	}
 
-	body.WriteString(") {\n\t\t\tvar err error\n\t\t\tswitch variant {\n")
-
-	for i, item := range candidates {
-		fmt.Fprintf(&body, "\t\t\tcase %d:\n\t\t\t\tvar value %s\n\t\t\t\tif err = %s.Unmarshal(data, &value); err == nil {\n"+
-			"\t\t\t\t\ts.Value = value\n\t\t\t\t\treturn nil\n\t\t\t\t}\n", i, item.goType, encoding)
-	}
-
-	body.WriteString("\t\t\t}\n\t\t\tif pickErr == nil {\n\t\t\t\tpickErr = err\n\t\t\t}\n\t\t}\n")
+	body.WriteString("\t}\n")
 
 	return body.String()
 }

@@ -66,11 +66,11 @@ type GetUserResult struct {
 
 A server answers with `result.Response()`, the status and body of the field set, and a client reads a response into the field of its status with `result.UnmarshalResponse(status, data)`, so neither needs reflection. The full rules are in the [README](https://github.com/JacobLey/leyman/tree/main/apps/genever/go#results).
 
-Decoding fails only when a value's shape doesn't fit, such as the wrong JSON kind or no branch of a union. Like genever, it doesn't validate: `pattern`, bounds and lengths are a validator's job.
+Decoding fails only when a value's shape doesn't fit, such as the wrong JSON kind or no branch of a union. The branch is the one of the value's kind, or the one a property such as `kind` names, or else the one whose required keys, `null`s and literals the value has, at any depth. Like genever, it doesn't validate: `pattern`, bounds, lengths and, outside a union, missing required keys are a validator's job. A value is read again for every level it is nested in, so limit the size and depth of a body you don't trust.
 
 ## Compared to genever
 
-Go can't say everything TypeScript can, so some types are wider: a `pattern` is a `string`, an enum's constants don't restrict its type, and the few structs `encoding/json` reads alone, such as an operation's parameters, match keys case-insensitively. Without unions, a result is a struct of which one field is set, rather than a union of `{ status, body }`. The full list is in the [README](https://github.com/JacobLey/leyman/tree/main/apps/genever/go#compared-to-genever).
+Go can't say everything TypeScript can, so some types are wider: a `pattern` is a `string`, an enum's constants don't restrict its type (except to tell the branches of a union apart), and the few structs `encoding/json` reads alone, such as an operation's parameters, match keys case-insensitively. Without unions, a result is a struct of which one field is set, rather than a union of `{ status, body }`. The full list is in the [README](https://github.com/JacobLey/leyman/tree/main/apps/genever/go#compared-to-genever).
 
 Its output is kept in sync the same way, through the Go implementations of [populate-files](/packages/populate-files/guides/go) and [generated-signature](/packages/generated-signature/guides/go). Manifests record it as `genever-go`, so the two genevers never take each other's output as up to date.
 

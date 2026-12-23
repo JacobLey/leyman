@@ -14,6 +14,8 @@ const (
 	goFloat    = "float64"
 	importJSON = "encoding/json"
 	importFmt  = "fmt"
+
+	importSlices = "slices"
 )
 
 // Helper names, as types and functions of the generated package.
@@ -190,7 +192,7 @@ func geneverExact(data []byte, target any, keys ...string) error {
 }`,
 	},
 	helperClosed: {
-		imports: []string{importJSON, importFmt, "slices"},
+		imports: []string{importJSON, importFmt, importSlices},
 		code: `// geneverClosed reads an object into target, a struct with a field for each of keys, and fails on any other key, as
 // the object has no other properties. Every key read is one of a field, so encoding/json reads none into a field of
 // a key that differs only in case.
@@ -227,52 +229,8 @@ func geneverReadKeys(data []byte, keys []string, targets ...any) error {
 }`,
 	},
 	helperPick: {
-		imports: nil,
-		code: `// geneverVariant is what geneverPick knows of an object variant of a union: the keys it requires and declares, and
-// whether it has no other properties.
-type geneverVariant struct {
-	required []string
-	known    []string
-	closed   bool
-}
-
-// geneverPick orders the variants of a union of objects that may hold an object's keys: those with every key they
-// require, and every key of the object if closed. The one declaring the most of the keys comes first (the first of
-// them on a tie), then the others in the order they are declared, to try in turn when one fails to decode.
-func geneverPick[V any](keys map[string]V, variants ...geneverVariant) []int {
-	var order []int
-	best, bestCount := -1, -1
-	for i, variant := range variants {
-		count := 0
-		for _, key := range variant.known {
-			if _, ok := keys[key]; ok {
-				count++
-			}
-		}
-		if variant.closed && count < len(keys) {
-			continue
-		}
-		hasRequired := true
-		for _, key := range variant.required {
-			if _, ok := keys[key]; !ok {
-				hasRequired = false
-			}
-		}
-		if !hasRequired {
-			continue
-		}
-		if count > bestCount {
-			best, bestCount = len(order), count
-		}
-		order = append(order, i)
-	}
-	if best > 0 {
-		first := order[best]
-		copy(order[1:best+1], order[:best])
-		order[0] = first
-	}
-	return order
-}`,
+		imports: []string{"bytes", importJSON, importFmt, importSlices, "sort", "strconv", "strings"},
+		code:    pickCode,
 	},
 	helperTuple: {
 		imports: []string{importJSON, importFmt},
@@ -296,7 +254,7 @@ func geneverNoMatch(union string) error {
 }`,
 	},
 	helperStatus: {
-		imports: []string{"slices", "strconv"},
+		imports: []string{importSlices, "strconv"},
 		code: `// geneverStatusKey is the key of an operation's responses that documents the response of a status, of keys: the
 // status itself, such as "404", else its range, such as "4XX", else "default", as OpenAPI picks one
 // (https://spec.openapis.org/oas/v3.1.1.html#responses-object). It is "" when none does, or the status is not 100 to

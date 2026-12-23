@@ -1,0 +1,292 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "nullable": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "a"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "a"
+            ]
+          }
+        ]
+      },
+      "items": {
+        "anyOf": [
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        ]
+      },
+      "missing": {
+        "anyOf": [
+          {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "x"
+              ]
+            }
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "y": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "y"
+              ]
+            }
+          }
+        ]
+      },
+      "tuple": {
+        "anyOf": [
+          {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "boolean"
+              }
+            ],
+            "items": {
+              "type": "number"
+            },
+            "minItems": 1
+          },
+          {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "null"
+              }
+            ],
+            "items": false,
+            "minItems": 1
+          }
+        ]
+      },
+      "map": {
+        "anyOf": [
+          {
+            "type": "object",
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ]
+      },
+      "literal": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "size": {
+                "enum": [
+                  "s",
+                  1,
+                  true
+                ]
+              },
+              "n": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "size"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "size": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "size"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "samples": [
+    {
+      "nullable": {
+        "a": ""
+      },
+      "items": [],
+      "missing": [],
+      "tuple": [
+        true
+      ],
+      "map": {},
+      "literal": {
+        "size": "s",
+        "n": 1
+      }
+    },
+    {
+      "nullable": {
+        "a": null
+      },
+      "items": [
+        null,
+        1
+      ],
+      "missing": [
+        {
+          "y": 1
+        }
+      ],
+      "tuple": [
+        null
+      ],
+      "map": {
+        "a": null,
+        "b": 1
+      }
+    },
+    {
+      "nullable": {
+        "a": null
+      },
+      "items": [
+        "a"
+      ],
+      "missing": [
+        {
+          "x": 1
+        }
+      ],
+      "tuple": [
+        false,
+        1
+      ]
+    },
+    {
+      "map": {
+        "a": true
+      },
+      "literal": {
+        "size": "other"
+      }
+    },
+    {
+      "literal": {
+        "size": 1
+      }
+    },
+    {
+      "literal": {
+        "size": true
+      }
+    }
+  ],
+  "rejected": [
+    {
+      "value": {
+        "nullable": {
+          "a": 1
+        }
+      }
+    },
+    {
+      "value": {
+        "nullable": {}
+      }
+    },
+    {
+      "value": {
+        "items": [
+          null,
+          "a"
+        ]
+      }
+    },
+    {
+      "value": {
+        "missing": [
+          {
+            "x": 1
+          },
+          {
+            "y": 1
+          }
+        ]
+      }
+    },
+    {
+      "value": {
+        "tuple": [
+          null,
+          1
+        ]
+      }
+    },
+    {
+      "value": {
+        "map": {
+          "a": true,
+          "b": null
+        }
+      }
+    },
+    {
+      "value": {
+        "literal": {
+          "size": 2
+        }
+      }
+    }
+  ]
+}

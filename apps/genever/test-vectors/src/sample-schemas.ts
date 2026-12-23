@@ -374,6 +374,143 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
             { value: { map: { a: [] } } },
         ],
     },
+    // Only one branch holds each value: a `null`, a missing key, an item or a literal tells it apart, at any depth
+    branchesToldApartWithin: {
+        schema: {
+            type: 'object',
+            properties: {
+                nullable: {
+                    anyOf: [
+                        { type: 'object', properties: { a: { type: 'string' } }, required: ['a'] },
+                        { type: 'object', properties: { a: { type: 'null' } }, required: ['a'] },
+                    ],
+                },
+                items: {
+                    anyOf: [
+                        { type: 'array', items: { type: 'string' } },
+                        { type: 'array', items: { type: ['number', 'null'] } },
+                    ],
+                },
+                missing: {
+                    anyOf: [
+                        {
+                            type: 'array',
+                            items: {
+                                type: 'object',
+                                properties: { x: { type: 'number' } },
+                                required: ['x'],
+                            },
+                        },
+                        {
+                            type: 'array',
+                            items: {
+                                type: 'object',
+                                properties: { y: { type: 'number' } },
+                                required: ['y'],
+                            },
+                        },
+                    ],
+                },
+                tuple: {
+                    anyOf: [
+                        {
+                            type: 'array',
+                            prefixItems: [{ type: 'boolean' }],
+                            items: { type: 'number' },
+                            minItems: 1,
+                        },
+                        {
+                            type: 'array',
+                            prefixItems: [{ type: 'null' }],
+                            items: false,
+                            minItems: 1,
+                        },
+                    ],
+                },
+                map: {
+                    anyOf: [
+                        { type: 'object', additionalProperties: { type: 'boolean' } },
+                        { type: 'object', additionalProperties: { type: ['integer', 'null'] } },
+                    ],
+                },
+                literal: {
+                    anyOf: [
+                        {
+                            type: 'object',
+                            properties: { size: { enum: ['s', 1, true] }, n: { type: 'number' } },
+                            required: ['size'],
+                        },
+                        {
+                            type: 'object',
+                            properties: { size: { type: 'string' } },
+                            required: ['size'],
+                        },
+                    ],
+                },
+            },
+        },
+        samples: [
+            {
+                nullable: { a: '' },
+                items: [],
+                missing: [],
+                tuple: [true],
+                map: {},
+                literal: { size: 's', n: 1 },
+            },
+            {
+                nullable: { a: null },
+                items: [null, 1],
+                missing: [{ y: 1 }],
+                tuple: [null],
+                map: { a: null, b: 1 },
+            },
+            { nullable: { a: null }, items: ['a'], missing: [{ x: 1 }], tuple: [false, 1] },
+            { map: { a: true }, literal: { size: 'other' } },
+            { literal: { size: 1 } },
+            { literal: { size: true } },
+        ],
+        rejected: [
+            { value: { nullable: { a: 1 } } },
+            { value: { nullable: {} } },
+            { value: { items: [null, 'a'] } },
+            { value: { missing: [{ x: 1 }, { y: 1 }] } },
+            { value: { tuple: [null, 1] } },
+            { value: { map: { a: true, b: null } } },
+            { value: { literal: { size: 2 } } },
+        ],
+    },
+    // Each level could be either branch until the innermost value
+    branchesOfRecursion: {
+        schema: {
+            $ref: '#/$defs/Tree',
+            $defs: {
+                Tree: {
+                    anyOf: [
+                        {
+                            type: 'object',
+                            properties: { x: { $ref: '#/$defs/Tree' }, y: { type: 'string' } },
+                            required: ['y'],
+                        },
+                        {
+                            type: 'object',
+                            properties: { x: { $ref: '#/$defs/Tree' }, y: { type: 'number' } },
+                            required: ['y'],
+                        },
+                    ],
+                },
+            },
+        },
+        samples: [
+            { y: 1 },
+            // eslint-disable-next-line unicorn/no-array-reduce -- Nests a value in each other
+            Array.from({ length: 40 }).reduce<object>(
+                (x, _, index) => ({ x, y: index % 3 ? index : 'a' }),
+                { y: 1 }
+            ),
+        ],
+        rejected: [{ value: { y: 1, x: { y: null } } }],
+    },
     // Draft-07 ignores the keywords beside a `$ref`, which replaces the whole schema
     refSiblingsDraft07: {
         schema: {
