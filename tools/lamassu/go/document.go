@@ -489,7 +489,6 @@ func (c *shapeChecker) literal(value any, path string) operandDoc {
 	return out
 }
 
-// setLiteral reads a set literal's elements, all strings or all safe integers, or fails at the literal as a whole.
 // wellFormed fails a string that isn't well-formed Unicode (SPEC.md section 2, "Strings"): in Go, one that isn't valid
 // UTF-8, which is what ParsePolicy makes of a lone surrogate escape.
 func (c *shapeChecker) wellFormed(text, path string) {
@@ -498,6 +497,7 @@ func (c *shapeChecker) wellFormed(text, path string) {
 	}
 }
 
+// setLiteral reads a set literal's elements, all strings or all safe integers, or fails at the literal as a whole.
 func (c *shapeChecker) setLiteral(items []any, path string) []any {
 	elements := make([]any, 0, len(items))
 	strings, integers := 0, 0

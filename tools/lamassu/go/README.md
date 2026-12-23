@@ -95,7 +95,7 @@ written, err := authorization.Apply(ctx, gate, func(ctx context.Context, write l
 fmt.Println(written.Outcome, written.After) // ok [{n1 Shopping}]
 ```
 
-The whole program, with its policy and loader, is [`Example_typed`](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/go/example_test.go), which runs with the tests.
+The whole program, with its policy and loader, is [`Example_typed`](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/go/example_test.go), which runs with the tests. [`example_maps_test.go`](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/go/example_maps_test.go) has shorter ones on `map[string]any` rows: filtering them, a scope as SQL, and a page.
 
 ## Usage
 

@@ -19,7 +19,7 @@ type compiledView struct {
 	boundary []*compiledRule
 }
 
-// rules are the view's deny rules and the given rules in play: allow, boundary or none.
+// inPlay are the view's deny rules and the given rules in play: allow, boundary or none.
 func (v *compiledView) inPlay(play play) []*compiledRule {
 	if play == playAllow {
 		return v.allow

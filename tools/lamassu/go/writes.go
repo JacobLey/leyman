@@ -13,7 +13,7 @@ type compiledRuleSet struct {
 }
 
 // compiledGroup is a group of columns an update changes together, and the rules it runs: its rules, a rule set per
-// transition (by the JSON text of [from, to]), or leave and enter.
+// transition (by the id of its from and to, as idOf writes them), or leave and enter.
 type compiledGroup struct {
 	name    string
 	kind    groupKind
