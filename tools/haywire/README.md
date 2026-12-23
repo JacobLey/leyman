@@ -1001,7 +1001,7 @@ Container factories can only be provided with instances, you cannot define a new
 
 ### Disposing containers
 
-Singletons often hold resources that must be released on shutdown, like database pools, sockets and file handles. `container.disposeAsync()` releases every singleton the container created, in reverse creation order, so each instance is disposed before the instances it depends on. Containers are also `AsyncDisposable`, so `await using` works too.
+Singletons often hold resources that must be released on shutdown, like database pools, sockets and file handles. `container.disposeAsync()` releases every singleton the container created, each before every singleton its binding depends on, whether directly, through other bindings, or by a supplier or deferred dependency. In a cycle, the one created last goes first. Containers are also `AsyncDisposable`, so `await using` works too.
 
 By default, an instance is disposed with its own `Symbol.asyncDispose` or `Symbol.dispose` method, if it has one. Use `.withDisposer()` for anything else, or `.withDisposer(null)` to leave an instance alone.
 
@@ -1040,6 +1040,7 @@ process.on('SIGTERM', async () => {
 
 - Only singletons are disposed. Request-scoped and transient instances belong to whoever requested them, and setting a disposer on any other scope fails `container.check()`.
 - Bindings made with `withInstance()` or `factory.bindInstance()` are not disposed, unless you set a disposer on them.
+- An instance that several bindings return, such as one bound under two ids, is disposed once by default. If any of those bindings has a disposer, or `null`, only the disposers that are set run.
 - Once disposal starts, the container is closed. Requests already in progress finish first, so their singletons are disposed too, but every new request (including from suppliers) throws.
 - If disposers fail, the rest still run, and `disposeAsync()` rejects with the error (or a `HaywireMultiError` of all of them).
 
@@ -1494,7 +1495,7 @@ A collection of bindings that is capable of _asynchronously_ instantiating any r
 | `wire()`              | ❌                                          | `void`                 | Wires internal mappings to ensure proper ordering of dependency instantiation and eager bindings. Result is cached, and any future calls will return immediately. Calls `check()` internally first.                                                                              |
 | `preloadAsync()`      | ❌                                          | `Promise<void>`        | Instantiates all eager singletons. Result is cached, and any future calls will return immediately. Calls `wire()` internally first.                                                                                                                                              |
 | `getAsync(idOrClass)` | `HaywireId` or raw class of requested value | `Promise<T>`           | _Asynchronously_ instantiates the requested value. Each call counts as a separate "request" for scoping. Will throw error if requested value does not exist in bindings, including requesting a non-null value when binding is declared `.nullable()`                            |
-| `disposeAsync()`      | ❌                                          | `Promise<void>`        | Releases every singleton the container created, in reverse creation order, then rejects all further requests. See [Disposing containers](#disposing-containers). Safe to call multiple times. Also available as `[Symbol.asyncDispose]()` for `await using`.                     |
+| `disposeAsync()`      | ❌                                          | `Promise<void>`        | Releases every singleton the container created, each before those it depends on, then rejects all further requests. See [Disposing containers](#disposing-containers). Safe to call multiple times. Also available as `[Symbol.asyncDispose]()` for `await using`.               |
 | `describe()`          | ❌                                          | `ContainerDescription` | Every binding with its output id, scope, whether it is async, and its dependencies with the bindings that provide them. Does not check the container. See [Debugging a container](#debugging-a-container).                                                                       |
 | `toMermaid()`         | ❌                                          | `string`               | The dependency graph as a Mermaid flowchart. See [Debugging a container](#debugging-a-container).                                                                                                                                                                                |
 

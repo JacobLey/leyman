@@ -1,7 +1,12 @@
 import { expect } from '@leyman/expect';
 import { HaywireError } from 'haywire';
 import { suite, test } from 'mocha-chain';
-import { forEachGraph, GraphModel, ValueDescriber } from '#test/helpers/random-graphs.js';
+import {
+    disposedTooEarly,
+    forEachGraph,
+    GraphModel,
+    ValueDescriber,
+} from '#test/helpers/random-graphs.js';
 
 // Scopes, deferred dependencies, suppliers and async providers each have simple rules. What goes wrong is how they
 // combine, so these tests build containers from random graphs of all of them, from fixed seeds.
@@ -70,6 +75,7 @@ suite('Random graphs', () => {
                     await built.dispose();
                     expect(new Set(built.disposed)).to.have.length(built.disposed.length);
                     expect(built.disposed).to.have.members(built.singletons);
+                    expect(disposedTooEarly(graph, built.disposed)).to.deep.equal([]);
                 }
             );
             expect(accepted).to.be.greaterThan(30);

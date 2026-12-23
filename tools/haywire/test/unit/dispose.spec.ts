@@ -62,7 +62,7 @@ suite('dispose', () => {
         };
     };
 
-    test('Disposes singletons in reverse creation order', async () => {
+    test('Disposes only singletons, each before those it depends on', async () => {
         const { log, createResource } = makeLog();
         const dbId = identifier<Resource>().named('db');
         const repoId = identifier<Resource>().named('repo');
@@ -101,6 +101,172 @@ suite('dispose', () => {
         await container.disposeAsync();
         // Transient and request instances belong to whoever requested them
         expect(log).to.deep.equal(['dispose repo', 'dispose db']);
+    });
+
+    suite('Disposes a singleton before what it only reaches later', () => {
+        const serverId = identifier<Resource>().named('server');
+        const databaseId = identifier<Resource>().named('database');
+        const queriesId = identifier<{ database: Resource }>().named('queries');
+
+        test('Through a supplier', async () => {
+            const { log, createResource } = makeLog();
+            const supplies: (() => { database: Resource })[] = [];
+            const container = createContainer(
+                createModule(
+                    bind(serverId)
+                        .withDependencies([queriesId.supplier()])
+                        .withProvider(supply => {
+                            supplies.push(supply);
+                            return createResource('server');
+                        })
+                        .scoped(singletonScope)
+                )
+                    .addBinding(
+                        bind(queriesId)
+                            .withDependencies([databaseId])
+                            .withProvider(database => ({ database }))
+                    )
+                    .addBinding(
+                        bind(databaseId)
+                            .withFactory(() => createResource('database'))
+                            .scoped(singletonScope)
+                    )
+            );
+
+            container.get(serverId);
+            supplies[0]!();
+            await container.disposeAsync();
+            expect(log).to.deep.equal(['dispose server', 'dispose database']);
+        });
+
+        test('As a deferred dependency', async () => {
+            const { log, createResource } = makeLog();
+            const container = createContainer(
+                createModule(
+                    bind(serverId)
+                        .withDependencies([databaseId.deferred()])
+                        .withProvider(() => createResource('server'))
+                        .scoped(singletonScope)
+                ).addBinding(
+                    bind(databaseId)
+                        .withFactory(() => createResource('database'))
+                        .scoped(singletonScope)
+                )
+            );
+
+            container.get(serverId);
+            await container.disposeAsync();
+            expect(log).to.deep.equal(['dispose server', 'dispose database']);
+        });
+    });
+
+    test('Disposes a cycle in reverse creation order, after what depends on it', async () => {
+        const { log, createResource } = makeLog();
+        const [aId, bId, dependentId, dependencyId] = [
+            identifier<Resource>().named('a'),
+            identifier<Resource>().named('b'),
+            identifier<Resource>().named('dependent'),
+            identifier<Resource>().named('dependency'),
+        ] as const;
+        const container = createContainer(
+            createModule(
+                bind(aId)
+                    .withDependencies([bId.deferred()])
+                    .withProvider(() => createResource('a'))
+                    .scoped(singletonScope)
+            )
+                .addBinding(
+                    bind(bId)
+                        .withDependencies([aId, dependencyId.supplier()])
+                        .withProvider(() => createResource('b'))
+                        .scoped(singletonScope)
+                )
+                .addBinding(
+                    bind(dependentId)
+                        .withDependencies([aId.supplier()])
+                        .withProvider(() => createResource('dependent'))
+                        .scoped(singletonScope)
+                )
+                .addBinding(
+                    bind(dependencyId)
+                        .withFactory(() => createResource('dependency'))
+                        .scoped(singletonScope)
+                )
+        );
+
+        container.get(dependentId);
+        container.get(aId);
+        container.get(dependencyId);
+        await container.disposeAsync();
+        expect(log).to.deep.equal([
+            'dispose dependent',
+            'dispose b',
+            'dispose a',
+            'dispose dependency',
+        ]);
+    });
+
+    suite('An instance several bindings return', () => {
+        const resourceId = identifier<Resource>().named('resource');
+        const aliasId = identifier<Resource>().named('alias');
+        const dependentId = identifier<Resource>().named('dependent');
+        const aliasBinding = bind(aliasId)
+            .withDependencies([resourceId])
+            .withProvider(resource => resource)
+            .scoped(singletonScope);
+
+        test('Is disposed once, after everything that depends on either', async () => {
+            const { log, createResource } = makeLog();
+            const container = createContainer(
+                createModule(aliasBinding)
+                    .addBinding(
+                        bind(resourceId)
+                            .withFactory(() => createResource('resource'))
+                            .scoped(singletonScope)
+                    )
+                    .addBinding(
+                        bind(dependentId)
+                            .withDependencies([resourceId])
+                            .withProvider(() => createResource('dependent'))
+                            .scoped(singletonScope)
+                    )
+            );
+            container.get(dependentId);
+            container.get(aliasId);
+
+            await container.disposeAsync();
+            expect(log).to.deep.equal(['dispose dependent', 'dispose resource']);
+        });
+
+        test('Is left to the application when it bound the instance', async () => {
+            const { log, createResource } = makeLog();
+            const factory = createContainerFactory(createModule(aliasBinding));
+            const container = factory
+                .bindInstance(resourceId, createResource('resource'))
+                .toContainer();
+            container.get(aliasId);
+
+            await container.disposeAsync();
+            expect(log).to.deep.equal([]);
+        });
+
+        test('Is disposed by the disposers that are declared', async () => {
+            const { log, createResource } = makeLog();
+            const container = createContainer(
+                createModule(aliasBinding).addBinding(
+                    bind(resourceId)
+                        .withFactory(() => createResource('resource'))
+                        .scoped(singletonScope)
+                        .withDisposer(({ name }) => {
+                            log.push(`custom ${name}`);
+                        })
+                )
+            );
+            container.get(aliasId);
+
+            await container.disposeAsync();
+            expect(log).to.deep.equal(['custom resource']);
+        });
     });
 
     test('Prefers Symbol.asyncDispose, and supports `await using`', async () => {

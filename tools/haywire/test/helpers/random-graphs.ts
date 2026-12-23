@@ -283,6 +283,46 @@ export class BuiltGraph {
     }
 }
 
+/**
+ * Find singletons disposed before one whose binding depends on theirs, unless theirs depends on that one too.
+ *
+ * @param graph - graph they were created from
+ * @param disposed - singletons in the order they were disposed
+ * @returns description of each pair in the wrong order
+ */
+export const disposedTooEarly = (graph: Graph, disposed: readonly Instance[]): string[] => {
+    const reachableFrom = (binding: NodeBinding): ReadonlySet<NodeBinding> => {
+        const reached = new Set<NodeBinding>();
+        const visit = ({ edges }: NodeBinding): void => {
+            const dependencies = edges.flatMap(({ to }) => graph[to]!.bindings);
+            for (const dependency of dependencies) {
+                if (reached.has(dependency)) {
+                    continue;
+                }
+
+                reached.add(dependency);
+                visit(dependency);
+            }
+        };
+        visit(binding);
+        return reached;
+    };
+    const singletons = disposed.map(({ binding }) => ({
+        binding,
+        reached: reachableFrom(binding),
+    }));
+    return singletons.flatMap((dependency, index) =>
+        singletons
+            .slice(index + 1)
+            .filter(
+                dependent =>
+                    dependent.reached.has(dependency.binding) &&
+                    !dependency.reached.has(dependent.binding)
+            )
+            .map(dependent => `${dependency.binding.name} before ${dependent.binding.name}`)
+    );
+};
+
 type Cache = Map<NodeBinding, Instance>;
 
 /**

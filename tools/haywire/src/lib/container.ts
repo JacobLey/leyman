@@ -13,6 +13,7 @@ import type {
     RequestPath,
     ScopeCache,
 } from '#creation';
+import type { SingletonInstance } from '#dispose';
 import type {
     GenericBaseHaywireId,
     GenericHaywireId,
@@ -47,6 +48,7 @@ import {
     reusableCreations,
     settled,
 } from '#creation';
+import { disposeSingletons } from '#dispose';
 import {
     HaywireCircularDependencyError,
     HaywireContainerDisposedError,
@@ -55,7 +57,6 @@ import {
     HaywireError,
     HaywireInstanceOfResponseError,
     HaywireListResponseError,
-    HaywireMultiError,
     HaywireNotCreatedYetError,
     HaywireNullResponseError,
     HaywireProviderError,
@@ -295,30 +296,6 @@ const validateOutputElement = (
 };
 
 /**
- * Release a single instance with its binding's disposer, or with `Symbol.asyncDispose`/`Symbol.dispose` by default.
- *
- * @param binding - binding that created the instance
- * @param instance - instance to dispose. `null` and `undefined` are skipped.
- */
-const disposeInstance = async (binding: GenericBinding, instance: unknown): Promise<void> => {
-    if (instance === null || instance === undefined || binding.disposer === null) {
-        return;
-    }
-    if (binding.disposer) {
-        await binding.disposer(instance);
-        return;
-    }
-    const disposable = instance as Partial<AsyncDisposable & Disposable>;
-    const asyncDispose = disposable[Symbol.asyncDispose];
-    const dispose = disposable[Symbol.dispose];
-    if (typeof asyncDispose === 'function') {
-        await asyncDispose.call(instance);
-    } else if (typeof dispose === 'function') {
-        dispose.call(instance);
-    }
-};
-
-/**
  * Replace a binding in a set, keeping its position, so `describe()` and `toMermaid()` list a bound instance where
  * its placeholder was.
  *
@@ -519,9 +496,9 @@ export class Container<Outputs extends [Extendable]> {
     readonly #singletonCache: ScopeCache = new Map();
     #preloaded: Promise<void> | null = null;
     /**
-     * Every singleton instance this container has created, in creation order. Disposed in reverse.
+     * Every singleton instance this container has created, in creation order. An element of a list is one of its own.
      */
-    readonly #singletonInstances: { binding: GenericBinding; value: unknown }[] = [];
+    readonly #singletonInstances: SingletonInstance[] = [];
     /**
      * Async requests in progress, which disposal waits for so their singletons are disposed too.
      */
@@ -1059,11 +1036,13 @@ export class Container<Outputs extends [Extendable]> {
     }
 
     /**
-     * Release every singleton instance this container created, in reverse creation order
-     * (so instances are disposed before the instances they depend on).
+     * Release every singleton instance this container created. Each is disposed before every singleton its binding
+     * depends on, directly or through other bindings, suppliers and deferred dependencies. In a cycle, the one created
+     * last goes first.
      *
      * Instances are disposed with their binding's disposer, by default `Symbol.asyncDispose` or `Symbol.dispose`
      * when the instance implements them. Instances bound with `withInstance()` or `bindInstance()` are not disposed.
+     * An instance that several bindings return is disposed by default once, unless one of them declares a disposer.
      *
      * Once called, the container rejects any further requests (including from suppliers).
      * Requests already in progress are completed first, so their singletons are disposed too.
@@ -1215,25 +1194,11 @@ export class Container<Outputs extends [Extendable]> {
     async #dispose(): Promise<void> {
         await Promise.allSettled([this.#preloaded, ...this.#activeRequests]);
 
-        const errors: unknown[] = [];
-        for (const { binding, value } of this.#singletonInstances.toReversed()) {
-            const instances: unknown[] = isListId(binding.outputId)
-                ? (value as unknown[])
-                : [value];
-            for (const instance of instances) {
-                try {
-                    await disposeInstance(binding, instance);
-                } catch (err) {
-                    errors.push(err);
-                }
-            }
-        }
-        this.#singletonInstances.length = 0;
+        const singletons = this.#singletonInstances.splice(0);
         this.#singletonCache.clear();
-
-        if (errors.length > 0) {
-            throw errors.length === 1 ? errors[0] : new HaywireMultiError(errors);
-        }
+        await disposeSingletons(singletons, binding =>
+            binding.dependencyIds.flatMap(id => this.#bindingsOf(id))
+        );
     }
 
     #assertNotDisposed(): void {
@@ -1944,7 +1909,12 @@ export class Container<Outputs extends [Extendable]> {
     #completeBinding(binding: GenericBinding, frame: CreationFrame, value: unknown): Output {
         validateProviderOutput(binding.outputId, value, frame.path);
         if (binding.scope === singletonScope || binding.scope === eagerSingletonScope) {
-            this.#singletonInstances.push({ binding, value });
+            const instances = isListId(binding.outputId) ? (value as unknown[]) : [value];
+            for (const instance of instances) {
+                if (instance !== null && instance !== undefined) {
+                    this.#singletonInstances.push({ binding, instance });
+                }
+            }
         }
         const output: Output = [value];
         frame.creation.output = output;

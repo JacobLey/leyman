@@ -4,7 +4,7 @@ description: Release the singletons a container created, like database pools and
 
 # Disposal
 
-Singletons often hold resources that must be released on shutdown, like database pools, sockets and file handles. `container.disposeAsync()` releases every singleton the container created, in reverse creation order, so each instance is disposed before the instances it depends on. Containers are `AsyncDisposable`, so `await using` works too.
+Singletons often hold resources that must be released on shutdown, like database pools, sockets and file handles. `container.disposeAsync()` releases every singleton the container created, each before every singleton its binding depends on. Containers are `AsyncDisposable`, so `await using` works too.
 
 By default, an instance is disposed with its own `Symbol.asyncDispose` or `Symbol.dispose` method, if it has one. Use `.withDisposer()` for anything else, or `.withDisposer(null)` to leave an instance alone.
 
@@ -45,8 +45,10 @@ const container = createContainer(
 await container.disposeAsync();
 ```
 
+- A dependency counts however it is reached: directly, through other bindings, or by a [supplier](/packages/haywire/guides/suppliers) or a [deferred id](/packages/haywire/guides/circular-dependencies). In a cycle, the singleton created last goes first.
 - Only singletons are disposed. Request-scoped and transient instances belong to whoever requested them, and a disposer on any other scope fails `container.check()`.
 - Values bound with `withInstance()` or a container factory's `bindInstance()` are not disposed, unless you set a disposer on them.
+- An instance that several bindings return, such as one bound under two ids, is disposed once by default. If any of those bindings has a disposer, or `null`, only the disposers that are set run.
 - Once disposal starts, the container is closed. Requests already in progress finish first, so their singletons are disposed too, but every new request (including from suppliers) throws a `HaywireError`.
 - If disposers fail, the rest still run, and `disposeAsync()` rejects with the error, or with one listing every error in `causes`.
 
