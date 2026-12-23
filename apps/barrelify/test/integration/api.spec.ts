@@ -191,11 +191,11 @@ suite('barrelify', () => {
             expect(await ctx.read('index.ts')).to.equal(content);
         });
 
-        withTmpDir.test('Replaces existing content and sorts exports', async ctx => {
+        withTmpDir.test('Drops exports of files that are gone, and sorts exports', async ctx => {
             await ctx.writeFiles({
                 'b.ts': '',
                 'a.ts': '',
-                'index.ts': `${HEADER}\n\n// Removed\nexport * from './removed.js';\n`,
+                'index.ts': `${HEADER}\n\nexport * from './removed.js';\nexport * from './b.js';\n`,
             });
 
             await barrelify({ check: false, cwd: ctx.tmpDir.path });
@@ -222,6 +222,53 @@ suite('barrelify', () => {
                     "export type * from './c.cjs';"
                 )
             );
+        });
+
+        withTmpDir.test('Preserves type-only exports in another style', async ctx => {
+            await ctx.writeFiles({
+                'a.ts': '',
+                'b.ts': '',
+                'index.ts': `${HEADER}\n\nexport type * from "./a.js"\nexport * from "./b.js"\n`,
+            });
+
+            await barrelify({ check: false, cwd: ctx.tmpDir.path });
+
+            expect(await ctx.read('index.ts')).to.equal(
+                barrel("export type * from './a.js';", "export * from './b.js';")
+            );
+        });
+
+        withTmpDir.test("Refuses lines it doesn't write, before writing anything", async ctx => {
+            const byHand = barrel("export * from './a.js';", '', 'export const version = 1;');
+            await ctx.writeFiles({
+                'a.ts': '',
+                'index.ts': HEADER,
+                'b/index.ts': byHand,
+                'c/index.ts': `${HEADER}\n// Why\nexport { default as Foo } from './foo.js';\n`,
+            });
+
+            for (const options of [{}, { check: false }, { dryRun: true }]) {
+                const thrown: unknown = await expect(
+                    barrelify({ ...options, cwd: ctx.tmpDir.path })
+                ).to.be.rejectedWith(
+                    Error,
+                    /^Everything below the marker of a barrel is replaced, .+ or remove the marker/v
+                );
+                expect(thrown)
+                    .to.have.property('message')
+                    .that.satisfies((message: string) =>
+                        message.endsWith(
+                            [
+                                '',
+                                `${ctx.resolve('b/index.ts')}:5: export const version = 1;`,
+                                `${ctx.resolve('c/index.ts')}:2: // Why`,
+                                `${ctx.resolve('c/index.ts')}:3: export { default as Foo } from './foo.js';`,
+                            ].join('\n')
+                        )
+                    );
+            }
+            expect(await ctx.read('index.ts')).to.equal(HEADER);
+            expect(await ctx.read('b/index.ts')).to.equal(byHand);
         });
 
         withTmpDir.test('Exports .tsx files and manages index.tsx', async ctx => {

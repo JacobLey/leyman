@@ -69,7 +69,7 @@ export * from './button.styles.js';
 - Files ignored by `.gitignore` (matching case exactly), and everything in `node_modules`, are skipped, and links to directories aren't searched for index files. To leave out other files, such as tests beside components, pass globs to `exclude` (`--exclude '**/*.test.tsx'`).
 - Which extensions are exported depends on the package's module system. See [Module systems](/packages/barrelify/guides/module-systems).
 
-The marker is kept, so the next run rewrites the file again. Anything else you write in a barrel is replaced, except for [type-only exports](#type-only-exports).
+The marker is kept, so the next run rewrites the file again. Everything below it is replaced, except that [type-only exports](#type-only-exports) stay type-only. So barrelify fails, before writing anything, when a barrel has a line that it doesn't write itself, such as `export const version = 1;`, `export { default as Foo } from './Foo.js';` or a comment. Put those in another file in the directory, and the barrel exports that. An export of a file that is gone is just removed.
 
 Commit the barrels, like any other source file.
 
@@ -85,7 +85,7 @@ export * from './Button.js';
 export type * from './button.styles.js';
 ```
 
-Barrelify keeps the line type-only when it rewrites the file.
+Barrelify keeps the line type-only when it rewrites the file, whichever quotes your formatter uses and with or without a semicolon.
 
 ## Subdirectories
 

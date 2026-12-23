@@ -112,6 +112,8 @@ Mark any `index.ts` (or `index.tsx`, `index.cts`, `index.mts`) file you want man
 
 To re-export a file's types only, change its line to `export type * from './foo.js';`. Barrelify keeps it type-only when it rewrites the file.
 
+Everything below the marker is replaced, so barrelify fails, before writing anything, when a barrel has a line that it doesn't write itself, such as `export const version = 1;`, `export { default as Foo } from './foo.js';` or a comment. Put those in another file in the directory, and the barrel exports that. An export of a file that is gone is just removed. Double quotes and a missing semicolon are fine, and are rewritten in barrelify's own style.
+
 Which siblings are exported depends on the barrel's own extension and the `"type"` of the nearest `package.json` (a nested `package.json` changes it for the folders below; a malformed one is an error). `.ts` and `.tsx` are ESM only when `"type": "module"`; `.mts` is always ESM and `.cts` always CommonJS. A CommonJS barrel leaves out ESM files. Node.js 22.12 and later can `require` them, but earlier versions can't, and no version can when they use top-level `await`, so:
 
 | Barrel                  | `"type": "module"`            | `"type": "commonjs"` or unset |
@@ -140,7 +142,7 @@ Programmatic entry point. Scans for `// AUTO-BARREL` index files and checks that
 
 **Returns** `Promise<string[]>`, the absolute paths of the barrel files that changed (or would change, with `dryRun`), sorted by UTF-16 code unit.
 
-**Throws** (rejects) a `BarrelifyCheckError` with `check` (the default) when any barrel is out of date. Its `files` are their absolute paths. It is exported, and extends the abstract `BarrelifyError`. A `TypeError` when both `check` and `unsafeCheckInCi` are given. An `Error` with `Directory not found: <path>` if `cwd` doesn't exist, if the nearest `package.json` of a barrel is malformed, or if the first line of an index file starts with the marker but isn't one, before writing any barrel.
+**Throws** (rejects) a `BarrelifyCheckError` with `check` (the default) when any barrel is out of date. Its `files` are their absolute paths. It is exported, and extends the abstract `BarrelifyError`. A `TypeError` when both `check` and `unsafeCheckInCi` are given. An `Error` with `Directory not found: <path>` if `cwd` doesn't exist, if the nearest `package.json` of a barrel is malformed, if the first line of an index file starts with the marker but isn't one, or if a barrel has a line that barrelify doesn't write, before writing any barrel.
 
 ```ts
 import { barrelify } from 'barrelify';
@@ -194,6 +196,8 @@ Barrels are only written with `--write`, or `check: false` from code. The comman
 `barrelify()` used to write wherever it ran, and now rejects with a `BarrelifyCheckError` when a barrel is out of date. Pass `check: false` to keep writing. A call with `dryRun: true` still returns the barrels that would change.
 
 For one command that does both, see [Usage](#usage). `--unsafe-check-in-ci` (`unsafeCheckInCi: true`) brings back the command's old default. It is meant for migrating, and is `unsafe` because what the same command does then depends on where it runs.
+
+The other changes in 3.0 are in [UPGRADING.md](https://github.com/JacobLey/leyman/blob/main/apps/barrelify/UPGRADING.md).
 
 ## Compared to alternatives
 

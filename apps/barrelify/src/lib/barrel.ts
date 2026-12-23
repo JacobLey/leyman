@@ -64,31 +64,49 @@ export const generateBarrelFile = ({
     ].join('\n');
 
 /**
- * Parse files that are explicitly re-exported as types only.
- *
- * Returns every TS/JS extension variant of each file name.
- *
- * @param file - existing barrel file content
- * @returns set of type-only file names
+ * An export of everything in another file, in any formatter's style.
  */
-export const parseTypes = (file: string): Set<string> => {
-    const matches = file.matchAll(
-        // eslint-disable-next-line sonarjs/unused-named-groups -- Read from each match's `groups` below, which the rule doesn't follow through `matchAll`
-        /^export type \* from '\.\/(?<filename>.+)\.(?<extension>[cm]?[jt]s)';$/gmv
-    );
+const exportPattern =
+    /^export (?<type>type )?\* from (?<quote>["'])\.\/(?<filename>.+)\k<quote>;?$/v;
 
-    const result = new Set<string>();
+/**
+ * What barrelify exports from: a sibling file, or a subdirectory's index file. The extension may be a source file's.
+ */
+const filenamePattern = /^[^\/]+(?:\/index)?\.[cm]?[jt]s$/v;
 
-    for (const match of matches) {
-        const { extension } = match.groups!;
-        const filename = match.groups!.filename!.replaceAll(/\\(?<escaped>['\\])/gv, '$<escaped>');
+/**
+ * Read the lines below the marker of a barrel.
+ *
+ * Judged by its form, so an export is one that barrelify writes even if its file is gone.
+ *
+ * @param data - existing barrel file content
+ * @returns the files that are re-exported as types only, by output name, and every line that barrelify doesn't write
+ */
+export const parseBarrel = (
+    data: string
+): { types: Set<string>; unknownLines: { line: number; text: string }[] } => {
+    const types = new Set<string>();
+    const unknownLines: { line: number; text: string }[] = [];
 
-        result.add(`${filename}.${extension!}`);
-        result.add(`${filename}.${extension!.replace('j', 't')}`);
-        result.add(`${filename}.${extension!.replace('t', 'j')}`);
+    for (const [index, raw] of data.split('\n').entries()) {
+        const text = raw.trim();
+        // The first line is the marker
+        if (index === 0 || text === '') {
+            continue;
+        }
+        const groups = exportPattern.exec(text)?.groups;
+        if (!groups || !filenamePattern.test(groups.filename!)) {
+            unknownLines.push({ line: index + 1, text });
+        } else if (groups.type !== undefined) {
+            types.add(
+                groups
+                    .filename!.replaceAll(/\\(?<escaped>["'\\])/gv, '$<escaped>')
+                    .replace(/ts$/v, 'js')
+            );
+        }
     }
 
-    return result;
+    return { types, unknownLines };
 };
 
 /**
@@ -137,6 +155,28 @@ const assertKnownMarkers = (barrels: readonly Barrel[]): void => {
 };
 
 /**
+ * Refuse lines that writing the barrel would erase for good.
+ *
+ * @param barrels - every barrel
+ * @throws {ExpectedError} naming each line that barrelify doesn't write
+ */
+const assertOnlyExports = (barrels: readonly Barrel[]): void => {
+    const unknown = barrels
+        .toSorted((a, b) => compare(a.filePath, b.filePath))
+        .flatMap(({ filePath, data }) =>
+            parseBarrel(data).unknownLines.map(({ line, text }) => `${filePath}:${line}: ${text}`)
+        );
+    if (unknown.length > 0) {
+        throw new ExpectedError(
+            [
+                "Everything below the marker of a barrel is replaced, and these are not lines that barrelify writes, such as `export * from './file.js';`. Move them to another file in the directory, which the barrel then exports, or remove the marker to write the file by hand:",
+                ...unknown,
+            ].join('\n')
+        );
+    }
+};
+
+/**
  * Barrel a single file.
  * Returns true if file was out-of-sync.
  *
@@ -171,7 +211,7 @@ const didUpdateBarrelFile = async (
             filePath,
             content: generateBarrelFile({
                 files,
-                types: parseTypes(data),
+                types: parseBarrel(data).types,
                 subdirectories: isSubdirectories,
             }),
         },
@@ -196,7 +236,7 @@ const didUpdateBarrelFile = async (
  * @param param.ignore - list of files/blobs to ignore when searching for index files
  * @param param.exclude - globs of files to leave out of every barrel's exports
  * @returns list of all files that got updated
- * @rejects {ExpectedError} if the first line of an index file starts with the marker, but isn't one
+ * @rejects {ExpectedError} if the first line of an index file starts with the marker, but isn't one, or if a barrel has a line that barrelify doesn't write
  */
 export const barrelFiles = async ({
     cwd,
@@ -222,6 +262,7 @@ export const barrelFiles = async ({
     const barrels = candidates.filter(barrel => barrel !== null);
     // Before any is written
     assertKnownMarkers(barrels);
+    assertOnlyExports(barrels);
 
     const updated = await Promise.all(
         barrels.map(async barrel =>

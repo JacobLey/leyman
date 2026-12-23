@@ -1,41 +1,109 @@
 import { dedent } from 'ts-dedent';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
-import { generateBarrelFile, parseTypes } from '#internal/lib/barrel.js';
+import { generateBarrelFile, parseBarrel } from '#internal/lib/barrel.js';
 
 suite('barrel', () => {
-    suite('parseTypes', () => {
-        test('Detects javascript files', () => {
+    suite('parseBarrel', () => {
+        /**
+         * Build a barrel, whatever is below its marker.
+         *
+         * @param lines - from the third line on
+         * @returns barrel content
+         */
+        const below = (...lines: readonly string[]): string =>
+            ['// AUTO-BARREL', '', ...lines, ''].join('\n');
+
+        test('Reads type-only exports by output name', () => {
             expect(
-                parseTypes(dedent`
-                    // AUTO BARREL
-
-                    export type * from './bar.mjs';
-                    export type * from './baz.cjs';
-                    export type * from './foo.js';
-                    export * from './ignore.js';
-
-                `)
-            ).to.deep.equal(
-                new Set(['bar.mjs', 'bar.mts', 'baz.cjs', 'baz.cts', 'foo.js', 'foo.ts'])
-            );
+                parseBarrel(
+                    below(
+                        "export type * from './bar.mjs';",
+                        "export type * from './baz.cjs';",
+                        "export type * from './foo.js';",
+                        "export type * from './source.ts';",
+                        "export type * from './module.mts';",
+                        "export type * from './sub/index.js';",
+                        "export * from './ignore.js';"
+                    )
+                )
+            ).to.deep.equal({
+                types: new Set([
+                    'bar.mjs',
+                    'baz.cjs',
+                    'foo.js',
+                    'source.js',
+                    'module.mjs',
+                    'sub/index.js',
+                ]),
+                unknownLines: [],
+            });
         });
 
-        test('Detects typescript files', () => {
+        test('Reads the style of any formatter', () => {
             expect(
-                parseTypes(dedent`
-                    // AUTO BARREL
-
-                    export type * from './bar.mts';
-                    export type * from './baz.cts';
-                    export type * from './foo.ts';
-                    export * from './ignore.ts';
-
-                `)
-            ).to.deep.equal(
-                new Set(['bar.mjs', 'bar.mts', 'baz.cjs', 'baz.cts', 'foo.js', 'foo.ts'])
-            );
+                parseBarrel(
+                    below(
+                        'export type * from "./double.js";',
+                        "export type * from './bare.js'",
+                        'export type * from "./both.js"',
+                        '  export type * from "./indented.js"  ',
+                        String.raw`export type * from './it\'s.js';`,
+                        `export type * from "./it's too.js";`,
+                        String.raw`export type * from "./\"quoted\".js";`
+                    ).replaceAll('\n', '\r\n')
+                )
+            ).to.deep.equal({
+                types: new Set([
+                    'double.js',
+                    'bare.js',
+                    'both.js',
+                    'indented.js',
+                    "it's.js",
+                    "it's too.js",
+                    '"quoted".js',
+                ]),
+                unknownLines: [],
+            });
         });
+
+        // Declaration files were exported once, and quotes in names weren't escaped
+        for (const line of [
+            "export * from './globals.d.js';",
+            "export * from './it's.js';",
+            "export type * from './it's.js';",
+            "export * from './with space.mjs';",
+            "export * from './.hidden.cjs';",
+        ]) {
+            test(`Accepts ${line}`, () => {
+                expect(parseBarrel(below(line)).unknownLines).to.deep.equal([]);
+            });
+        }
+
+        for (const line of [
+            'export const version = 1;',
+            "export { default as Foo } from './b.js';",
+            "export * as foo from './foo.js';",
+            "import './side-effect.js';",
+            "export * from 'package';",
+            "export * from '../parent.js';",
+            "export * from './lib/foo.js';",
+            "export * from './lib/deep/index.js';",
+            "export * from './foo';",
+            "export type * from './Button.tsx';",
+            'export * from \'./mixed.js";',
+            "export * from './a.js'; export * from './b.js';",
+            "export * from './a.js'; // Why",
+            '// A comment',
+            '<<<<<<< HEAD',
+        ]) {
+            test(`Doesn't know ${line}`, () => {
+                expect(parseBarrel(below("export * from './a.js';", line))).to.deep.equal({
+                    types: new Set(),
+                    unknownLines: [{ line: 4, text: line }],
+                });
+            });
+        }
     });
 
     suite('generateBarrelFile', () => {

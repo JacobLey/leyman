@@ -52,7 +52,7 @@ interface BarrelifyOptions {
  * @returns Absolute paths of the barrel files that were updated (or would be, with `dryRun`)
  * @rejects {BarrelifyCheckError} with `check`, the default, if any barrel is out of date
  * @rejects {TypeError} if both `check` and `unsafeCheckInCi` are given
- * @rejects {Error} `Directory not found: <path>` if `cwd` doesn't exist, if a barrel's nearest `package.json` is malformed, or if an index file starts with `// AUTO-BARREL` but has anything else on that line than ` subdirectories`
+ * @rejects {Error} `Directory not found: <path>` if `cwd` doesn't exist, if a barrel's nearest `package.json` is malformed, if an index file starts with `// AUTO-BARREL` but has anything else on that line than ` subdirectories`, or if a barrel has a line that barrelify doesn't write
  */
 export type Barrelify = (this: void, options?: BarrelifyOptions) => Promise<string[]>;
 

@@ -53,7 +53,7 @@ Barrelify is ESM only. From CommonJS, load it with a dynamic import: `const { ba
 
 **Returns** `Promise<string[]>`: the absolute paths of the barrels that changed, or would change with `dryRun`, sorted by UTF-16 code unit.
 
-**Throws** (rejects) a `BarrelifyCheckError` with `check` (the default) if any barrel is out of date, with their absolute paths in `files`. It extends the abstract `BarrelifyError`, and both are exported. Also throws if `cwd` doesn't exist, the nearest `package.json` of a barrel is malformed, or the first line of an index file starts with `// AUTO-BARREL` but isn't exactly that or `// AUTO-BARREL subdirectories`. No barrel is written then.
+**Throws** (rejects) a `BarrelifyCheckError` with `check` (the default) if any barrel is out of date, with their absolute paths in `files`. It extends the abstract `BarrelifyError`, and both are exported. Also throws if `cwd` doesn't exist, the nearest `package.json` of a barrel is malformed, the first line of an index file starts with `// AUTO-BARREL` but isn't exactly that or `// AUTO-BARREL subdirectories`, or a barrel has [a line that barrelify doesn't write](/packages/barrelify/getting-started#generate-barrels). No barrel is written then.
 
 ```ts
 import { barrelify } from 'barrelify';
