@@ -89,10 +89,13 @@ suite('Nx workspace', () => {
             },
         });
 
-        const nx = async (args: string[], options?: { ci?: boolean }): Promise<string> => {
+        const nx = async (
+            args: string[],
+            { useCache = false, ...options }: { ci?: boolean; useCache?: boolean } = {}
+        ): Promise<string> => {
             const { stdout } = await execFileAsync(process.execPath, [nxBin, ...args], {
                 cwd: root,
-                env: envFor(options),
+                env: { ...envFor(options), NX_SKIP_NX_CACHE: String(!useCache) },
             });
             return stdout;
         };
@@ -157,19 +160,20 @@ suite('Nx workspace', () => {
                     name: 'b',
                     targets: {
                         compile: {
-                            command: 'echo compiled b',
+                            command: 'echo compiled >> runs.log',
+                            cache: true,
                             inputs: [{ dependentTasksOutputFiles: '**/*.js', transitive: true }],
                             outputs: ['{projectRoot}/dist'],
                         },
                     },
                 });
-                await writeJson(Path.join(root, 'packages/b/dist/index.js'), {});
+                for (const build of ['first', 'second']) {
+                    await writeJson(Path.join(root, 'packages/b/dist/index.js'), { build });
+                    await nx(['run', 'b:compile'], { useCache: true });
+                }
 
-                const { depOutputs } = JSON.parse(
-                    await nx(['show', 'target', 'inputs', 'b:compile', '--json'])
-                ) as { depOutputs?: string[] };
-
-                expect(depOutputs ?? []).to.not.include('packages/b/dist/index.js');
+                // The second run found the result of the first, though the output it left had changed
+                expect(await readFile(Path.join(root, 'runs.log'), 'utf8')).to.equal('compiled\n');
             }
         );
 
