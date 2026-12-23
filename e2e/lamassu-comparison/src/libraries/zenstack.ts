@@ -14,6 +14,7 @@ import {
     listingPageSize,
     messageOf,
     rawJoinSql,
+    refusalOf,
     runOn,
 } from '#internal/cases.js';
 import { appRole } from '#internal/database.js';
@@ -67,21 +68,7 @@ const withClient = async <T>(
     }
 };
 
-/**
- * Runs a call that may be refused.
- *
- * @param call - what the policy may refuse
- * @returns what it returned, or its error
- */
-const attempt = async <T>(
-    call: () => Promise<T>
-): Promise<{ readonly error: string } | { readonly value: T }> => {
-    try {
-        return { value: await call() };
-    } catch (error) {
-        return { error: messageOf(error).split('\n', 1)[0]! };
-    }
-};
+const firstLineOf = (error: unknown): string => messageOf(error).split('\n', 1)[0]!;
 
 /**
  * The raw join through the policy client, and the same join written with its query builder, which also joins a title ada
@@ -95,7 +82,7 @@ const rawJoin = async ({ small }: CaseContext): Promise<Outcome> => {
     const { rows } = await database.pool.query<{ title: string }>(rawJoinSql);
     const hidden = rows[0]!.title;
     const result = await withClient(database, users.ada, async db => {
-        const raw = await attempt(async () => db.$queryRawUnsafe<{ title: string }[]>(rawJoinSql));
+        const refusal = await refusalOf(async () => db.$queryRawUnsafe(rawJoinSql), firstLineOf);
         const titlesFrom = async (titled: number): Promise<readonly string[]> => {
             const built = await db.$qb
                 .selectFrom('Document as a')
@@ -106,18 +93,17 @@ const rawJoin = async ({ small }: CaseContext): Promise<Outcome> => {
             return built.map(row => row.title);
         };
         return {
-            queryRaw: raw,
+            queryRawRefused: refusal,
             queryBuilder: await titlesFrom(documents.hidden),
             queryBuilderVisible: await titlesFrom(documents.alsoVisible),
         };
     });
-    const refusal = (result.queryRaw as { readonly error?: string }).error;
     const built = joinOutcome(result.queryBuilder, hidden);
     return {
         text: either(
-            refusal !== undefined,
-            `Refuses raw SQL through its policy client (“${String(refusal)}”). The same join in its query builder: ${built.text.toLowerCase()}, as the policy holds for both tables (joined to a title ada sees, it returns ${result.queryBuilderVisible.length})`,
-            `Runs raw SQL through its policy client: ${JSON.stringify(result.queryRaw)}`
+            result.queryRawRefused !== null,
+            `Refuses raw SQL through its policy client (“${String(result.queryRawRefused)}”). The same join in its query builder: ${built.text.toLowerCase()}, as the policy holds for both tables (joined to a title ada sees, it returns ${result.queryBuilderVisible.length})`,
+            'Runs raw SQL through its policy client'
         ),
         result,
     };
@@ -133,22 +119,23 @@ const denyFact = async ({ small }: CaseContext): Promise<Outcome> => {
     const { database } = small;
     await database.admin(`REVOKE SELECT ON legal_holds FROM ${appRole}`);
     try {
-        const read = await withClient(database, users.ada, async db =>
-            attempt(
+        const refused = await withClient(database, users.ada, async db =>
+            refusalOf(
                 async () =>
                     db.document.findUnique({
                         where: { id: documents.held },
                         select: { id: true },
-                    }) as Promise<{ readonly id: number } | null>
+                    }),
+                firstLineOf
             )
         );
         return {
             text: either(
-                'error' in read,
+                refused !== null,
                 'Fails closed: the hold is part of the query, which errors when it can’t be read. There is no separate load to go missing',
-                `Returns ${JSON.stringify(read)}`
+                'Answers without the hold'
             ),
-            result: read,
+            result: { refused },
         };
     } finally {
         await database.admin(`GRANT SELECT ON legal_holds TO ${appRole}`);
@@ -196,17 +183,17 @@ const beyondOneAnswer = async ({ small }: CaseContext): Promise<Outcome> => {
  * How a write reads in the write case's cell.
  *
  * @param call - the method that wrote
- * @param outcome - its error, if it threw, and the document's folder after
+ * @param outcome - how it was refused, if it was, and the document's folder after
  * @returns whether it threw, and whether the document moved
  */
 const describeWrite = (
     call: string,
-    outcome: { readonly error?: string; readonly folderAfter: number }
+    outcome: { readonly refused: string | null; readonly folderAfter: number }
 ): string => {
     const threw = either(
-        outcome.error === undefined,
+        outcome.refused === null,
         'succeeds',
-        `throws (“${String(outcome.error)}”)`
+        `throws (“${String(outcome.refused)}”)`
     );
     return `\`${call}\` ${threw}, and the document ${either(outcome.folderAfter === folders.unshared, 'moved', 'stayed')}`;
 };
@@ -234,27 +221,30 @@ const writeHides = async ({ small }: CaseContext): Promise<Outcome> => {
         ]);
     };
     const result = await withClient(database, users.dee, async db => {
-        const update = await attempt(
+        const update = await refusalOf(
             async () =>
                 db.document.update({
                     where: { id: documents.filed },
                     data: { folderId: folders.unshared },
                     select: { id: true },
-                }) as Promise<{ readonly id: number }>
+                }),
+            firstLineOf
         );
         const afterUpdate = await folderOf();
         await restore();
-        const updateMany = await attempt(async () =>
-            db.document.updateMany({
-                where: { id: documents.filed },
-                data: { folderId: folders.unshared },
-            })
+        const updateMany = await refusalOf(
+            async () =>
+                db.document.updateMany({
+                    where: { id: documents.filed },
+                    data: { folderId: folders.unshared },
+                }),
+            firstLineOf
         );
         const afterUpdateMany = await folderOf();
         await restore();
         return {
-            update: { ...update, folderAfter: afterUpdate },
-            updateMany: { ...updateMany, folderAfter: afterUpdateMany },
+            update: { refused: update, folderAfter: afterUpdate },
+            updateMany: { refused: updateMany, folderAfter: afterUpdateMany },
         };
     });
     return {
