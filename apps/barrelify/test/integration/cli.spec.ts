@@ -7,11 +7,20 @@ import { barrel, createTmpDir, HEADER } from './lib/fixtures.js';
 
 const execAsync = promisify(exec);
 
+type Environment = Readonly<Record<string, string | undefined>>;
+// eslint-disable-next-line n/no-process-env -- What the command needs to run, and to record its coverage
+const { NODE_V8_COVERAGE, PATH } = process.env;
+/**
+ * An environment with none of the variables that say it is CI, whatever this test runs in.
+ */
+const withoutCi: Environment = { NODE_V8_COVERAGE, PATH };
+const inCi: Environment = { ...withoutCi, CI: 'true' };
+
 suite('cli', () => {
     test('--help', async () => {
         const result = await execAsync('./bin.mjs --help');
 
-        expect(result.stdout).to.contain('Write index.ts barrel files');
+        expect(result.stdout).to.contain('Check index.ts barrel files, or write them with --write');
         expect(result.stderr).to.equal('');
     });
 
@@ -25,7 +34,7 @@ suite('cli', () => {
     suite('commands', () => {
         suite('default/barrel', () => {
             test('success', async () => {
-                const result = await execAsync('./bin.mjs --ci=false --dry-run --ignore=foo');
+                const result = await execAsync('./bin.mjs --dry-run --ignore=foo');
 
                 expect(result.stdout).to.equal(
                     Path.join(import.meta.dirname, '../../test/data/wrong/index.ts\n')
@@ -74,7 +83,7 @@ suite('cli', () => {
                 withTmpDir.test('Writes and logs updated files', async ctx => {
                     await ctx.writeFiles({ 'a.ts': '', 'index.ts': HEADER });
 
-                    const result = await execAsync(`./bin.mjs --ci=false --cwd ${ctx.tmpDir.path}`);
+                    const result = await execAsync(`./bin.mjs --write --cwd ${ctx.tmpDir.path}`);
 
                     expect(result.stdout).to.equal(`${ctx.resolve('index.ts')}\n`);
                     expect(result.stderr).to.equal('');
@@ -85,7 +94,7 @@ suite('cli', () => {
                     await ctx.writeFiles({ 'a.ts': '', 'a.test.ts': '', 'index.ts': HEADER });
 
                     await execAsync(
-                        `./bin.mjs --ci=false --cwd ${ctx.tmpDir.path} --exclude '**/*.test.ts'`
+                        `./bin.mjs --write --cwd ${ctx.tmpDir.path} --exclude '**/*.test.ts'`
                     );
 
                     expect(await ctx.read('index.ts')).to.equal(barrel("export * from './a.js';"));
@@ -104,21 +113,98 @@ suite('cli', () => {
                         );
                 });
 
-                withTmpDir.test('--ci does not write, and fails without a stack', async ctx => {
+                const withStaleFile = withTmpDir.beforeEach(async ctx => {
                     await ctx.writeFiles({ 'a.ts': '', 'index.ts': HEADER });
-
-                    const thrown: unknown = await expect(
-                        execAsync(`./bin.mjs --ci --cwd ${ctx.tmpDir.path}`)
-                    ).to.be.rejectedWith(Error);
-                    expect(thrown).to.have.property('code', 1);
-                    expect(thrown).to.have.property('stdout', `${ctx.resolve('index.ts')}\n`);
-                    expect(thrown)
-                        .to.have.property('stderr')
-                        .that.equals(
-                            'Barrel files are out of date. Run barrel without --ci to update them\n'
-                        );
-                    expect(await ctx.read('index.ts')).to.equal(HEADER);
+                    return {
+                        ...ctx,
+                        run: async (flags: string, env: Environment) =>
+                            execAsync(`./bin.mjs --cwd ${ctx.tmpDir.path} ${flags}`, { env }),
+                    };
                 });
+
+                for (const [where, env] of [
+                    ['in CI', inCi],
+                    ['outside of CI', withoutCi],
+                ] as const) {
+                    for (const flags of ['', '--check', '--ci', '--dry-run --check']) {
+                        withStaleFile.test(
+                            `Checks with ${flags || 'no flag'} ${where}, and ends with how to write`,
+                            async ({ read, resolve, run }) => {
+                                const thrown: unknown = await expect(
+                                    run(flags, env)
+                                ).to.be.rejectedWith(Error);
+
+                                expect(thrown).to.deep.include({
+                                    code: 1,
+                                    stdout: `${resolve('index.ts')}\n`,
+                                    stderr: 'Barrel files are out of date. To update them, run the same command with --write\n',
+                                });
+                                expect(await read('index.ts')).to.equal(HEADER);
+                            }
+                        );
+                    }
+
+                    for (const flags of ['--write', '--no-check', '--no-ci']) {
+                        withStaleFile.test(
+                            `Writes with ${flags} ${where}`,
+                            async ({ read, run }) => {
+                                await run(flags, env);
+
+                                expect(await read('index.ts')).to.equal(
+                                    barrel("export * from './a.js';")
+                                );
+                            }
+                        );
+                    }
+
+                    withStaleFile.test(
+                        `Previews with --dry-run ${where}`,
+                        async ({ read, resolve, run }) => {
+                            const { stdout } = await run('--dry-run', env);
+
+                            expect(stdout).to.equal(`${resolve('index.ts')}\n`);
+                            expect(await read('index.ts')).to.equal(HEADER);
+                        }
+                    );
+                }
+
+                withStaleFile.test(
+                    'Checks in CI with --unsafe-check-in-ci',
+                    async ({ read, run }) => {
+                        await expect(run('--unsafe-check-in-ci', inCi)).to.be.rejectedWith(
+                            'Barrel files are out of date'
+                        );
+
+                        expect(await read('index.ts')).to.equal(HEADER);
+                    }
+                );
+
+                withStaleFile.test(
+                    'Writes outside of CI with --unsafe-check-in-ci',
+                    async ({ read, run }) => {
+                        await run('--unsafe-check-in-ci', withoutCi);
+
+                        expect(await read('index.ts')).to.equal(barrel("export * from './a.js';"));
+                    }
+                );
+
+                for (const flags of [
+                    '--write --check',
+                    '--write --ci',
+                    '--unsafe-check-in-ci --write',
+                    '--unsafe-check-in-ci --check',
+                    '--unsafe-check-in-ci --ci',
+                    '--unsafe-check-in-ci --no-check',
+                    '--unsafe-check-in-ci --no-ci',
+                ]) {
+                    withStaleFile.test(`Refuses ${flags}`, async ({ read, run }) => {
+                        await expect(run(flags, withoutCi)).to.be.rejectedWith(
+                            /mutually exclusive/v
+                        );
+
+                        expect(await read('index.ts')).to.equal(HEADER);
+                    });
+                }
             });
         });
     });

@@ -1,8 +1,7 @@
-import { isCI } from 'ci-info';
 import yargs from 'yargs';
 import { EntryScript, ExpectedError } from 'entry-script';
-import { parseCwd } from 'parse-cwd';
-import { barrelFiles } from './lib/barrel.js';
+import { barrelify } from './barrelify-api.js';
+import { BarrelifyCheckError } from './lib/errors.js';
 
 const yargsOutput = (e: Error | undefined, _argv: unknown, log: string): void => {
     if (e) {
@@ -53,40 +52,63 @@ export default class Cli extends EntryScript {
             .version(packageJson.default.version)
             .command(
                 ['$0', 'barrel'],
-                'Write index.ts barrel files',
+                'Check index.ts barrel files, or write them with --write',
                 command =>
                     command
                         .options({
-                            ci: {
-                                alias: 'check',
-                                describe: 'Fail if files are not up to date. Implies --dry-run',
+                            write: {
+                                describe:
+                                    'Write the files. Without it, nothing is written, and any barrel that is not up to date fails',
                                 type: 'boolean',
-                                default: isCI,
+                            },
+                            check: {
+                                alias: 'ci',
+                                describe:
+                                    'Fail if any barrel is not up to date, as without --write. --no-check is the same as --write',
+                                type: 'boolean',
+                            },
+                            unsafeCheckInCi: {
+                                alias: 'unsafe-check-in-ci',
+                                describe:
+                                    'Check in CI, and write anywhere else, so what the command does depends on where it runs',
+                                type: 'boolean',
                             },
                             dryRun: {
                                 alias: 'dry-run',
-                                describe: 'Do not write files',
+                                describe:
+                                    'Print the barrels that would change, without writing them or failing, unless --check is given',
                                 type: 'boolean',
                                 default: false,
                             },
                         })
+                        // Neither has a default, so a flag that is given as false still conflicts
+                        .conflicts('write', 'check')
+                        .conflicts('unsafeCheckInCi', ['write', 'check'])
                         .strict(),
                 async options => {
-                    const changed = await barrelFiles({
-                        cwd: await parseCwd(options.cwd),
-                        dryRun: options.ci || options.dryRun,
-                        ignore: options.ignore ?? [],
-                        exclude: options.exclude ?? [],
-                    });
-
-                    for (const change of changed) {
-                        console.log(change);
-                    }
-
-                    if (options.ci && changed.length > 0) {
-                        throw new ExpectedError(
-                            'Barrel files are out of date. Run barrel without --ci to update them'
-                        );
+                    try {
+                        const changed = await barrelify({
+                            cwd: options.cwd,
+                            check: options.write === true ? false : options.check,
+                            unsafeCheckInCi: options.unsafeCheckInCi,
+                            dryRun: options.dryRun,
+                            ignore: options.ignore,
+                            exclude: options.exclude,
+                        });
+                        for (const filePath of changed) {
+                            console.log(filePath);
+                        }
+                    } catch (error) {
+                        if (error instanceof BarrelifyCheckError) {
+                            for (const filePath of error.files) {
+                                console.log(filePath);
+                            }
+                            // The error itself is left out, as it says what to pass to the function
+                            throw new ExpectedError(
+                                'Barrel files are out of date. To update them, run the same command with --write'
+                            );
+                        }
+                        throw error;
                     }
                 }
             )

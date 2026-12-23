@@ -33,6 +33,8 @@ suite('barrelify', () => {
             expect(
                 await barrelify({
                     cwd: rootDir,
+                    check: undefined,
+                    unsafeCheckInCi: undefined,
                     dryRun: undefined,
                     ignore,
                 })
@@ -49,6 +51,7 @@ suite('barrelify', () => {
         test('Accepts a file as cwd', async () => {
             expect(
                 await barrelify({
+                    check: false,
                     cwd: './bin.mjs',
                     ignore: ['**/wrong/*'],
                 })
@@ -68,7 +71,7 @@ suite('barrelify', () => {
                 ...moduleFiles,
             });
 
-            expect(await barrelify({ cwd: ctx.tmpDir.path })).to.have.members([
+            expect(await barrelify({ check: false, cwd: ctx.tmpDir.path })).to.have.members([
                 ctx.resolve('index.cts'),
                 ctx.resolve('index.mts'),
                 ctx.resolve('index.ts'),
@@ -102,7 +105,7 @@ suite('barrelify', () => {
             withTmpDir.test(name, async ctx => {
                 await ctx.writeFiles({ ...packageJson, ...moduleFiles });
 
-                await barrelify({ cwd: ctx.tmpDir.path });
+                await barrelify({ check: false, cwd: ctx.tmpDir.path });
 
                 expect(await ctx.read('index.ts')).to.equal(
                     barrel("export * from './a.js';", "export * from './b.cjs';")
@@ -129,7 +132,7 @@ suite('barrelify', () => {
                 'nested/index.cts': HEADER,
             });
 
-            await barrelify({ cwd: ctx.tmpDir.path });
+            await barrelify({ check: false, cwd: ctx.tmpDir.path });
 
             expect(await ctx.read('nested/index.cts')).to.equal(barrel("export * from './b.cjs';"));
         });
@@ -142,7 +145,7 @@ suite('barrelify', () => {
                 'nested/index.ts': HEADER,
             });
 
-            await expect(barrelify({ cwd: ctx.tmpDir.path })).to.be.rejectedWith(
+            await expect(barrelify({ check: false, cwd: ctx.tmpDir.path })).to.be.rejectedWith(
                 Error,
                 'Invalid package config'
             );
@@ -160,7 +163,7 @@ suite('barrelify', () => {
             const content = barrel("export * from './a.js';");
             await ctx.writeFiles({ 'a.ts': '', 'index.ts': content });
 
-            expect(await barrelify({ cwd: ctx.tmpDir.path })).to.deep.equal([]);
+            expect(await barrelify({ check: false, cwd: ctx.tmpDir.path })).to.deep.equal([]);
             expect(await ctx.read('index.ts')).to.equal(content);
         });
 
@@ -184,7 +187,7 @@ suite('barrelify', () => {
             const content = `// Not a barrel\n${HEADER}\n`;
             await ctx.writeFiles({ 'a.ts': '', 'index.ts': content });
 
-            expect(await barrelify({ cwd: ctx.tmpDir.path })).to.deep.equal([]);
+            expect(await barrelify({ check: false, cwd: ctx.tmpDir.path })).to.deep.equal([]);
             expect(await ctx.read('index.ts')).to.equal(content);
         });
 
@@ -195,7 +198,7 @@ suite('barrelify', () => {
                 'index.ts': `${HEADER}\n\n// Removed\nexport * from './removed.js';\n`,
             });
 
-            await barrelify({ cwd: ctx.tmpDir.path });
+            await barrelify({ check: false, cwd: ctx.tmpDir.path });
 
             expect(await ctx.read('index.ts')).to.equal(
                 barrel("export * from './a.js';", "export * from './b.js';")
@@ -210,7 +213,7 @@ suite('barrelify', () => {
                 'index.ts': barrel("export type * from './a.js';", "export type * from './c.cts';"),
             });
 
-            await barrelify({ cwd: ctx.tmpDir.path });
+            await barrelify({ check: false, cwd: ctx.tmpDir.path });
 
             expect(await ctx.read('index.ts')).to.equal(
                 barrel(
@@ -230,7 +233,7 @@ suite('barrelify', () => {
                 'index.cts': HEADER,
             });
 
-            await barrelify({ cwd: ctx.tmpDir.path });
+            await barrelify({ check: false, cwd: ctx.tmpDir.path });
 
             expect(await ctx.read('index.tsx')).to.equal(
                 barrel("export * from './Button.js';", "export type * from './util.js';")
@@ -242,7 +245,7 @@ suite('barrelify', () => {
         withTmpDir.test('A .ts and .tsx file of the same name export once', async ctx => {
             await ctx.writeFiles({ 'a.ts': '', 'a.tsx': '', 'index.ts': HEADER });
 
-            await barrelify({ cwd: ctx.tmpDir.path });
+            await barrelify({ check: false, cwd: ctx.tmpDir.path });
 
             expect(await ctx.read('index.ts')).to.equal(barrel("export * from './a.js';"));
         });
@@ -256,7 +259,7 @@ suite('barrelify', () => {
                 'index.ts': HEADER,
             });
 
-            await barrelify({ cwd: ctx.tmpDir.path });
+            await barrelify({ check: false, cwd: ctx.tmpDir.path });
 
             expect(await ctx.read('index.ts')).to.equal(barrel("export * from './a.js';"));
         });
@@ -265,11 +268,11 @@ suite('barrelify', () => {
             const line = String.raw`* from './it\'s.js';`;
             await ctx.writeFiles({ "it's.ts": '', 'index.ts': HEADER });
 
-            await barrelify({ cwd: ctx.tmpDir.path });
+            await barrelify({ check: false, cwd: ctx.tmpDir.path });
             expect(await ctx.read('index.ts')).to.equal(barrel(`export ${line}`));
 
             await ctx.writeFiles({ 'index.ts': barrel(`export type ${line}`) });
-            expect(await barrelify({ cwd: ctx.tmpDir.path })).to.deep.equal([]);
+            expect(await barrelify({ check: false, cwd: ctx.tmpDir.path })).to.deep.equal([]);
         });
 
         withTmpDir.test('A barrel checked out with CRLF line breaks is up to date', async ctx => {
@@ -280,7 +283,7 @@ suite('barrelify', () => {
                 'index.ts': content.replaceAll('\n', '\r\n'),
             });
 
-            expect(await barrelify({ cwd: ctx.tmpDir.path })).to.deep.equal([]);
+            expect(await barrelify({ check: false, cwd: ctx.tmpDir.path })).to.deep.equal([]);
         });
 
         withTmpDir.test(
@@ -291,7 +294,7 @@ suite('barrelify', () => {
                     'index.ts': `\u{FEFF}${HEADER} subdirectories \r\n`,
                 });
 
-                await barrelify({ cwd: ctx.tmpDir.path });
+                await barrelify({ check: false, cwd: ctx.tmpDir.path });
 
                 expect(await ctx.read('index.ts')).to.equal(
                     `${HEADER} subdirectories\n\nexport * from './a/index.js';\n`
@@ -307,7 +310,7 @@ suite('barrelify', () => {
                 'c/index.ts': `${HEADER} Subdirectories\n`,
             });
 
-            await expect(barrelify({ cwd: ctx.tmpDir.path })).to.be.rejectedWith(
+            await expect(barrelify({ check: false, cwd: ctx.tmpDir.path })).to.be.rejectedWith(
                 [
                     'The first line of a barrel must be exactly "// AUTO-BARREL" or "// AUTO-BARREL subdirectories":',
                     `${ctx.resolve('b/index.ts')}: // AUTO-BARRELLED by hand`,
@@ -327,7 +330,7 @@ suite('barrelify', () => {
                 'sub/index.ts': HEADER,
             });
 
-            expect(await barrelify({ cwd: ctx.tmpDir.path })).to.have.members([
+            expect(await barrelify({ check: false, cwd: ctx.tmpDir.path })).to.have.members([
                 ctx.resolve('index.ts'),
                 ctx.resolve('sub/index.ts'),
             ]);
@@ -359,7 +362,7 @@ suite('barrelify', () => {
                 'deep/er/index.ts': '',
             });
 
-            expect(await barrelify({ cwd: ctx.tmpDir.path })).to.deep.equal([
+            expect(await barrelify({ check: false, cwd: ctx.tmpDir.path })).to.deep.equal([
                 ctx.resolve('index.ts'),
             ]);
             expect(await ctx.read('index.ts')).to.equal(
@@ -383,7 +386,7 @@ suite('barrelify', () => {
                 'esm/index.mts': '',
             });
 
-            await barrelify({ cwd: ctx.tmpDir.path });
+            await barrelify({ check: false, cwd: ctx.tmpDir.path });
 
             expect(await ctx.read('index.cts')).to.equal(
                 [marker, '', "export * from './cjs/index.cjs';", ''].join('\n')
@@ -418,6 +421,7 @@ suite('barrelify', () => {
 
             expect(
                 await barrelify({
+                    check: false,
                     cwd: ctx.tmpDir.path,
                     ignore: ['posix/**', String.raw`win\**`],
                 })
@@ -438,7 +442,7 @@ suite('barrelify', () => {
                 'node_modules/pkg/index.ts': HEADER,
             });
 
-            expect(await barrelify({ cwd: ctx.tmpDir.path })).to.deep.equal([
+            expect(await barrelify({ check: false, cwd: ctx.tmpDir.path })).to.deep.equal([
                 ctx.resolve('index.ts'),
             ]);
             expect(await ctx.read('index.ts')).to.equal(barrel("export * from './a.js';"));
@@ -457,7 +461,7 @@ suite('barrelify', () => {
                 'sub/index.ts': HEADER,
             });
 
-            await barrelify({ cwd: ctx.tmpDir.path });
+            await barrelify({ check: false, cwd: ctx.tmpDir.path });
 
             expect(await ctx.read('index.ts')).to.equal(
                 barrel("export * from './a.js';", "export * from './generated.js';")
@@ -473,7 +477,7 @@ suite('barrelify', () => {
                 'index.ts': HEADER,
             });
 
-            await barrelify({ cwd: ctx.tmpDir.path });
+            await barrelify({ check: false, cwd: ctx.tmpDir.path });
 
             expect(await ctx.read('index.ts')).to.equal(barrel("export * from './kept.gen.js';"));
         });
@@ -487,7 +491,7 @@ suite('barrelify', () => {
                 'pkg/index.ts': HEADER,
             });
 
-            await barrelify({ cwd: ctx.resolve('pkg') });
+            await barrelify({ check: false, cwd: ctx.resolve('pkg') });
 
             expect(await ctx.read('pkg/index.ts')).to.equal(barrel("export * from './a.js';"));
         });
@@ -501,7 +505,7 @@ suite('barrelify', () => {
                 'pkg/index.ts': HEADER,
             });
 
-            await barrelify({ cwd: ctx.resolve('pkg') });
+            await barrelify({ check: false, cwd: ctx.resolve('pkg') });
 
             expect(await ctx.read('pkg/index.ts')).to.equal(barrel("export * from './a.js';"));
         });
@@ -515,7 +519,7 @@ suite('barrelify', () => {
                 'repo/index.ts': HEADER,
             });
 
-            await barrelify({ cwd: ctx.resolve('repo') });
+            await barrelify({ check: false, cwd: ctx.resolve('repo') });
 
             expect(await ctx.read('repo/index.ts')).to.equal(
                 barrel("export * from './a.js';", "export * from './generated.js';")
@@ -532,7 +536,7 @@ suite('barrelify', () => {
                     'sub/index.ts': HEADER,
                 });
 
-                await barrelify({ cwd: ctx.tmpDir.path });
+                await barrelify({ check: false, cwd: ctx.tmpDir.path });
 
                 expect(await ctx.read('sub/index.ts')).to.equal(barrel("export * from './a.js';"));
             }
@@ -546,7 +550,7 @@ suite('barrelify', () => {
                 'pkg/index.ts': HEADER,
             });
 
-            await barrelify({ cwd: ctx.resolve('pkg') });
+            await barrelify({ check: false, cwd: ctx.resolve('pkg') });
 
             expect(await ctx.read('pkg/index.ts')).to.equal(
                 barrel("export * from './a.js';", "export * from './generated.js';")
@@ -562,7 +566,7 @@ suite('barrelify', () => {
             await symlink('../outside', ctx.resolve('cwd/linked'));
             await symlink('..', ctx.resolve('cwd/parent'));
 
-            expect(await barrelify({ cwd: ctx.resolve('cwd') })).to.deep.equal([
+            expect(await barrelify({ check: false, cwd: ctx.resolve('cwd') })).to.deep.equal([
                 ctx.resolve('cwd/index.ts'),
             ]);
             expect(await ctx.read('outside/index.ts')).to.equal(HEADER);
@@ -584,7 +588,9 @@ suite('barrelify', () => {
             const originalCwd = process.cwd();
             process.chdir(ctx.tmpDir.path);
             try {
-                expect(await barrelify()).to.deep.equal([Path.join(process.cwd(), 'index.ts')]);
+                expect(await barrelify({ check: false })).to.deep.equal([
+                    Path.join(process.cwd(), 'index.ts'),
+                ]);
             } finally {
                 process.chdir(originalCwd);
             }
@@ -609,7 +615,7 @@ suite('barrelify', () => {
             });
 
             withComponents.test('Leaves matched files out of barrels', async ctx => {
-                await barrelify({ cwd: ctx.tmpDir.path, exclude: ['**/*.test.tsx'] });
+                await barrelify({ check: false, cwd: ctx.tmpDir.path, exclude: ['**/*.test.tsx'] });
 
                 expect(await ctx.read('components/index.ts')).to.equal(
                     barrel("export * from './Button.js';")
@@ -618,6 +624,7 @@ suite('barrelify', () => {
 
             withComponents.test('Accepts Windows separators', async ctx => {
                 await barrelify({
+                    check: false,
                     cwd: ctx.tmpDir.path,
                     exclude: [String.raw`components\*.test.tsx`],
                 });
@@ -628,7 +635,7 @@ suite('barrelify', () => {
             });
 
             withComponents.test('Matches files, not directories', async ctx => {
-                await barrelify({ cwd: ctx.tmpDir.path, exclude: ['components'] });
+                await barrelify({ check: false, cwd: ctx.tmpDir.path, exclude: ['components'] });
 
                 expect(await ctx.read('components/index.ts')).to.equal(
                     barrel("export * from './Button.js';", "export * from './Button.test.js';")
@@ -636,7 +643,7 @@ suite('barrelify', () => {
             });
 
             withComponents.test('Ignore does not leave files out of barrels', async ctx => {
-                await barrelify({ cwd: ctx.tmpDir.path, ignore: ['**/*.test.tsx'] });
+                await barrelify({ check: false, cwd: ctx.tmpDir.path, ignore: ['**/*.test.tsx'] });
 
                 expect(await ctx.read('components/index.ts')).to.equal(
                     barrel("export * from './Button.js';", "export * from './Button.test.js';")
@@ -652,7 +659,11 @@ suite('barrelify', () => {
                 'generated/b.ts': '',
             });
 
-            await barrelify({ cwd: ctx.tmpDir.path, exclude: ['generated/index.ts'] });
+            await barrelify({
+                check: false,
+                cwd: ctx.tmpDir.path,
+                exclude: ['generated/index.ts'],
+            });
 
             expect(await ctx.read('index.ts')).to.equal(
                 ['// AUTO-BARREL subdirectories', '', "export * from './a.js';", ''].join('\n')

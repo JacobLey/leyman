@@ -2,8 +2,9 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- barrelify`, never by hand.
-47f3f88cd16f46813c19bb5d85ef999b26a3a01550462540977c15fdb2349e87  apps/barrelify/README.md
-5b99bcdd042bae36fcecfdedecd3c7ca17962c472430e19d58588ed0be0c6db3  apps/barrelify/dist/barrelify-api.d.ts
-98f999675617caf4bd18cf04499de4bd768bfa5759b8ad5bd3464db767c17099  apps/barrelify/dist/index.d.ts
-849fd1ae4d773679c3b4c146a9fcdd16519b9e4197dab401344a8538d7e6234f  apps/barrelify/src/cli.ts
+7dbc0142f27cc9df4ab08078aaeb1b1d32d6d7e13e1640436bf89fc3008a7f2e  apps/barrelify/README.md
+1d6d61b466cacf50a249f6ba94e7fcc274cadccf0d43ca5c3280a3ee1349fd4b  apps/barrelify/dist/barrelify-api.d.ts
+d4fa5ca2404c5fd4572ee99cd8ae9025d517e79faa7e709c82bfbe100e51eb64  apps/barrelify/dist/index.d.ts
+dde1116e5a8c6d83b40ab59369cc0a9fa904fbada9861cdbafe6e0bf7bef7be5  apps/barrelify/dist/lib/errors.d.ts
+ce4d8c102191891090daa4eb89e8418c0f57fc11fd567494ff9c8ea67d31df5c  apps/barrelify/src/cli.ts
 6c6428ffeda1f03d0e78a1dad0b60e45266257c688a84daa03106fd3d37c1e71  tools/parse-cwd/dist/parse-cwd.d.ts

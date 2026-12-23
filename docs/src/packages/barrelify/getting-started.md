@@ -40,7 +40,7 @@ Any `index.ts`, `index.tsx`, `index.cts` or `index.mts` can be a barrel. Index f
 ## Generate barrels
 
 ```sh
-npx barrelify
+npx barrelify --write
 ```
 
 Barrelify searches the current directory and everything below it for marked index files, and rewrites each one to re-export its sibling files, sorted by name (by UTF-16 code unit, so `Zeta.ts` before `alpha.ts`):
@@ -107,12 +107,12 @@ export * from './icons/index.js';
 ## Check barrels in CI
 
 ```sh
-npx barrelify --ci
+npx barrelify
 ```
 
-`--ci` computes every barrel without writing, prints the barrels that would change, and exits with an error if any would. It is on by default when barrelify detects CI (with [ci-info](https://www.npmjs.com/package/ci-info)), so a plain `barrelify` in a CI script checks rather than writes.
+Without `--write`, barrelify computes every barrel but writes nothing, prints the barrels that would change, and exits with an error if any would. The error ends with how to update them: run the same command with `--write`.
 
-Run barrelify before compiling, so the compiler sees up-to-date barrels. In an Nx workspace, a cached target per project does that, and checks instead of writing in CI:
+Run barrelify before compiling, so the compiler sees up-to-date barrels. In an Nx workspace, a cached target per project does that:
 
 ```json
 // nx.json
@@ -121,15 +121,29 @@ Run barrelify before compiling, so the compiler sees up-to-date barrels. In an N
         "barrelify": {
             "executor": "nx:run-commands",
             "options": {
-                "command": "barrelify",
+                "command": "barrelify $(test -n \"$CI\" || echo --write)",
                 "cwd": "{projectRoot}"
             },
             "cache": true,
-            "inputs": ["{projectRoot}/src/**/*", "{projectRoot}/package.json"]
+            "inputs": ["{projectRoot}/src/**/*", "{projectRoot}/package.json", { "env": "CI" }],
+            "outputs": ["{projectRoot}/src/**/index.?(c|m)ts?(x)"]
         }
     }
 }
 ```
+
+`$(test -n "$CI" || echo --write)` adds `--write` only when `CI` is empty, in a POSIX shell, so the target writes barrels on your machine and checks them in CI. It works in an npm script too. `CI` is an input, so a run that wrote barrels is never replayed as a check that passed.
+
+## Upgrading to 3.0
+
+Barrels are only written with `--write`, or `check: false` from code. Before barrelify 3.0 the command only checked in CI, and `barrelify()` wrote wherever it ran. Both now check everywhere, so a command or script that writes barrels on your machine fails there until it says to write:
+
+- Add `--write` to the command. For one command that writes on your machine and checks in CI, use the shell expression above.
+- Pass `check: false` to `barrelify()`. A call with `dryRun: true` needs no change.
+
+`--unsafe-check-in-ci` (`unsafeCheckInCi: true`) keeps the command's old default. It is meant for migrating, and is `unsafe` because what the same command does then depends on where it runs. It can't be combined with `--write`, `--check` or `--ci`.
+
+In CI, a command without a flag keeps checking, and one with `--no-check` or `--no-ci` keeps writing. The exception is `--dry-run` without `--check`, which used to check in CI. It now prints what would change and passes, so add `--check` if CI relied on it.
 
 ## Next steps
 

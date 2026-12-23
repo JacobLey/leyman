@@ -14,7 +14,7 @@ Start an `index.ts` with `// AUTO-BARREL`:
 // AUTO-BARREL
 ```
 
-Run `npx barrelify`, and it re-exports every sibling file:
+Run `npx barrelify --write`, and it re-exports every sibling file:
 
 ```ts
 // @noErrors
@@ -25,7 +25,7 @@ export * from './legacy.cjs';
 export * from './theme.mjs';
 ```
 
-Commit the result, and run `barrelify --ci` in CI to fail when a barrel is out of date.
+Commit the result. In CI, run the command without `--write`. It writes nothing, and fails when a barrel is out of date.
 
 **[Get started →](/packages/barrelify/getting-started)**
 
@@ -34,7 +34,7 @@ Commit the result, and run `barrelify --ci` in CI to fail when a barrel is out o
 - Exports use `./foo.js`, `./foo.cjs` and `./foo.mjs`, and never extensionless paths. A `.tsx` component exports as `./Button.js`, matching TypeScript's output.
 - It reads the nearest `package.json` `"type"`, and only re-exports files the barrel can load, so a CommonJS barrel doesn't re-export an `.mts` file. See [Module systems](/packages/barrelify/guides/module-systems).
 - It only rewrites index files that start with `// AUTO-BARREL`. It doesn't create files, and leaves hand-written barrels alone.
-- `barrelify --ci` fails when a committed barrel is out of date, and is the default in CI.
+- By default it writes nothing, and fails when a committed barrel is out of date. `--write` writes them.
 - A line changed to `export type *` stays type-only on later runs.
 
 ## Compared to

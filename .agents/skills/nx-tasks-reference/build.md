@@ -4,7 +4,7 @@ The targets that write a project's generated files, compile it, or fetch what it
 
 ### `barrelify`
 
-Rewrites `index.ts` files that contain an `// AUTO-BARREL` marker with correct re-export statements.
+Rewrites `index.ts` files that contain an `// AUTO-BARREL` marker with correct re-export statements. The target passes `--write` when `CI` is empty. Without it the command checks: it writes nothing, and fails if a barrel is out of date.
 
 **Add when:** The package has any `index.ts` files marked with `// AUTO-BARREL`. A package `barrelify` depends on can't have this target, as that would be a cycle: it keeps the marker and writes the file by hand, and `e2e/published-entrypoints` fails if the file is out of date.
 

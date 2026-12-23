@@ -15,7 +15,7 @@ A barrel file is an `index.ts` that re-exports the other files in its directory.
 
 It reads the nearest `package.json` `"type"`, and only re-exports files the barrel can actually load, so a CommonJS barrel doesn't re-export an `.mts` file. A line you change to `export type *` stays type-only on later runs.
 
-Barrel files should be committed. `barrel --ci` fails when a committed barrel is out of date.
+Barrel files should be committed. `barrelify --write` writes them, and `barrelify` alone writes nothing and fails when one is out of date, so CI catches a barrel nobody regenerated.
 
 Guides and the full reference are on the [docs site](https://jacobley.github.io/leyman/packages/barrelify/).
 
@@ -27,6 +27,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 - [API](#api)
   - [barrelify](#barrelifyoptions)
 - [CLI](#cli)
+- [Upgrading to 3.0](#upgrading-to-30)
 - [Compared to alternatives](#compared-to-alternatives)
 
 ## Install
@@ -58,7 +59,7 @@ Given file structure:
   └── index.ts // _not_ AUTO-BARREL
 ```
 
-`npx barrelify` rewrites:
+`npx barrelify --write` rewrites:
 
 /cjs/index.ts:
 <!-- twoslash
@@ -99,7 +100,13 @@ The `// AUTO-BARREL` comment is preserved so subsequent runs stay in sync.
 
 `barrelify` is an ESM module, and requires Node.js 24 or later. It _must_ be `import`ed. To load from a CJS module, use dynamic import: `const { barrelify } = await import('barrelify');`.
 
-It is also available as a CLI via `npx barrel` or `npx barrelify`.
+It is also available as a [CLI](#cli) via `npx barrel` or `npx barrelify`.
+
+By default barrels are checked: nothing is written, and barrelify fails when one would change. `--write` (`check: false` from code) writes them. The default is the same everywhere. For one command, such as an npm script, that writes on your machine and checks in CI, add `--write` only when `CI` is empty, which a POSIX shell can do:
+
+```sh
+barrelify $(test -n "$CI" || echo --write)
+```
 
 Mark any `index.ts` (or `index.tsx`, `index.cts`, `index.mts`) file you want managed with `// AUTO-BARREL` as the first line of the file. The first line must be exactly that, or `// AUTO-BARREL subdirectories`: barrelify fails on any other line that starts with the marker, so a misspelt `subdirectories` can't silently drop exports. Barrelify doesn't create new index files, and only rewrites files that are already opted in. Each barrel re-exports its sibling `.ts`, `.cts`, `.mts` and `.tsx` files, sorted by name in UTF-16 code unit order, so `Zeta.ts` comes before `alpha.ts` (if `foo.ts` and `foo.tsx` both exist, `./foo.js` is exported once). Subdirectories are only re-exported when the marker is `// AUTO-BARREL subdirectories`, and then each subdirectory with its own index file is exported as `export * from './sub/index.js';`. Declaration files (`.d.ts`, `.d.css.ts`) are skipped. `export *` leaves out default exports, and TypeScript reports two files that export the same name as an error (TS2308), so rename one of the exports or `exclude` a file. `.tsx` files follow the same ESM/CJS rules as `.ts`, and are exported as `.js`, matching TypeScript's `react-jsx` output.
 
@@ -123,7 +130,7 @@ Two options narrow what barrelify touches. `ignore` skips index files: a matched
 
 ### `barrelify(options?)`
 
-Programmatic entry point. Scans for `// AUTO-BARREL` index files and rewrites them with correct barrel exports.
+Programmatic entry point. Scans for `// AUTO-BARREL` index files and checks that they have the correct barrel exports, or with `check: false` rewrites them.
 
 **Parameters**
 
@@ -133,24 +140,26 @@ Programmatic entry point. Scans for `// AUTO-BARREL` index files and rewrites th
 
 **Returns** `Promise<string[]>`, the absolute paths of the barrel files that changed (or would change, with `dryRun`), sorted by UTF-16 code unit.
 
-**Throws** (rejects) `Error` with `Directory not found: <path>` if `cwd` doesn't exist, if the nearest `package.json` of a barrel is malformed, or if the first line of an index file starts with the marker but isn't one, before writing any barrel. There is no `ci` option, so to check from code, call with `dryRun: true` and fail when the result is not empty.
+**Throws** (rejects) a `BarrelifyCheckError` with `check` (the default) when any barrel is out of date. Its `files` are their absolute paths. It is exported, and extends the abstract `BarrelifyError`. A `TypeError` when both `check` and `unsafeCheckInCi` are given. An `Error` with `Directory not found: <path>` if `cwd` doesn't exist, if the nearest `package.json` of a barrel is malformed, or if the first line of an index file starts with the marker but isn't one, before writing any barrel.
 
 ```ts
 import { barrelify } from 'barrelify';
 
-await barrelify({ cwd: './src', ignore: ['**/generated/**'] });
+await barrelify({ check: false, cwd: './src', ignore: ['**/generated/**'] });
 ```
 
 #### Options
 
 The options type isn't exported by name. Use `Parameters<typeof barrelify>[0]` to type a variable that holds them.
 
-| Option    | Type                | Default         | Description                                                                                                                                                            |
-| --------- | ------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cwd`     | `string \| URL`     | `process.cwd()` | Root directory to start searching for index files. Searches recursively. A relative path is resolved from `process.cwd()`, and a file path means its parent directory. |
-| `dryRun`  | `boolean`           | `false`         | If `true`, computes barrel output but does not write any files.                                                                                                        |
-| `ignore`  | `readonly string[]` | `[]`            | Glob patterns for index files to skip (not rewritten), relative to `cwd`. Files they match are still exported.                                                         |
-| `exclude` | `readonly string[]` | `[]`            | Glob patterns for files to leave out of barrels (not exported), relative to `cwd`, such as `'**/*.test.tsx'`.                                                          |
+| Option            | Type                | Default                          | Description                                                                                                                                                                                                    |
+| ----------------- | ------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cwd`             | `string \| URL`     | `process.cwd()`                  | Root directory to start searching for index files. Searches recursively. A relative path is resolved from `process.cwd()`, and a file path means its parent directory.                                         |
+| `check`           | `boolean`           | `true`, or `false` with `dryRun` | If `true`, writes nothing, and fails if any barrel is out of date. Only `false` writes files.                                                                                                                  |
+| `unsafeCheckInCi` | `boolean`           | `false`                          | If `true`, checks in CI, as [`ci-info`](https://www.npmjs.com/package/ci-info) detects it, and writes anywhere else. Throws a `TypeError` when `check` is given too. See [Upgrading to 3.0](#upgrading-to-30). |
+| `dryRun`          | `boolean`           | `false`                          | If `true`, writes nothing and doesn't fail on barrels that are out of date, so the result says what would be written. With `check: true` it still fails.                                                       |
+| `ignore`          | `readonly string[]` | `[]`                             | Glob patterns for index files to skip (not rewritten), relative to `cwd`. Files they match are still exported.                                                                                                 |
+| `exclude`         | `readonly string[]` | `[]`                             | Glob patterns for files to leave out of barrels (not exported), relative to `cwd`, such as `'**/*.test.tsx'`.                                                                                                  |
 
 ## CLI
 
@@ -159,21 +168,32 @@ npx barrel [options]
 npx barrelify [options]
 ```
 
-| Flag                   | Description                                                                                                                                                                                                                                     |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--ci`, `--check`      | Dry-run mode that prints the out-of-sync barrel files and exits with a non-zero code (error `Barrel files are out of date. Run barrel without --ci to update them`) if there are any. On by default in CI; pass `--no-ci` to write files there. |
-| `--cwd <path>`         | Root directory to search. Defaults to `process.cwd()`.                                                                                                                                                                                          |
-| `--dry-run`            | Compute barrel output without writing files. Prints the barrel files that would change.                                                                                                                                                         |
-| `--ignore <globs...>`  | Glob patterns for index files to skip (not rewritten), relative to `--cwd`. Files they match are still exported.                                                                                                                                |
-| `--exclude <globs...>` | Glob patterns for files to leave out of barrels (not exported), relative to `--cwd`.                                                                                                                                                            |
+| Flag                   | Description                                                                                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--write`              | Write the barrel files. Without it, nothing is written, and the command prints the barrels that are out of date and exits with a non-zero code if there are any. The error ends with how to write them. |
+| `--check`, `--ci`      | Don't write, and fail if any barrel is out of date, as without `--write`. `--no-check` and `--no-ci` are the same as `--write`. Fails together with `--write`.                                          |
+| `--unsafe-check-in-ci` | Check in CI, as [`ci-info`](https://www.npmjs.com/package/ci-info) detects it, and write anywhere else. Fails together with any of the flags above. See [Upgrading to 3.0](#upgrading-to-30).           |
+| `--cwd <path>`         | Root directory to search. Defaults to `process.cwd()`.                                                                                                                                                  |
+| `--dry-run`            | Compute barrel output without writing files. Prints the barrel files that would change, and doesn't fail on them unless `--check` is given.                                                             |
+| `--ignore <globs...>`  | Glob patterns for index files to skip (not rewritten), relative to `--cwd`. Files they match are still exported.                                                                                        |
+| `--exclude <globs...>` | Glob patterns for files to leave out of barrels (not exported), relative to `--cwd`.                                                                                                                    |
 
 ```sh
-npx barrel --ci           # fail if any barrel file is stale
-npx barrel --cwd ./src    # limit search to ./src
-npx barrel --dry-run      # preview changes without writing
-npx barrel --ignore '**/generated/**'
-npx barrel --exclude '**/*.test.tsx'
+npx barrel                        # fail if any barrel file is out of date
+npx barrel --write                # write them
+npx barrel --write --cwd ./src    # limit search to ./src
+npx barrel --dry-run              # preview changes without writing or failing
+npx barrel --write --ignore '**/generated/**'
+npx barrel --write --exclude '**/*.test.tsx'
 ```
+
+## Upgrading to 3.0
+
+Barrels are only written with `--write`, or `check: false` from code. The command used to check only in CI, and now checks everywhere, so one that writes barrels on your machine fails there until you add `--write`. The error says so. In CI, a command without a flag keeps checking, and one with `--no-ci` or `--no-check` keeps writing, as those flags still work. The exception is `--dry-run` without `--check`, which used to check in CI. It now writes nothing and passes, so add `--check` if CI relied on it.
+
+`barrelify()` used to write wherever it ran, and now rejects with a `BarrelifyCheckError` when a barrel is out of date. Pass `check: false` to keep writing. A call with `dryRun: true` still returns the barrels that would change.
+
+For one command that does both, see [Usage](#usage). `--unsafe-check-in-ci` (`unsafeCheckInCi: true`) brings back the command's old default. It is meant for migrating, and is `unsafe` because what the same command does then depends on where it runs.
 
 ## Compared to alternatives
 
