@@ -214,6 +214,16 @@ suite('Errors and modes', () => {
             );
         });
 
+        withWorkspace.test('A task depends on a hook, by hand', async ({ workspace }) => {
+            const turboJson = { tasks: { serve: { dependsOn: ['build:run'] } } };
+            await workspace.write('turbo.json', turboJson);
+
+            expect(await failure(workspace)).to.equal(
+                'Task serve in turbo.json depends on build:run, which is internal to stage build. Depend on build instead, or remove the entry\n'
+            );
+            expect(JSON.parse(await workspace.read('turbo.json'))).to.deep.equal(turboJson);
+        });
+
         withWorkspace.test('Rejected by Turborepo', async ({ workspace }) => {
             await workspace.write('turbo.json', { unknownKey: true, tasks: {} });
 

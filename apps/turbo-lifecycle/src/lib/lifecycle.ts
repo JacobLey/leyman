@@ -17,6 +17,7 @@ import {
     processPackageTurboJson,
     processRootTurboJson,
     turboDependencyFormat,
+    validateTaskDependencies,
     validateTurboNames,
 } from './turbo-json.js';
 
@@ -233,7 +234,7 @@ export const findOutdatedFiles = async ({
     }
 
     const packages = await listPackages(root);
-    const packageConfigs = await Promise.all(
+    const packageFiles = await Promise.all(
         packages
             // A workspace can list its root as a package (`.` in `pnpm-workspace.yaml`), which `turbo ls` lists
             // with the path `""`. Its `turbo.json` is the root's, already processed as the root.
@@ -241,21 +242,27 @@ export const findOutdatedFiles = async ({
             .map(async ({ path }) => readTurboConfig(root, path))
     );
 
+    const packageConfigs = packageFiles.filter(packageConfig => packageConfig !== null);
+    validateTaskDependencies({
+        packageConfigs,
+        staleTasks,
+        root: rootConfig,
+        plan: lifecyclePlan,
+    });
+
     const files = [
         {
             ...rootConfig,
             processed: processRootTurboJson({ root: rootConfig, plan: lifecyclePlan, staleTasks }),
         },
-        ...packageConfigs
-            .filter(packageConfig => packageConfig !== null)
-            .map(packageConfig => ({
-                ...packageConfig,
-                processed: processPackageTurboJson({
-                    config: packageConfig,
-                    plan: lifecyclePlan,
-                    staleTasks,
-                }),
-            })),
+        ...packageConfigs.map(packageConfig => ({
+            ...packageConfig,
+            processed: processPackageTurboJson({
+                config: packageConfig,
+                plan: lifecyclePlan,
+                staleTasks,
+            }),
+        })),
     ];
     return {
         packages,

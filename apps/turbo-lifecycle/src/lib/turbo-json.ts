@@ -6,7 +6,11 @@ import type {
 } from 'lifecycle-planner';
 import type { TurboTask } from './schema.js';
 import { isDeepStrictEqual } from 'node:util';
-import { getInternalTargets, rewriteDependsOn } from 'lifecycle-planner';
+import {
+    getInternalTargets,
+    rewriteDependsOn,
+    validateDroppedDependencies,
+} from 'lifecycle-planner';
 import { TurboLifecycleError } from './errors.js';
 import { JsoncEditor, parseJsonc } from './jsonc.js';
 import { turboJsonValidator } from './schema.js';
@@ -172,6 +176,59 @@ export const findStaleTasks = (root: TurboConfigFile, plan: TurboPlan): Set<stri
             .filter(([key, task]) => isGenerated(task) && !plan.lifecycleTargets.has(key))
             .map(([key]) => key)
     );
+};
+
+/**
+ * Rejects dependencies of the user's that writing the lifecycle would drop: on an anchor or hook, or on a stale task.
+ *
+ * @param params - required
+ * @param params.root - root `turbo.json`
+ * @param params.packageConfigs - the `turbo.json` of each package that has one
+ * @param params.plan - stages and bound tasks, from `planLifecycle`
+ * @param params.staleTasks - generated tasks the plan no longer has
+ * @throws {TurboLifecycleError} naming each such dependency, its task and file
+ */
+export const validateTaskDependencies = ({
+    root,
+    packageConfigs,
+    plan,
+    staleTasks,
+}: {
+    readonly root: TurboConfigFile;
+    readonly packageConfigs: readonly TurboConfigFile[];
+    readonly plan: TurboPlan;
+    readonly staleTasks: ReadonlySet<string>;
+}): void => {
+    const rootTasks = Object.entries(root.tasks);
+    try {
+        validateDroppedDependencies(
+            {
+                plan,
+                staleTargets: staleTasks,
+                generated: Object.fromEntries(
+                    rootTasks
+                        .filter(([, task]) => isGenerated(task))
+                        .map(([key, { dependsOn = [] }]) => [key, dependsOn])
+                ),
+                targets: [
+                    { file: root.file, tasks: rootTasks.filter(([, task]) => !isGenerated(task)) },
+                    ...packageConfigs.map(({ file, tasks }) => ({
+                        file,
+                        tasks: Object.entries(tasks),
+                    })),
+                ].flatMap(({ file, tasks }) =>
+                    tasks.map(([key, { dependsOn = [] }]) => ({
+                        dependsOn,
+                        name: getTaskName(key),
+                        label: `Task ${key} in ${file}`,
+                    }))
+                ),
+            },
+            turboDependencyFormat
+        );
+    } catch (err) {
+        throw new TurboLifecycleError((err as Error).message, { cause: err });
+    }
 };
 
 /**

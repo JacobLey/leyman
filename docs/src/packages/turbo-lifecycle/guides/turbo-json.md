@@ -31,10 +31,11 @@ Turborepo runs a task with no script by running what it depends on, so `turbo ru
 
 Every other root task keeps its definition, and only its `dependsOn` changes:
 
-- Dependencies on anchors and hooks (`build:_`, `build:pre`) are dropped. Only the lifecycle depends on those, and a bound task gets its own.
-- A bound task gets the hook before its own, after your own entries. `compile`, bound to `build:run`, depends on `build:pre`.
+- A bound task gets the hook before its own, after your own entries. `compile`, bound to `build:run`, depends on `build:pre`. It replaces the one from an earlier binding.
 - A bound task with no entry in `turbo.json` gets one, `{ "dependsOn": [<the hook before its own>] }`.
 - A task without `dependsOn` that isn't bound stays without one.
+
+An entry of yours on an anchor or hook (`build:_`, `build:pre`) is an error, in the root and in packages. Only the lifecycle depends on those, so depend on the stage instead (`build`).
 
 A root `pkg#task` entry replaces the whole `task` definition for that package, so a bound one gets the hook too:
 
@@ -65,13 +66,13 @@ A `dependsOn` set in a package replaces the root's, so without the hook, the pac
 }
 ```
 
-A list that starts with `"$TURBO_EXTENDS$"` adds to the root's list, which already has the hook, so it only loses dependencies on anchors and hooks. turbo-lifecycle doesn't add `$TURBO_EXTENDS$` to other lists. It would bring back the root's other dependencies, which the package replaced.
+A list that starts with `"$TURBO_EXTENDS$"` adds to the root's list, which already has the hook, so it gets none. turbo-lifecycle doesn't add `$TURBO_EXTENDS$` to other lists. It would bring back the root's other dependencies, which the package replaced.
 
 A package can't define a stage or hook task, because it would replace the generated one. turbo-lifecycle fails, naming the file.
 
 ## Stale tasks
 
-A task with the marker that `lifecycle.json` no longer generates is stale, such as the hooks of a renamed stage. turbo-lifecycle removes it, and drops dependencies on it everywhere. A stage that depends on a stale task is an error, since the run removes that task and the stage would silently lose the dependency.
+A task with the marker that `lifecycle.json` no longer generates is stale, such as the hooks of a renamed stage. turbo-lifecycle removes it, and the dependencies it wrote on it. A stage or a task of yours that depends on a stale task is an error, since it would then wait for nothing. After renaming a stage, correct those entries.
 
 ## Removing turbo-lifecycle
 

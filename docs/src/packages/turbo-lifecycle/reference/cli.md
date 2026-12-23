@@ -84,7 +84,8 @@ turbo-lifecycle exits with code 1, and prints a message naming the file and what
 - a root task has the name of a stage or hook, as `build` or `web#build:pre`;
 - a package `turbo.json` defines a stage or hook task;
 - a root task with fields turbo-lifecycle doesn't write has a `description` starting with `turbo-lifecycle:`, the marker of generated tasks;
-- a stage depends on a stale task, one turbo-lifecycle generated before but no longer does;
+- a stage, or a task of yours, depends on a stale task, one turbo-lifecycle generated before but no longer does;
+- a task of yours depends on an anchor or hook;
 - `--cwd` doesn't exist, or isn't the workspace root: its `turbo.json` has `extends`, so it is a package's;
 - there is no root `turbo.json`, a directory has both `turbo.json` and `turbo.jsonc`, or a file can't be read (a directory, or no permission);
 - `turbo` isn't installed in the workspace root, or `turbo ls` fails, which prints Turborepo's own error, or prints output turbo-lifecycle doesn't recognize;

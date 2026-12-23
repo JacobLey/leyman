@@ -144,8 +144,9 @@ For each stage and hook, a task with no script, whose `description` marks it as 
 ```
 
 - Generated tasks are updated where they are, and added at the end of `tasks` otherwise. Don't edit them, since the next run replaces them. A task with the marker and any field but `description` and `dependsOn` is an error, since turbo-lifecycle would replace or remove a task of yours: give your own tasks another description.
-- A task with the marker that `lifecycle.json` no longer generates, such as the hook of a renamed stage, is removed, along with every dependency on it.
-- Every other task keeps its definition. Dependencies on anchors and hooks are dropped from its `dependsOn`, and a bound task gets the hook before its own. A task that isn't bound, and doesn't depend on an anchor or hook, is left as it was.
+- A task with the marker that `lifecycle.json` no longer generates, such as the hook of a renamed stage, is removed, along with the dependencies turbo-lifecycle wrote on it.
+- Every other task keeps its definition. A bound task gets the hook before its own in its `dependsOn`, in place of the one it had for an earlier binding. A task that isn't bound is left as it was.
+- An entry of yours on an anchor or hook, or on a stage that is gone, is an error: depend on the stage instead (`build` rather than `build:run`).
 - A root `pkg#task` entry replaces the whole `task` definition for that package, so a bound one gets the hook too.
 - A comment next to an entry that changes may move or go: removing a stale task can take the comment above it, and appending to a `dependsOn` list moves a comment after its last entry to after the new one. Comments elsewhere stay, and the file stays valid.
 - Your own `dependsOn` entries are kept, in order, before the hook. To make a bound task also wait for something else, add it to the task's `dependsOn`.
@@ -156,7 +157,7 @@ The output depends only on `turbo.json` and `lifecycle.json`, so running it twic
 
 turbo-lifecycle finds the packages with `turbo ls`, using the workspace's own `turbo`, and reads each one's `turbo.json` (or `turbo.jsonc`).
 
-A `dependsOn` in a package `turbo.json` replaces the root's list, so the package's task would lose its hook. turbo-lifecycle rewrites it like the root's: it drops lifecycle dependencies, and adds the hook before its own to a bound task. A list that starts from the root's with `"$TURBO_EXTENDS$"` already has the hook, so it only loses the lifecycle dependencies.
+A `dependsOn` in a package `turbo.json` replaces the root's list, so the package's task would lose its hook. turbo-lifecycle rewrites it like the root's, and adds the hook before its own to a bound task. A list that starts from the root's with `"$TURBO_EXTENDS$"` already has the hook, so it gets none.
 
 ```json
 // packages/web/turbo.json, with "unit": "test:run"
@@ -242,6 +243,7 @@ turbo-lifecycle exits with code 1 and a message naming the file and what to chan
 - a task in the root `turbo.json` has the name of a stage or hook (`build`, `web#build:pre`), or a package `turbo.json` defines one;
 - a task of yours has a `description` starting with `turbo-lifecycle:`, the marker of generated tasks;
 - a stage depends on a task that turbo-lifecycle generated before but no longer does;
+- a task of yours depends on an anchor or hook, or on a stage that is no longer configured;
 - `--cwd` doesn't exist, or isn't the workspace root: its `turbo.json` has `extends`, so it is a package's;
 - there is no `turbo.json`, or both `turbo.json` and `turbo.jsonc`, in a directory, or one can't be read (a directory, or no permission);
 - `turbo` isn't installed in the workspace root, or `turbo ls` fails or prints output turbo-lifecycle doesn't recognize;

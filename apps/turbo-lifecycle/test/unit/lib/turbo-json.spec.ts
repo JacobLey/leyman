@@ -10,6 +10,7 @@ import {
     processPackageTurboJson,
     processRootTurboJson,
     turboDependencyFormat,
+    validateTaskDependencies,
     validateTurboNames,
 } from '#internal/lib/turbo-json.js';
 
@@ -383,6 +384,67 @@ suite('turbo-json', () => {
             expect(() => processPackage(turboJson({ build: { dependsOn: ['tsc'] } }))).to.throw(
                 TurboLifecycleError,
                 'Task build in packages/a/turbo.json would replace the stage build'
+            );
+        });
+    });
+
+    suite('validateTaskDependencies', () => {
+        const validate = (
+            rootTasks: Record<string, unknown>,
+            packageTasks: Record<string, unknown> = {}
+        ): void => {
+            const root = parseTurboJson('turbo.json', turboJson(rootTasks));
+            validateTaskDependencies({
+                root,
+                plan,
+                packageConfigs: [parseTurboJson('packages/a/turbo.json', turboJson(packageTasks))],
+                staleTasks: findStaleTasks(root, plan),
+            });
+        };
+        const stale = {
+            'build:post': {
+                description: `${MARKER} hook post of stage build`,
+                dependsOn: ['build:run', 'bundle'],
+            },
+            'web#pack': { description: `${MARKER} copied by hand`, dependsOn: ['build:run'] },
+        };
+
+        test('Accepts what it wrote, for these bindings and the ones before', () => {
+            validate(
+                {
+                    ...boundTasks,
+                    ...generated,
+                    ...stale,
+                    bundle: { dependsOn: ['build:run'] },
+                    'web#compile': { dependsOn: ['build:pre'] },
+                    lint: { dependsOn: ['build', '^test'] },
+                },
+                {
+                    bundle: { dependsOn: ['build:run'] },
+                    unit: { dependsOn: ['$TURBO_EXTENDS$', 'test:_'] },
+                }
+            );
+        });
+
+        test('Refuses those written by hand, in every file', () => {
+            expect(() => {
+                validate(
+                    {
+                        ...boundTasks,
+                        ...generated,
+                        ...stale,
+                        serve: { dependsOn: ['build:run'] },
+                        'web#compile': { dependsOn: ['web#build:pre'] },
+                    },
+                    { serve: { dependsOn: ['$TURBO_EXTENDS$', '^build:post'] } }
+                );
+            }).to.throw(
+                TurboLifecycleError,
+                [
+                    'Task serve in turbo.json depends on build:run, which is internal to stage build. Depend on build instead, or remove the entry',
+                    'Task web#compile in turbo.json depends on web#build:pre, which is internal to stage build. Depend on web#build instead, or remove the entry',
+                    'Task serve in packages/a/turbo.json depends on ^build:post, but build:post is no longer a stage or hook. Depend on a stage there is now, or remove the entry',
+                ].join('\n')
             );
         });
     });
