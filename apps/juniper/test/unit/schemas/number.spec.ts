@@ -210,49 +210,52 @@ suite('NumberSchema', () => {
     });
 
     suite('ref', () => {
-        suite('Applies defaults', () => {
-            test('success', () => {
-                expect(
-                    numberSchema()
-                        .maximum(5)
-                        .exclusiveMinimum(10)
-                        .ref('/path/to/ref')
-                        .exclusiveMaximum(Number.POSITIVE_INFINITY)
-                        .minimum(Number.NEGATIVE_INFINITY)
-                        .toJSON()
-                ).to.deep.equal({
-                    $ref: '/path/to/ref',
-                    exclusiveMinimum: -1.7976931348623157e308,
-                    maximum: 1.7976931348623157e308,
-                });
-                expect(
-                    numberSchema()
-                        .minimum(1)
-                        .ref('/path/to/ref')
-                        .minimum(Number.NEGATIVE_INFINITY)
-                        .toJSON()
-                ).to.deep.equal({
-                    $ref: '/path/to/ref',
-                    minimum: -1.7976931348623157e308,
-                });
-            });
+        test('A stricter limit of the other form is written alone', () => {
+            const inclusive = numberSchema({ minimum: 1, maximum: 9 }).ref('/path/to/ref');
+            const exclusive = numberSchema().exclusiveMinimum(1).exclusiveMaximum(9);
 
-            test('openApi30', () => {
-                expect(
-                    numberSchema()
-                        .exclusiveMaximum(5)
-                        .minimum(10)
-                        .ref('/path/to/ref')
-                        .maximum(Number.POSITIVE_INFINITY)
-                        .exclusiveMinimum(Number.NEGATIVE_INFINITY)
-                        .toJSON({ openApi30: true })
-                ).to.deep.equal({
-                    $ref: '/path/to/ref',
-                    maximum: 1.7976931348623157e308,
-                    exclusiveMaximum: false,
-                    minimum: -1.7976931348623157e308,
-                });
+            expect(inclusive.exclusiveMinimum(1).exclusiveMaximum(8).toJSON()).to.deep.equal({
+                $ref: '/path/to/ref',
+                exclusiveMinimum: 1,
+                exclusiveMaximum: 8,
             });
+            expect(exclusive.ref('/path/to/ref').minimum(2).maximum(8).toJSON()).to.deep.equal({
+                $ref: '/path/to/ref',
+                minimum: 2,
+                maximum: 8,
+            });
+            expect(
+                exclusive.ref('/path/to/ref').minimum(2).maximum(8).toJSON({ openApi30: true })
+            ).to.deep.equal({
+                $ref: '/path/to/ref',
+                minimum: 2,
+                exclusiveMinimum: false,
+                maximum: 8,
+                exclusiveMaximum: false,
+            });
+        });
+
+        test('Fails when a limit is dropped or loosened to the other form', () => {
+            const inclusive = numberSchema({ minimum: 1, maximum: 9 }).ref('/path/to/ref');
+            const exclusive = numberSchema()
+                .exclusiveMinimum(1)
+                .exclusiveMaximum(9)
+                .ref('/path/to/ref');
+
+            for (const [schema, keyword] of [
+                [inclusive.minimum(Number.NEGATIVE_INFINITY), 'minimum'],
+                [inclusive.exclusiveMinimum(0), 'minimum'],
+                [inclusive.maximum(Number.POSITIVE_INFINITY), 'maximum'],
+                [inclusive.exclusiveMaximum(10), 'maximum'],
+                [exclusive.minimum(1), 'exclusiveMinimum'],
+                [exclusive.exclusiveMinimum(Number.NEGATIVE_INFINITY), 'exclusiveMinimum'],
+                [exclusive.maximum(9), 'exclusiveMaximum'],
+                [exclusive.exclusiveMaximum(Number.POSITIVE_INFINITY), 'exclusiveMaximum'],
+            ] as const) {
+                expect(() => schema.toJSON()).to.throw(
+                    `Cannot drop "${keyword}" from the schema at "/path/to/ref"`
+                );
+            }
         });
     });
 

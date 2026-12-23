@@ -410,16 +410,9 @@ suite('StringSchema', () => {
     suite('ref', () => {
         test('Applies defaults', () => {
             expect(
-                stringSchema()
-                    .maxLength(10)
-                    .minLength(5)
-                    .ref('/path/to/ref')
-                    .maxLength(Number.POSITIVE_INFINITY)
-                    .minLength(0)
-                    .toJSON()
+                stringSchema().minLength(5).ref('/path/to/ref').minLength(0).toJSON()
             ).to.deep.equal({
                 $ref: '/path/to/ref',
-                maxLength: 1e308,
                 minLength: 0,
             });
         });

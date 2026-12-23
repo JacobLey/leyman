@@ -16,7 +16,6 @@ import type {
     ToBaseType,
 } from '#internal/lib/types.js';
 import type { NullSchema } from './null.js';
-import { maxInt } from '#internal/lib/constants.js';
 import { AbstractSchema } from '#internal/lib/schema.js';
 import { checkCount } from '#internal/lib/utils.js';
 import { NeverSchema } from './never.js';
@@ -572,9 +571,7 @@ export class ArraySchema<
     ): Record<string, unknown> {
         return {
             ...super.getDefaultValues(params),
-            maxContains: maxInt,
             minContains: 1,
-            maxItems: maxInt,
             minItems: 0,
             uniqueItems: false,
         };

@@ -320,22 +320,10 @@ export class NumberSchema<
     protected static override getDefaultValues(
         params: SerializationParams
     ): Record<string, unknown> {
-        const superParams = super.getDefaultValues(params);
-        if (params.openApi30) {
-            return {
-                ...superParams,
-                minimum: -Number.MAX_VALUE,
-                exclusiveMinimum: false,
-                maximum: Number.MAX_VALUE,
-                exclusiveMaximum: false,
-            };
-        }
         return {
-            ...superParams,
-            minimum: -Number.MAX_VALUE,
-            exclusiveMinimum: -Number.MAX_VALUE,
-            maximum: Number.MAX_VALUE,
-            exclusiveMaximum: Number.MAX_VALUE,
+            ...super.getDefaultValues(params),
+            // Only a boolean in OpenAPI 3.0
+            ...(params.openApi30 && { exclusiveMinimum: false, exclusiveMaximum: false }),
         };
     }
 

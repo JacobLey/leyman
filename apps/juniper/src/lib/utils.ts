@@ -101,6 +101,39 @@ export const mergeAllOf = <S extends JsonSchema<unknown>>(
 };
 
 /**
+ * Whether a limit `refSchema` sets is replaced by a stricter one in `baseSchema`, under the keyword of its other form
+ * (e.g. `exclusiveMinimum: 3` by `minimum: 5`), rather than dropped. Not for OpenAPI 3.0, where both forms use one.
+ *
+ * @param key - keyword of `refSchema`
+ * @param limit - its value
+ * @param baseSchema - schema without `key`
+ * @returns whether every value within the limits of `baseSchema` is within `limit`
+ */
+const isLimitReplaced = (
+    key: string,
+    limit: unknown,
+    { exclusiveMaximum, exclusiveMinimum, maximum, minimum }: JsonSchema<unknown>
+): boolean => {
+    switch (key) {
+        case 'minimum': {
+            return typeof exclusiveMinimum === 'number' && exclusiveMinimum >= (limit as number);
+        }
+        case 'exclusiveMinimum': {
+            return typeof minimum === 'number' && minimum > (limit as number);
+        }
+        case 'maximum': {
+            return typeof exclusiveMaximum === 'number' && exclusiveMaximum <= (limit as number);
+        }
+        case 'exclusiveMaximum': {
+            return typeof maximum === 'number' && maximum < (limit as number);
+        }
+        default: {
+            return false;
+        }
+    }
+};
+
+/**
  * Dedupe attributes between `$ref` and schema.
  * Apply defaults in case of "hidden" properties.
  *
@@ -134,13 +167,13 @@ export const mergeRef = <T>({
         }
     }
 
-    for (const refKey of Object.keys(refSchema)) {
+    for (const [refKey, refValue] of Object.entries(refSchema)) {
         if (Object.hasOwn(baseSchema, refKey)) {
             continue;
         }
         if (Object.hasOwn(defaultValues, refKey)) {
             output[refKey] = defaultValues[refKey];
-        } else {
+        } else if (!isLimitReplaced(refKey, refValue, baseSchema)) {
             dropped.push(refKey);
         }
     }

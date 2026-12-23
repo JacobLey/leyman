@@ -501,16 +501,9 @@ suite('ObjectSchema', () => {
     suite('ref', () => {
         test('Applies defaults', () => {
             expect(
-                objectSchema()
-                    .maxProperties(4)
-                    .minProperties(2)
-                    .ref('/path/to/ref')
-                    .maxProperties(Number.POSITIVE_INFINITY)
-                    .minProperties(0)
-                    .toJSON()
+                objectSchema().minProperties(2).ref('/path/to/ref').minProperties(0).toJSON()
             ).to.deep.equal({
                 $ref: '/path/to/ref',
-                maxProperties: 1e308,
                 minProperties: 0,
             });
         });

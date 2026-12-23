@@ -210,6 +210,13 @@ suite('define', () => {
             });
         });
 
+        test('Clearing an annotation is emitted inline', () => {
+            const titled = stringSchema({ title: 'A', default: 'b' }).define('Titled');
+
+            expect(titled.title(null).toJSON()).to.deep.equal({ type: 'string', default: 'b' });
+            expect(titled.default().toJSON()).to.deep.equal({ type: 'string', title: 'A' });
+        });
+
         test('Every annotation keeps the reference', () => {
             const home = address
                 .default({ city: 'Paris' })

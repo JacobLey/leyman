@@ -14,7 +14,6 @@ import type {
 } from '#internal/lib/types.js';
 import type { NullSchema } from './null.js';
 import escapeStringRegexp from 'escape-string-regexp';
-import { maxInt } from '#internal/lib/constants.js';
 import { AbstractSchema } from '#internal/lib/schema.js';
 import { checkCount, mergeAllOf } from '#internal/lib/utils.js';
 
@@ -370,10 +369,6 @@ export class StringSchema<
     ): Record<string, unknown> {
         return {
             ...super.getDefaultValues(params),
-            contentEncoding: null,
-            contentMediaType: null,
-            format: null,
-            maxLength: maxInt,
             minLength: 0,
         };
     }

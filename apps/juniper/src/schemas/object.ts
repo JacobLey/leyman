@@ -19,7 +19,6 @@ import type {
     SchemaType,
 } from '#internal/lib/types.js';
 import type { NullSchema } from './null.js';
-import { maxInt } from '#internal/lib/constants.js';
 import { AbstractSchema } from '#internal/lib/schema.js';
 import { checkCount, mergeAllOf } from '#internal/lib/utils.js';
 import { MergeSchema } from './merge.js';
@@ -930,7 +929,6 @@ export class ObjectSchema<
         return {
             ...super.getDefaultValues(params),
             minProperties: 0,
-            maxProperties: maxInt,
         };
     }
 

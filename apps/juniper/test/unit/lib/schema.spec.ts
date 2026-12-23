@@ -1584,14 +1584,14 @@ suite('schema', () => {
                     .exclusiveMinimum(3)
                     .ref('/path/to/ref')
                     .maximum(10)
-                    .minimum(Number.NEGATIVE_INFINITY)
+                    .minimum(5)
                     .type('number');
 
                 expectTypeOf<SchemaType<typeof schema>>().toEqualTypeOf<number | null>();
                 expect(schema.toJSON()).to.deep.equal({
                     $ref: '/path/to/ref',
                     type: ['number', 'null'],
-                    exclusiveMinimum: -1.7976931348623157e308,
+                    minimum: 5,
                     maximum: 10,
                 });
 
@@ -1600,7 +1600,7 @@ suite('schema', () => {
                     type: 'number',
                     maximum: 10,
                     exclusiveMinimum: false,
-                    minimum: -1.7976931348623157e308,
+                    minimum: 5,
                 });
 
                 expect(
@@ -1646,6 +1646,28 @@ suite('schema', () => {
                     'Cannot drop "required" from the schema at "#/user": keywords beside a $ref only add to it. Drop it before calling ref(), or reference a schema without it.'
                 );
                 expect(() => user.omit(['name']).toJSON()).to.throw('"properties", "required"');
+            });
+
+            test('Fails when anything JSON Schema has no empty value for is cleared', () => {
+                const text = stringSchema({ title: 'A', description: 'B', default: 'C' });
+                const format = stringSchema({ format: 'uuid', maxLength: 3 });
+                const object = objectSchema({ maxProperties: 3 }).ref('#/a');
+                const array = arraySchema({ maxItems: 3 }).ref('#/a');
+
+                for (const [schema, keywords] of [
+                    [
+                        text.ref('#/a').title(null).description(null).default(),
+                        '"title", "default", "description"',
+                    ],
+                    [
+                        format.ref('#/a').format(null).maxLength(Number.POSITIVE_INFINITY),
+                        '"format", "maxLength"',
+                    ],
+                    [object.maxProperties(Number.POSITIVE_INFINITY), '"maxProperties"'],
+                    [array.maxItems(Number.POSITIVE_INFINITY), '"maxItems"'],
+                ] as const) {
+                    expect(() => schema.toJSON()).to.throw(`Cannot drop ${keywords} from`);
+                }
             });
 
             test('No longer nullable', () => {

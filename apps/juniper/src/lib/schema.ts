@@ -674,9 +674,10 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
 
     /**
      * A dictionary of "default" values for a schema. Only need to include
-     * those that are omitted from a schema when at a certain value.
+     * those that are omitted from a schema when at a certain value, and that JSON Schema has a value for: a cleared
+     * `maxLength` or `title` has none.
      *
-     * e.g. StringSchema omits `minProperties` when set to `0`.
+     * e.g. StringSchema omits `minLength` when set to `0`.
      *
      * Used by `$ref` to ensure defaulted properties are not mistakenly overwritten
      * by the referenced schema.
@@ -689,10 +690,8 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
     protected static getDefaultValues(): Record<string, unknown> {
         return {
             deprecated: false,
-            description: null,
             nullable: false,
             readOnly: false,
-            title: null,
             writeOnly: false,
         };
     }
@@ -1249,13 +1248,14 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
 
     /**
      * Serialize a reference to another schema: a `.ref()` path, or a definition (`.define()`), as a `$ref`.
-     * A definition is inlined instead when the schema changed what it accepts.
+     * A definition is inlined instead when the schema changed what it accepts, or cleared an annotation, which the
+     * definition would still have.
      *
      * @param schema - juniper schema, with a non-recursive reference
      * @param baseSchema - the schema serialized itself
      * @param params - serialization params
      * @returns JSON Schema
-     * @throws {Error} when a schema with a `.ref()` path no longer has a constraint of the one it references
+     * @throws {Error} when a schema with a `.ref()` path no longer has a keyword of the one it references
      */
     static #getReference<T2>(
         schema: AbstractSchema<SchemaGenerics<T2>>,
@@ -1294,10 +1294,9 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
             }
         }
         const constraintKeys = Object.keys(constraints);
-        const droppedConstraints = dropped.filter(key => !annotationKeywords.has(key));
         // Only made nullable: `$ref` siblings must all match, so nullability wraps the reference instead.
         const isOnlyNullable =
-            droppedConstraints.length === 0 &&
+            dropped.length === 0 &&
             constraintKeys.length === 1 &&
             (params.openApi30
                 ? constraints.nullable === true
@@ -1307,8 +1306,8 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
                   constraints.type[1] === 'null');
 
         if (ref.name === null) {
-            if (droppedConstraints.length > 0) {
-                const keywords = droppedConstraints.map(key => `"${key}"`).join(', ');
+            if (dropped.length > 0) {
+                const keywords = dropped.map(key => `"${key}"`).join(', ');
                 throw new Error(
                     `Cannot drop ${keywords} from the schema at "${refPath}": keywords beside a $ref only add to it. Drop it before calling ref(), or reference a schema without it.`
                 );
@@ -1320,13 +1319,13 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
 
         const { name } = ref;
         const definitionSchema = ref.schema;
-        if (isOnlyNullable || constraintKeys.length + droppedConstraints.length === 0) {
+        if (isOnlyNullable || constraintKeys.length + dropped.length === 0) {
             AbstractSchema.#registerDefinition(definitions!, name, definitionSchema, refParams);
             return isOnlyNullable
                 ? AbstractSchema.#nullableRef(refPath, annotations, params.openApi30)
                 : { ...annotations, $ref };
         }
-        // Changed what the schema accepts, so it is no longer the definition.
+        // No longer the definition.
         return baseSchema;
     }
 

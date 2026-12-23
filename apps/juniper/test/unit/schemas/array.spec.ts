@@ -585,21 +585,15 @@ suite('ArraySchema', () => {
             expect(
                 arraySchema()
                     .contains(stringSchema())
-                    .maxContains(3)
                     .minContains(0)
-                    .maxItems(10)
                     .minItems(5)
                     .ref('/path/to/ref')
-                    .maxContains(Number.POSITIVE_INFINITY)
                     .minContains(1)
-                    .maxItems(Number.POSITIVE_INFINITY)
                     .minItems(0)
                     .toJSON()
             ).to.deep.equal({
                 $ref: '/path/to/ref',
-                maxContains: 1e308,
                 minContains: 1,
-                maxItems: 1e308,
                 minItems: 0,
             });
         });
