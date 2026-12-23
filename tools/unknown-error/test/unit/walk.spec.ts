@@ -155,6 +155,63 @@ suite('walk', () => {
             expect(nodes).to.have.length(50_001);
         });
 
+        test('Visits more errors than a function call takes arguments', () => {
+            const errors = Array.from({ length: 200_000 }, () => 'same');
+            expect(walkErrors({ errors, message: 'all' }).take(3).toArray()).to.have.length(3);
+        });
+
+        suite('With more errors than one walk visits', () => {
+            const errors = Array.from({ length: 100_001 }, (_, i) => i);
+
+            test('Visits the first of them, and marks their parent', () => {
+                const nodes = [...walkErrors({ errors, message: 'all' })];
+                expect(nodes).to.have.length(100_001);
+                expect(nodes[0]?.truncated).to.equal(true);
+                expect(nodes.at(-1)?.error.message).to.equal('99999');
+            });
+
+            test('Counts the errors of every error in the walk', () => {
+                const nodes = [
+                    ...walkErrors({
+                        errors: [
+                            { message: 'first', errors: errors.slice(0, 60_000) },
+                            { message: 'second', errors: errors.slice(0, 60_000) },
+                        ],
+                        message: 'all',
+                    }),
+                ];
+                expect(nodes).to.have.length(100_001);
+                expect(
+                    nodes.filter(({ truncated }) => truncated).map(({ error }) => error.message)
+                ).to.deep.equal(['second']);
+            });
+
+            test('Still visits causes', () => {
+                const nodes = walkErrors({
+                    cause: { cause: 'inner', message: 'outer' },
+                    message: 'all',
+                    errors,
+                });
+                expect(
+                    nodes
+                        .take(3)
+                        .map(({ error }) => error.message)
+                        .toArray()
+                ).to.deep.equal(['all', 'outer', 'inner']);
+            });
+        });
+
+        test('Ends when each error makes up more errors', () => {
+            const endless = (): object => ({
+                get errors(): object[] {
+                    return [endless(), endless()];
+                },
+                message: 'more',
+            });
+            const nodes = [...walkErrors(endless(), { maxDepth: Number.POSITIVE_INFINITY })];
+            expect(nodes).to.have.length(100_001);
+        });
+
         test('Starts the stack of a converted cause at the caller', () => {
             const [, cause] = walkErrors({ message: 'outer', cause: { message: 'inner' } });
             expect(cause?.error.stack).to.include('walk.spec');
@@ -220,6 +277,57 @@ suite('walk', () => {
         test('Adds the header to stacks without one, as in Firefox and Safari', () => {
             const error = withStack(new Error('m'), 'frame@file.js:1:1');
             expect(formatError(error)).to.equal('Error: m\nframe@file.js:1:1');
+        });
+
+        test('Prints the name above a stack without one, for an error without a message', () => {
+            // eslint-disable-next-line unicorn/error-message -- What's under test
+            expect(formatError(withStack(new Error(), 'frame@file:1:1'))).to.equal(
+                'Error\nframe@file:1:1'
+            );
+        });
+
+        test('Prints one header for an error that names itself in its constructor', () => {
+            class HttpError extends Error {
+                public constructor(message: string, options?: ErrorOptions) {
+                    super(message, options);
+                    this.name = 'HttpError';
+                }
+            }
+            const lines = formatError(new HttpError('Not found')).split('\n');
+            expect(lines.filter(line => !line.startsWith('    at '))).to.deep.equal([
+                'HttpError: Not found',
+            ]);
+        });
+
+        test('Replaces the name of a stack from before the error was named', () => {
+            const error = withStack(new Error('two\nlines'), 'Error: two\nlines\n    at frame');
+            error.name = 'HttpError';
+            expect(formatError(error)).to.equal('HttpError: two\nlines\n    at frame');
+        });
+
+        test("Keeps what a stack adds to the name, as Node.js's own errors do", () => {
+            const stack = 'TypeError [ERR_INVALID_ARG_TYPE]: m\n    at frame';
+            expect(formatError(withStack(new TypeError('m'), stack))).to.equal(stack);
+        });
+
+        test('Adds the header to a stack that has the message only further down', () => {
+            const error = withStack(new Error('m'), 'frame@file.js:1:1\nError: m');
+            expect(formatError(error)).to.equal('Error: m\nframe@file.js:1:1\nError: m');
+        });
+
+        test('Prints a stack with more lines than a function call takes arguments', () => {
+            const stack = `Error: m${'\n'.repeat(200_000)}`;
+            expect(formatError(withStack(new Error('m'), stack))).to.equal(stack);
+        });
+
+        test('Notes where errors were left out', () => {
+            const errors = Array.from({ length: 100_001 }, () => frameless('same'));
+            const error = Object.assign(frameless('all'), { errors });
+            expect(formatError(error).split('\n', 3)).to.deep.equal([
+                'Error: all',
+                '    … more errors omitted (a walk visits 100000)',
+                '    - Error: same',
+            ]);
         });
 
         test('Prints just the header when there is no stack', () => {

@@ -2,10 +2,10 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- unknown-error`, never by hand.
-e0438d14193dde3239f810fafaeea1b803e6712a6dac110c5392ca8df0dbddfa  tools/unknown-error/README.md
+d6e0ca32662be75017880509ce1d51f1f40784693d5f4ae9c10c29b17161b871  tools/unknown-error/README.md
 49bf3440e356a9ba6aba9b218efb986af79ad833c33649539dd13a163c74735a  tools/unknown-error/WHY-UNKNOWN-ERROR.md
 7a25606129fb771b9c495d1f3f5b78270e869c1826a81ec733f3972457e754cc  tools/unknown-error/dist/index.d.ts
 13f504d058bb0a22cb8d65a47a3010e7ba6e7f4825b836cd3c6430f85dde574b  tools/unknown-error/dist/lib/to-error.d.ts
-16da611556cc1af2351dcded2a7dc1d986bcab8213e174fd283542450cafee00  tools/unknown-error/dist/lib/walk.d.ts
+d25d64ab43607f1ffc27451d42c057826fd58fd8182eae66e3585c56a5b8548e  tools/unknown-error/dist/lib/walk.d.ts
 ac5e58612cddb706679b37f7068622075d4abcaeb419f1f4e169bce0aba8ac99  tools/unknown-error/dist/to-error.d.ts
 6b176419af2dee9c296bf9698d9c47706090fea7a41441a57b77ddfb7cc6c58b  tools/unknown-error/dist/walk.d.ts

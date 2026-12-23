@@ -169,7 +169,7 @@ Only real Errors match. To match error-like objects too, convert them first: `ha
 
 Visits `value`, its `cause` chain and the `errors` of any `AggregateError`, depth first: an error, then its cause, then its `errors` in order.
 
-Every value is converted with `toError`, so a cause that isn't an Error still appears. A value already visited is skipped, so circular chains end. Primitives have no identity, so the same string can be visited more than once.
+Every value is converted with `toError`, so a cause that isn't an Error still appears. A value already visited is skipped, so circular chains end. Primitives have no identity, so the same string can be visited more than once. One walk visits at most 100,000 entries of `errors` in all, so that an `errors` getter that makes up new errors on each read can't keep it going.
 
 | Parameter          | Type      | Default | Description                                                                  |
 | ------------------ | --------- | ------- | ---------------------------------------------------------------------------- |
@@ -180,12 +180,12 @@ Every value is converted with `toError`, so a cause that isn't an Error still ap
 
 #### `ErrorNode`
 
-| Property    | Type                               | Description                                                                                                    |
-| ----------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `error`     | `Error`                            | The value, converted with `toError`.                                                                           |
-| `depth`     | `number`                           | Distance from the root, which is `0`.                                                                          |
-| `relation`  | `'root' \| 'cause' \| 'aggregate'` | How it relates to its parent: the value passed in, its parent's `cause`, or an entry in its parent's `errors`. |
-| `truncated` | `boolean`                          | `true` when `maxDepth` stopped the walk here, so this error's own cause and errors were skipped.               |
+| Property    | Type                               | Description                                                                                                                                                                                  |
+| ----------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `error`     | `Error`                            | The value, converted with `toError`.                                                                                                                                                         |
+| `depth`     | `number`                           | Distance from the root, which is `0`.                                                                                                                                                        |
+| `relation`  | `'root' \| 'cause' \| 'aggregate'` | How it relates to its parent: the value passed in, its parent's `cause`, or an entry in its parent's `errors`.                                                                               |
+| `truncated` | `boolean`                          | `true` when `maxDepth` stopped the walk here, so this error's own cause and errors were skipped, or when the walk had visited 100,000 entries of `errors`, so the rest of this error's were. |
 
 <!-- twoslash
 import { walkErrors } from 'unknown-error';
@@ -221,7 +221,7 @@ console.log(formatError(new Error('request failed', { cause: new Error('ECONNREF
 //         at ...
 ```
 
-Causes are labeled `Caused by:`, and `AggregateError` entries `-`. Each error is printed as its `stack`, with a `Name: message` line added first when the stack doesn't start with one (as in Firefox and Safari). Where `maxDepth` cut the walk short, a `… more causes omitted` line says so.
+Causes are labeled `Caused by:`, and `AggregateError` entries `-`. Each error is printed as its `stack`, with a `Name: message` line added first when the stack doesn't start with one (as in Firefox and Safari). A stack captured before the error got its name, as V8 may do for a class that sets `name` in its constructor, is printed with the error's name. Where the walk was cut short, a `… more causes omitted` or `… more errors omitted` line says so.
 
 Indentation stops growing at level 32 (the default `maxDepth`): deeper levels are indented the same as level 32, so with `maxDepth: Infinity` the output grows in proportion to the depth rather than its square.
 

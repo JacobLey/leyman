@@ -214,6 +214,27 @@ suite('to-error', () => {
             });
         });
 
+        suite("When Error.prototype can't be written", () => {
+            beforeEach(() => {
+                // What freezing the prototype does to `name`, but can be undone
+                // eslint-disable-next-line no-extend-native -- afterEach puts it back
+                Object.defineProperty(Error.prototype, 'name', { writable: false });
+            });
+
+            afterEach(() => {
+                // eslint-disable-next-line no-extend-native -- See above
+                Object.defineProperty(Error.prototype, 'name', { writable: true });
+            });
+
+            test('Error-like objects keep their name', () => {
+                expect(toError({ message: 'm', name: 'HttpError' }).name).to.equal('HttpError');
+            });
+
+            test('Other values are wrapped', () => {
+                expect(toError('boom').name).to.equal('NonError');
+            });
+        });
+
         suite('Other values', () => {
             test('Strings become the message', () => {
                 const error = toError('boom');

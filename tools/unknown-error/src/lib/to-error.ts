@@ -11,7 +11,8 @@ const MAX_MESSAGE_LENGTH = 1000;
  * The message describes the value, and the value itself is kept as `thrown`.
  */
 export class NonError extends Error {
-    declare public name: 'NonError';
+    // A field rather than an assignment, which throws when `Error.prototype` is frozen
+    public override name = 'NonError' as const;
     public readonly thrown: unknown;
 
     /**
@@ -26,7 +27,6 @@ export class NonError extends Error {
                 : message,
             options
         );
-        this.name = 'NonError';
         this.thrown = thrown;
     }
 }
@@ -59,6 +59,22 @@ const captureStack = (error: Error, entry: StackEntry): void => {
 };
 
 /**
+ * Gives an object a property of its own, whatever its prototype has.
+ *
+ * @param target - object to change
+ * @param key - name of the property
+ * @param value - its value
+ */
+const defineData = (target: object, key: string, value: unknown): void => {
+    Object.defineProperty(target, key, {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value,
+    });
+};
+
+/**
  * Rebuilds a real Error from an object with a string `message`, such as an error that went through
  * JSON, `postMessage` or an RPC boundary.
  *
@@ -74,7 +90,8 @@ const fromErrorLike = (value: object, message: string, entry: StackEntry): Error
 
     const name = safeGet(value, 'name');
     if (typeof name === 'string') {
-        error.name = name;
+        // Defined rather than assigned, which throws when `Error.prototype` is frozen
+        defineData(error, 'name', name);
     }
     const stack = safeGet(value, 'stack');
     if (typeof stack === 'string') {
@@ -88,12 +105,7 @@ const fromErrorLike = (value: object, message: string, entry: StackEntry): Error
         // Skips keys the Error already has, own or inherited. Besides `message` and friends, that
         // includes `__proto__`, so a JSON-parsed `"__proto__"` key can't replace the prototype.
         if (!Reflect.has(error, key)) {
-            Object.defineProperty(error, key, {
-                configurable: true,
-                enumerable: true,
-                value: safeGet(value, key),
-                writable: true,
-            });
+            defineData(error, key, safeGet(value, key));
         }
     }
     return error;

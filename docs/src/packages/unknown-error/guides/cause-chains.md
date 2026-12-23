@@ -63,7 +63,7 @@ console.log(formatError(error));
 //         at ...
 ```
 
-V8 starts a stack with the `Name: message` line, but Firefox and Safari don't. When a stack doesn't start with it, `formatError` adds it, so every entry is labeled the same way.
+V8 starts a stack with the `Name: message` line, but Firefox and Safari don't. When a stack doesn't start with it, `formatError` adds it, so every entry is labeled the same way. A class that sets `name` in its constructor can also have a stack from before that, which starts with `Error:`. `formatError` prints it with the error's own name.
 
 ## Circular chains
 
@@ -81,7 +81,7 @@ Object.defineProperty(a, 'cause', { value: b });
 
 The same primitive can appear more than once, since primitives have no identity to track.
 
-## Depth limit
+## Limits
 
 The walk stops at `maxDepth` levels below the root, 32 by default. An error whose cause or `errors` were skipped has `truncated: true`, and `formatError` adds a line where it stopped:
 
@@ -106,3 +106,5 @@ console.log(formatError(error, { maxDepth: 2 }));
 ```
 
 Pass `maxDepth: Infinity` for no limit. The walk uses a stack of its own rather than recursion, so even a chain 100,000 levels deep can't overflow the call stack. `formatError` stops indenting further at level 32, so its output grows in proportion to the depth rather than its square.
+
+One walk also visits at most 100,000 entries of `errors`, counted over every error in it. That's far more than anyone reads, but an `errors` getter that makes up new errors on each read would otherwise keep the walk going. The error whose entries were left out has `truncated: true`, and `formatError` adds a `… more errors omitted` line under it.
