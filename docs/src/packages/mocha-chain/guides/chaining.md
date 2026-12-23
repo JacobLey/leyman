@@ -72,9 +72,41 @@ suite('Outer', () => {
 
 A field returned again replaces the earlier value, and its type. `withAdmin` could return `user` itself, and only the tests chained from it would see an admin.
 
+## Sharing hooks between files
+
+A hook belongs to the suite it's declared in, wherever the function that declares it comes from. So hooks several files need go in a function, which each suite calls:
+
+```ts
+interface Db {
+    close: () => Promise<void>;
+}
+declare const connect: () => Promise<Db>;
+// ---cut---
+import { before, suite } from 'mocha-chain';
+
+// In a module of its own
+export const useDb = () => {
+    const withDb = before(async () => ({ db: await connect() }));
+    withDb.after(async ({ db }) => {
+        await db.close();
+    });
+    return withDb;
+};
+
+suite('Users', () => {
+    const withDb = useDb();
+
+    withDb.test('starts empty', async ({ db }) => {});
+});
+```
+
+Declared at the top level of that module instead, they would be root hooks of the first test file a process loads, as a module is only evaluated once. Mocha's `--parallel` runs several files in one process, and tests in all but the first would fail with `HookOrderError`.
+
 ## Failed hooks
 
 When a hook fails, the framework still runs the suite's `after` hooks, and the `afterEach` hooks of a test whose `beforeEach` failed. Chained ones run too, unless they're chained from the hook that failed: the context they're typed to receive doesn't exist, so they don't run, and the framework reports only the original failure. The same goes for hooks chained from one the framework skipped because of the failure, such as a later `before` in the same suite.
+
+A hook that times out has failed too, but may still finish. An `after` chained from it waits for that, to clean up what it made. If it never finishes, that `after` times out as well, with an error of its own.
 
 So chain a cleanup from the hook that creates what it cleans up:
 

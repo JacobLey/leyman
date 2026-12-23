@@ -40,7 +40,7 @@ suite('Counter', () => {
 - Every function calls Mocha's own, so `this.timeout()`, `.only()`, `.skip()`, retries and reporters all work, and you can mix in native Mocha calls.
 - A test or hook declared inside another test or hook throws, where Mocha would silently ignore it.
 - `afterEach` and `after` receive what setup returned, so cleanup is typed too.
-- [vitest-chain](/packages/vitest-chain/) has the same API for Vitest.
+- [vitest-chain](/packages/vitest-chain/) chains Vitest's hooks the same way.
 
 ## Compared to
 

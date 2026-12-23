@@ -15,7 +15,7 @@ Mocha's `beforeEach` is the usual place to create fresh state for each test (a d
 
 Every function calls Mocha's own, so `this.timeout()`, `.only()`, `.skip()` and reporters work as usual, and you can mix native Mocha calls into the same suite. A test or hook declared inside another test or hook throws, where Mocha would silently ignore it.
 
-For Vitest, use [vitest-chain](https://www.npmjs.com/package/vitest-chain), which has the same API.
+For Vitest, use [vitest-chain](https://www.npmjs.com/package/vitest-chain), which chains hooks the same way. Its functions follow Vitest's, so code doesn't port between the two as is.
 
 Guides and the full reference are on the [docs site](https://jacobley.github.io/leyman/packages/mocha-chain/). For more on the problem and the design, see [WHY-MOCHA-CHAIN.md](https://github.com/JacobLey/leyman/blob/main/tools/test-chain/mocha-chain/WHY-MOCHA-CHAIN.md).
 
@@ -183,7 +183,11 @@ All mocha features are preserved: async callbacks, named hooks, `this` as the ho
 
 A hook or test chained from a hook whose context isn't available to it fails with `HookOrderError`, instead of waiting for that context or receiving another suite's. That is a hook that runs before the one it is chained from, or a handle used outside the suite that declares its hook (and suites nested in it), such as in a sibling suite. The one exception is an `after` chained from a nested suite's `after`, in the parent suite: the parent's `after` hooks run once the nested suite's have. The message names the hook, and the error's `cause` shows where it is declared.
 
-When a hook fails, mocha still runs the suite's `after` hooks, and the `afterEach` hooks of a test whose `beforeEach` hook failed. `mocha-chain` runs them too, except the ones chained from the hook that failed: the context they're typed to receive doesn't exist, so they don't run, and mocha reports only the original failure. The same goes for hooks chained from a hook that mocha skipped because of the failure, such as a later `before` in the same suite, and for anything chained from those. So chain a cleanup from the hook that creates what it cleans up: `withDb.after(({ db }) => db.close())` still runs when a later hook chained from `withDb` fails.
+A hook belongs to the suite it is declared in, so one at the top level of a file is a root hook. In a module that several test files import, it belongs to the first of them that a process runs, as the module is only evaluated once: with `--parallel`, tests in the other files fail with `HookOrderError`. Export a function that declares the hooks instead, and call it in each suite: `const withDb = useDb();`.
+
+When a hook fails, mocha still runs the suite's `after` hooks, and the `afterEach` hooks of a test whose `beforeEach` hook failed. `mocha-chain` runs them too, except the ones chained from the hook that failed: the context they're typed to receive doesn't exist, so they don't run, and mocha reports only the original failure. The same goes for hooks chained from a hook that mocha skipped because of the failure, such as a later `before` in the same suite, and for anything chained from those. A hook that times out has failed too, but it may still finish. An `after` chained from it waits for that, to clean up what it made, and when it never finishes times out as well, with an error of its own.
+
+So chain a cleanup from the hook that creates what it cleans up: `withDb.after(({ db }) => db.close())` still runs when a later hook chained from `withDb` fails.
 
 `HookOrderError` and `HookContextError` are exported from `mocha-chain`, for `instanceof` checks.
 

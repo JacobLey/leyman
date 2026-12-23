@@ -156,7 +156,7 @@ export const describeHook = (name: string, title: string | undefined): HookDescr
 
 const hookOrderError = (hook: HookDescription, problem: string): HookOrderError =>
     new HookOrderError(
-        `${hook.label} ${problem}, so its context can't reach this hook or test. Chain from a hook only in the suite that declares it or a suite nested in it, and have the test framework run hooks in the order they are declared. The cause shows where the hook is declared.`,
+        `${hook.label} ${problem}, so its context can't reach this hook or test. Chain from a hook only in the suite that declares it or a suite nested in it (a hook at the top level of a module that several test files import belongs to the first of them to run), and have the test framework run hooks in the order they are declared. The cause shows where the hook is declared.`,
         { cause: hook.declaredAt }
     );
 
