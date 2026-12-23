@@ -39,7 +39,7 @@ The comment opens with a line that is exactly `<!-- twoslash` and closes with on
 
 ## Type-checked examples
 
-Every `ts` block of a README is compiled against the package's built types, as a consumer would compile it, by the [`readme-typecheck`](../nx-tasks-reference/SKILL.md#readme-typecheck) target, so an example that drifts from the API fails `verify`. Each block is a program of its own: write it to compile alone, with its imports, as a reader would paste it.
+Every `ts` block of a README is compiled against the package's built types, as a consumer would compile it, by the [`readme-typecheck`](../nx-tasks-reference/checks.md#readme-typecheck) target, so an example that drifts from the API fails `verify`. Each block is a program of its own: write it to compile alone, with its imports, as a reader would paste it.
 
 Names the reader owns (their database client, their data, a value from an earlier block) are declared in a twoslash comment right above the fence, the same one WHY files use, rather than written into the example:
 
@@ -188,7 +188,7 @@ Export types used by the API should be documented inline where first used, or in
 
 The README and WHY files are rendered on npmjs.com, which does not resolve relative links inside a monorepo package (`./WHY-PACKAGE.md` 404s there).
 <!-- fork-manifest:when publishing -->
-[`check-readme-links`](../nx-tasks-reference/SKILL.md#check-readme-links) fails on a relative link, or an in-page anchor that isn't GitHub's slug of one of the file's headings (`` ### `suite(title, fn)` `` is `#suitetitle-fn`). It reads a published `SPEC.md` the same way, and checks that a link to the docs site names a page and a heading it has.
+[`check-readme-links`](../nx-tasks-reference/workspace-checks.md#check-readme-links) fails on a relative link, or an in-page anchor that isn't GitHub's slug of one of the file's headings (`` ### `suite(title, fn)` `` is `#suitetitle-fn`). It reads a published `SPEC.md` the same way, and checks that a link to the docs site names a page and a heading it has.
 <!-- fork-manifest:end -->
 Where links go:
 

@@ -21,7 +21,7 @@ NODE_OPTIONS=--enable-source-maps ./node_modules/.bin/mocha './dist-test/unit/my
 
 Mocha alone runs whatever is on disk, so two things go stale without Nx:
 
-- **Files copied from another project.** A package that reads another's files at test time (shared test vectors, say) reads the injected copy in its `node_modules`, which only the other project's [`sync-injected`](../nx-tasks-reference/SKILL.md#sync-injected) refreshes. After regenerating or editing those files, run `nx run <project>:test` once: Mocha alone would pass or fail against the old copy.
+- **Files copied from another project.** A package that reads another's files at test time (shared test vectors, say) reads the injected copy in its `node_modules`, which only the other project's [`sync-injected`](../nx-tasks-reference/build.md#sync-injected) refreshes. After regenerating or editing those files, run `nx run <project>:test` once: Mocha alone would pass or fail against the old copy.
 - **Dependencies' builds.** `tsc-test` rebuilds the project and what it depends on; a spec run after editing a dependency without it tests the old `dist/`.
 
 A scratch script follows the tests' rule: import the package by its name, from a file inside the project (see [Importing the code under test](../testing/SKILL.md#importing-the-code-under-test)). A `dist/` path loads a second copy of the module, and values made by one copy fail the other's identity checks with errors that point elsewhere.

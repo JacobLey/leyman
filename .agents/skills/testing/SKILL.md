@@ -43,7 +43,7 @@ Without the service a test needs, it fails rather than skipping. Neither service
 
 ### Postgres tests
 
-Get each test's database from [`pg-dolly`](../../../tools/pg-dolly/) (a dev dependency): a clone of a template built once per test process from the package's committed `schema.sql`, which the [`schema-snapshot`](../nx-tasks-reference/SKILL.md#schema-snapshot) target keeps up to date with its migrations. `pg-dolly` itself works with any runner; in this repo, follow its README's [mocha-chain pattern](../../../tools/pg-dolly/README.md#in-tests):
+Get each test's database from [`pg-dolly`](../../../tools/pg-dolly/) (a dev dependency): a clone of a template built once per test process from the package's committed `schema.sql`, which the [`schema-snapshot`](../nx-tasks-reference/build.md#schema-snapshot) target keeps up to date with its migrations. `pg-dolly` itself works with any runner; in this repo, follow its README's [mocha-chain pattern](../../../tools/pg-dolly/README.md#in-tests):
 
 - `test/helpers/database.ts` connects and builds the template in a root `before` (top level of the module), and closes in its `after`. Only `before`/`after` at the top level: a top-level `beforeEach` would clone a database for every test in the package.
 - It exports a `withDatabase()` fixture, called inside each suite that needs one: it clones in `beforeEach`, and keeps a failed test's database (`database.keep()`) in `afterEach`, so it can be inspected (`psql` with the printed name).
@@ -56,7 +56,7 @@ Get each test's database from [`pg-dolly`](../../../tools/pg-dolly/) (a dev depe
 
 Coverage only proves code ran. Mutation testing ([`@leyman/mutation`](../../../leyman/mutation/README.md), on StrykerJS) changes the source one small edit at a time and checks that some test fails on each change; a change no test notices (a survivor) is a missing test, dead code, or an equivalent mutant. Run it on demand, never as a gate: after a large refactor, before a major version, or when auditing a package's tests. It is in no lifecycle stage, isn't cached, and takes from seconds (static-emitter, lease-cache) to about two minutes (haywire).
 
-A package opts in with the `mutation-test` target in its `project.json` (see [nx-tasks-reference](../nx-tasks-reference/SKILL.md#mutation-test)), then:
+A package opts in with the `mutation-test` target in its `project.json` (see [nx-tasks-reference](../nx-tasks-reference/test.md#mutation-test)), then:
 
 ```bash
 nx run haywire:mutation-test

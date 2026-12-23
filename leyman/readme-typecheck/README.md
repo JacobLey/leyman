@@ -4,7 +4,7 @@ Type-checks the TypeScript examples of a package's README against the package's 
 
 An example in a README drifts silently: a renamed option or a changed signature still reads fine on npm, and only fails for the reader who copies it. `readme-typecheck` compiles every `ts` (or `typescript`) block of the README in the current directory, each as a module of its own, and fails with the README's line and column of each error. An `import ... from '<package>'` resolves through the package's `exports` to its built `dist/`, exactly as a consumer's would, and any other import from the package's own `node_modules`, so a library an example uses is a `devDependency` of the package, never a faked type.
 
-Here every package with a TypeScript block in its README runs it as its `readme-typecheck` target, in `check:lint`. See the [nx-tasks-reference skill](../../.agents/skills/nx-tasks-reference/SKILL.md#readme-typecheck).
+Here every package with a TypeScript block in its README runs it as its `readme-typecheck` target, in `check:lint`. See the [nx-tasks-reference skill](../../.agents/skills/nx-tasks-reference/checks.md#readme-typecheck).
 
 ## Using it
 

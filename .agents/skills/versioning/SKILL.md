@@ -44,6 +44,6 @@ A released module requires its workspace dependencies at their `VERSION` (with a
 
 <!-- fork-manifest:repo-only -->
 
-[`check-workspace-dependencies`](../nx-tasks-reference/SKILL.md#check-workspace-dependencies) fails on a changeset naming a private package, or one no longer in the workspace (which would make `changeset version` fail), so edit or delete changesets when removing a package.
+[`check-workspace-dependencies`](../nx-tasks-reference/workspace-checks.md#check-workspace-dependencies) fails on a changeset naming a private package, or one no longer in the workspace (which would make `changeset version` fail), so edit or delete changesets when removing a package.
 
 <!-- fork-manifest:end -->
