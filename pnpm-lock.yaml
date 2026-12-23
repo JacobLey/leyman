@@ -1003,9 +1003,6 @@ importers:
       c8:
         specifier: 'catalog:'
         version: 12.0.0
-      enum-to-array:
-        specifier: workspace:^
-        version: file:tools/enum-to-array
       eslint:
         specifier: 'catalog:'
         version: 10.16.0(supports-color@8.1.1)
@@ -4904,6 +4901,9 @@ importers:
       mocha-chain:
         specifier: workspace:^
         version: file:tools/test-chain/mocha-chain(@types/mocha@10.0.10)(mocha@12.0.3)
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
@@ -5495,9 +5495,6 @@ importers:
       '@swc/core':
         specifier: 'catalog:'
         version: 1.16.30
-      '@types/express':
-        specifier: 'catalog:'
-        version: 5.0.6
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -5519,9 +5516,6 @@ importers:
       expect-type:
         specifier: 'catalog:'
         version: 1.4.0
-      express:
-        specifier: 'catalog:'
-        version: 5.3.0(supports-color@8.1.1)
       mocha:
         specifier: 'catalog:'
         version: 12.0.3

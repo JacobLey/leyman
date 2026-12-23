@@ -47,6 +47,7 @@
     "eslint": "catalog:",
     "mocha": "catalog:",
     "mocha-chain": "workspace:^",
+    "vite": "catalog:",
     "vitest": "catalog:"
   }
 }
