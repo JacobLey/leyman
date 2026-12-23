@@ -26,10 +26,13 @@ import { bearer, compose, kySend } from '@leyman/demo-fetch-middleware';
 
 const fetch = compose(
     [
-        bearer({
-            token: async () => session.accessToken,
-            renew: async refused => (await refresh(refused))?.accessToken ?? null,
-        }),
+        bearer(
+            {
+                token: async () => session.accessToken,
+                renew: async refused => (await refresh(refused))?.accessToken ?? null,
+            },
+            { origin: 'https://api.example.com' }
+        ),
     ],
     kySend({
         timeout: 10_000,
@@ -52,6 +55,7 @@ A middleware owns the request it's given, body and all. One that sends it more t
 
 Sends each request with a bearer token (RFC 6750), and once more with a renewed token when the API refuses the first.
 
+- `options.origin` is the API's origin, the only one that gets the token. A request to any other goes on as it is. Set it wherever a URL can come from outside the code, such as a `Link` header or a user's data, so the token never leaves for another host. Without it, every request gets the token.
 - `credentials.token()` gives the token to send, before each request: the place to renew one that has expired.
 - `credentials.renew(refused)` gives a token to send instead, or `null` when there's none and the refusal stands.
 - Every request refused the same token sends the token one `renew` gave, whether it was refused while that `renew` ran or after, so a burst of refusals renews once. Only the latest renewal is remembered: a request refused a token older than that renews for itself.

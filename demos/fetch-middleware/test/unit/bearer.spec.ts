@@ -51,6 +51,50 @@ suite('bearer', () => {
         expect(renewed).to.deep.equal([]);
     });
 
+    test('Sends the token to the origin it is given alone, and other requests as they are', async () => {
+        const sent: [string, string | null][] = [];
+        let refusals = 0;
+        const fetch = compose(
+            [
+                bearer(
+                    {
+                        token: async () => 'token',
+                        renew: async () => {
+                            refusals++;
+                            return 'new';
+                        },
+                    },
+                    { origin: 'https://api.test/v1/' }
+                ),
+            ],
+            async request => {
+                sent.push([request.url, request.headers.get('authorization')]);
+                return new Response(null, {
+                    status: request.url.startsWith('https://api.test/') ? 200 : 401,
+                });
+            }
+        );
+
+        await fetch('https://api.test/notes');
+        await fetch('https://api.test.evil.test/notes');
+        await fetch('http://api.test/notes');
+        await fetch('https://other.test/', { headers: { authorization: 'Basic other' } });
+
+        expect(sent).to.deep.equal([
+            ['https://api.test/notes', 'Bearer token'],
+            ['https://api.test.evil.test/notes', null],
+            ['http://api.test/notes', null],
+            ['https://other.test/', 'Basic other'],
+        ]);
+        expect(refusals).to.equal(0);
+    });
+
+    test('Throws for an origin that is not a URL', () => {
+        expect(() =>
+            bearer({ token: async () => 'token', renew: async () => null }, { origin: 'api.test' })
+        ).to.throw(TypeError);
+    });
+
     test('Sends the request again, body and all, with the token renewed after a 401', async () => {
         const { send, sent } = api({ old: 401 });
         const renewed: string[] = [];
@@ -80,7 +124,12 @@ suite('bearer', () => {
     test('Cancels the body of the refusal it sends again for', async () => {
         let wasCancelled = false;
         const fetch = compose(
-            [bearer({ token: async () => 'old', renew: async () => 'new' })],
+            [
+                bearer({
+                    token: async () => 'old',
+                    renew: async () => 'new',
+                }),
+            ],
             async request =>
                 request.headers.get('authorization') === 'Bearer old'
                     ? new Response(
@@ -101,7 +150,12 @@ suite('bearer', () => {
 
     test('Sends again after a refusal with no body', async () => {
         const fetch = compose(
-            [bearer({ token: async () => 'old', renew: async () => 'new' })],
+            [
+                bearer({
+                    token: async () => 'old',
+                    renew: async () => 'new',
+                }),
+            ],
             async request =>
                 new Response(null, {
                     status: request.headers.get('authorization') === 'Bearer old' ? 401 : 204,
@@ -115,7 +169,12 @@ suite('bearer', () => {
     test('Returns the refusal when there is no token to renew it with', async () => {
         const { send, sent } = api({ old: 401 });
         const fetch = compose(
-            [bearer({ token: async () => 'old', renew: async () => null })],
+            [
+                bearer({
+                    token: async () => 'old',
+                    renew: async () => null,
+                }),
+            ],
             send
         );
 

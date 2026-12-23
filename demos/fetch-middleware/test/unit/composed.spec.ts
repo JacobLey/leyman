@@ -43,7 +43,12 @@ suite('bearer in front of kySend', () => {
         const reason = new Error('Aborted');
         let attempts = 0;
         const fetch = compose(
-            [bearer({ token: async () => 'token', renew: async () => null })],
+            [
+                bearer({
+                    token: async () => 'token',
+                    renew: async () => null,
+                }),
+            ],
             kySend({
                 fetch: async () => {
                     attempts++;

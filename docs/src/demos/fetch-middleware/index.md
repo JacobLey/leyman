@@ -4,7 +4,7 @@ description: Middleware around fetch for Node.js, in the shape of Go's RoundTrip
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:04c1e99501b746eb5fd2f4d600eb2dfb Generated from demos/fetch-middleware/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/fetch-middleware/README.md instead, and the description only here. -->
+<!-- @generated-signature v1:b3f18ab0b6b06f13487ba20c88fb0927 Generated from demos/fetch-middleware/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/fetch-middleware/README.md instead, and the description only here. -->
 
 # Fetch middleware
 
@@ -35,10 +35,13 @@ import { bearer, compose, kySend } from '@leyman/demo-fetch-middleware';
 
 const fetch = compose(
     [
-        bearer({
-            token: async () => session.accessToken,
-            renew: async refused => (await refresh(refused))?.accessToken ?? null,
-        }),
+        bearer(
+            {
+                token: async () => session.accessToken,
+                renew: async refused => (await refresh(refused))?.accessToken ?? null,
+            },
+            { origin: 'https://api.example.com' }
+        ),
     ],
     kySend({
         timeout: 10_000,
@@ -61,6 +64,7 @@ A middleware owns the request it's given, body and all. One that sends it more t
 
 Sends each request with a bearer token (RFC 6750), and once more with a renewed token when the API refuses the first.
 
+- `options.origin` is the API's origin, the only one that gets the token. A request to any other goes on as it is. Set it wherever a URL can come from outside the code, such as a `Link` header or a user's data, so the token never leaves for another host. Without it, every request gets the token.
 - `credentials.token()` gives the token to send, before each request: the place to renew one that has expired.
 - `credentials.renew(refused)` gives a token to send instead, or `null` when there's none and the refusal stands.
 - Every request refused the same token sends the token one `renew` gave, whether it was refused while that `renew` ran or after, so a burst of refusals renews once. Only the latest renewal is remembered: a request refused a token older than that renews for itself.

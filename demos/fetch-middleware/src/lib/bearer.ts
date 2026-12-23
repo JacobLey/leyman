@@ -15,12 +15,25 @@ export interface Credentials {
 
 export interface BearerOptions {
     /**
+     * The API's origin, `https://api.example.com`: the only one that gets the token. A request to any other goes on as
+     * it is. Set it wherever a URL can come from outside the code (a `Link` header, a user's data), as the token is a
+     * secret between you and this API.
+     *
+     * @default Every request gets the token
+     */
+    readonly origin?: string | undefined;
+    /**
      * The statuses that mean the token was refused, and a renewed one may be accepted.
      *
      * @default 401
      */
     readonly refusedStatuses?: ReadonlySet<number> | undefined;
 }
+
+const originOf = (url: string): string => {
+    const { origin } = new URL(url);
+    return origin;
+};
 
 const sendWith = async (next: Send, request: Request, token: string): Promise<Response> => {
     const headers = new Headers(request.headers);
@@ -34,12 +47,14 @@ const sendWith = async (next: Send, request: Request, token: string): Promise<Re
  * renews once, however their responses are spread out.
  *
  * @param credentials - The token, and how to renew it
- * @param options - Which statuses are a refusal
+ * @param options - Where the token may go, and which statuses are a refusal
  * @returns The middleware
+ * @throws {TypeError} For an origin that isn't a URL
  */
 export const bearer = (credentials: Credentials, options: BearerOptions = {}): Middleware => {
     // eslint-disable-next-line @typescript-eslint/no-magic-numbers -- HTTP status
     const refusedStatuses = options.refusedStatuses ?? new Set([401]);
+    const origin = options.origin === undefined ? null : originOf(options.origin);
     // Only the latest renewal is kept, so memory stays constant. A refusal of a token older than its `refused` is
     // of a request sent before that renewal began, rare enough to renew for itself.
     let latest: { readonly refused: string; readonly renewed: Promise<string | null> } | null =
@@ -64,6 +79,9 @@ export const bearer = (credentials: Credentials, options: BearerOptions = {}): M
         return latest.renewed;
     };
     return next => async request => {
+        if (origin !== null && originOf(request.url) !== origin) {
+            return next(request);
+        }
         const token = await credentials.token();
         const response = await sendWith(next, request.clone(), token);
         if (!refusedStatuses.has(response.status)) {
