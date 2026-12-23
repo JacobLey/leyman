@@ -221,17 +221,22 @@ const convert = (schema: unknown): unknown => {
         dependentSchemas?: Record<string, unknown>;
     };
     if (dependentRequired || dependentSchemas) {
-        const dependencies: Record<string, unknown> = { ...dependentRequired };
-        if (dependentSchemas !== undefined) {
+        const dependencies = new Map<string, unknown>(
+            dependentRequired && Object.entries(dependentRequired)
+        );
+        if (dependentSchemas) {
             for (const [key, dependent] of Object.entries(dependentSchemas)) {
-                dependencies[key] = Object.hasOwn(dependencies, key)
-                    ? { allOf: [{ required: dependencies[key] }, dependent] }
-                    : dependent;
+                dependencies.set(
+                    key,
+                    dependencies.has(key)
+                        ? { allOf: [{ required: dependencies.get(key) }, dependent] }
+                        : dependent
+                );
             }
         }
         delete output.dependentRequired;
         delete output.dependentSchemas;
-        output.dependencies = dependencies;
+        output.dependencies = Object.fromEntries(dependencies);
     }
 
     // Draft-07 ignores the siblings of `$ref`, so move it into `allOf` beside them

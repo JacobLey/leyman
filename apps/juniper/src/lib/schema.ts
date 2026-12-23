@@ -582,18 +582,16 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
               ]) &
             ([K, V] | [Record<K, V>])
     ): this {
-        const metadata = { ...this.#metadata };
         const entries = meta.length === 1 ? Object.entries(meta[0]) : [meta];
-        for (const [key, value] of entries) {
+        for (const [key] of entries) {
             if (reservedWords.has(key)) {
                 throw new Error(
                     `Illegal use of reserved word: "${key}" is a JSON Schema keyword, which metadata must not set. Set it with its own method, or use another key (e.g. "x-${key}").`
                 );
             }
-            metadata[key] = value;
         }
         return this.clone({
-            [metadataSym]: metadata,
+            [metadataSym]: { ...this.#metadata, ...Object.fromEntries(entries) },
         });
     }
 

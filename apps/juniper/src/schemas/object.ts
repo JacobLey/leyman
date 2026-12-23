@@ -408,18 +408,15 @@ export class ObjectSchema<
         this.#additionalProperties = options.additionalProperties ?? null;
         this.#maxProperties = options.maxProperties ?? Number.POSITIVE_INFINITY;
         this.#minProperties = options.minProperties ?? 0;
-        this.#properties = {};
-        if (options.properties) {
-            for (const [key, val] of Object.entries(options.properties)) {
-                if (val === true) {
-                    this.#properties[key] = trueSchema;
-                } else if (val === false) {
-                    this.#properties[key] = falseSchema;
-                } else {
-                    this.#properties[key] = val;
+        // Never assigned by key, which for `__proto__` would set the prototype
+        this.#properties = Object.fromEntries(
+            Object.entries(options.properties ?? {}).map(([key, val]) => {
+                if (typeof val === 'boolean') {
+                    return [key, val ? trueSchema : falseSchema];
                 }
-            }
-        }
+                return [key, val];
+            })
+        );
         this.#required = [...(options.required ?? [])];
         this.#unevaluatedProperties = options.unevaluatedProperties ?? ignoreUnevaluatedProperties;
         this.#dependentRequired = options[dependentRequiredSym] ?? {};
@@ -1012,11 +1009,9 @@ export class ObjectSchema<
 
         const propertyEntries = Object.entries(this.#properties);
         if (propertyEntries.length > 0) {
-            const properties: Record<string, boolean | JsonSchema<unknown>> = {};
-            for (const [key, val] of propertyEntries) {
-                properties[key] = schemaToProperty(val);
-            }
-            base.properties = properties;
+            base.properties = Object.fromEntries(
+                propertyEntries.map(([key, val]) => [key, schemaToProperty(val)])
+            );
         }
 
         if (this.#required.length > 0) {
@@ -1066,10 +1061,7 @@ export class ObjectSchema<
                 base.dependentRequired = this.#dependentRequired;
             }
             if (dependentSchemasEntries.length > 0) {
-                base.dependentSchemas = {};
-                for (const [key, schema] of dependentSchemasEntries) {
-                    base.dependentSchemas[key] = schema;
-                }
+                base.dependentSchemas = Object.fromEntries(dependentSchemasEntries);
             }
 
             if (this.#unevaluatedProperties !== ignoreUnevaluatedProperties) {
@@ -1078,11 +1070,9 @@ export class ObjectSchema<
 
             const patternEntries = Object.entries(this.#patternProperties);
             if (patternEntries.length > 0) {
-                const patternProperties: Record<string, boolean | JsonSchema<unknown>> = {};
-                for (const [key, val] of patternEntries) {
-                    patternProperties[key] = schemaToProperty(val);
-                }
-                base.patternProperties = patternProperties;
+                base.patternProperties = Object.fromEntries(
+                    patternEntries.map(([key, val]) => [key, schemaToProperty(val)])
+                );
             }
         }
 

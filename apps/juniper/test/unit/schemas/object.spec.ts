@@ -566,6 +566,37 @@ suite('ObjectSchema', () => {
         });
     });
 
+    test('A key named __proto__ is like any other', () => {
+        const schema = objectSchema({
+            properties: { ['__proto__']: stringSchema(), a: numberSchema() },
+            required: ['__proto__'],
+        })
+            .properties({ b: numberSchema() })
+            .patternProperties('__proto__', stringSchema().minLength(1))
+            .dependentRequired('__proto__', ['a'])
+            .dependentSchemas('__proto__', objectSchema().minProperties(2))
+            .metadata('__proto__', 'c');
+        const json = JSON.stringify({
+            type: 'object',
+            properties: {
+                ['__proto__']: { type: 'string' },
+                a: { type: 'number' },
+                b: { type: 'number' },
+            },
+            required: ['__proto__'],
+            dependentRequired: { ['__proto__']: ['a'] },
+            dependentSchemas: { ['__proto__']: { minProperties: 2 } },
+            patternProperties: { ['__proto__']: { type: 'string', minLength: 1 } },
+        });
+
+        expect(JSON.stringify(schema.toJSON())).to.equal(json.replace('{', '{"__proto__":"c",'));
+        expect(
+            JSON.stringify(
+                schema['~standard'].jsonSchema.input({ target: 'draft-07' }).dependencies
+            )
+        ).to.equal('{"__proto__":{"allOf":[{"required":["a"]},{"minProperties":2}]}}');
+    });
+
     suite('A key set twice applies both', () => {
         const base = objectSchema({
             properties: { a: numberSchema(), b: numberSchema(), c: numberSchema() },
