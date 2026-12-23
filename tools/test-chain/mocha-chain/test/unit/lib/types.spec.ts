@@ -1,10 +1,6 @@
 import { before, beforeEach, suite, test } from 'mocha-chain';
 
 suite('types', () => {
-    test('coverage', async () => {
-        await import('#internal/lib/types.js');
-    });
-
     // Skipped on purpose: only checks types, as hooks can't be declared inside a test
     test.skip('Hooks must return a plain object', () => {
         // @ts-expect-error
@@ -23,6 +19,17 @@ suite('types', () => {
 
         before(() => ({ fn: () => 1 })).before(async () => {});
         beforeEach(() => (Math.random() > 0.5 ? { a: 1 } : undefined));
+    });
+
+    // Skipped on purpose: only checks types
+    test.skip('A key returned again has the type returned last', () => {
+        beforeEach(() => ({ user: { id: 1, admin: true } }))
+            .beforeEach(({ user }) => ({ user: { id: user.id } }))
+            // @ts-expect-error -- the last user has none
+            .test('Replaced', ({ user }) => user.admin);
+        before(() => ({ port: 1 }))
+            .before(({ port }) => ({ port: String(port) }))
+            .test('Another type', ({ port }) => port.length);
     });
 
     // Skipped on purpose: only checks types

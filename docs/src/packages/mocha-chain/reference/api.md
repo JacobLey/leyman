@@ -28,7 +28,7 @@ A hook may return a plain object, or a `Promise` of one, to add its keys to the 
 
 A test may return anything, as in Mocha, which awaits a promise and ignores any other value, so an expression body such as `({ list }) => expect(list).to.have.length(3)` is a valid test. A test that declares `done` must not return a promise or another truthy value: that's a type error, and fails the test.
 
-Each test, and each run of a per-test hook, gets a shallow copy of the context. The merged type is an intersection: a key returned twice keeps the later value at runtime, but has the intersection of both types. See [Chaining hooks](/packages/mocha-chain/guides/chaining).
+Each test, and each run of a per-test hook, gets a shallow copy of the context. A key returned twice has the later value, and its type. See [Chaining hooks](/packages/mocha-chain/guides/chaining).
 
 ## Errors
 

@@ -41,12 +41,56 @@ export type CheckedAdditionalContext<Additional> = [
 ] extends [never]
     ? unknown
     : { returnPlainObjectFromHook: never };
+
+/**
+ * Type of one key of a merged context: the one returned by the hook, or else the one it was passed. A key the hook may
+ * leave out has either.
+ *
+ * @template Existing - context the hook was passed
+ * @template Additional - what the hook returned
+ * @template Key - key of either
+ */
+type MergedValue<
+    Existing extends object,
+    Additional extends object,
+    Key extends keyof Additional | keyof Existing,
+> = Key extends keyof Additional
+    ? Key extends keyof Existing
+        ? EmptyContext extends Pick<Additional, Key>
+            ? Existing[Key] | Required<Additional>[Key]
+            : Additional[Key]
+        : Additional[Key]
+    : Key extends keyof Existing
+      ? Existing[Key]
+      : never;
+
+/**
+ * The keys of a value, and which are optional or readonly, without their types. Intersecting two values themselves
+ * gives `never` when they have different literals under one key.
+ *
+ * @template Value - type of the value
+ */
+type KeysOf<Value extends object> = { [Key in keyof Value]: unknown };
+
+/**
+ * Context passed on by a hook: what it was passed, with each key the hook returned replaced, typed as TypeScript types
+ * a spread of both.
+ *
+ * One mapped type over both, as nesting one per hook makes long chains too deep for TypeScript to resolve.
+ *
+ * @template Existing - context the hook was passed
+ * @template Additional - what the hook returned
+ */
 export type MergeContext<
     Existing extends object,
     Additional extends AllowableAdditionalContext,
 > = Additional extends object
     ? {
-          [K in keyof (Additional & Existing)]: (Additional & Existing)[K];
+          [Key in keyof (KeysOf<Additional> & KeysOf<Existing>)]: MergedValue<
+              Existing,
+              Additional,
+              Key
+          >;
       }
     : Existing;
 

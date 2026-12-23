@@ -70,7 +70,7 @@ suite('Outer', () => {
 });
 ```
 
-At runtime, a field returned again replaces the earlier value. Its type is the intersection of both, though, so returning `user` with a different type would make it `never`. Add a new field instead, as `withAdmin` does.
+A field returned again replaces the earlier value, and its type. `withAdmin` could return `user` itself, and only the tests chained from it would see an admin.
 
 ## Failed hooks
 
