@@ -115,6 +115,8 @@ export const eagerRequestScope = Symbol('eager-request');
  * If an isolated request scope occurs at the top level of a container request, or the parent supplier did
  * not propagate scope, it acts exactly the same as `request` scope.
  *
+ * Only the value itself is isolated. Its request scoped dependencies still come from the propagated request.
+ *
  * **Example:**
  *
  * `A` depends on a B, and _supplier_ `C`, which propagates scope.

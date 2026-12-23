@@ -29,9 +29,9 @@ Some mistakes can't be caught by types, like a circular dependency with no defer
 
 Guides and the full reference are on the [docs site](https://jacobley.github.io/leyman/packages/haywire/). For the full motivation and requirements, see [WHY-HAYWIRE.md](https://github.com/JacobLey/leyman/blob/main/tools/haywire/WHY-HAYWIRE.md).
 
-## Table of Contents
+## Contents
 
-- [Installation](#installation)
+- [Install](#install)
 - [Example](#example)
   - [A fuller example](#a-fuller-example)
 - [Concepts](#concepts)
@@ -80,7 +80,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 - [Compared to alternatives](#compared-to-alternatives)
 - [Also See](#also-see)
 
-## Installation
+## Install
 
 `npm i haywire`
 
@@ -221,6 +221,8 @@ Types do not exist in Javascript, so we can't pass references to a type like we 
 However, we can pass classes around, and we can create a type "identifier" that will contain all necessary type identifier data.
 
 When dealing with classes (such as the `UserService` above) we can simply pass the class directly to methods like `bind` and `get`.
+
+TypeScript compares classes by their members, so two classes with the same ones, such as two empty classes, count as one id. Binding both fails as already bound, and requesting one when only the other is bound compiles, then throws. A `#private` field in either tells them apart, and so does a `.named()` id.
 
 But sometimes we need a little extra data around a type, such as the fact that it can be `null`. Or maybe the class is too "generic" like a `Map` and needs some extra qualifiers.
 
@@ -485,7 +487,7 @@ Scope options are:
 - `eagerRequestScope`
   - Similar behavior as `requestScope`, except this value is instantiated at the very beginning of a request before any other values.
 - `isolatedRequestScope`
-  - Similar to `requestScope`, but "opts out" of propagated scope from a supplier (if the current request is inside a supplier). This is an uncommonly used scope for ensuring a new value is used every request including suppliers, but still can take advantage of caching. All dependencies on this binding will also be opted out of the parent request's scope.
+  - Similar to `requestScope`, but every call to a supplier that propagates the request creates a value of its own, shared only within that call. Only this value is isolated: its request-scoped dependencies still come from the request being continued. To create those again too, use a supplier that doesn't propagate scope.
 
 ### Supplying a value
 
@@ -1586,22 +1588,22 @@ It is not recommended to instantiate and throw these errors in your own code. In
 
 Every specific error is exported too, with the details of the failure as properties:
 
-| Error                            | Extends                           | Thrown                                                                  | Properties                                                                                                                                                     |
-| -------------------------------- | --------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HaywireDuplicateOutputError`    | `HaywireModuleValidationError`    | Two bindings for the same id                                            | `outputIds`                                                                                                                                                    |
-| `HaywireBindingNotFoundError`    | `HaywireModuleValidationError`    | `replaceBinding()` for an id with no binding                            | `outputIds`                                                                                                                                                    |
-| `HaywireProviderMissingError`    | `HaywireContainerValidationError` | A dependency, or a requested id, with no binding                        | `dependencyIds`, `dependentIds` (bindings that need each id), `laxerIds` (what each id is bound as, when that allows `null` or `undefined` and the id doesn't) |
-| `HaywireCircularDependencyError` | `HaywireContainerValidationError` | A cycle with no deferred dependency                                     | `circularChains`                                                                                                                                               |
-| `HaywireSyncSupplierError`       | `HaywireContainerValidationError` | A sync supplier of a value that must be async                           | `unsafeSupplierBindings` (each with `dependentOutputId` and `asyncChain`)                                                                                      |
-| `HaywireDisposerScopeError`      | `HaywireContainerValidationError` | A disposer on a binding that isn't a singleton                          | `outputIds`                                                                                                                                                    |
-| `HaywireContainerDisposedError`  | `HaywireError`                    | A request to a disposed container                                       |                                                                                                                                                                |
-| `HaywireNullResponseError`       | `HaywireInstanceValidationError`  | `null` for an id that isn't `.nullable()`                               | `outputId`, `requestPath`                                                                                                                                      |
-| `HaywireUndefinedResponseError`  | `HaywireInstanceValidationError`  | `undefined` for an id that isn't `.undefinable()`                       | `outputId`, `requestPath`                                                                                                                                      |
-| `HaywireInstanceOfResponseError` | `HaywireInstanceValidationError`  | A value that isn't an instance of the id's class                        | `outputId`, `value`, `requestPath`                                                                                                                             |
-| `HaywireListResponseError`       | `HaywireInstanceValidationError`  | A `list('multi')` provider that doesn't return an array                 | `outputId`, `value`, `requestPath`                                                                                                                             |
-| `HaywireNotCreatedYetError`      | `HaywireInstanceValidationError`  | A sync supplier called before the eager value it needs is created       | `outputId`, `requestPath`                                                                                                                                      |
-| `HaywireProviderError`           | `HaywireInstanceValidationError`  | A provider throwing, unless the container has `unsafeRawProviderErrors` | `cause` (the thrown value), `outputId`, `requestPath`                                                                                                          |
-| `HaywireMultiError`              | `HaywireInstanceValidationError`  | Several dependencies failing at once                                    | `causes`                                                                                                                                                       |
+| Error                            | Extends                           | Thrown                                                                                  | Properties                                                                                                                                                     |
+| -------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HaywireDuplicateOutputError`    | `HaywireModuleValidationError`    | Two bindings for the same id                                                            | `outputIds`                                                                                                                                                    |
+| `HaywireBindingNotFoundError`    | `HaywireModuleValidationError`    | `replaceBinding()` for an id with no binding                                            | `outputIds`                                                                                                                                                    |
+| `HaywireProviderMissingError`    | `HaywireContainerValidationError` | A dependency, or a requested id, with no binding                                        | `dependencyIds`, `dependentIds` (bindings that need each id), `laxerIds` (what each id is bound as, when that allows `null` or `undefined` and the id doesn't) |
+| `HaywireCircularDependencyError` | `HaywireContainerValidationError` | A cycle with no deferred dependency, or that a supplier would build again on every call | `circularChains`                                                                                                                                               |
+| `HaywireSyncSupplierError`       | `HaywireContainerValidationError` | A sync supplier of a value that must be async                                           | `unsafeSupplierBindings` (each with `dependentOutputId` and `asyncChain`)                                                                                      |
+| `HaywireDisposerScopeError`      | `HaywireContainerValidationError` | A disposer on a binding that isn't a singleton                                          | `outputIds`                                                                                                                                                    |
+| `HaywireContainerDisposedError`  | `HaywireError`                    | A request to a disposed container                                                       |                                                                                                                                                                |
+| `HaywireNullResponseError`       | `HaywireInstanceValidationError`  | `null` for an id that isn't `.nullable()`                                               | `outputId`, `requestPath`                                                                                                                                      |
+| `HaywireUndefinedResponseError`  | `HaywireInstanceValidationError`  | `undefined` for an id that isn't `.undefinable()`                                       | `outputId`, `requestPath`                                                                                                                                      |
+| `HaywireInstanceOfResponseError` | `HaywireInstanceValidationError`  | A value that isn't an instance of the id's class                                        | `outputId`, `value`, `requestPath`                                                                                                                             |
+| `HaywireListResponseError`       | `HaywireInstanceValidationError`  | A `list('multi')` provider that doesn't return an array                                 | `outputId`, `value`, `requestPath`                                                                                                                             |
+| `HaywireNotCreatedYetError`      | `HaywireInstanceValidationError`  | A sync supplier called before the eager value it needs is created                       | `outputId`, `requestPath`                                                                                                                                      |
+| `HaywireProviderError`           | `HaywireInstanceValidationError`  | A provider throwing, unless the container has `unsafeRawProviderErrors`                 | `cause` (the thrown value), `outputId`, `requestPath`                                                                                                          |
+| `HaywireMultiError`              | `HaywireInstanceValidationError`  | Several dependencies failing at once                                                    | `causes`                                                                                                                                                       |
 
 #### `HaywireError`
 

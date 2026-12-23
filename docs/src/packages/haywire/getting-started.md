@@ -55,6 +55,12 @@ calls apart. Create each id once, and import it wherever it is needed. `identifi
 always returns the same id.
 :::
 
+::: warning Classes that look the same
+TypeScript compares classes by their members, so two classes with the same ones, such as two empty classes, count as one id.
+Binding both fails as already bound, and requesting one when only the other is bound compiles, then throws.
+A `#private` field in either tells them apart, and so does a `.named()` id.
+:::
+
 Ids are modified with `nullable()`, `undefinable()` and more, which change the type they stand for. See the [HaywireId reference](/packages/haywire/reference/api#haywireid).
 
 ## Bindings

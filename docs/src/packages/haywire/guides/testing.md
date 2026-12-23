@@ -85,4 +85,7 @@ appModule.replaceBinding(bind(databaseId.nullable()).withInstance(null));
 
 For a [list](/packages/haywire/guides/lists), the replacement takes the place of every binding in the list.
 
-The replaced binding's dependencies stay required by the module's types, even if the replacement doesn't use them. In practice the full app module already binds them.
+The replaced binding still counts in the module's types:
+
+- Its dependencies stay required, even if the replacement doesn't use them. In practice the full app module already binds them.
+- A module with an async binding stays async, even if the replacement of its only one is sync, so the container has `getAsync()` but not `get()`.

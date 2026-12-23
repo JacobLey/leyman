@@ -58,7 +58,7 @@ Any container can have sync suppliers, even one with async bindings, as long as 
 
 Each call to a supplier is a new [request](/packages/haywire/guides/scopes#requests), so request-scoped values aren't shared with its dependent. With `propagateScope: true`, the supplier builds within the request that built its dependent instead, sharing its request-scoped values.
 
-A binding scoped with `isolatedRequestScope` opts out: it, and everything that depends on it, is always built in a new request.
+A binding scoped with `isolatedRequestScope` opts out: each call to a propagating supplier builds its own value, shared only within that call. Only that value is isolated: its request-scoped dependencies still come from the request being continued. To build everything again, leave out `propagateScope`.
 
 ## Sync suppliers of async values
 
