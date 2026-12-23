@@ -64,7 +64,7 @@ Without a manifest, `clean` throws a `TypeError`. `unsafeCleanUnlisted: true` (`
 
 ### Migrating from `clean` without a manifest
 
-Before populate-files 2.0 (load-populate-files 2.0, and 0.2.0 of the Go module), `clean` without a manifest removed every other file in `targetDir`, which with the default `targetDir` of `.` meant the whole project. Add a `manifest`: the first run adopts every file that is already up to date, with no `force`, and from then on `clean` only removes files it wrote. Or pass `unsafeCleanUnlisted: true` to keep the old behaviour.
+Before populate-files 2.0 (load-populate-files 2.0, and 0.2.0 of the Go module), `clean` without a manifest removed every other file in `targetDir`, which with the default `targetDir` of `.` meant the whole project. Add a `manifest`: the first run adopts every file that is already up to date, with no `force`, and from then on `clean` only removes files it wrote. Or pass `unsafeCleanUnlisted: true` to keep the old behavior.
 
 ## The manifest is generated too
 

@@ -5,12 +5,12 @@ description: Running CI locally with Dagger, how releases to npm work, and patch
 
 # Dagger CI
 
-> Dagger docs: [dagger.io](https://dagger.io/) · [Go SDK](https://docs.dagger.io/sdk/go)
+> Dagger docs: [dagger.io](https://dagger.io/) · [Go SDK](https://docs.dagger.io/reference/sdks/go/)
 > CI config: [`../../../dagger/`](../../../dagger/) · GitHub Actions: [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml)
 
 GitHub Actions only calls Dagger, so the same pipeline runs locally in a clean container. That catches anything that only works because of local state (untracked files, stale `dist/`, a dependency missing from the lockfile).
 
-Nx decides what to build and test; Dagger only provides the environment. Keep pipeline logic in Nx targets, not in Go. The exception is what a release decides (which packages to publish, in what order and under which dist-tag, what each publish reports, and a version PR's notes): that is Go, in [`dagger/release`](../../../dagger/release/), a module that knows nothing of Dagger and is tested to 100% coverage, while `main.go` keeps only what needs the engine. Change release behaviour there, with a test.
+Nx decides what to build and test; Dagger only provides the environment. Keep pipeline logic in Nx targets, not in Go. The exception is what a release decides (which packages to publish, in what order and under which dist-tag, what each publish reports, and a version PR's notes): that is Go, in [`dagger/release`](../../../dagger/release/), a module that knows nothing of Dagger and is tested to 100% coverage, while `main.go` keeps only what needs the engine. Change release behavior there, with a test.
 
 ## Pipeline (`dagger/main.go`)
 
@@ -51,7 +51,7 @@ Run `test-ci` first; it is much faster. Use Dagger to confirm before pushing. Da
 
 ## Reading a failed run
 
-A failed job's log is tens of thousands of lines (Dagger prints every step of every task, and its colour codes as text), and the failure is rarely near the end. Save it once, strip it, and search it, rather than reading it:
+A failed job's log is tens of thousands of lines (Dagger prints every step of every task, and its color codes as text), and the failure is rarely near the end. Save it once, strip it, and search it, rather than reading it:
 
 ```bash
 gh run list --workflow ci.yml --status failure --limit 5
@@ -127,7 +127,7 @@ dagger call --mod ./dagger version-notes --repo=<clone>
 
 Old majors are not maintained on an ongoing basis. Each `name@version` tag is a full snapshot (source, lockfile, Dagger module, devcontainer), so a branch is only created when a fix is needed. See [`SECURITY.md`](../../../SECURITY.md) for what is promised.
 
-First check who it would help (npm's per-version downloads). If almost nobody is on that major, `npm deprecate` and an advisory may be enough. Otherwise:
+First check who it would help (npm's per-version downloads). If almost nobody is on that major, an advisory may be enough. Otherwise:
 
 1. If the latest major is affected, fix it on `main` first, with a regression test.
 2. Cut `release/<package>-<major>.x` from the **newest** tag of that major, in a new worktree. An older starting point would reuse version numbers already on npm, and `publish` silently skips those.

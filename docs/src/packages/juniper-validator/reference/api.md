@@ -73,7 +73,7 @@ Generates the source of a module exporting a `JuniperValidator` for each schema,
 
 Each schema is compiled on an Ajv instance of its own, as `makeValidator` compiles it, so a `$ref` to another key's schema fails and two keys may share an `$id`.
 
-It throws for a key that can't name an export, an option generated code can't honour, a schema that isn't an object, an `$id` holding `*/`, a `__proto__` key in a schema, an `$async` schema, or a schema Ajv rejects (with the same hints as `makeValidator`).
+It throws for a key that can't name an export, an option generated code can't honor, a schema that isn't an object, an `$id` holding `*/`, a `__proto__` key in a schema, an `$async` schema, or a schema Ajv rejects (with the same hints as `makeValidator`).
 
 ## `juniper-validator/standalone`
 

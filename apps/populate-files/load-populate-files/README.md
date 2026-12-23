@@ -121,7 +121,7 @@ Configs may set `signed: true` (with string content) to sign the file and keep i
 
 ## Migrating from `--clean` without `--manifest`
 
-Before 2.0, `--clean` without `--manifest` removed every file in `--target-dir` that wasn't generated, which with the default `--target-dir` of `.` meant the whole project. It now fails. Add `--manifest` so `--clean` only removes files it wrote, or pass `--unsafe-clean-unlisted` to keep the old behaviour on a directory that holds nothing but generated files.
+Before 2.0, `--clean` without `--manifest` removed every file in `--target-dir` that wasn't generated, which with the default `--target-dir` of `.` meant the whole project. It now fails. Add `--manifest` so `--clean` only removes files it wrote, or pass `--unsafe-clean-unlisted` to keep the old behavior on a directory that holds nothing but generated files.
 
 ## Also See
 
