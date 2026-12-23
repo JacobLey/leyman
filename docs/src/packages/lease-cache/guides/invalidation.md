@@ -81,6 +81,7 @@ Once `invalidate(key)` returns, no load that started before it can cache a value
 
 - **You invalidate after the change is committed.** Invalidating first leaves a window where a new load reads the old data and caches it, as with any cache.
 - **Loads read current data.** A load from a lagging read replica can still read the old row after the invalidation. Load from the primary, or accept staleness up to the replica's lag.
+- **Valkey keeps what it acknowledged.** It copies writes to its replicas after answering, so a failover can undo an invalidation that hadn't reached the replica yet. The old value may then be served until `ttlMs` at most.
 - **Every change invalidates.** A change that never calls `invalidate` stays cached until `ttlMs`.
 
 It holds without extra care when a load outlives its lease (another reader may load too, but the first one's fill fails), when a lease holder crashes (its lease runs out after `leaseMs`), and whatever the clients' clocks say (Valkey measures every expiry).
