@@ -489,13 +489,13 @@ Produces a promise of Uint8Array of length `size` filled with random bytes.
 
 Decodes any input as Uint8Array, given the provided encoding (see `InputText`).
 
-Throws an `IsoCryptoInputError` for hex text with characters other than `0-9` and `a-f` (in either case), or text that isn't valid base64 or base64url. Odd-length hex implies a leading `0`.
+Throws an `IsoCryptoInputError` for hex text with characters other than `0-9` and `a-f` (in either case), or text that isn't valid base64 or base64url. Odd-length hex implies a leading `0`. ASCII whitespace in base64 and base64url is ignored, so lines wrapped by MIME or PEM decode as they are.
 
 ### encode(input: InputText, outputEncoding?: 'hex' | 'base64' | 'base64url' | 'utf8')
 
 Encodes any input (ideally as Uint8Array, but potentially as a differently encoded text) as the desired encoding.
 
-Defaults to `UTF8`.
+Defaults to `UTF8`. Text keeps a leading byte order mark, so `decode` followed by `encode` gives back the same text.
 
 ### decodeObject(input: Record<string, string>, encoding?: 'hex' | 'base64' | 'base64url' | 'utf8')
 

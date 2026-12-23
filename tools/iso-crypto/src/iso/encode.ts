@@ -8,7 +8,8 @@ const BITS_PER_HEX = 4;
 const HEX_PER_BYTE = 2;
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
+// By default a leading byte order mark is dropped, so text would not come back as it was encoded
+const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 const { atob, btoa } = globalThis;
 
 /**
@@ -54,6 +55,9 @@ const toBinaryString = (buf: Uint8ArrayBuffer): string => {
 const toBase64 = (buf: Uint8ArrayBuffer): string => base64url(btoa(toBinaryString(buf)));
 /**
  * Decodes base64 or base64url text to bytes.
+ * ASCII whitespace is ignored, as `atob` ignores it, but removed before the text is padded, as the padding goes by its
+ * length.
+ *
  * A plain loop, as `Uint8Array.from` with a mapping callback is about 20 times slower on large inputs.
  *
  * @param str - base64 or base64url text
@@ -63,7 +67,7 @@ const toBase64 = (buf: Uint8ArrayBuffer): string => base64url(btoa(toBinaryStrin
 const fromBase64 = (str: string): Uint8ArrayBuffer => {
     let binary: string;
     try {
-        binary = atob(base64standard(str));
+        binary = atob(base64standard(str.replaceAll(/[\t\n\f\r ]/gv, '')));
     } catch (error) {
         throw platformError(IsoCryptoInputError, 'Text is not valid base64 or base64url', error);
     }

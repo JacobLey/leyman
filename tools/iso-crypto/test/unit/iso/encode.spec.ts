@@ -115,6 +115,33 @@ suite('Encode', () => {
             }
         });
 
+        test('base64 with whitespace anywhere', () => {
+            const text = Encode.encode(Uint8Array.from([171, 193, 35, 1]), 'base64');
+            for (const encoding of ['base64', 'base64url'] as const) {
+                // Each at every position, padding included, as MIME, PEM and a form's textarea add it
+                for (const space of [' ', '\n', '\r\n', '\t', '\f', '  \n ']) {
+                    for (let i = 0; i <= text.length; i++) {
+                        const spaced = text.slice(0, i) + space + text.slice(i);
+                        expect(
+                            [...Encode.decode({ text: spaced, encoding })],
+                            JSON.stringify(spaced)
+                        ).to.deep.equal([171, 193, 35, 1]);
+                        const unpadded = spaced.replaceAll('=', '');
+                        expect(
+                            [...Encode.decode({ text: unpadded, encoding })],
+                            JSON.stringify(unpadded)
+                        ).to.deep.equal([171, 193, 35, 1]);
+                    }
+                }
+            }
+            for (const other of ['\v', '\u{A0}', '\u{2003}', '\0']) {
+                expect(() => Encode.decode({ text: `q8${other}Ej`, encoding: 'base64' })).to.throw(
+                    IsoCrypto.IsoCryptoInputError,
+                    'Text is not valid base64 or base64url'
+                );
+            }
+        });
+
         test('hex large input', () => {
             // More characters than V8 matches with a regular expression that backtracks
             const bytes = Encode.decode({ text: '0aF9'.repeat(2_000_000), encoding: 'hex' });
@@ -252,6 +279,11 @@ suite('Encode', () => {
             ]) {
                 expect(Encode.encode(Uint8Array.from(input), 'base64url')).to.equal(output);
             }
+        });
+
+        test('utf8 keeps a byte order mark, as Buffer does', () => {
+            const text = '\u{FEFF}abc\u{FEFF}';
+            expect(Encode.encode(Encode.decode(text))).to.equal(text);
         });
 
         test('hex', () => {

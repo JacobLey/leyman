@@ -42,12 +42,12 @@ export const decodeObject = <T extends PropertiesOf<T, string>>(
 ): Encoded<T> => {
     checkParams(obj, "decodeObject's obj");
     checkEncoding(encoding);
-    const result: Partial<Encoded<T>> = {};
     // An optional property is absent rather than `undefined`, so every value present is text
-    for (const [key, text] of Object.entries(obj as Readonly<Record<string, string>>)) {
-        result[key as keyof T] = decode({ text, encoding });
-    }
-    return result as Encoded<T>;
+    const entries = Object.entries(obj as Readonly<Record<string, string>>);
+    // `fromEntries` defines each property, where assigning a `__proto__` key would set the prototype
+    return Object.fromEntries(
+        entries.map(([key, text]) => [key, decode({ text, encoding })])
+    ) as Encoded<T>;
 };
 
 /**
@@ -67,10 +67,10 @@ export const encodeObject = <T extends PropertiesOf<T, Uint8ArrayBuffer>>(
 ): Decoded<T> => {
     checkParams(obj, "encodeObject's obj");
     checkEncoding(encoding);
-    const result: Partial<Decoded<T>> = {};
     // An optional property is absent rather than `undefined`, so every value present is bytes
-    for (const [key, arr] of Object.entries(obj as Readonly<Record<string, Uint8ArrayBuffer>>)) {
-        result[key as keyof T] = encode(arr, encoding);
-    }
-    return result as Decoded<T>;
+    const entries = Object.entries(obj as Readonly<Record<string, Uint8ArrayBuffer>>);
+    // See `decodeObject`
+    return Object.fromEntries(
+        entries.map(([key, bytes]) => [key, encode(bytes, encoding)])
+    ) as Decoded<T>;
 };

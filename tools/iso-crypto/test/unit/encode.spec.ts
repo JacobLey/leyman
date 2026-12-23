@@ -75,6 +75,17 @@ suite('EncodeObject', () => {
         });
     });
 
+    test('A __proto__ key is a property like any other', () => {
+        const text = JSON.parse('{"__proto__":"abcdef"}') as Record<string, string>;
+        const decoded = decodeObject(text, 'hex');
+        expect(Object.getPrototypeOf(decoded)).to.equal(Object.prototype);
+        expect(Object.entries(decoded)).to.deep.equal([
+            ['__proto__', decode({ text: 'abcdef', encoding: 'hex' })],
+        ]);
+        const encoded = encodeObject(decoded, 'hex');
+        expect(Object.entries(encoded)).to.deep.equal([['__proto__', 'abcdef']]);
+    });
+
     suite('encodeObject', () => {
         test('success', () => {
             const myData = {
