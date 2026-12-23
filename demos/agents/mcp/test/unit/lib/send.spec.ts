@@ -3,6 +3,7 @@ import { setTimeout } from 'node:timers/promises';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import PQueue from 'p-queue';
+import { compose } from '@leyman/demo-fetch-middleware';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
 import { notesApiSend } from '#internal/lib/send.js';
@@ -84,9 +85,9 @@ suite('notesApiSend', () => {
         withHanging.test('Stops, when its signal aborts', async ({ api, arrived, received }) => {
             const controller = new AbortController();
             const reason = new Error('Cancelled');
-            const send = notesApiSend({ timeoutMs: 60_000, signal: controller.signal });
+            const fetch = compose([], notesApiSend({ timeoutMs: 60_000 }));
 
-            const sent = send(new Request(api.url));
+            const sent = fetch(api.url, { signal: controller.signal });
             await once(arrived, 'request');
             collectGarbage();
             controller.abort(reason);

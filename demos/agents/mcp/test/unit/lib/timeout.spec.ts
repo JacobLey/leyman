@@ -69,31 +69,18 @@ suite('sendAttempt', () => {
         }
     );
 
-    for (const [name, attempt] of [
-        [
-            "its caller's signal",
-            async (signal: AbortSignal) =>
-                sendAttempt({ signal, timeoutMs: 1000, fetch: hangingFetch })(
-                    new Request('http://example.test')
-                ),
-        ],
-        [
-            "its request's signal",
-            async (signal: AbortSignal) =>
-                sendAttempt({ timeoutMs: 1000, fetch: hangingFetch })(
-                    new Request('http://example.test', { signal })
-                ),
-        ],
-    ] as const) {
-        withClock.test(`Rejects with the reason ${name} aborts with`, async ({ clock }) => {
+    withClock.test(
+        "Rejects with the reason its request's signal aborts with",
+        async ({ clock }) => {
             const controller = new AbortController();
             const reason = new Error('Cancelled');
+            const timed = sendAttempt({ timeoutMs: 1000, fetch: hangingFetch });
 
-            const sent = attempt(controller.signal);
+            const sent = timed(new Request('http://example.test', { signal: controller.signal }));
             controller.abort(reason);
 
             await expect(sent).to.be.rejectedWith(reason);
             expect(clock.countTimers()).to.equal(0);
-        });
-    }
+        }
+    );
 });

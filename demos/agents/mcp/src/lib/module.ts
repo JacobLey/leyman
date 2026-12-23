@@ -39,11 +39,31 @@ export interface NotesApiOptions extends TokenExchangeOptions {
 }
 
 /**
- * The notes API, as each agent's user: called with a token exchanged for the agent's (RFC 8693), exchanged again
- * once when the API refuses it. Each attempt times out 15 seconds after it's sent (not counting a wait for a slot
- * under `maxConcurrentRequests`), and a request safe to send twice (a `GET`, or `add_note`'s `POST` with its
- * `Idempotency-Key`) is sent up to twice more when its answer may have been lost (a timeout, a dropped connection),
- * the API is still running an earlier attempt (`409`), it's busy (`429`, `503`) or a gateway failed (`502`, `504`).
+ * How each agent's requests to the notes API are sent: with a token exchanged for the agent's (RFC 8693), exchanged
+ * again once when the API refuses it, and sent to the API alone. Each attempt times out 15 seconds after it's sent (not
+ * counting a wait for a slot under `maxConcurrentRequests`), and a request safe to send twice (a `GET`, or
+ * `add_note`'s `POST` with its `Idempotency-Key`) is sent up to twice more when its answer may have been lost (a
+ * timeout, a dropped connection), the API is still running an earlier attempt (`409`), it's busy (`429`, `503`) or a
+ * gateway failed (`502`, `504`).
+ *
+ * @param options - Where the API is, the server's credentials to exchange tokens with, and the concurrency cap
+ * @returns An agent's `fetch`, given its token
+ */
+export const notesApiFetch = (options: NotesApiOptions): ((agentToken: string) => typeof fetch) => {
+    const exchange = tokenExchange(options);
+    // One queue for the whole server, so the cap holds across every agent's client
+    const send = notesApiSend({
+        queue:
+            options.maxConcurrentRequests === undefined
+                ? undefined
+                : new PQueue({ concurrency: options.maxConcurrentRequests }),
+        timeoutMs: apiRequestTimeoutMs,
+    });
+    return agentToken => compose([bearer(exchange(agentToken), { origin: options.baseUrl })], send);
+};
+
+/**
+ * The notes API, as each agent's user.
  *
  * @param options - Where the API is, the server's credentials to exchange tokens with, and the concurrency cap
  * @returns A binding for `notesApiId`
@@ -51,28 +71,10 @@ export interface NotesApiOptions extends TokenExchangeOptions {
 export const notesApiBinding = (
     options: NotesApiOptions
 ): Binding<typeof notesApiId, [], false> => {
-    const exchange = tokenExchange(options);
-    // One queue for the whole server, so the cap holds across every agent's client
-    const queue =
-        options.maxConcurrentRequests === undefined
-            ? undefined
-            : new PQueue({ concurrency: options.maxConcurrentRequests });
-    return bind(notesApiId).withInstance(agentToken => {
-        const auth = bearer(exchange(agentToken));
-        return new NotesClient({
-            baseUrl: options.baseUrl,
-            fetch: async (input, init) =>
-                compose(
-                    [auth],
-                    notesApiSend({
-                        queue,
-                        timeoutMs: apiRequestTimeoutMs,
-                        // Handed on as it is, for `sendAttempt`
-                        signal: init?.signal,
-                    })
-                )(input, init),
-        });
-    });
+    const fetchAs = notesApiFetch(options);
+    return bind(notesApiId).withInstance(
+        agentToken => new NotesClient({ baseUrl: options.baseUrl, fetch: fetchAs(agentToken) })
+    );
 };
 
 const mcpAppBinding = bind(mcpAppId)

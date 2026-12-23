@@ -7,10 +7,6 @@ export interface AttemptOptions {
      */
     readonly timeoutMs: number;
     /**
-     * Aborts the attempt too, with its own reason: the caller's.
-     */
-    readonly signal?: AbortSignal | null | undefined;
-    /**
      * What sends the attempt: it must reject with its `signal`'s reason once that aborts, as `fetch` does.
      *
      * @default globalThis.fetch
@@ -25,16 +21,14 @@ export interface AttemptOptions {
  * `timeout` (it wraps the whole `fetch` option) would count. See
  * [Ky's timeout](https://github.com/sindresorhus/ky/blob/v2.2.0/source/utils/timeout.ts).
  *
- * The signals go to `fetch` itself, not on a request made from the one given. Node.js holds a `Request`'s link to the
- * signal it was made with weakly
- * ([undici](https://github.com/nodejs/undici/blob/v8.12.2/lib/web/fetch/request.js#L433-L452)), so once such a
- * request is garbage collected, an abort no longer reaches what is being sent: it would neither time out nor stop.
+ * The signal goes to `fetch` itself, not on a copy of the request: nothing would keep that copy, and a timeout has to
+ * reach what is being sent after garbage was collected too.
  *
- * @param options - How long it may take, and the caller's signal
+ * @param options - How long it may take, and what sends it
  * @returns Sends an attempt
  */
 export const sendAttempt =
-    ({ timeoutMs, signal, fetch: send = fetch }: AttemptOptions): Send =>
+    ({ timeoutMs, fetch: send = fetch }: AttemptOptions): Send =>
     async request => {
         const timer = new AbortController();
         const timeout = setTimeout(() => {
@@ -42,11 +36,7 @@ export const sendAttempt =
         }, timeoutMs);
         try {
             return await send(request, {
-                signal: AbortSignal.any([
-                    request.signal,
-                    timer.signal,
-                    ...(signal ? [signal] : []),
-                ]),
+                signal: AbortSignal.any([request.signal, timer.signal]),
             });
         } finally {
             clearTimeout(timeout);
