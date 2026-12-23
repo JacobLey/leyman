@@ -1,9 +1,11 @@
+import type { CodeImplementations } from '#internal/lib/analyze.js';
 import type {
     Condition,
     FactType,
     Operand,
     PolicyDocument,
     RuleDocument,
+    RuleSetDocument,
 } from '#internal/lib/document.js';
 import type { MemoryWorld } from '#internal/lib/memory.js';
 import type { Principal } from '#internal/lib/principal.js';
@@ -239,6 +241,15 @@ export interface ReferenceSetting {
     readonly withoutLoad: readonly string[];
     readonly principal: Principal;
     readonly now: number;
+    /**
+     * The code rules' functions, for a policy that has some.
+     */
+    readonly code?: CodeImplementations;
+    /**
+     * For a write, the row as it leaves it, which `after` reads; `null` for a delete. A service then plays the allow
+     * rules, as the user it writes about does (SPEC.md section 14).
+     */
+    readonly after?: Row | null;
 }
 
 type Value = { readonly known: false } | { readonly known: true; readonly value: unknown };
@@ -279,10 +290,12 @@ const rowFactValue = (
     fact: string,
     row: Row
 ): Value => {
-    const entries = setting.world.resources?.[resource]?.facts?.[fact];
-    if (entries === undefined) {
+    const facts = setting.world.resources?.[resource]?.facts ?? {};
+    // Its own only: a fact may be named like a method every object has
+    if (!Object.hasOwn(facts, fact)) {
         return { known: false };
     }
+    const entries = facts[fact]!;
     const declared = setting.policy.resources[resource]!.facts.find(item => item.name === fact)!;
     if (
         declared.relation !== undefined &&
@@ -299,6 +312,15 @@ const rowFactValue = (
     return { known: true, value: entry.value };
 };
 
+// A fact's value for a row: the viewer fact of that name, or else the row fact.
+const factValue = (setting: ReferenceSetting, resource: string, name: string, row: Row): Value => {
+    if (setting.policy.facts.every(fact => fact.name !== name)) {
+        return rowFactValue(setting, resource, name, row);
+    }
+    const facts = setting.world.facts ?? {};
+    return Object.hasOwn(facts, name) ? { known: true, value: facts[name] } : { known: false };
+};
+
 const operandValue = (
     setting: ReferenceSetting,
     resource: string,
@@ -309,7 +331,7 @@ const operandValue = (
         return { known: true, value: row[operand.column] };
     }
     if ('after' in operand) {
-        throw new Error('The reference model decides views, whose rules never read after');
+        return { known: true, value: setting.after![operand.after] };
     }
     if ('context' in operand) {
         return {
@@ -320,16 +342,7 @@ const operandValue = (
     if ('literal' in operand) {
         return { known: true, value: operand.literal };
     }
-    const isViewer = setting.policy.facts.some(fact => fact.name === operand.fact);
-    let fact: Value;
-    if (isViewer) {
-        const facts = setting.world.facts ?? {};
-        fact = Object.hasOwn(facts, operand.fact)
-            ? { known: true, value: facts[operand.fact] }
-            : { known: false };
-    } else {
-        fact = rowFactValue(setting, resource, operand.fact, row);
-    }
+    const fact = factValue(setting, resource, operand.fact, row);
     if (!fact.known || !('field' in operand)) {
         return fact;
     }
@@ -347,7 +360,6 @@ const not = (truth: Truth): Truth => (truth === 'unknown' ? truth : !truth);
  * @param row - the row being decided
  * @param node - the condition
  * @returns true, false or unknown
- * @throws {Error} for a code rule, which random policies never have
  */
 const truthOf = (setting: ReferenceSetting, resource: string, row: Row, node: Condition): Truth => {
     if ('const' in node) {
@@ -375,7 +387,20 @@ const truthOf = (setting: ReferenceSetting, resource: string, row: Row, node: Co
         return visibleTruth(setting, resource, row, node.visible.view, node.visible.via);
     }
     if ('code' in node) {
-        throw new Error('The reference model has no code rules');
+        const { columns, facts } = setting.policy.resources[resource]!.code.find(
+            rule => rule.name === node.code
+        )!;
+        const values = facts.map(name => factValue(setting, resource, name, row));
+        if (values.some(value => !value.known)) {
+            return 'unknown';
+        }
+        return setting.code![resource]![node.code]!(
+            Object.fromEntries(columns.map(column => [column, row[column]])),
+            Object.fromEntries(
+                facts.map((name, index) => [name, (values[index] as { value: unknown }).value])
+            ),
+            { now: setting.now, subject: subjectOf(setting.principal) as number | string | null }
+        );
     }
     const [op, [left, right]] = Object.entries(node)[0] as [string, [Operand, Operand]];
     const a = operandValue(setting, resource, row, left);
@@ -484,15 +509,41 @@ const standingOf = (
     if (!isInScope(setting.principal, `${resource}.${viewName}`)) {
         return { decision: 'deny', definite: false };
     }
-    const view = setting.policy.resources[resource]!.views[viewName]!;
-    const denies = view.deny.map(rule => truthOf(setting, resource, row, rule.condition));
+    // eslint-disable-next-line @typescript-eslint/no-use-before-define -- mutual recursion, as above
+    return rulesVerdict(
+        setting,
+        resource,
+        setting.policy.resources[resource]!.views[viewName]!,
+        row
+    );
+};
+
+/**
+ * What a view's rules, or a write check's, say of a row with every fact known, whatever the principal's scope.
+ *
+ * @param setting - policy, world, principal and clock
+ * @param resource - the row's resource
+ * @param decided - the rules, of which a service reads only the boundary, unless it writes
+ * @param decided.allow - one must hold, for a principal that acts for a user
+ * @param decided.deny - none may hold
+ * @param decided.boundary - one must hold, for a service that reads; a write check has none
+ * @param row - the row they read
+ * @returns the decision, and whether it is definite
+ */
+export const rulesVerdict = (
+    setting: ReferenceSetting,
+    resource: string,
+    decided: RuleSetDocument & { readonly boundary?: readonly RuleDocument[] },
+    row: Row
+): ReferenceVerdict => {
+    const denies = decided.deny.map(rule => truthOf(setting, resource, row, rule.condition));
     const kind = setting.principal.kind;
     const isUnbounded = kind === 'unbounded-service';
-    let inPlay: readonly RuleDocument[] = view.allow;
+    let inPlay = decided.allow;
     if (isUnbounded) {
         inPlay = [];
-    } else if (kind === 'service') {
-        inPlay = view.boundary;
+    } else if (kind === 'service' && setting.after === undefined) {
+        inPlay = decided.boundary!;
     }
     const allows = inPlay.map(rule => truthOf(setting, resource, row, rule.condition));
     // An unknown deny rule holds, and an unknown allow or boundary rule doesn't
