@@ -246,6 +246,25 @@ suite('juniper-validator', () => {
             }
         });
 
+        test('Juniper metadata may have any name', () => {
+            for (const name of [
+                'my key',
+                'x.owner',
+                '1st',
+                'größe',
+                '',
+                'constructor',
+                'toString',
+                'hasOwnProperty',
+            ]) {
+                const named = makeValidator(
+                    stringSchema().metadata({ [name]: 1 } as Record<'x-any', number>)
+                );
+                expect(named.is('a'), name).to.equal(true);
+                expect(named.is(1), name).to.equal(false);
+            }
+        });
+
         test('Unknown keywords in JSON schemas are still rejected', () => {
             expect(() => makeValidator({ type: 'number', 'x-raw': 1 })).to.throw(
                 Error,

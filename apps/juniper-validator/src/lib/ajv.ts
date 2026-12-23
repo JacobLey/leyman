@@ -60,7 +60,10 @@ export const addMetadataKeywords = (ajv: Ajv2020, schema: unknown): void => {
                 addMetadataKeywords(ajv, subschema);
             }
         } else if (ajv.RULES.keywords[key] !== true) {
-            ajv.addVocabulary([key]);
+            // What `addVocabulary` does for a keyword without a definition, but for its checks: it rejects names such as
+            // `my key` or `constructor`, which JSON Schema and Juniper allow
+            // https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/core.ts#L838-L851
+            ajv.RULES.keywords[key] = true;
         }
     }
 };
