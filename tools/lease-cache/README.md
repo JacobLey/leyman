@@ -105,6 +105,10 @@ On a `Cluster`, a command first waits for the cluster to be ready, which `comman
 
 **node-redis** (`redis`) takes keys and arguments in an options object:
 
+<!-- twoslash
+/// <reference types="node" />
+-->
+
 ```ts
 import type { LeaseCacheConnection } from 'lease-cache';
 import { createClient } from 'redis';
