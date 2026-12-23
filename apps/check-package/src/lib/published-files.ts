@@ -44,16 +44,35 @@ const neverPacked: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * A `.gitignore`: the directory it is in, and its rules.
+ */
+interface Gitignore {
+    readonly directory: string;
+    readonly rules: Ignore;
+}
+
+/**
+ * Reads a directory's `.gitignore`. Its rules match case exactly, as in Git on Linux, so the result is the same on every
+ * machine.
+ *
+ * @param directory - absolute path
+ * @returns the `.gitignore`, if there is one
+ */
+const readGitignore = async (directory: string): Promise<readonly Gitignore[]> => {
+    const path = Path.join(directory, '.gitignore');
+    return (await isPresent(path))
+        ? [{ directory, rules: ignore({ ignorecase: false }).add(await readFile(path, 'utf8')) }]
+        : [];
+};
+
+/**
  * The `.gitignore` files that apply to the package: each one from the workspace root down to it.
  *
  * @param root - the workspace root
  * @param cwd - the package directory
  * @returns each `.gitignore`'s directory and rules
  */
-const gitignores = async (
-    root: string,
-    cwd: string
-): Promise<{ directory: string; rules: Ignore }[]> => {
+const gitignores = async (root: string, cwd: string): Promise<readonly Gitignore[]> => {
     const segments = Path.relative(root, cwd)
         .split(Path.sep)
         .filter(segment => segment !== '');
@@ -61,15 +80,8 @@ const gitignores = async (
         root,
         ...segments.map((_segment, index) => Path.join(root, ...segments.slice(0, index + 1))),
     ];
-    const found = await Promise.all(
-        directories.map(async directory => {
-            const path = Path.join(directory, '.gitignore');
-            return (await isPresent(path))
-                ? { directory, rules: ignore().add(await readFile(path, 'utf8')) }
-                : null;
-        })
-    );
-    return found.filter(gitignore => gitignore !== null);
+    const found = await Promise.all(directories.map(async directory => readGitignore(directory)));
+    return found.flat();
 };
 
 /**
@@ -82,11 +94,7 @@ const gitignores = async (
  * @param isDirectory - directory patterns (`dist/`) only match directories
  * @returns true if ignored
  */
-const isIgnored = (
-    files: readonly { directory: string; rules: Ignore }[],
-    path: string,
-    isDirectory: boolean
-): boolean => {
+const isIgnored = (files: readonly Gitignore[], path: string, isDirectory: boolean): boolean => {
     let isIgnoredPath = false;
     for (const { directory, rules } of files) {
         const relative = Path.relative(directory, path).replaceAll(Path.sep, '/');
@@ -98,6 +106,32 @@ const isIgnored = (
         }
     }
     return isIgnoredPath;
+};
+
+/**
+ * Whether Git sees anything in a directory: it doesn't track an empty one, nor one whose files are all ignored, such as
+ * by a `.gitignore` of its own.
+ *
+ * @param directory - absolute path of a directory that isn't ignored itself
+ * @param gitignoresAbove - `.gitignore` files above it, shallowest first
+ * @returns true if any file in it isn't ignored
+ */
+const hasFiles = async (
+    directory: string,
+    gitignoresAbove: readonly Gitignore[]
+): Promise<boolean> => {
+    const rules = [...gitignoresAbove, ...(await readGitignore(directory))];
+    const entries = await readdir(directory, { withFileTypes: true });
+    for (const entry of entries) {
+        const path = Path.join(directory, entry.name);
+        if (
+            !isIgnored(rules, path, entry.isDirectory()) &&
+            (!entry.isDirectory() || (await hasFiles(path, rules)))
+        ) {
+            return true;
+        }
+    }
+    return false;
 };
 
 /**
@@ -138,7 +172,11 @@ export const publishedFilesProblems = async ({
             problems.push(
                 `files: "${entry.name}" is published, but should never be. Remove it from "files" in package.json.`
             );
-        } else if (!published.has(entry.name) && !notPublished.has(entry.name)) {
+        } else if (
+            !published.has(entry.name) &&
+            !notPublished.has(entry.name) &&
+            (!entry.isDirectory() || (await hasFiles(path, rules)))
+        ) {
             problems.push(
                 `files: "${entry.name}" is not published. Add it to "files" in package.json, or if it should never be published, to the paths not published (--not-published).`
             );

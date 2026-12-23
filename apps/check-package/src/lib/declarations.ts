@@ -25,7 +25,11 @@ const ignoreConfigSince = 6;
  */
 const runTsc = async (tsc: string, args: readonly string[], cwd: string): Promise<string> => {
     try {
-        const { stdout } = await execFileAsync(tsc, args, { cwd });
+        const { stdout } = await execFileAsync(tsc, args, {
+            cwd,
+            // One error or more for each declaration can be a lot
+            maxBuffer: Number.POSITIVE_INFINITY,
+        });
         return stdout;
     } catch (error) {
         // `execFile` sets `stdout` and `stderr` on every error it rejects with
@@ -48,7 +52,7 @@ const runTsc = async (tsc: string, args: readonly string[], cwd: string): Promis
         }
         const detail = stderr.trim() === '' ? '' : `: ${stderr.trim()}`;
         throw new CheckPackageTscError(
-            `tsc ${args.join(' ')} failed (${reason}) without reporting errors, with ${tsc}${detail}`,
+            `tsc failed (${reason}) without reporting errors, with ${tsc}${detail}`,
             { cause: error }
         );
     }

@@ -37,7 +37,7 @@ export class CheckPackageTscError extends CheckPackageError {
 
 /**
  * The package manager can't pack the package: it isn't installed, or its `pack` fails (as when a
- * `prepack` script exits with an error).
+ * `prepack` script exits with an error) or writes no tarball.
  */
 export class CheckPackagePackError extends CheckPackageError {
     public constructor(message: string, options?: ErrorOptions) {

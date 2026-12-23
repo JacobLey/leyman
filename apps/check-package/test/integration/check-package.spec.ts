@@ -130,7 +130,9 @@ suite('checkPackage', () => {
 
             const { problems } = await checkPackage({ cwd, tsc });
 
-            expect(problems.some(problem => problem.startsWith('attw (node10):'))).to.equal(true);
+            expect(problems).to.include(
+                'attw dist/index.d.ts importing "#answer" (node10): 🥴 Import found in a type declaration file failed to resolve. Either this indicates that runtime resolution errors will occur, or (more likely) the types misrepresent the contents of the JavaScript files. https://github.com/arethetypeswrong/arethetypeswrong.github.io/blob/main/docs/problems/InternalResolutionError.md'
+            );
         }
     );
 
@@ -148,6 +150,49 @@ suite('checkPackage', () => {
         expect(problems).to.deep.equal(['attw: the package has no types']);
     });
 
+    withWorkspace.test('Needs no types for a command', async ({ cwd, writeFiles }) => {
+        await writeFiles({
+            'pkg/package.json': JSON.stringify({
+                name: 'command',
+                version: '1.0.0',
+                type: 'module',
+                engines: { node: '>=22' },
+                license: 'MIT',
+                bin: { command: './bin.mjs' },
+                files: ['bin.mjs'],
+            }),
+            'pkg/bin.mjs': '#!/usr/bin/env node\n',
+        });
+
+        expect(await checkPackage({ cwd })).to.deep.include({ problems: [] });
+    });
+
+    withWorkspace.test('Exports files that are not code', async ({ cwd, writeFiles }) => {
+        await writeFiles({
+            ...goodPackage({
+                exports: {
+                    '.': './dist/index.js',
+                    './styles.css': { default: './dist/styles.css' },
+                    './icons/*.svg': './dist/icons/*.svg',
+                    './data.json': './dist/data.json',
+                },
+            }),
+            'pkg/dist/styles.css': 'a {}\n',
+            'pkg/dist/icons/a.svg': '<svg/>\n',
+            'pkg/dist/data.json': '{}\n',
+        });
+
+        expect(await checkPackage({ profile: 'esm-only', cwd, tsc })).to.deep.include({
+            problems: [],
+        });
+
+        await writeFiles(goodPackage({ exports: './dist/styles.css', types: undefined }));
+
+        expect(await checkPackage({ profile: 'esm-only', cwd, tsc })).to.deep.include({
+            problems: [],
+        });
+    });
+
     withWorkspace.test('Names the entry point a problem is in', async ({ cwd, writeFiles }) => {
         await writeFiles(
             goodPackage({ exports: { '.': './dist/index.js', './missing': './dist/missing.js' } })
@@ -156,7 +201,7 @@ suite('checkPackage', () => {
         const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
 
         expect(problems).to.include(
-            'attw "./missing" (bundler): 💀 Import failed to resolve to type declarations or JavaScript files. https://github.com/arethetypeswrong/arethetypeswrong.github.io/blob/main/docs/problems/NoResolution.md'
+            'attw "./missing" (node16-esm, bundler): 💀 Import failed to resolve to type declarations or JavaScript files. https://github.com/arethetypeswrong/arethetypeswrong.github.io/blob/main/docs/problems/NoResolution.md'
         );
     });
 
@@ -166,7 +211,7 @@ suite('checkPackage', () => {
         const { problems } = await checkPackage({ cwd, tsc });
 
         expect(problems).to.include(
-            'attw (node16-cjs, node16-esm): 🚭 Syntax detected in the module is incompatible with the module kind according to the package.json or file extension. This is an error in Node and may cause problems in some bundlers. https://github.com/arethetypeswrong/arethetypeswrong.github.io/blob/main/docs/problems/UnexpectedModuleSyntax.md'
+            'attw dist/index.js (node16-cjs, node16-esm): 🚭 Syntax detected in the module is incompatible with the module kind according to the package.json or file extension. This is an error in Node and may cause problems in some bundlers. https://github.com/arethetypeswrong/arethetypeswrong.github.io/blob/main/docs/problems/UnexpectedModuleSyntax.md'
         );
     });
 
@@ -395,6 +440,43 @@ suite('checkPackage', () => {
             }
         );
 
+        withWorkspace.test('Matches the case of .gitignore rules', async ({ cwd, writeFiles }) => {
+            await writeFiles({
+                ...goodPackage(),
+                '.gitignore': 'logs\n',
+                'pkg/Logs/a.txt': '',
+            });
+
+            const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+            expect(problems).to.deep.equal([
+                'files: "Logs" is not published. Add it to "files" in package.json, or if it should never be published, to the paths not published (--not-published).',
+            ]);
+        });
+
+        withWorkspace.test(
+            'Skips a directory with nothing for Git to track',
+            async ({ cwd, resolve, writeFiles }) => {
+                await writeFiles({
+                    ...goodPackage(),
+                    '.gitignore': '*.log\n',
+                    // As tools write in the cache directories they make
+                    'pkg/.cache/.gitignore': '*\n',
+                    'pkg/.cache/a.txt': '',
+                    'pkg/output/deep/a.log': '',
+                    'pkg/data/deep/a.log': '',
+                    'pkg/data/deep/a.txt': '',
+                });
+                await mkdir(resolve('pkg/empty'));
+
+                const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+                expect(problems).to.deep.equal([
+                    'files: "data" is not published. Add it to "files" in package.json, or if it should never be published, to the paths not published (--not-published).',
+                ]);
+            }
+        );
+
         withWorkspace.test('Lists what is never published by default', () => {
             expect(defaultNotPublished).to.include.members([
                 'src',
@@ -518,7 +600,24 @@ suite('checkPackage', () => {
     });
 
     suite('Support floor', () => {
-        for (const node of ['^22', '^20 || >=22']) {
+        withWorkspace.test('Takes the floor from any range', async ({ cwd, writeFiles }) => {
+            for (const node of ['^22', '^22.13.0 || >=24', '22.x || 24.x']) {
+                await writeFiles({
+                    ...goodPackage({ engines: { node } }),
+                    'node_modules/@types/node/package.json': JSON.stringify({
+                        name: '@types/node',
+                        version: '22.3.0',
+                    }),
+                    'node_modules/@types/node/index.d.ts': '',
+                });
+
+                expect(await checkPackage({ profile: 'esm-only', cwd, tsc })).to.deep.include({
+                    problems: [],
+                });
+            }
+        });
+
+        for (const node of ['*', '<24', 'lts']) {
             withWorkspace.test(
                 `Reports engines.node "${node}" without a floor`,
                 async ({ cwd, writeFiles }) => {
@@ -1217,6 +1316,32 @@ suite('checkPackage', () => {
             }
         );
 
+        withWorkspace.test(
+            'Reports more errors than the default buffer holds',
+            async ({ cwd, writeFiles, writeScript }) => {
+                await writeFiles(goodPackage());
+                const failingTsc = await writeScript(
+                    'bin/tsc',
+                    [
+                        '#!/bin/sh',
+                        'if [ "$1" = "--version" ]; then echo "Version 6.0.0"; exit 0; fi',
+                        'head -c 1200000 /dev/zero | tr "\\0" " "',
+                        'echo',
+                        'echo "error TS0: the last"',
+                        'exit 1',
+                    ].join('\n')
+                );
+
+                const { problems } = await checkPackage({
+                    cwd,
+                    profile: 'esm-only',
+                    tsc: failingTsc,
+                });
+
+                expect(problems).to.deep.equal(['tsc (skipLibCheck: false): error TS0: the last']);
+            }
+        );
+
         for (const version of ['6.0.0', '10.1.2']) {
             withWorkspace.test(
                 `Runs tsc ${version} with --ignoreConfig`,
@@ -1362,13 +1487,12 @@ suite('checkPackage', () => {
 
                 expect(thrown)
                     .to.have.property('message')
-                    .that.matches(
-                        /^tsc .+ failed \(exit code 134\) without reporting errors, with /v
-                    )
-                    .and.includes(' --noEmit --pretty false --strict ')
+                    .that.matches(/^tsc failed \(exit code 134\) without reporting errors, with /v)
                     .and.satisfies((message: string) =>
                         message.endsWith(`with ${crashingTsc}: out of memory`)
-                    );
+                    )
+                    // Its command line lists every declaration
+                    .and.does.not.include('index.d.ts');
                 expect(thrown).to.have.property('cause').that.has.property('code', 134);
             }
         );
@@ -1641,6 +1765,53 @@ suite('checkPackage', () => {
                 });
 
                 expect(problems).to.deep.equal([]);
+            }
+        );
+
+        withWorkspace.test('Packs whatever a script prints', async ({ cwd, writeFiles }) => {
+            await writeFiles(
+                goodPackage({
+                    scripts: {
+                        // More than the 1 MiB that `execFile` keeps by default
+                        prepack: 'echo "built in 12ms"; head -c 1200000 /dev/zero | tr "\\0" a',
+                    },
+                })
+            );
+
+            const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+            expect(problems).to.deep.equal([]);
+        });
+
+        withWorkspace.test('Says what a failing script printed', async ({ cwd, writeFiles }) => {
+            await writeFiles(
+                goodPackage({
+                    scripts: { prepack: 'echo "a.ts: error"; echo "broken" >&2; exit 3' },
+                })
+            );
+
+            const thrown: unknown = await expect(checkPackage({ cwd, tsc })).to.be.rejectedWith(
+                CheckPackagePackError
+            );
+            expect(thrown)
+                .to.have.property('message')
+                .that.includes('a.ts: error')
+                .and.includes('broken');
+        });
+
+        withWorkspace.test(
+            'Throws when no tarball is written',
+            async ({ cwd, resolve, writeFiles, writeScript }) => {
+                await writeFiles(goodPackage());
+                await writeScript('bin/pnpm', '#!/bin/sh\nexit 0\n');
+
+                await expect(
+                    withEnv(
+                        // eslint-disable-next-line n/no-process-env -- The stand-in for pnpm goes first
+                        { PATH: `${resolve('bin')}:${process.env.PATH ?? ''}` },
+                        async () => checkPackage({ cwd, tsc })
+                    )
+                ).to.be.rejectedWith(CheckPackagePackError, `pnpm pack wrote no tarball in ${cwd}`);
             }
         );
 

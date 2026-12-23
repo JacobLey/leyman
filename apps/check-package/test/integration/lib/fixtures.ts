@@ -63,10 +63,9 @@ export const withEnv = async <T>(
 };
 
 /**
- * A stand-in for npm, which isn't installed here: runs pnpm, failing when it does, and prints its
- * `pack --json` output as npm does, in an array.
+ * A stand-in for `npm`, which isn't installed in this repository's containers: `pnpm pack` takes the same options.
  */
-export const npmStandIn = '#!/bin/sh\nout=$(pnpm "$@") || exit $?\nprintf "[%s]" "$out"\n';
+export const npmStandIn = '#!/bin/sh\nexec pnpm "$@"\n';
 
 export interface WorkspaceContext {
     tmpDir: DirectoryResult;

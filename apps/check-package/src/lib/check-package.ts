@@ -14,6 +14,7 @@ import { pack } from './pack.js';
 import { peerProblems } from './peers.js';
 import { defaultNotPublished, publishedFilesProblems } from './published-files.js';
 import { resolveRoot } from './root.js';
+import { readTarball } from './tarball.js';
 import { typesResolutionProblems } from './types-resolution.js';
 
 /**
@@ -168,11 +169,10 @@ const readPackage = async (
 };
 
 /**
- * Checks a package exactly as it would be published. Packs it with the workspace's package manager,
- * then runs publint and Are The Types Wrong on the tarball, type checks its published declarations
- * strictly, checks its support floor against `@types/node` and its runtime dependencies, checks each
- * peer range fits inside its runtime dependencies' ranges for the same peer, and checks every
- * top-level path is either published or known not to be.
+ * Checks a package exactly as it would be published. Packs it with the workspace's package manager, then runs publint
+ * and Are The Types Wrong on the tarball, type checks its published declarations strictly, checks its support floor
+ * against `@types/node` and its runtime dependencies, checks each peer range fits inside its runtime dependencies'
+ * ranges for the same peer, and checks every top-level path is either published or known not to be.
  *
  * A package with no entry point (no `main`, `exports`, `bin` or types) is checked as files only:
  * publint, the published files and its peer ranges, plus its runtime dependencies against
@@ -197,8 +197,9 @@ export const checkPackage = async (
 
     const packDir = await mkdtemp(Path.join(tmpdir(), 'check-package-'));
     try {
-        const { files, tarball } = await pack({ cwd, packDir, packWith });
-        const tarballData = new Uint8Array(tarball);
+        const tarballData = await pack({ cwd, packDir, packWith });
+        const tarball = readTarball(tarballData);
+        const { files } = tarball;
         const isFilesOnly = !hasEntryPoint(packageJson, files);
         const [floor, published, lint, typesResolution, declarations] = await Promise.all([
             floorProblems({
@@ -213,7 +214,7 @@ export const checkPackage = async (
             isFilesOnly
                 ? []
                 : typesResolutionProblems(
-                      tarballData,
+                      tarball,
                       options.profile ?? 'strict',
                       packageJson.engines?.node
                   ),

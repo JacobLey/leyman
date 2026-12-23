@@ -99,7 +99,18 @@ const dependencyProblem = async (
 };
 
 /**
- * Checks the package's support floor, the major version of `engines.node`: that it names one, that
+ * The major version of the oldest Node.js a range allows.
+ *
+ * @param engine - the package's `engines.node` range
+ * @returns the major version, or `null` when it isn't a range, or has no lower bound (`*`, `<24`)
+ */
+const floorOf = (engine: string): string | null => {
+    const oldest = semver.validRange(engine) === null ? null : semver.minVersion(engine);
+    return oldest === null || oldest.version === '0.0.0' ? null : String(oldest.major);
+};
+
+/**
+ * Checks the package's support floor, the major version of the oldest Node.js `engines.node` allows: that it names one, that
  * the installed `@types/node` matches it, optionally that `tsconfig.json` extends the floor's config,
  * and that every runtime dependency supports the oldest Node.js the package's `engines.node` allows.
  *
@@ -138,8 +149,8 @@ export const floorProblems = async ({
             'engines.node: missing. Add ">=<version>", the oldest Node.js the package supports.',
         ];
     }
-    const floor = /^>=\s*(?<major>\d+)/v.exec(engine)?.groups?.major;
-    if (floor === undefined) {
+    const floor = floorOf(engine);
+    if (floor === null) {
         return [`engines.node: "${engine}" names no floor. Use ">=<version>".`];
     }
 
