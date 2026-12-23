@@ -20,20 +20,20 @@ export default [
 ] satisfies PopulateFileParams[];
 ```
 
-Run `load-populate-files --file-path ./dist/file-content.js --target-dir ./out`, and it writes `out/schema.json`, formatted with your project's Biome or Prettier config, and a signed `out/version.ts`:
+Run `load-populate-files --file-path ./dist/file-content.js --target-dir ./out --write`, and it writes `out/schema.json`, formatted with your project's Biome or Prettier config, and a signed `out/version.ts`:
 
 ```ts
 // @generated-signature v1:cecd05739860e0fb35c62d03ed813b26 Generated file. Do not edit outside of manual sections.
 export const version = '1.2.3';
 ```
 
-Commit the output. In CI, the same command checks instead of writing, and fails when a file would change.
+Commit the output. In CI, run the command without `--write`. It writes nothing, and fails when a file would change.
 
 **[Get started →](/packages/populate-files/getting-started)**
 
 ## Features
 
-- `check` (`--ci`) computes every file without writing, and fails if any would change. It is on unless you ask to [write](/packages/populate-files/getting-started#write-files).
+- By default it computes every file without writing, and fails if any would change. `check: false` (`--write`) writes them.
 - Strings and bytes are written as they are. Objects are written as indented JSON, then formatted like the rest of your project.
 - A [signed](/packages/populate-files/guides/signed-files) file carries a hash of its content, so editing it by hand fails the next run, in CI too. An [ESLint rule](/packages/generated-signature/guides/eslint) shows the edit in the editor.
 - Parts of a signed file can be left as manual sections for people to edit, and their content is kept when the file is regenerated.

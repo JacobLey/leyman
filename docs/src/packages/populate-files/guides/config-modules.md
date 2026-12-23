@@ -48,14 +48,13 @@ A module that has no default export, or whose default export isn't a valid confi
 ## Run the CLI
 
 ```sh
-npx load-populate-files --file-path ./dist/file-content.js --target-dir ./generated
+npx load-populate-files --file-path ./dist/file-content.js --target-dir ./generated --write
 ```
 
-File paths in the config are resolved from `--target-dir`, which is resolved from `--cwd`. Like `populateFiles`, it checks instead of writing in CI, and `--ci` or `--no-ci` choose yourself:
+File paths in the config are resolved from `--target-dir`, which is resolved from `--cwd`. Commit the files, and run the command without `--write` in CI. It then writes nothing, and fails if any file is out of date:
 
 ```sh
-load-populate-files --file-path ./dist/file-content.js --ci     # fail if out of date
-load-populate-files --file-path ./dist/file-content.js --no-ci  # write, even in CI
+npx load-populate-files --file-path ./dist/file-content.js --target-dir ./generated
 ```
 
 See the [CLI reference](/packages/populate-files/reference/cli) for every flag.
@@ -67,7 +66,12 @@ import { loadAndPopulateFiles } from 'load-populate-files';
 
 const results = await loadAndPopulateFiles(
     { filePath: './dist/file-content.js' },
-    { targetDir: './generated', manifest: './generated/.generated.json', clean: true }
+    {
+        check: false,
+        targetDir: './generated',
+        manifest: './generated/.generated.json',
+        clean: true,
+    }
 );
 ```
 
@@ -84,17 +88,19 @@ Run it as a cached target after the module is compiled, and before anything that
         "populate-files": {
             "executor": "nx:run-commands",
             "options": {
-                "command": "load-populate-files --file-path ./dist/file-content.js --target-dir ./out --manifest ./out/.generated.json --clean",
+                "command": "load-populate-files --file-path ./dist/file-content.js --target-dir ./out --manifest ./out/.generated.json --clean $(test -n \"$CI\" || echo --write)",
                 "cwd": "{projectRoot}"
             },
             "dependsOn": ["build"],
             "cache": true,
-            "inputs": ["{projectRoot}/src/**/*"],
+            "inputs": ["{projectRoot}/src/**/*", "{projectRoot}/out/**/*", { "env": "CI" }],
             "outputs": ["{projectRoot}/out"]
         }
     }
 }
 ```
+
+`$(test -n "$CI" || echo --write)` adds `--write` only when `CI` is empty, in a POSIX shell, so the target writes files on your machine and checks them in CI. The files and `CI` are inputs too, so a run that wrote files is never replayed as a check that passed, and a hand edit runs the target again.
 
 With [nx-lifecycle](/packages/nx-lifecycle/), bind the target to a stage instead of writing `dependsOn` by hand. See [Stages and hooks](/packages/nx-lifecycle/guides/stages-and-hooks).
 

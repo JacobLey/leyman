@@ -98,7 +98,7 @@ Deletes `./dist-test`, compiles `test/` into it with SWC, then type-checks the t
 
 ### `populate-files`
 
-Generates static output files by running `load-populate-files` against `./dist/file-content.js`. Expects the package to export a default array of `PopulateFileParams` from `src/file-content.ts`. Output goes to `./out`. The files are recorded in `./out/.generated.json` (a populate-files manifest), so a hand edit to them fails CI, and `--clean` only removes files a previous run wrote. Commit the manifest, and exclude it from `files` in `package.json` (`"!out/.generated.json"`).
+Generates static output files by running `load-populate-files` against `./dist/file-content.js`. Expects the package to export a default array of `PopulateFileParams` from `src/file-content.ts`. Output goes to `./out`. The files are recorded in `./out/.generated.json` (a populate-files manifest), so a hand edit to them fails the next run, and `--clean` only removes files a previous run wrote. The target passes `--write` when `CI` is empty. Without it the command checks: it writes nothing, and fails if a file is out of date. Commit the manifest, and exclude it from `files` in `package.json` (`"!out/.generated.json"`).
 
 This is also the route for types generated from a schema: call `genever()` from `src/file-content.ts`, as [`demos/openapi/spec`](../../../demos/openapi/spec/src/file-content.ts) does, so the schema is an input through the package's own build.
 

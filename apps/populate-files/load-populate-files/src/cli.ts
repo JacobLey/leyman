@@ -1,4 +1,3 @@
-import { isCI } from 'ci-info';
 import yargs from 'yargs';
 import { EntryScript, ExpectedError } from 'entry-script';
 import { PopulateFilesCheckError, PopulateFilesOwnershipError } from 'populate-files';
@@ -29,9 +28,17 @@ const toCliError = (error: unknown): unknown => {
         return new ExpectedError('Could not read the files to populate', { cause: error });
     }
     if (error instanceof PopulateFilesCheckError) {
+        const files = error.files.map(({ filePath, reason, difference }) => {
+            const suffix = difference === undefined ? '' : ` (${difference})`;
+            return `- ${filePath}: ${reason}${suffix}`;
+        });
+        // The error itself is left out, as it says what to pass to the function
         return new ExpectedError(
-            'Files are out of date. Run load-populate-files without --ci to update them',
-            { cause: error }
+            [
+                'Files are out of date:',
+                ...files,
+                'To update them, run the same command with --write',
+            ].join('\n')
         );
     }
     if (error instanceof PopulateFilesOwnershipError) {
@@ -87,20 +94,31 @@ export default class Cli extends EntryScript {
                                 type: 'string',
                                 required: true,
                             },
-                            ci: {
-                                describe: 'Fail if file is not up to date. Implies --dry-run',
+                            write: {
+                                describe:
+                                    'Write the files. Without it, nothing is written, and any file that is not up to date fails',
                                 type: 'boolean',
-                                default: isCI,
-                                alias: 'check',
+                            },
+                            check: {
+                                describe:
+                                    'Fail if any file is not up to date, as without --write. --no-check is the same as --write',
+                                type: 'boolean',
+                                alias: 'ci',
+                            },
+                            unsafeCheckInCi: {
+                                describe:
+                                    'Check in CI, and write anywhere else, so what the command does depends on where it runs',
+                                type: 'boolean',
                             },
                             dryRun: {
-                                describe: 'Do not write file',
+                                describe:
+                                    'Do not write files, and do not fail on any that are not up to date either, unless --check is given',
                                 type: 'boolean',
                                 default: false,
                             },
                             clean: {
                                 describe:
-                                    'Remove files the --manifest listed that are no longer generated, which it requires. In --ci mode, fail instead of removing.',
+                                    'Remove files the --manifest listed that are no longer generated, which it requires. Without --write, fail instead of removing.',
                                 type: 'boolean',
                                 default: false,
                             },
@@ -122,6 +140,9 @@ export default class Cli extends EntryScript {
                                 type: 'string',
                             },
                         })
+                        // Neither has a default, so a flag that is given as false still conflicts
+                        .conflicts('write', 'check')
+                        .conflicts('unsafeCheckInCi', ['write', 'check'])
                         .strict(),
                 async options => {
                     try {
@@ -132,7 +153,8 @@ export default class Cli extends EntryScript {
                             {
                                 cwd: options.cwd,
                                 targetDir: options.targetDir,
-                                check: options.ci,
+                                check: options.write === true ? false : options.check,
+                                unsafeCheckInCi: options.unsafeCheckInCi,
                                 dryRun: options.dryRun,
                                 clean: options.clean,
                                 unsafeCleanUnlisted: options.unsafeCleanUnlisted,

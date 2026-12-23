@@ -13,6 +13,7 @@ export const normalizeParams = async (
         options: {
             cwd,
             check: options.check,
+            unsafeCheckInCi: options.unsafeCheckInCi,
             dryRun: options.dryRun,
             targetDir: options.targetDir,
             clean: options.clean,

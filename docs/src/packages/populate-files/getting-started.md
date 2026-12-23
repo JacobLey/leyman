@@ -73,14 +73,15 @@ Run it in CI, and a file that someone forgot to regenerate fails the build. To h
 
 ### Upgrading to 3.0
 
-Files are only written with `check: false`. Before populate-files 3.0, `check` defaulted to whether the script runs in CI. It is now on everywhere, so a script that writes files on your machine fails there with a `PopulateFilesCheckError` until it says when to write:
+Files are only written with `check: false`, or `--write` on the command line. Before populate-files 3.0 (and load-populate-files 3.0), `check` defaulted to whether the script runs in CI. It is now on everywhere, so a script or command that writes files on your machine fails there until it says when to write:
 
 - `check: isCI`, as above, keeps what it did.
 - `check: false` always writes, for a script that never runs in CI, or has to write there.
+- `load-populate-files` takes `--write`. For [one command that does both](/packages/populate-files/reference/cli), add it only outside of CI.
 
-`unsafeCheckInCi: true` also keeps the old default, without importing anything. It is meant for migrating, and is `unsafe` because what the same call does then depends on where it runs. It can't be combined with `check`.
+`unsafeCheckInCi: true` (`--unsafe-check-in-ci`) also keeps the old default, without importing anything. It is meant for migrating, and is `unsafe` because what the same call or command does then depends on where it runs. It can't be combined with `check` or its flags.
 
-In CI, a script that doesn't pass `check` keeps checking, and one that passes `check: false` keeps writing. The exception is `dryRun: true` without `check`, which used to check in CI. It now only returns what would be written, and passes, so add `check: true` if CI relied on it.
+In CI, a script or command that doesn't say keeps checking, and one with `check: false`, `--no-check` or `--no-ci` keeps writing. The exception is `dryRun: true` (`--dry-run`) without `check`, which used to check in CI. It now only returns what would be written, and passes, so add `check: true` (`--check`) if CI relied on it.
 
 ## Remove files that are no longer generated
 

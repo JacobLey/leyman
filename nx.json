@@ -954,7 +954,7 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "load-populate-files --filePath ./dist/file-content.js --target-dir ./out --manifest ./out/.generated.json --clean $(test -n \"$CI\" || echo --no-check)"
+          "load-populate-files --filePath ./dist/file-content.js --target-dir ./out --manifest ./out/.generated.json --clean $(test -n \"$CI\" || echo --write)"
         ],
         "color": true,
         "cwd": "{projectRoot}"

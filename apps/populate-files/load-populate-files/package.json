@@ -37,7 +37,6 @@
     "load-populate-files": "./bin.mjs"
   },
   "dependencies": {
-    "ci-info": "catalog:",
     "default-import": "workspace:^",
     "entry-script": "workspace:^",
     "juniper": "workspace:^",

@@ -1358,9 +1358,6 @@ importers:
 
   apps/populate-files/load-populate-files:
     dependencies:
-      ci-info:
-        specifier: 'catalog:'
-        version: 4.5.0
       default-import:
         specifier: workspace:^
         version: file:tools/default-import
@@ -22802,7 +22799,6 @@ snapshots:
 
   load-populate-files@file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.10)(eslint@10.16.0(supports-color@10.2.2))(prettier@3.10.2):
     dependencies:
-      ci-info: 4.5.0
       default-import: file:tools/default-import
       entry-script: file:tools/entry-script
       juniper: file:apps/juniper(eslint@10.16.0(supports-color@10.2.2))
@@ -22818,7 +22814,6 @@ snapshots:
 
   load-populate-files@file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.10)(eslint@10.16.0(supports-color@8.1.1))(prettier@3.10.2):
     dependencies:
-      ci-info: 4.5.0
       default-import: file:tools/default-import
       entry-script: file:tools/entry-script
       juniper: file:apps/juniper(eslint@10.16.0(supports-color@8.1.1))

@@ -1,10 +1,21 @@
 import { exec } from 'node:child_process';
+import { readFile, writeFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { promisify } from 'node:util';
+import { dir } from 'tmp-promise';
 import { expect } from '@leyman/expect';
-import { suite, test } from 'mocha-chain';
+import { beforeEach, suite, test } from 'mocha-chain';
 
 const execAsync = promisify(exec);
+
+type Environment = Readonly<Record<string, string | undefined>>;
+// eslint-disable-next-line n/no-process-env -- What the command needs to run, and to record its coverage
+const { NODE_V8_COVERAGE, PATH } = process.env;
+/**
+ * An environment with none of the variables that say it is CI, whatever this test runs in.
+ */
+const withoutCi: Environment = { NODE_V8_COVERAGE, PATH };
+const inCi: Environment = { ...withoutCi, CI: 'true' };
 
 /**
  * Runs a command that must fail.
@@ -64,14 +75,15 @@ suite('cli', () => {
                     .that.includes('Unknown arguments: unknown, option');
             });
 
-            test('ci', async () => {
+            test('check', async () => {
                 expect(
-                    await execFailure('./bin.mjs --ci --file-path ./dist-test/data/out-of-sync.js')
+                    await execFailure('./bin.mjs --file-path ./dist-test/data/out-of-sync.js')
                 ).to.deep.equal({
                     code: 1,
                     stderr: [
-                        'Files are out of date. Run load-populate-files without --ci to update them',
-                        String.raw`Caused by: PopulateFilesCheckError: File ${Path.join(import.meta.dirname, '../../test/data/out-of-sync.txt')} not up to date. Reason: content-changed (line 1: expected "\u0001\u0002\u0003\u0004", found "This file is out of sync")`,
+                        'Files are out of date:',
+                        String.raw`- ${Path.join(import.meta.dirname, '../../test/data/out-of-sync.txt')}: content-changed (line 1: expected "\u0001\u0002\u0003\u0004", found "This file is out of sync")`,
+                        'To update them, run the same command with --write',
                         '',
                     ].join('\n'),
                     stdout: '',
@@ -80,11 +92,124 @@ suite('cli', () => {
 
             test('dry run', async () => {
                 const failure = await execAsync(
-                    './bin.mjs --ci=false --dry-run --file-path ./dist-test/data/not-populated.js'
+                    './bin.mjs --dry-run --file-path ./dist-test/data/not-populated.js'
                 );
 
                 expect(failure.stdout).to.equal('');
                 expect(failure.stderr).to.equal('');
+            });
+
+            suite('Whether to write', () => {
+                const withStaleFile = beforeEach(async () => {
+                    const { path: cwd, cleanup } = await dir({
+                        prefix: 'load-populate-files-cli',
+                        unsafeCleanup: true,
+                    });
+                    await Promise.all([
+                        writeFile(
+                            Path.join(cwd, 'files.mjs'),
+                            "export default { filePath: 'a.txt', content: 'new' };"
+                        ),
+                        writeFile(Path.join(cwd, 'a.txt'), 'old'),
+                    ]);
+                    return {
+                        cleanup,
+                        contents: async () => readFile(Path.join(cwd, 'a.txt'), 'utf8'),
+                        run: async (flags: string, env: Environment) =>
+                            execAsync(`./bin.mjs --cwd ${cwd} --file-path files.mjs ${flags}`, {
+                                env,
+                            }),
+                    };
+                });
+                withStaleFile.afterEach(async ({ cleanup }) => {
+                    await cleanup();
+                });
+
+                for (const [where, env] of [
+                    ['in CI', inCi],
+                    ['outside of CI', withoutCi],
+                ] as const) {
+                    for (const flags of ['', '--check', '--ci']) {
+                        withStaleFile.test(
+                            `Checks with ${flags || 'no flag'} ${where}, and ends with how to write`,
+                            async ({ contents, run }) => {
+                                await expect(run(flags, env)).to.be.rejectedWith(
+                                    /a\.txt: content-changed .+\nTo update them, run the same command with --write\n$/v
+                                );
+
+                                expect(await contents()).to.equal('old');
+                            }
+                        );
+                    }
+
+                    for (const flags of ['--write', '--no-check', '--no-ci']) {
+                        withStaleFile.test(
+                            `Writes with ${flags} ${where}`,
+                            async ({ contents, run }) => {
+                                await run(flags, env);
+
+                                expect(await contents()).to.equal('new');
+                            }
+                        );
+                    }
+
+                    withStaleFile.test(
+                        `Previews with --dry-run ${where}`,
+                        async ({ contents, run }) => {
+                            await run('--dry-run', env);
+
+                            expect(await contents()).to.equal('old');
+                        }
+                    );
+                }
+
+                test('Says how to write a file that is missing', async () => {
+                    const { stderr } = await execFailure(
+                        './bin.mjs --file-path ./dist-test/data/not-populated.js'
+                    );
+
+                    expect(stderr).to.match(
+                        /does-not-exist\.json: file-not-exist\nTo update them, run the same command with --write\n$/v
+                    );
+                });
+
+                withStaleFile.test(
+                    'Checks in CI with --unsafe-check-in-ci',
+                    async ({ contents, run }) => {
+                        await expect(run('--unsafe-check-in-ci', inCi)).to.be.rejectedWith(
+                            'Files are out of date'
+                        );
+
+                        expect(await contents()).to.equal('old');
+                    }
+                );
+
+                withStaleFile.test(
+                    'Writes outside of CI with --unsafe-check-in-ci',
+                    async ({ contents, run }) => {
+                        await run('--unsafe-check-in-ci', withoutCi);
+
+                        expect(await contents()).to.equal('new');
+                    }
+                );
+
+                for (const flags of [
+                    '--write --check',
+                    '--write --ci',
+                    '--unsafe-check-in-ci --write',
+                    '--unsafe-check-in-ci --check',
+                    '--unsafe-check-in-ci --ci',
+                    '--unsafe-check-in-ci --no-check',
+                    '--unsafe-check-in-ci --no-ci',
+                ]) {
+                    withStaleFile.test(`Refuses ${flags}`, async ({ contents, run }) => {
+                        await expect(run(flags, withoutCi)).to.be.rejectedWith(
+                            /mutually exclusive/v
+                        );
+
+                        expect(await contents()).to.equal('old');
+                    });
+                }
             });
 
             suite('failure', () => {

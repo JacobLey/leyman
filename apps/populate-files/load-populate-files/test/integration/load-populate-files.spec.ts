@@ -1,7 +1,20 @@
+import { execFile } from 'node:child_process';
+import { readFile, writeFile } from 'node:fs/promises';
 import Path from 'node:path';
+import { promisify } from 'node:util';
+import { dir } from 'tmp-promise';
 import { expect } from '@leyman/expect';
 import { loadAndPopulateFiles, LoadPopulateFilesError } from 'load-populate-files';
 import { suite, test } from 'mocha-chain';
+import { PopulateFilesCheckError } from 'populate-files';
+
+const execFileAsync = promisify(execFile);
+// eslint-disable-next-line n/no-process-env -- What a child process needs to run, and to record its coverage
+const { NODE_V8_COVERAGE, PATH } = process.env;
+/**
+ * An environment with none of the variables that say it is CI, whatever this test runs in.
+ */
+const withoutCi = { NODE_V8_COVERAGE, PATH };
 
 suite('loadAndPopulateFiles', () => {
     test('success', async () => {
@@ -40,6 +53,60 @@ suite('loadAndPopulateFiles', () => {
                 `File ${Path.join(import.meta.dirname, '../../test/data/out-of-sync.txt')} not up to date. Reason: content-changed`
             );
     });
+
+    test('Checks by default, and says how to write', async () => {
+        await expect(loadAndPopulateFiles({ filePath: './dist-test/data/out-of-sync.js' }))
+            .to.be.rejectedWith(PopulateFilesCheckError)
+            .and.eventually.have.property('message')
+            .that.matches(/\. Pass `check: false` to write the changes\.$/v);
+    });
+
+    test('Refuses unsafeCheckInCi with check', async () => {
+        await expect(
+            loadAndPopulateFiles(
+                { filePath: './dist-test/data/out-of-sync.js' },
+                { check: true, unsafeCheckInCi: true }
+            )
+        ).to.be.rejectedWith(TypeError, '`unsafeCheckInCi` does not apply with `check`');
+    });
+
+    for (const [where, env, content] of [
+        ['Checks in CI', { ...withoutCi, CI: 'true' }, 'old'],
+        ['Writes outside of CI', withoutCi, 'new'],
+    ] as const) {
+        test(`${where} with unsafeCheckInCi`, async () => {
+            const { path: cwd, cleanup } = await dir({ unsafeCleanup: true });
+            try {
+                const stale = Path.join(cwd, 'a.txt');
+                await writeFile(stale, 'old');
+                await writeFile(
+                    Path.join(cwd, 'files.mjs'),
+                    "export default { filePath: 'a.txt', content: 'new' };"
+                );
+
+                // In a process of its own, as whether it is CI is read once, on import. A failed check is the point in CI
+                await execFileAsync(
+                    process.execPath,
+                    [
+                        '--input-type=module',
+                        '--eval',
+                        `import { loadAndPopulateFiles } from 'load-populate-files';
+                        const options = ${JSON.stringify({ cwd, unsafeCheckInCi: true })};
+                        const isStale = await loadAndPopulateFiles({ filePath: 'files.mjs' }, options).then(
+                            () => false,
+                            error => error.name === 'PopulateFilesCheckError'
+                        );
+                        process.exitCode = isStale === ${content === 'old'} ? 0 : 1;`,
+                    ],
+                    { cwd: import.meta.dirname, env }
+                );
+
+                expect(await readFile(stale, 'utf8')).to.equal(content);
+            } finally {
+                await cleanup();
+            }
+        });
+    }
 
     test('dry run', async () => {
         const result = await loadAndPopulateFiles(

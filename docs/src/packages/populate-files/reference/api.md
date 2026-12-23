@@ -93,7 +93,10 @@ Loads files from a [config module](/packages/populate-files/guides/config-module
 ```ts
 import { loadAndPopulateFiles } from 'load-populate-files';
 
-await loadAndPopulateFiles({ filePath: './dist/file-content.js' }, { targetDir: './out' });
+await loadAndPopulateFiles(
+    { filePath: './dist/file-content.js' },
+    { check: false, targetDir: './out' }
+);
 ```
 
 | Param             | Type     | Description                                                                                                                    |
