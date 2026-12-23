@@ -9,6 +9,8 @@
  *
  * Nothing here is imported from Ajv, so `juniper-validator/standalone` can load it.
  *
+ * Once Ajv is fixed, `ajv.ts` stops registering it (see the marker there), but it stays: generated modules import it.
+ *
  * @see https://github.com/ajv-validator/ajv/issues/2624
  *
  * @see https://github.com/epoberezkin/fast-deep-equal/blob/d807ffc5013e710deb1c63d463a03f729bcd144d/src/index.jst

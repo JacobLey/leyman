@@ -106,7 +106,9 @@ export const createAjv = (options: ValidatorOptions | undefined, code?: CodeOpti
     });
     // Ajv's keywords for equality, `const`, `enum` and `uniqueItems`, look up the function they call by
     // Ajv's own, so the one registered under it is called instead. Standalone code still requires it by Ajv's code for
-    // it, which `standaloneModule` replaces.
+    // it, which `standaloneModule` replaces. Before dropping it, check Ajv's fix on equal objects with an object under
+    // `constructor`, which the open one (ajv-validator/ajv#2634) still takes as different.
+    // @drop-when released https://github.com/ajv-validator/ajv/issues/2624
     // https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/compile/util.ts#L173-L178
     ajv.scope.value('func', {
         key: isAjvEqual,
