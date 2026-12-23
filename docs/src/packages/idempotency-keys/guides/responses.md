@@ -20,12 +20,14 @@ If your handlers are transactional, so a `5xx` means nothing was written, releas
 import type { IdempotencyStore } from 'idempotency-keys';
 
 declare const store: IdempotencyStore;
+declare const report: (error: unknown) => void;
 // ---cut---
 import { IdempotencyKeys } from 'idempotency-keys';
 
 const keys = new IdempotencyKeys({
     store,
     respondPolicy: ({ status }) => (status === 429 || status >= 500 ? 'release' : 'complete'),
+    onError: report,
 });
 ```
 
@@ -73,7 +75,7 @@ A request that runs longer than its lease without renewing can be taken over and
 
 ## When storing fails
 
-A request that has a response but fails to store or release it (the store went away) still sends that response to its caller, who then has no reason to retry. `handle()` reports the failure to `onError`, and the key is held until its lease runs out.
+A request that has a response but fails to store or release it (the store went away) still sends that response to its caller, who then has no reason to retry. `handle()` reports the failure to `onError`, and the key is held until its lease runs out. A retry after that runs again, and `onError` is the only thing that says so, which is why it is required.
 
 A store that fails before the request runs fails the request. `handle()` rejects, and the handler doesn't run unprotected. The store may have written the claim and lost only its answer, so the key is released first, if the store answers within a second, and a retry can run at once.
 

@@ -656,8 +656,8 @@ func TestHandleReturnsTheResponseWhenTheStoreFailsToStoreItAndReportsWhy(t *test
 
 	var reported []error
 
-	keys := newKeys(t, failingStore{Store: testEnv.valkeyStore(), failClaim: false, failComplete: true, failRelease: false},
-		idempotencykeys.WithOnError(func(err error, _ string) { reported = append(reported, err) }))
+	keys := newReportingKeys(t, failingStore{Store: testEnv.valkeyStore(), failClaim: false, failComplete: true, failRelease: false},
+		func(err error, _ string) { reported = append(reported, err) })
 
 	recorder := serve(keys, newRequest(t, "/notes", "k1", "{}"), handleOptions(), &createNote{runs: atomic.Int32{}, status: 0})
 	if recorder.Code != http.StatusCreated || len(reported) != 1 || !errors.Is(reported[0], errStoreDown) {
@@ -670,7 +670,7 @@ func TestHandleSendsAResponseItCantStoreAndReportsWhy(t *testing.T) {
 
 	var reported []error
 
-	keys := newKeys(t, testEnv.valkeyStore(), idempotencykeys.WithOnError(func(err error, _ string) { reported = append(reported, err) }))
+	keys := newReportingKeys(t, testEnv.valkeyStore(), func(err error, _ string) { reported = append(reported, err) })
 	next := http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		// A status only a server's own clients could know
 		writer.WriteHeader(600)

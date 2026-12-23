@@ -273,7 +273,9 @@ func keys(ctx context.Context, getenv func(string) string) (*idempotencykeys.Key
 		options = append(options, idempotencykeys.WithNotifier(notifier))
 	}
 
-	k, err := idempotencykeys.New(store, options...)
+	onError := func(err error, identity string) { fmt.Fprintln(os.Stderr, identity, err) }
+
+	k, err := idempotencykeys.New(store, onError, options...)
 	if err != nil {
 		return nil, fmt.Errorf("idempotency keys: %w", err)
 	}

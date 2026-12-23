@@ -86,10 +86,32 @@ func (failingNotifier) Publish(context.Context, string) error {
 	return errStoreDown
 }
 
+// unexpected fails a test on any failure its keys report.
+func unexpected(t *testing.T) func(err error, identity string) {
+	t.Helper()
+
+	return func(err error, identity string) {
+		t.Helper()
+		t.Errorf("reported %v for %s", err, identity)
+	}
+}
+
 func newKeys(t *testing.T, store idempotencykeys.Store, options ...idempotencykeys.Option) *idempotencykeys.Keys {
 	t.Helper()
 
-	keys, err := idempotencykeys.New(store, options...)
+	return newReportingKeys(t, store, unexpected(t), options...)
+}
+
+// newReportingKeys is newKeys for a test that expects failures to be reported.
+func newReportingKeys(
+	t *testing.T,
+	store idempotencykeys.Store,
+	onError func(err error, identity string),
+	options ...idempotencykeys.Option,
+) *idempotencykeys.Keys {
+	t.Helper()
+
+	keys, err := idempotencykeys.New(store, onError, options...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,28 +154,33 @@ func TestNew(t *testing.T) {
 		t.Run("rejects "+name, func(t *testing.T) {
 			t.Parallel()
 
-			if _, err := idempotencykeys.New(store, options...); !errors.Is(err, idempotencykeys.ErrOption) {
+			if _, err := idempotencykeys.New(store, unexpected(t), options...); !errors.Is(err, idempotencykeys.ErrOption) {
 				t.Fatalf("got %v, want an OptionError", err)
 			}
 		})
 	}
 }
 
-func TestNewRejectsANilStore(t *testing.T) {
+func TestNewRejectsANilStoreOrOnError(t *testing.T) {
 	t.Parallel()
 
-	_, err := idempotencykeys.New(nil)
-
 	var optionErr *idempotencykeys.OptionError
+
+	_, err := idempotencykeys.New(nil, unexpected(t))
 	if !errors.As(err, &optionErr) || optionErr.Option != "store" {
 		t.Fatalf("got %v, want an OptionError for the store", err)
+	}
+
+	_, err = idempotencykeys.New(testEnv.valkeyStore(), nil)
+	if !errors.As(err, &optionErr) || optionErr.Option != "onError" {
+		t.Fatalf("got %v, want an OptionError for onError", err)
 	}
 }
 
 func TestNewNamesTheOptionAndValueInTheError(t *testing.T) {
 	t.Parallel()
 
-	_, err := idempotencykeys.New(testEnv.valkeyStore(), idempotencykeys.WithWait(-time.Second))
+	_, err := idempotencykeys.New(testEnv.valkeyStore(), unexpected(t), idempotencykeys.WithWait(-time.Second))
 	if err == nil || err.Error() != "idempotency-keys: invalid option wait -1s: must be a whole number of milliseconds of at least 0s" {
 		t.Fatalf("got %v", err)
 	}
@@ -526,16 +553,14 @@ func TestAttemptReportsAFailedAnnouncementAndStillEndsTheAttempt(t *testing.T) {
 
 	var reported []string
 
-	keys := newKeys(t, testEnv.valkeyStore(),
-		idempotencykeys.WithNotifier(failingNotifier{Notifier: testEnv.valkeyNotifier(t)}),
-		idempotencykeys.WithOnError(func(err error, identity string) {
-			if !errors.Is(err, errStoreDown) {
-				t.Errorf("reported %v", err)
-			}
+	onError := func(err error, identity string) {
+		if !errors.Is(err, errStoreDown) {
+			t.Errorf("reported %v", err)
+		}
 
-			reported = append(reported, identity)
-		}),
-	)
+		reported = append(reported, identity)
+	}
+	keys := newReportingKeys(t, testEnv.valkeyStore(), onError, idempotencykeys.WithNotifier(failingNotifier{Notifier: testEnv.valkeyNotifier(t)}))
 	attempt := begin(t, keys, params()).Attempt
 
 	if result, err := attempt.Respond(t.Context(), response(http.StatusOK, "")); err != nil ||

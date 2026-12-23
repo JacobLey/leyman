@@ -3,13 +3,13 @@ import pDefer from 'p-defer';
 import { expect } from '@leyman/expect';
 import {
     computeFingerprint,
-    IdempotencyKeys,
     IdempotencyKeysBodyUsedError,
     IdempotencyKeysResponseError,
 } from 'idempotency-keys';
 import { ValkeyStore } from 'idempotency-keys/valkey';
 import { beforeEach, suite } from 'mocha-chain';
 import { advanceValkey } from '#test/helpers/advance.js';
+import { createKeys } from '#test/helpers/keys.js';
 import { bufferConnection, closeValkey, valkeyContext } from '#test/helpers/valkey.js';
 import { vectors } from '#test/helpers/vectors.js';
 
@@ -74,8 +74,7 @@ suite('handle', () => {
         const store = new ValkeyStore({ connection: bufferConnection(valkey), prefix });
         return {
             store,
-            create: (more: Partial<IdempotencyKeysOptions> = {}) =>
-                new IdempotencyKeys({ store, ...more }),
+            create: (more: Partial<IdempotencyKeysOptions> = {}) => createKeys({ store, ...more }),
         };
     });
 
@@ -406,7 +405,7 @@ suite('handle', () => {
         async ({ store }) => {
             const failure = new Error('Store is down');
             const errors: unknown[] = [];
-            const keys = new IdempotencyKeys({
+            const keys = createKeys({
                 store: {
                     claim: async params => store.claim(params),
                     complete: async () => {
@@ -428,7 +427,7 @@ suite('handle', () => {
         'Returns a network error as one, and reports that it could not be stored',
         async ({ store }) => {
             const errors: unknown[] = [];
-            const keys = new IdempotencyKeys({
+            const keys = createKeys({
                 store,
                 onError: error => {
                     errors.push(error);

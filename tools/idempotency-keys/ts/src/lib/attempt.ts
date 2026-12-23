@@ -64,7 +64,8 @@ export type ClaimResult =
     | { readonly state: 'running'; readonly fingerprint: string };
 
 /**
- * Where records live: the spec's four operations, of which `renew` is optional. A store written for this interface must keep the
+ * Where records live: the spec's four operations, of which `renew` is optional. A store written for this interface
+ * must keep the
  * [store contract](https://github.com/JacobLey/leyman/blob/main/tools/idempotency-keys/SPEC.md#the-store-contract):
  * each operation is atomic for its identity, reads see every completed write, a record past its `ttlMs` counts as
  * absent, every time is measured on one clock all servers agree on (the store's own, or else the servers'), and a

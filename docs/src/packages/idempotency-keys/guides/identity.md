@@ -55,10 +55,15 @@ No header is in the fingerprint unless you name it. Name the ones that change wh
 import type { IdempotencyStore } from 'idempotency-keys';
 
 declare const store: IdempotencyStore;
+declare const report: (error: unknown) => void;
 // ---cut---
 import { IdempotencyKeys } from 'idempotency-keys';
 
-const keys = new IdempotencyKeys({ store, fingerprintHeaders: ['content-type'] });
+const keys = new IdempotencyKeys({
+    store,
+    fingerprintHeaders: ['content-type'],
+    onError: report,
+});
 ```
 
 A named header's value must be Latin-1 (every character at most `U+00FF`), as HTTP allows, and anything else throws `IdempotencyKeysHeaderValueError`.

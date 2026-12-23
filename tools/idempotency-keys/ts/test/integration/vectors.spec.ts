@@ -4,7 +4,7 @@ import type { DynamoDbContext } from '#test/helpers/dynamodb.js';
 import type { ValkeyContext } from '#test/helpers/valkey.js';
 import { createHash } from 'node:crypto';
 import { expect } from '@leyman/expect';
-import { IdempotencyKeys, SPEC_VERSION } from 'idempotency-keys';
+import { SPEC_VERSION } from 'idempotency-keys';
 import { DynamoDbStore } from 'idempotency-keys/dynamodb';
 import { PostgresNotifier, PostgresStore } from 'idempotency-keys/postgres';
 import { ValkeyNotifier, ValkeyStore } from 'idempotency-keys/valkey';
@@ -12,6 +12,7 @@ import { suite, test } from 'mocha-chain';
 import { advanceDynamoDb, advancePostgres, advanceValkey } from '#test/helpers/advance.js';
 import { withDatabase } from '#test/helpers/database.js';
 import { dynamoDb, withDynamoDb } from '#test/helpers/dynamodb.js';
+import { createKeys } from '#test/helpers/keys.js';
 import { MemoryStore } from '#test/helpers/memory-store.js';
 import { runScenario } from '#test/helpers/scenario.js';
 import { bufferConnection, closeValkey, valkeyContext } from '#test/helpers/valkey.js';
@@ -191,7 +192,7 @@ suite('Test vectors', () => {
                         withSetup.test(
                             scenario.description,
                             async ({ store, advance, notifier }) => {
-                                const keys = new IdempotencyKeys({
+                                const keys = createKeys({
                                     ...vectors.defaults,
                                     ...scenario.options,
                                     store,

@@ -150,7 +150,8 @@ func (s *memoryStore) save(identity string, record memoryRecord) {
 // A server may bring its own store, written to the spec's store contract. This one keeps records in memory, so it only
 // serves one server: a store shared by several servers keeps them where all of them reach it.
 func ExampleStore() {
-	keys, _ := idempotencykeys.New(newMemoryStore())
+	report := func(err error, _ string) { fmt.Println("a retry may run again:", err) }
+	keys, _ := idempotencykeys.New(newMemoryStore(), report)
 	params := idempotencykeys.BeginParams{Scope: "user_1", Operation: "createNote", Key: "k", Fingerprint: strings.Repeat("ab", 32)}
 
 	first, _ := keys.Begin(context.Background(), params)

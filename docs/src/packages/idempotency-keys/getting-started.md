@@ -54,11 +54,16 @@ import type { Pool } from 'pg';
 declare const pool: Pool;
 declare const userId: (request: Request) => Promise<string>;
 declare const createNote: (request: Request) => Promise<Response>;
+declare const report: (error: unknown) => void;
 // ---cut---
 import { IdempotencyKeys } from 'idempotency-keys';
 import { PostgresStore } from 'idempotency-keys/postgres';
 
-const keys = new IdempotencyKeys({ store: new PostgresStore({ client: pool }) });
+const keys = new IdempotencyKeys({
+    store: new PostgresStore({ client: pool }),
+    // Wherever your errors go: a response that couldn't be stored still reaches its caller, but a retry may run again
+    onError: report,
+});
 
 export const POST = async (request: Request): Promise<Response> =>
     keys.handle(

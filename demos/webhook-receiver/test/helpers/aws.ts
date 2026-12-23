@@ -97,13 +97,19 @@ export const createQueue = async (): Promise<string> => {
  * @returns The idempotency keys
  */
 export const dynamoDbKeys = (
-    options: Omit<IdempotencyKeysOptions, 'store'> = {}
+    options: Partial<Omit<IdempotencyKeysOptions, 'store'>> = {}
 ): IdempotencyKeys => {
     const { dynamodb, table } = shared.context!;
     return new IdempotencyKeys({
         store: new DynamoDbStore({ connection: dynamodb, table }),
         ttlMs: 7 * 24 * 60 * 60 * 1000,
         leaseMs: 10_000,
+        // A failure no test expects fails the run
+        onError: error => {
+            queueMicrotask(() => {
+                throw error;
+            });
+        },
         ...options,
     });
 };

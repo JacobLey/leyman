@@ -29,10 +29,12 @@ import { IdempotencyKeys } from 'idempotency-keys';
 import { PostgresStore } from 'idempotency-keys/postgres';
 
 declare const databaseUrl: string;
+declare const report: (error: unknown) => void;
 // ---cut---
 const pool = new pg.Pool({ connectionString: databaseUrl });
 const keys = new IdempotencyKeys({
     store: new PostgresStore({ client: pool, table: 'idempotency_keys' }),
+    onError: report,
 });
 ```
 
@@ -105,6 +107,8 @@ The same example runs as a test in [TypeScript](https://github.com/JacobLey/leym
 DynamoDB is strict too. A claim is one `PutItem` that only writes if the key is free, its key expired, or its lease ran out on the same request, so two servers can't both claim a key, and DynamoDB keeps what it wrote. When the claim loses, DynamoDB sends back the item that stopped it, so a replay is one request, with no read after it.
 
 ```ts
+declare const report: (error: unknown) => void;
+// ---cut---
 import { DynamoDB } from '@aws-sdk/client-dynamodb';
 import { IdempotencyKeys } from 'idempotency-keys';
 import { DynamoDbStore } from 'idempotency-keys/dynamodb';
@@ -112,6 +116,7 @@ import { DynamoDbStore } from 'idempotency-keys/dynamodb';
 const dynamodb = new DynamoDB({ region: 'us-east-1' });
 const keys = new IdempotencyKeys({
     store: new DynamoDbStore({ connection: dynamodb, table: 'idempotency_keys' }),
+    onError: report,
 });
 ```
 
@@ -143,6 +148,8 @@ Valkey is the lax store, where a claim is a hash with a time to live. Use it for
 Its connection needs one method, `eval(script, numKeys, ...args)`, which must reply with bytes, so a binary body comes back as it was stored. ioredis's own `eval` decodes replies as text, so passing an ioredis client itself is a type error, and an `eval` that replies with text fails the store's first claim with `IdempotencyKeysReplyError`. Send `EVAL` through `callBuffer` instead:
 
 ```ts
+declare const report: (error: unknown) => void;
+// ---cut---
 import { Redis } from 'ioredis'; // or Cluster, or iovalkey
 import { IdempotencyKeys } from 'idempotency-keys';
 import { ValkeyStore } from 'idempotency-keys/valkey';
@@ -153,6 +160,7 @@ const keys = new IdempotencyKeys({
         connection: { eval: async (...args) => valkey.callBuffer('EVAL', ...args) },
         prefix: 'idempotency_keys',
     }),
+    onError: report,
 });
 ```
 

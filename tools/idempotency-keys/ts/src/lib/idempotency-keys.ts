@@ -66,7 +66,8 @@ export interface IdempotencyKeysOptions {
      */
     readonly problem?: (kind: ProblemKind, request: Request) => Promise<Response> | Response;
     /**
-     * Called with a failure that doesn't fail the request, and the identity of its key. Ignored by default.
+     * Called with a failure that doesn't fail the request, and the identity of its key. Required, as nothing else says
+     * that a retry may run the request again: report it wherever the server's errors go.
      *
      * - Announcing a completed or released record failed: the attempt still ended as it did, and other servers'
      *   waiting requests notice by polling.
@@ -74,7 +75,7 @@ export interface IdempotencyKeysOptions {
      *   or the store failed to complete or release it. The caller still gets the response, and the key is held until
      *   its lease runs out.
      */
-    readonly onError?: (error: unknown, identity: string) => void;
+    readonly onError: (error: unknown, identity: string) => void;
 }
 
 export interface BeginParams {
@@ -233,7 +234,7 @@ export class IdempotencyKeys {
     readonly #onError: (error: unknown, identity: string) => void;
 
     /**
-     * @param options - Store, notifier and timings
+     * @param options - Store, notifier, timings, and where failures are reported
      * @throws {IdempotencyKeysOptionError} When a duration is invalid, `leaseMs` isn't below `ttlMs`, or a
      * fingerprint header's name isn't well-formed Unicode
      */
@@ -246,7 +247,7 @@ export class IdempotencyKeys {
         respondPolicy = defaultRespondPolicy,
         fingerprintHeaders = [],
         problem = problemResponse,
-        onError = () => {},
+        onError,
     }: IdempotencyKeysOptions) {
         this.#store = store;
         this.#notifier = notifier;
@@ -336,9 +337,10 @@ export class IdempotencyKeys {
      * send it, or the store fails to complete or release it), it is still returned, and the failure goes to `onError`.
      *
      * A caller that hangs up while its request waits on another ends the wait, and `handle()` rejects with its signal's
-     * reason. Once a request with a key runs, it runs to its end: `run` gets a copy whose `signal` never aborts, so a caller
-     * that hangs up doesn't stop it halfway, with that failure stored as the answer to every retry. A handler that needs a
-     * deadline sets its own, below `leaseMs`, and one that may run longer than `leaseMs` renews it. The request given to `handle()` keeps its signal and stays unread.
+     * reason. Once a request with a key runs, it runs to its end: `run` gets a copy whose `signal` never aborts, so a
+     * caller that hangs up doesn't stop it halfway, with that failure stored as the answer to every retry. A handler
+     * that needs a deadline sets its own, below `leaseMs`, and one that may run longer than `leaseMs` renews it. The
+     * request given to `handle()` keeps its signal and stays unread.
      *
      * @param request - Request to handle
      * @param options - Scope and operation of the request
@@ -412,8 +414,8 @@ export class IdempotencyKeys {
     }
 
     /**
-     * Claims the record once, under a token of this claim's own. A store takes a record holding the claim's token as this
-     * claim sent twice, so a token is made here, for one claim, and never used for another.
+     * Claims the record once, under a token of this claim's own. A store takes a record holding the claim's token as
+     * this claim sent twice, so a token is made here, for one claim, and never used for another.
      *
      * @param identity - The record's identity
      * @param fingerprint - The request's fingerprint

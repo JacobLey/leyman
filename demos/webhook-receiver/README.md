@@ -35,6 +35,9 @@ const receive = createWebhookReceiver({
         ttlMs: 7 * day,
         leaseMs: 10_000,
         waitMs: 2000,
+        onError: (error, identity) => {
+            console.error('Idempotency key', identity, error);
+        },
     }),
     sqs: new SQS(),
     queueUrl: process.env.BILLING_QUEUE_URL,

@@ -139,6 +139,9 @@ const keys = new IdempotencyKeys({
     ...(notifier && { notifier }),
     leaseMs: milliseconds('IK_LEASE_MS'),
     waitMs: milliseconds('IK_WAIT_MS'),
+    onError: (error, identity) => {
+        process.stderr.write(`${identity} ${String(error)}\n`);
+    },
 });
 
 const headerInt = (request: Request, name: string, fallback: number): number => {

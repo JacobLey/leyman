@@ -148,25 +148,25 @@ func WithFingerprintHeaders(names ...string) Option {
 	return func(k *Keys) { k.fingerprintHeaders = names }
 }
 
-// WithOnError is called with a failure that doesn't fail the request, and the identity of its key. Ignored by default.
+// New is Idempotency-Key handling over a store.
+//
+// onError is called with a failure that doesn't fail the request, and the identity of its key. It is required, as nothing
+// else says that a retry may run the request again: report it wherever the server's errors go.
 //
 //   - Announcing a completed or released record failed: the attempt still ended as it did, and other servers' waiting
 //     requests notice by polling.
-//   - In [Keys.Handle], the store failed to complete or release a response: the caller still gets the response, and
-//     the key is held until its lease runs out.
-func WithOnError(onError func(err error, identity string)) Option {
-	return func(k *Keys) { k.onError = onError }
-}
-
-// New is Idempotency-Key handling over a store. The error is an [*OptionError] for a nil store, a duration that isn't
+//   - In [Keys.Handle], the response couldn't be stored: a replay couldn't send it ([ErrUnsendableResponse]), or the store
+//     failed to complete or release it. The caller still gets the response, and the key is held until its lease runs out.
+//
+// The error is an [*OptionError] for a nil store or onError, a duration that isn't
 // a whole number of milliseconds of at least 1 (the wait may be 0), a lease not below the TTL, or a fingerprint header
 // name that isn't UTF-8, as the spec hashes it.
-func New(store Store, options ...Option) (*Keys, error) {
+func New(store Store, onError func(err error, identity string), options ...Option) (*Keys, error) {
 	keys := &Keys{
 		store:              store,
 		notifier:           nil,
 		respondPolicy:      DefaultRespondPolicy,
-		onError:            func(error, string) {},
+		onError:            onError,
 		problem:            WriteProblem,
 		errorHandler:       defaultErrorHandler,
 		fingerprintHeaders: nil,
@@ -180,6 +180,10 @@ func New(store Store, options ...Option) (*Keys, error) {
 
 	if store == nil {
 		return nil, &OptionError{Value: nil, Option: "store", Reason: "must not be nil"}
+	}
+
+	if onError == nil {
+		return nil, &OptionError{Value: nil, Option: "onError", Reason: "must not be nil"}
 	}
 
 	for _, check := range []struct {

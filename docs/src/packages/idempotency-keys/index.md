@@ -18,11 +18,12 @@ import type { Pool } from 'pg';
 declare const pool: Pool;
 declare const userId: (request: Request) => Promise<string>;
 declare const createNote: (request: Request) => Promise<Response>;
+declare const report: (error: unknown) => void;
 // ---cut---
 import { IdempotencyKeys } from 'idempotency-keys';
 import { PostgresStore } from 'idempotency-keys/postgres';
 
-const keys = new IdempotencyKeys({ store: new PostgresStore({ client: pool }) });
+const keys = new IdempotencyKeys({ store: new PostgresStore({ client: pool }), onError: report });
 
 // Any handler over fetch's Request and Response: Hono, Bun, Deno, Next.js route handlers...
 export const POST = async (request: Request): Promise<Response> =>

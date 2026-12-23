@@ -1,4 +1,4 @@
-import type { IdempotencyStore } from 'idempotency-keys';
+import type { IdempotencyKeysOptions, IdempotencyStore } from 'idempotency-keys';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import {
@@ -26,6 +26,10 @@ const store: IdempotencyStore = {
 
 const fingerprint = '0'.repeat(64);
 
+const onError = (error: unknown): void => {
+    throw error;
+};
+
 suite('Options', () => {
     for (const [option, value] of [
         ['ttlMs', 0],
@@ -38,31 +42,40 @@ suite('Options', () => {
         ['waitMs', 0.5],
     ] as const) {
         test(`Rejects ${option} of ${value}`, () => {
-            expect(() => new IdempotencyKeys({ store, [option]: value }))
+            expect(() => new IdempotencyKeys({ store, onError, [option]: value }))
                 .to.throw(IdempotencyKeysOptionError)
                 .with.property('option', option);
         });
     }
 
     test('Rejects a leaseMs not below ttlMs', () => {
-        expect(() => new IdempotencyKeys({ store, ttlMs: 1000, leaseMs: 1000 }))
+        expect(() => new IdempotencyKeys({ store, onError, ttlMs: 1000, leaseMs: 1000 }))
             .to.throw(IdempotencyKeysOptionError, 'Invalid leaseMs 1000: must be less than ttlMs')
             .with.property('option', 'leaseMs');
     });
 
     test("Rejects a fingerprint header name that isn't well-formed Unicode", () => {
-        expect(() => new IdempotencyKeys({ store, fingerprintHeaders: ['x-a', 'x-\u{D800}'] }))
+        expect(
+            () => new IdempotencyKeys({ store, onError, fingerprintHeaders: ['x-a', 'x-\u{D800}'] })
+        )
             .to.throw(IdempotencyKeysOptionError, 'must be well-formed Unicode')
             .with.property('option', 'fingerprintHeaders');
     });
 
+    test('Requires somewhere to report failures', () => {
+        expectTypeOf<IdempotencyKeysOptions>().toHaveProperty('onError').toBeFunction();
+        expectTypeOf<{ store: IdempotencyStore }>().not.toExtend<IdempotencyKeysOptions>();
+    });
+
     test('Accepts a waitMs of 0', () => {
-        expect(new IdempotencyKeys({ store, waitMs: 0 })).to.be.instanceOf(IdempotencyKeys);
+        expect(new IdempotencyKeys({ store, onError, waitMs: 0 })).to.be.instanceOf(
+            IdempotencyKeys
+        );
     });
 
     for (const part of ['scope', 'operation', 'key'] as const) {
         test(`Rejects an empty ${part}`, async () => {
-            const keys = new IdempotencyKeys({ store });
+            const keys = new IdempotencyKeys({ store, onError });
             await expect(
                 keys.begin({ scope: 's', operation: 'o', key: 'k', [part]: '', fingerprint })
             )
@@ -76,7 +89,7 @@ suite('Options', () => {
 
     for (const part of ['scope', 'operation', 'key'] as const) {
         test(`Rejects a ${part} that isn't well-formed Unicode`, async () => {
-            const keys = new IdempotencyKeys({ store });
+            const keys = new IdempotencyKeys({ store, onError });
             await expect(
                 keys.begin({
                     scope: 's',
@@ -92,7 +105,7 @@ suite('Options', () => {
     }
 
     test('Says what a duration must be', () => {
-        expect(() => new IdempotencyKeys({ store, waitMs: -1 }))
+        expect(() => new IdempotencyKeys({ store, onError, waitMs: -1 }))
             .to.throw(IdempotencyKeysError)
             .with.property(
                 'message',

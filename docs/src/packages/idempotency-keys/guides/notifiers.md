@@ -33,6 +33,7 @@ const keys = new IdempotencyKeys({
         listener,
         onError: error => logger.error(error),
     }),
+    onError: error => logger.error(error),
 });
 ```
 
@@ -58,6 +59,7 @@ import { IdempotencyKeys } from 'idempotency-keys';
 import { ValkeyNotifier } from 'idempotency-keys/valkey';
 
 declare const store: IdempotencyStore;
+declare const logger: { error: (error: unknown) => void };
 // ---cut---
 const publisher = new Redis('redis://valkey:6379');
 // A connection of its own: on RESP2 (ioredis 5, or `protocol: 2`), subscribing takes it over
@@ -67,6 +69,7 @@ await subscriber.connect();
 const keys = new IdempotencyKeys({
     store,
     notifier: await ValkeyNotifier.listen({ publisher, subscriber }),
+    onError: error => logger.error(error),
 });
 ```
 

@@ -76,6 +76,8 @@ await listener.connect();
 const keys = new IdempotencyKeys({
     store: new PostgresStore({ client: pool }),
     notifier: await PostgresNotifier.listen({ publisher: pool, listener }),
+    // Such as a response that couldn't be stored: its caller still gets it, but a retry may run again
+    onError: error => console.error(error),
 });
 
 // In any handler over fetch's Request and Response (Hono, Bun, Deno, Next.js route handlers...)
@@ -221,12 +223,14 @@ By default every response is stored except a `429` (Too Many Requests), which sa
 <!-- twoslash
 import { IdempotencyKeys, type IdempotencyStore } from 'idempotency-keys';
 declare const store: IdempotencyStore;
+declare const report: (error: unknown) => void;
 -->
 
 ```ts
 const keys = new IdempotencyKeys({
     store,
     respondPolicy: ({ status }) => (status === 429 || status >= 500 ? 'release' : 'complete'),
+    onError: report,
 });
 ```
 
@@ -252,17 +256,17 @@ The [test helpers](https://github.com/JacobLey/leyman/blob/main/tools/idempotenc
 
 #### `new IdempotencyKeys(options)`
 
-| Option               | Type                                    | Default                | Description                                                                                                                                                                                                                                                                                                      |
-| -------------------- | --------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `store`              | `IdempotencyStore`                      | —                      | Required. A `PostgresStore`, a `DynamoDbStore`, a `ValkeyStore`, or [your own](#writing-a-store).                                                                                                                                                                                                                |
-| `notifier`           | `IdempotencyNotifier`                   | none                   | Wakes waiting requests, on this server and others, when a key's request ends. Without one, they only poll.                                                                                                                                                                                                       |
-| `ttlMs`              | `number`                                | `86_400_000` (24 h)    | How long a key lasts from when it was last claimed or renewed.                                                                                                                                                                                                                                                   |
-| `leaseMs`            | `number`                                | `60_000`               | How long a request may run, from its claim or last `attempt.renew()`, before another may take over. Longer than your slowest handler (or the longest time between renewals), so a slow request never runs twice. Below `ttlMs`.                                                                                  |
-| `waitMs`             | `number`                                | `10_000`               | How long a duplicate waits on a running request before a `409`. `0` answers at once.                                                                                                                                                                                                                             |
-| `respondPolicy`      | `(response) => 'complete' \| 'release'` | `defaultRespondPolicy` | Which responses are stored (`complete`) and which free the key (`release`). The default releases only a `429`.                                                                                                                                                                                                   |
-| `fingerprintHeaders` | `readonly string[]`                     | `[]`                   | Headers that must match on a reused key in `handle()`, in any case.                                                                                                                                                                                                                                              |
-| `problem`            | `(kind, request) => Response`           | `problemResponse`      | `handle()`'s answer to `'missing-key'`, `'invalid-key'`, `'conflict'` or `'mismatch'`.                                                                                                                                                                                                                           |
-| `onError`            | `(error, identity) => void`             | ignored                | Called with a failure that doesn't fail the request: announcing an ended request failed (other servers notice by polling), or in `handle()` the response couldn't be stored or released, by the store or as one a replay couldn't send (the caller still gets it, and the key is held until its lease runs out). |
+| Option               | Type                                    | Default                | Description                                                                                                                                                                                                                                                                                                                |
+| -------------------- | --------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `store`              | `IdempotencyStore`                      | —                      | Required. A `PostgresStore`, a `DynamoDbStore`, a `ValkeyStore`, or [your own](#writing-a-store).                                                                                                                                                                                                                          |
+| `onError`            | `(error, identity) => void`             | —                      | Required. Called with a failure that doesn't fail the request: announcing an ended request failed (other servers notice by polling), or in `handle()` the response couldn't be stored or released, by the store or as one a replay couldn't send (the caller still gets it, and the key is held until its lease runs out). |
+| `notifier`           | `IdempotencyNotifier`                   | none                   | Wakes waiting requests, on this server and others, when a key's request ends. Without one, they only poll.                                                                                                                                                                                                                 |
+| `ttlMs`              | `number`                                | `86_400_000` (24 h)    | How long a key lasts from when it was last claimed or renewed.                                                                                                                                                                                                                                                             |
+| `leaseMs`            | `number`                                | `60_000`               | How long a request may run, from its claim or last `attempt.renew()`, before another may take over. Longer than your slowest handler (or the longest time between renewals), so a slow request never runs twice. Below `ttlMs`.                                                                                            |
+| `waitMs`             | `number`                                | `10_000`               | How long a duplicate waits on a running request before a `409`. `0` answers at once.                                                                                                                                                                                                                                       |
+| `respondPolicy`      | `(response) => 'complete' \| 'release'` | `defaultRespondPolicy` | Which responses are stored (`complete`) and which free the key (`release`). The default releases only a `429`.                                                                                                                                                                                                             |
+| `fingerprintHeaders` | `readonly string[]`                     | `[]`                   | Headers that must match on a reused key in `handle()`, in any case.                                                                                                                                                                                                                                                        |
+| `problem`            | `(kind, request) => Response`           | `problemResponse`      | `handle()`'s answer to `'missing-key'`, `'invalid-key'`, `'conflict'` or `'mismatch'`.                                                                                                                                                                                                                                     |
 
 Durations are whole milliseconds. **Throws** `IdempotencyKeysOptionError` for a duration below 1 (`waitMs` below 0) or not whole, a `leaseMs` not below `ttlMs`, or a `fingerprintHeaders` name that isn't well-formed Unicode.
 

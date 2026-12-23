@@ -156,11 +156,12 @@ func newHandler(config Config, document []byte, operations []openapi.Operation) 
 	options := append([]idempotencykeys.Option{
 		idempotencykeys.WithProblem(writeIdempotencyProblem),
 		idempotencykeys.WithErrorHandler(srv.idempotencyError),
-		// The caller got its response, and the key stays held until its lease runs out
-		idempotencykeys.WithOnError(func(err error, _ string) { config.OnError(err) }),
 	}, config.IdempotencyOptions...)
 
-	keys, err := idempotencykeys.New(config.IdempotencyStore, options...)
+	// The caller got its response, and the key stays held until its lease runs out
+	report := func(err error, _ string) { config.OnError(err) }
+
+	keys, err := idempotencykeys.New(config.IdempotencyStore, report, options...)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrConfig, err)
 	}

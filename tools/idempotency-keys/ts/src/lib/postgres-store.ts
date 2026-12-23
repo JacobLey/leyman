@@ -64,9 +64,9 @@ export const createTableSql = (
 
 /**
  * The strict store: a claim is a row written in a transaction, so it is exclusive and durable. Every time a record is
- * held or expires by is `clock_timestamp()`, the statement's own, never `now()`, which a client inside a long transaction
- * would see frozen at its start. Postgres never deletes expired rows on its own: run {@link PostgresStore.deleteExpired} from a scheduled job, or leave them to be
- * overwritten by the next claim.
+ * held or expires by is `clock_timestamp()`, the statement's own, never `now()`, which a client inside a long
+ * transaction would see frozen at its start. Postgres never deletes expired rows on its own: run
+ * {@link PostgresStore.deleteExpired} from a scheduled job, or leave them to be overwritten by the next claim.
  */
 export class PostgresStore implements IdempotencyStore {
     readonly #client: PostgresQueryable;

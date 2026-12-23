@@ -55,7 +55,9 @@ store, _ := postgres.NewStore(pool, postgres.StoreOptions{})
 listener, _ := pgx.Connect(ctx, os.Getenv("DATABASE_URL"))
 notifier, _ := postgres.Listen(ctx, pool, listener, postgres.NotifierOptions{})
 
-keys, _ := idempotencykeys.New(store, idempotencykeys.WithNotifier(notifier))
+// Such as a response that couldn't be stored: its caller still gets it, but a retry may run again
+report := func(err error, identity string) { slog.Error("idempotency key", "identity", identity, "error", err) }
+keys, _ := idempotencykeys.New(store, report, idempotencykeys.WithNotifier(notifier))
 
 // After authentication and a body-size limit, as Handle reads the whole body to fingerprint it
 mux.Handle("POST /notes", requireUser(limitBody(keys.Middleware(func(r *http.Request) idempotencykeys.HandleOptions {
@@ -98,7 +100,7 @@ import valkeystore "github.com/JacobLey/leyman/tools/idempotency-keys/go/valkey"
 
 client, _ := valkey.NewClient(valkey.ClientOption{InitAddress: []string{"valkey:6379"}})
 notifier, _ := valkeystore.Listen(ctx, client, valkeystore.NotifierOptions{})
-keys, _ := idempotencykeys.New(valkeystore.NewStore(client, valkeystore.StoreOptions{}), idempotencykeys.WithNotifier(notifier))
+keys, _ := idempotencykeys.New(valkeystore.NewStore(client, valkeystore.StoreOptions{}), report, idempotencykeys.WithNotifier(notifier))
 ```
 
 The store runs the spec's Lua scripts with `EVAL`, and each script touches a single key, so it works on a cluster. The notifier subscribes on a connection it takes from the client (`Dedicate`) and keeps it until `Close`. You can mix stores and notifiers, so a Postgres store with a Valkey notifier is fine.
@@ -129,7 +131,7 @@ if _, err := client.UpdateTimeToLive(ctx, dynamodbstore.UpdateTimeToLiveInput(op
 	return err
 }
 
-keys, _ := idempotencykeys.New(dynamodbstore.NewStore(client, dynamodbstore.StoreOptions{}))
+keys, _ := idempotencykeys.New(dynamodbstore.NewStore(client, dynamodbstore.StoreOptions{}), report)
 ```
 
 Like Postgres, it is strict. A claim is a single conditional `PutItem`, so only one request can win it, and DynamoDB keeps it durably. When the claim loses, DynamoDB sends back the item that beat it, so a claim never needs a second request to read it.
@@ -206,7 +208,7 @@ It returns false when the attempt no longer holds the key: another request took 
 By default every response is stored except a `429` (Too Many Requests), since that status says nothing was done. That includes `5xx` responses, because a handler that failed halfway may already have written something, and running it again could write it twice. If your handlers are transactional, you can release `5xx` responses too, so that a retry runs again:
 
 ```go
-keys, _ := idempotencykeys.New(store, idempotencykeys.WithRespondPolicy(func(r idempotencykeys.StoredResponse) idempotencykeys.Action {
+keys, _ := idempotencykeys.New(store, report, idempotencykeys.WithRespondPolicy(func(r idempotencykeys.StoredResponse) idempotencykeys.Action {
 	if r.Status == 429 || r.Status >= 500 {
 		return idempotencykeys.ActionRelease
 	}
@@ -214,7 +216,7 @@ keys, _ := idempotencykeys.New(store, idempotencykeys.WithRespondPolicy(func(r i
 }))
 ```
 
-A response a replay couldn't send, with a status outside 200 to 599 or a body on a `204`, `205` or `304`, can't be stored. `Respond` returns an error matching `ErrUnsendableResponse` for it, before asking the policy, and the attempt still holds the key, so you can respond again or release it. `Handle` sends such a response anyway, reports the error to `WithOnError`, and leaves the key to its lease.
+A response a replay couldn't send, with a status outside 200 to 599 or a body on a `204`, `205` or `304`, can't be stored. `Respond` returns an error matching `ErrUnsendableResponse` for it, before asking the policy, and the attempt still holds the key, so you can respond again or release it. `Handle` sends such a response anyway, reports the error to `onError`, and leaves the key to its lease.
 
 ### Writing a store
 
@@ -230,25 +232,25 @@ The built-in stores measure leases on their own clock. A store without a clock m
 
 The API follows the TypeScript package's, adapted to Go's conventions. The full reference is in the package docs (`go doc`).
 
-| TypeScript                                       | Go                                                                                                                                                                           |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `new IdempotencyKeys({ store, ...options })`     | `New(store, ...Option)`: `WithNotifier`, `WithTTL`, `WithLease`, `WithWait`, `WithRespondPolicy`, `WithFingerprintHeaders`, `WithProblem`, `WithErrorHandler`, `WithOnError` |
-| `keys.handle(request, options, run)`             | `keys.Handle(w, r, HandleOptions, next)`, or `keys.Middleware(func(*http.Request) HandleOptions)`                                                                            |
-| `keys.begin(params)`                             | `keys.Begin(ctx, BeginParams)`, a `BeginResult` with its `Outcome`, `Attempt` and `Response`                                                                                 |
-| `attempt.respond(response)`, `attempt.release()` | `Attempt.Respond(ctx, StoredResponse)`, `Attempt.Release(ctx)`                                                                                                               |
-| `attempt.renew()`, a store's optional `renew`    | `Attempt.Renew(ctx)`, a store's optional `Renewer`                                                                                                                           |
-| `parseIdempotencyKey(values)`                    | `ParseKey(values)`, `""` without a header                                                                                                                                    |
-| `computeIdentity`, `computeFingerprint`          | `ComputeIdentity(IdentityInput)`, `ComputeFingerprint(FingerprintInput)`, with `Headers` an `http.Header`                                                                    |
-| `requestTarget(url)`                             | `RequestTarget(rawTarget)`                                                                                                                                                   |
-| `defaultRespondPolicy`, `problemResponse`        | `DefaultRespondPolicy`, `WriteProblem`                                                                                                                                       |
-| `SPEC_VERSION`                                   | `SpecVersion`                                                                                                                                                                |
-| `new PostgresStore({ client, table? })`          | `postgres.NewStore(Querier, StoreOptions)`, a `*pgxpool.Pool` or `*pgx.Conn`; `DeleteExpired(ctx)`                                                                           |
-| `createTableSql(table?)`                         | `postgres.CreateTableSQL(StoreOptions)`                                                                                                                                      |
-| `PostgresNotifier.listen(...)`                   | `postgres.Listen(ctx, publisher, *pgx.Conn, NotifierOptions)`; `Close(ctx)` runs `UNLISTEN`                                                                                  |
-| `new ValkeyStore({ connection, prefix? })`       | `valkey.NewStore(valkey.Client, StoreOptions)`                                                                                                                               |
-| `ValkeyNotifier.listen(...)`                     | `valkey.Listen(ctx, valkey.Client, NotifierOptions)`; `Close()`                                                                                                              |
-| `new DynamoDbStore({ connection, table? })`      | `dynamodb.NewStore(dynamodb.Client, StoreOptions)`, a `*dynamodb.Client` from the AWS SDK                                                                                    |
-| `createTableInput`, `updateTimeToLiveInput`      | `dynamodb.CreateTableInput(StoreOptions)`, `dynamodb.UpdateTimeToLiveInput(StoreOptions)`                                                                                    |
+| TypeScript                                       | Go                                                                                                                                                                     |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `new IdempotencyKeys({ store, ...options })`     | `New(store, onError, ...Option)`: `WithNotifier`, `WithTTL`, `WithLease`, `WithWait`, `WithRespondPolicy`, `WithFingerprintHeaders`, `WithProblem`, `WithErrorHandler` |
+| `keys.handle(request, options, run)`             | `keys.Handle(w, r, HandleOptions, next)`, or `keys.Middleware(func(*http.Request) HandleOptions)`                                                                      |
+| `keys.begin(params)`                             | `keys.Begin(ctx, BeginParams)`, a `BeginResult` with its `Outcome`, `Attempt` and `Response`                                                                           |
+| `attempt.respond(response)`, `attempt.release()` | `Attempt.Respond(ctx, StoredResponse)`, `Attempt.Release(ctx)`                                                                                                         |
+| `attempt.renew()`, a store's optional `renew`    | `Attempt.Renew(ctx)`, a store's optional `Renewer`                                                                                                                     |
+| `parseIdempotencyKey(values)`                    | `ParseKey(values)`, `""` without a header                                                                                                                              |
+| `computeIdentity`, `computeFingerprint`          | `ComputeIdentity(IdentityInput)`, `ComputeFingerprint(FingerprintInput)`, with `Headers` an `http.Header`                                                              |
+| `requestTarget(url)`                             | `RequestTarget(rawTarget)`                                                                                                                                             |
+| `defaultRespondPolicy`, `problemResponse`        | `DefaultRespondPolicy`, `WriteProblem`                                                                                                                                 |
+| `SPEC_VERSION`                                   | `SpecVersion`                                                                                                                                                          |
+| `new PostgresStore({ client, table? })`          | `postgres.NewStore(Querier, StoreOptions)`, a `*pgxpool.Pool` or `*pgx.Conn`; `DeleteExpired(ctx)`                                                                     |
+| `createTableSql(table?)`                         | `postgres.CreateTableSQL(StoreOptions)`                                                                                                                                |
+| `PostgresNotifier.listen(...)`                   | `postgres.Listen(ctx, publisher, *pgx.Conn, NotifierOptions)`; `Close(ctx)` runs `UNLISTEN`                                                                            |
+| `new ValkeyStore({ connection, prefix? })`       | `valkey.NewStore(valkey.Client, StoreOptions)`                                                                                                                         |
+| `ValkeyNotifier.listen(...)`                     | `valkey.Listen(ctx, valkey.Client, NotifierOptions)`; `Close()`                                                                                                        |
+| `new DynamoDbStore({ connection, table? })`      | `dynamodb.NewStore(dynamodb.Client, StoreOptions)`, a `*dynamodb.Client` from the AWS SDK                                                                              |
+| `createTableInput`, `updateTimeToLiveInput`      | `dynamodb.CreateTableInput(StoreOptions)`, `dynamodb.UpdateTimeToLiveInput(StoreOptions)`                                                                              |
 
 Durations are `time.Duration`s of whole milliseconds, as in the spec. An empty name (`Operation`, a table, a prefix or a channel) means none, or the default.
 

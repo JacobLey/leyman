@@ -3,7 +3,6 @@ import { setTimeout } from 'node:timers/promises';
 import { expect } from '@leyman/expect';
 import {
     computeFingerprint,
-    IdempotencyKeys,
     IdempotencyKeysError,
     IdempotencyKeysRenewUnsupportedError,
     IdempotencyKeysResponseError,
@@ -11,6 +10,7 @@ import {
 import { ValkeyStore } from 'idempotency-keys/valkey';
 import { beforeEach, suite } from 'mocha-chain';
 import { advanceValkey } from '#test/helpers/advance.js';
+import { createKeys } from '#test/helpers/keys.js';
 import { attemptOf } from '#test/helpers/scenario.js';
 import { bufferConnection, closeValkey, valkeyContext } from '#test/helpers/valkey.js';
 
@@ -48,7 +48,7 @@ suite('IdempotencyKeys', () => {
     withStore.test(
         'Replays to a waiting request by polling, when notifications are lost',
         async ({ store, fingerprint }) => {
-            const keys = new IdempotencyKeys({ store, notifier: lossyNotifier, waitMs: 5000 });
+            const keys = createKeys({ store, notifier: lossyNotifier, waitMs: 5000 });
             const first = attemptOf(await keys.begin({ ...request, fingerprint }));
             const waiting = keys.begin({ ...request, fingerprint });
             // Long enough for the poll interval to have grown
@@ -60,7 +60,7 @@ suite('IdempotencyKeys', () => {
 
     withStore.test('Stops waiting once its signal aborts', async ({ store, fingerprint }) => {
         // Aborted during a sleep that would otherwise go on
-        const keys = new IdempotencyKeys({ store, waitMs: 3_600_000 });
+        const keys = createKeys({ store, waitMs: 3_600_000 });
         await keys.begin({ ...request, fingerprint });
         const reason = new Error('Caller is gone');
         const caller = new AbortController();
@@ -71,7 +71,7 @@ suite('IdempotencyKeys', () => {
     });
 
     withStore.test('Claims nothing under a signal that aborted', async ({ store, fingerprint }) => {
-        const keys = new IdempotencyKeys({ store });
+        const keys = createKeys({ store });
         const reason = new Error('Caller is gone');
         await expect(
             keys.begin({ ...request, fingerprint, signal: AbortSignal.abort(reason) })
@@ -80,7 +80,7 @@ suite('IdempotencyKeys', () => {
     });
 
     withStore.test('Stores header names in lower case', async ({ store, fingerprint }) => {
-        const keys = new IdempotencyKeys({ store });
+        const keys = createKeys({ store });
         const first = attemptOf(await keys.begin({ ...request, fingerprint }));
         await first.respond(response);
         expect(await keys.begin({ ...request, fingerprint }))
@@ -91,7 +91,7 @@ suite('IdempotencyKeys', () => {
     withStore.test(
         'Stores no header a server recomputes for each response',
         async ({ store, fingerprint }) => {
-            const keys = new IdempotencyKeys({ store });
+            const keys = createKeys({ store });
             const first = attemptOf(await keys.begin({ ...request, fingerprint }));
             await first.respond({
                 ...response,
@@ -114,7 +114,7 @@ suite('IdempotencyKeys', () => {
         withStore.test(
             `Rejects a status of ${status}, keeping the key`,
             async ({ store, fingerprint }) => {
-                const keys = new IdempotencyKeys({ store, waitMs: 0 });
+                const keys = createKeys({ store, waitMs: 0 });
                 const first = attemptOf(await keys.begin({ ...request, fingerprint }));
                 await expect(first.respond({ ...response, status })).to.be.rejectedWith(
                     IdempotencyKeysResponseError
@@ -128,7 +128,7 @@ suite('IdempotencyKeys', () => {
     }
 
     withStore.test('Stores a status of 599, the highest', async ({ store, fingerprint }) => {
-        const keys = new IdempotencyKeys({ store });
+        const keys = createKeys({ store });
         const first = attemptOf(await keys.begin({ ...request, fingerprint }));
         expect(await first.respond({ ...response, status: 599 })).to.equal('stored');
     });
@@ -136,7 +136,7 @@ suite('IdempotencyKeys', () => {
     withStore.test(
         'Says why a response a replay could not send is rejected',
         async ({ store, fingerprint }) => {
-            const keys = new IdempotencyKeys({ store });
+            const keys = createKeys({ store });
             const first = attemptOf(await keys.begin({ ...request, fingerprint }));
             await expect(first.respond({ ...response, status: 600 })).to.be.rejectedWith(
                 "A response with status 600 can't be replayed: a status must be an integer from 200 to 599"
@@ -148,7 +148,7 @@ suite('IdempotencyKeys', () => {
     );
 
     withStore.test('Releases nothing once stored', async ({ store, fingerprint }) => {
-        const keys = new IdempotencyKeys({ store });
+        const keys = createKeys({ store });
         const first = attemptOf(await keys.begin({ ...request, fingerprint }));
         await first.respond(response);
         expect(await first.release()).to.equal(false);
@@ -159,7 +159,7 @@ suite('IdempotencyKeys', () => {
         async ({ store, fingerprint }) => {
             const failure = new Error('Notifier is down');
             const errors: unknown[][] = [];
-            const keys = new IdempotencyKeys({
+            const keys = createKeys({
                 store,
                 notifier: {
                     ...lossyNotifier,
@@ -181,7 +181,7 @@ suite('IdempotencyKeys', () => {
         'Announces nothing it did not change',
         async ({ valkey, prefix, store, fingerprint }) => {
             let publishes = 0;
-            const keys = new IdempotencyKeys({
+            const keys = createKeys({
                 store,
                 notifier: {
                     ...lossyNotifier,
@@ -201,7 +201,7 @@ suite('IdempotencyKeys', () => {
 
     withStore.test('Reports no error without a notifier', async ({ store, fingerprint }) => {
         const errors: unknown[] = [];
-        const keys = new IdempotencyKeys({
+        const keys = createKeys({
             store,
             onError: error => {
                 errors.push(error);
@@ -212,22 +212,31 @@ suite('IdempotencyKeys', () => {
         expect(errors).to.deep.equal([]);
     });
 
-    withStore.test('Ignores a failed announcement by default', async ({ store, fingerprint }) => {
-        const keys = new IdempotencyKeys({
-            store,
-            notifier: {
-                ...lossyNotifier,
-                publish: async () => {
-                    throw new Error('Notifier is down');
+    withStore.test(
+        'Releases though the announcement fails, and reports it',
+        async ({ store, fingerprint }) => {
+            const failure = new Error('Notifier is down');
+            const errors: unknown[] = [];
+            const keys = createKeys({
+                store,
+                notifier: {
+                    ...lossyNotifier,
+                    publish: async () => {
+                        throw failure;
+                    },
                 },
-            },
-        });
-        const first = attemptOf(await keys.begin({ ...request, fingerprint }));
-        expect(await first.release()).to.equal(true);
-    });
+                onError: (error, identity) => {
+                    errors.push([error, identity]);
+                },
+            });
+            const first = attemptOf(await keys.begin({ ...request, fingerprint }));
+            expect(await first.release()).to.equal(true);
+            expect(errors).to.deep.equal([[failure, first.identity]]);
+        }
+    );
 
     withStore.test('Releases by a policy of its own', async ({ store, fingerprint }) => {
-        const keys = new IdempotencyKeys({
+        const keys = createKeys({
             store,
             respondPolicy: ({ status }) => (status >= 500 ? 'release' : 'complete'),
         });
@@ -239,7 +248,7 @@ suite('IdempotencyKeys', () => {
     withStore.test(
         'Answers lost when a released response comes after a takeover',
         async ({ valkey, prefix, store, fingerprint }) => {
-            const keys = new IdempotencyKeys({ store, waitMs: 0 });
+            const keys = createKeys({ store, waitMs: 0 });
             const crashed = attemptOf(await keys.begin({ ...request, fingerprint }));
             await advanceValkey({ valkey, prefix }, 60_000);
             attemptOf(await keys.begin({ ...request, fingerprint }));
@@ -252,7 +261,7 @@ suite('IdempotencyKeys', () => {
         async ({ fingerprint }) => {
             const failure = new Error('Store is down');
             let subscriptions = 0;
-            const keys = new IdempotencyKeys({
+            const keys = createKeys({
                 notifier: {
                     publish: async () => {},
                     subscribe: () => {
@@ -284,7 +293,7 @@ suite('IdempotencyKeys', () => {
         async ({ store, fingerprint }) => {
             const failure = new Error('The connection dropped before the answer');
             let isFirst = true;
-            const keys = new IdempotencyKeys({
+            const keys = createKeys({
                 store: {
                     claim: async params => {
                         const result = await store.claim(params);
@@ -308,10 +317,10 @@ suite('IdempotencyKeys', () => {
     withStore.test(
         'Leaves the key alone when a claim fails that never held it',
         async ({ store, fingerprint }) => {
-            const holding = new IdempotencyKeys({ store });
+            const holding = createKeys({ store });
             const running = attemptOf(await holding.begin({ ...request, fingerprint }));
             const failure = new Error('The connection dropped before the answer');
-            const keys = new IdempotencyKeys({
+            const keys = createKeys({
                 store: {
                     claim: async params => {
                         await store.claim(params);
@@ -331,7 +340,7 @@ suite('IdempotencyKeys', () => {
         'Fails with the claim’s error when the store never answers the release',
         async ({ fingerprint }) => {
             const failure = new Error('Store is down');
-            const keys = new IdempotencyKeys({
+            const keys = createKeys({
                 store: {
                     claim: async () => {
                         throw failure;
@@ -348,7 +357,7 @@ suite('IdempotencyKeys', () => {
         'Runs one of many requests at once, each claim under a token of its own',
         async ({ store, fingerprint }) => {
             const tokens: string[] = [];
-            const keys = new IdempotencyKeys({
+            const keys = createKeys({
                 store: {
                     claim: async params => {
                         tokens.push(params.token);
@@ -381,7 +390,7 @@ suite('IdempotencyKeys', () => {
     withStore.test(
         'Refuses to renew on a store without renew, leaving the attempt running',
         async ({ store, fingerprint }) => {
-            const keys = new IdempotencyKeys({
+            const keys = createKeys({
                 store: {
                     claim: async params => store.claim(params),
                     complete: async (identity, token, stored) =>
@@ -400,7 +409,7 @@ suite('IdempotencyKeys', () => {
 
     withStore.test('Renews with its leaseMs and ttlMs', async ({ store, fingerprint }) => {
         const renewals: unknown[] = [];
-        const keys = new IdempotencyKeys({
+        const keys = createKeys({
             store: {
                 claim: async params => store.claim(params),
                 complete: async (identity, token, stored) =>

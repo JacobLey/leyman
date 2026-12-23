@@ -246,12 +246,16 @@ export const createWorker = ({
         );
     }
     const heartbeatMs = visibilityTimeoutMs / heartbeatsPerTimeout;
+    const report = (error: unknown): void => {
+        onError(error, null);
+    };
     // `waitMs: 0`: a delivery of a running job isn't held, it comes back later
     const keys = new IdempotencyKeys({
         store,
         ttlMs,
         leaseMs: Math.ceil(heartbeatMs * heartbeatsPerLease),
         waitMs: 0,
+        onError: report,
     });
     type Handled = Pick<JobResult, 'error' | 'outcome'>;
     const scope = queueUrl.slice(queueUrl.lastIndexOf('/') + 1);
@@ -494,7 +498,7 @@ export const createWorker = ({
                     failures = 0;
                 } catch (error) {
                     failures++;
-                    onError(error, null);
+                    report(error);
                     await pause(receiveRetryDelayMs(failures), signal);
                 }
                 for (const result of results) {

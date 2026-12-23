@@ -4,7 +4,7 @@ description: A Standard Webhooks receiver that checks signatures in constant tim
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:15ce050ff132199afa56aea421c994ca Generated from demos/webhook-receiver/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/webhook-receiver/README.md instead, and the description only here. -->
+<!-- @generated-signature v1:454fd1fffe505cfe86d852c45bab5e2b Generated from demos/webhook-receiver/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/webhook-receiver/README.md instead, and the description only here. -->
 
 # Webhook receiver
 
@@ -44,6 +44,9 @@ const receive = createWebhookReceiver({
         ttlMs: 7 * day,
         leaseMs: 10_000,
         waitMs: 2000,
+        onError: (error, identity) => {
+            console.error('Idempotency key', identity, error);
+        },
     }),
     sqs: new SQS(),
     queueUrl: process.env.BILLING_QUEUE_URL,

@@ -43,6 +43,17 @@ const documentedKey = customSchema<string>(
 );
 const dolly = { title: 'Dolly', body: 'A sheep' };
 
+/**
+ * Fails the run on a failure no test expects.
+ *
+ * @param error - What the keys reported
+ */
+const unexpected = (error: unknown): void => {
+    queueMicrotask(() => {
+        throw error;
+    });
+};
+
 // Black-box tests, through HTTP alone, so each server is held to the same expectations
 for (const implementation of implementations) {
     suite(`Idempotency keys on ${implementation.name}`, () => {
@@ -297,6 +308,7 @@ suite('Idempotency keys on TypeScript alone', () => {
                         release: async (...args) => store.release(...args),
                     },
                     problem: idempotencyProblem,
+                    onError: unexpected,
                 }),
             });
 
@@ -324,6 +336,7 @@ suite('Idempotency keys on TypeScript alone', () => {
                 keys: new IdempotencyKeys({
                     store: new PostgresStore({ client: pool }),
                     problem: idempotencyProblem,
+                    onError: unexpected,
                     waitMs: 0,
                 }),
             });

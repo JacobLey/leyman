@@ -382,7 +382,7 @@ func TestScenarioVectors(t *testing.T) {
 
 							created, advance := store.create(t)
 
-							keys, err := idempotencykeys.New(created, options...)
+							keys, err := idempotencykeys.New(created, unexpected(t), options...)
 							if err != nil {
 								t.Fatal(err)
 							}

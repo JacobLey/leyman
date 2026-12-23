@@ -36,7 +36,9 @@ store, _ := postgres.NewStore(pool, postgres.StoreOptions{})
 listener, _ := pgx.Connect(ctx, os.Getenv("DATABASE_URL"))
 notifier, _ := postgres.Listen(ctx, pool, listener, postgres.NotifierOptions{})
 
-keys, _ := idempotencykeys.New(store, idempotencykeys.WithNotifier(notifier))
+// Such as a response that couldn't be stored: its caller still gets it, but a retry may run again
+report := func(err error, identity string) { slog.Error("idempotency key", "identity", identity, "error", err) }
+keys, _ := idempotencykeys.New(store, report, idempotencykeys.WithNotifier(notifier))
 
 // After authentication and a body-size limit, as Handle reads the whole body to fingerprint it
 mux.Handle("POST /notes", requireUser(limitBody(keys.Middleware(func(r *http.Request) idempotencykeys.HandleOptions {
@@ -81,7 +83,7 @@ err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 	if err != nil {
 		return err
 	}
-	keys, err := idempotencykeys.New(store)
+	keys, err := idempotencykeys.New(store, report)
 	if err != nil {
 		return err
 	}
@@ -120,7 +122,7 @@ import valkeystore "github.com/JacobLey/leyman/tools/idempotency-keys/go/valkey"
 
 client, _ := valkey.NewClient(valkey.ClientOption{InitAddress: []string{"valkey:6379"}})
 notifier, _ := valkeystore.Listen(ctx, client, valkeystore.NotifierOptions{})
-keys, _ := idempotencykeys.New(valkeystore.NewStore(client, valkeystore.StoreOptions{}), idempotencykeys.WithNotifier(notifier))
+keys, _ := idempotencykeys.New(valkeystore.NewStore(client, valkeystore.StoreOptions{}), report, idempotencykeys.WithNotifier(notifier))
 ```
 
 The store runs the specification's Lua scripts with `EVAL`, one key each, so it works on a cluster. The notifier subscribes on a connection it takes from the client (`Dedicate`) until `Close`. As in TypeScript, either notifier works with either store, and the [Stores](/packages/idempotency-keys/guides/stores#choosing) advice holds too. Valkey can forget a key on a failover, so use Postgres or DynamoDB for payments.
@@ -145,14 +147,14 @@ if _, err := client.UpdateTimeToLive(ctx, dynamodbstore.UpdateTimeToLiveInput(op
 	return err
 }
 
-keys, _ := idempotencykeys.New(dynamodbstore.NewStore(client, dynamodbstore.StoreOptions{}))
+keys, _ := idempotencykeys.New(dynamodbstore.NewStore(client, dynamodbstore.StoreOptions{}), report)
 ```
 
 `NewStore` takes a `*dynamodb.Client`, or anything with its `PutItem`, `UpdateItem` and `DeleteItem`. It works as the TypeScript `DynamoDbStore` does, on the same table: a claim is one conditional `PutItem`, so the store is strict, and it uses each server's clock, so the lease has to cover the worst drift between servers as well as the slowest handler. `CreateTableInput` and `UpdateTimeToLiveInput` give the requests that create the table (partition key `identity`, binary, billed on demand) and turn on Time to Live for `ttl`, which only cleans up expired items: the store never relies on it. A response that doesn't fit in a 400 KB item makes `Complete` return DynamoDB's error, and the key is left to its lease. There is no DynamoDB notifier, so pair it with the Valkey or Postgres one, or let waiting requests poll.
 
 ## Options
 
-`New(store, ...Option)` takes the TypeScript options as functions:
+`New(store, onError, ...Option)` takes the TypeScript options that have a default as functions. `onError` has none, as nothing else says that a response couldn't be stored:
 
 | TypeScript           | Go                                 |
 | -------------------- | ---------------------------------- |
@@ -163,14 +165,13 @@ keys, _ := idempotencykeys.New(dynamodbstore.NewStore(client, dynamodbstore.Stor
 | `respondPolicy`      | `WithRespondPolicy(RespondPolicy)` |
 | `fingerprintHeaders` | `WithFingerprintHeaders(names...)` |
 | `problem`            | `WithProblem(ProblemWriter)`       |
-| `onError`            | `WithOnError(func(err, identity))` |
 
-Durations are whole milliseconds, as the specification's are. `New` returns an `*OptionError` (matching `ErrOption`) for one that isn't, for a nil store, or for a lease not below the TTL. An empty name (`Operation`, a table, prefix or channel) means none or the default.
+Durations are whole milliseconds, as the specification's are. `New` returns an `*OptionError` (matching `ErrOption`) for one that isn't, for a nil store or `onError`, or for a lease not below the TTL. An empty name (`Operation`, a table, prefix or channel) means none or the default.
 
 To release `5xx` responses as well as `429`:
 
 ```go
-keys, _ := idempotencykeys.New(store, idempotencykeys.WithRespondPolicy(func(r idempotencykeys.StoredResponse) idempotencykeys.Action {
+keys, _ := idempotencykeys.New(store, report, idempotencykeys.WithRespondPolicy(func(r idempotencykeys.StoredResponse) idempotencykeys.Action {
 	if r.Status == 429 || r.Status >= 500 {
 		return idempotencykeys.ActionRelease
 	}
@@ -182,7 +183,7 @@ keys, _ := idempotencykeys.New(store, idempotencykeys.WithRespondPolicy(func(r i
 
 `keys.Begin(ctx, BeginParams)` is the flow of [`begin()`](/packages/idempotency-keys/guides/other-frameworks). Parse the key with `ParseKey` (`""` without a header), hash the request with `ComputeFingerprint`, passing the target through `RequestTarget(rawTarget)`, and switch on the result's `Outcome` (`OutcomeRun`, `OutcomeReplay`, `OutcomeConflict`, `OutcomeMismatch`). End a run with `Attempt.Respond(ctx, StoredResponse)` or `Attempt.Release(ctx)`.
 
-`Respond` returns an error matching `ErrUnsendableResponse` for a response a replay couldn't send (a status outside 200 to 599, or a body on a `204`, `205` or `304`), before asking the policy or touching the store, so the attempt still holds the key to respond again or release. `Handle` sends such a response to its caller anyway and reports the error to `WithOnError`.
+`Respond` returns an error matching `ErrUnsendableResponse` for a response a replay couldn't send (a status outside 200 to 599, or a body on a `204`, `205` or `304`), before asking the policy or touching the store, so the attempt still holds the key to respond again or release. `Handle` sends such a response to its caller anyway and reports the error to `onError`.
 
 A run that can outlast the lease, such as a job, keeps its key with `Attempt.Renew(ctx)`, called more often than the lease runs out (from a heartbeat, say), as `renew()` is in TypeScript. The lease then runs out `WithLease` from the renewal and the key expires `WithTTL` from it, so the lease only has to cover the time between renewals. It returns `false` once the attempt no longer holds the key (another request took over, the attempt ended, or the key expired), and the run should stop, as its response won't be stored. Behind the middleware, a handler renews its own request's lease with `idempotencykeys.Renew(r.Context())`, between its steps. It returns `true` for a request without a key, which has no lease.
 

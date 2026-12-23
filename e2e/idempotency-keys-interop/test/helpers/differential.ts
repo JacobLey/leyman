@@ -417,6 +417,9 @@ export const tsImplementation = {
         const keys = new IdempotencyKeys({
             store: recordingStore(claims),
             fingerprintHeaders: input.named,
+            onError: error => {
+                throw error;
+            },
         });
         let response: Response;
         try {

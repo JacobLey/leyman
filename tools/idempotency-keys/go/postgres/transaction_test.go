@@ -51,7 +51,10 @@ func (o orders) create(
 			return fmt.Errorf("store: %w", err)
 		}
 
-		keys, err := idempotencykeys.New(store)
+		// Never called here: Respond returns the store's error itself, and without a notifier nothing is announced
+		onError := func(err error, _ string) { panic(err) }
+
+		keys, err := idempotencykeys.New(store, onError)
 		if err != nil {
 			return fmt.Errorf("keys: %w", err)
 		}

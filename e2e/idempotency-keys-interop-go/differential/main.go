@@ -247,6 +247,7 @@ func handle(item input) (output, error) {
 
 	keys, err := idempotencykeys.New(
 		store,
+		func(err error, _ string) { outcome = "reported: " + err.Error() },
 		idempotencykeys.WithFingerprintHeaders(stringsOf(item.Named)...),
 		idempotencykeys.WithProblem(func(_ http.ResponseWriter, _ *http.Request, kind idempotencykeys.ProblemKind) {
 			outcome = string(kind)
