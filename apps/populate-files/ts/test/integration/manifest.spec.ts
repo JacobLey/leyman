@@ -1,4 +1,4 @@
-import { access, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { dir } from 'tmp-promise';
 import { expect } from '@leyman/expect';
@@ -218,6 +218,86 @@ suite('Manifest', () => {
                 ctx.resolve('meta/b.txt'),
                 ctx.resolve('out/a.txt'),
             ]);
+        });
+
+        withDir.test('Refuses to remove a listed file outside, naming its entry', async ctx => {
+            const options = { ...cleanOptions(ctx), cwd: ctx.resolve('project') };
+            await mkdir(ctx.resolve('project'));
+            await writeFile(ctx.resolve('outside.txt'), 'mine\n');
+            const entry = { hash: contentHash('mine\n') };
+
+            for (const listed of ['../outside.txt', ctx.resolve('outside.txt')]) {
+                await writeFile(
+                    ctx.resolve('project/manifest.json'),
+                    JSON.stringify({ version: 1, files: { [listed]: entry } })
+                );
+
+                await expect(
+                    populateFiles([...files], { ...options, force: true })
+                ).to.be.rejectedWith(
+                    GeneratedSignatureManifestError,
+                    `${ctx.resolve('project/manifest.json')} lists ${listed}, which \`clean\` would remove, though it is outside of both the manifest's directory and \`targetDir\`. Remove the entry, and the file too if it was generated`
+                );
+            }
+
+            expect(await isFile(ctx.resolve('outside.txt'))).to.equal(true);
+            expect(await isFile(ctx.resolve('project/out/a.json'))).to.equal(false);
+        });
+
+        withDir.test('Refuses to remove a listed file that a link leads out to', async ctx => {
+            await mkdir(ctx.resolve('project'));
+            await mkdir(ctx.resolve('outside'));
+            await writeFile(ctx.resolve('outside/a.txt'), 'mine\n');
+            await symlink(ctx.resolve('outside'), ctx.resolve('project/link'));
+            await writeFile(
+                ctx.resolve('project/manifest.json'),
+                JSON.stringify({
+                    version: 1,
+                    files: { 'link/a.txt': { hash: contentHash('mine\n') } },
+                })
+            );
+
+            await expect(
+                populateFiles([...files], {
+                    ...cleanOptions(ctx),
+                    cwd: ctx.resolve('project'),
+                    force: true,
+                })
+            ).to.be.rejectedWith(GeneratedSignatureManifestError, 'lists link/a.txt, which');
+
+            expect(await isFile(ctx.resolve('outside/a.txt'))).to.equal(true);
+        });
+
+        withDir.test('Removes listed files through links that stay inside', async ctx => {
+            // The target directory is itself a link, and so is a directory in it
+            await mkdir(ctx.resolve('real/sub'), { recursive: true });
+            await symlink(ctx.resolve('real'), ctx.resolve('out'));
+            await symlink(ctx.resolve('real/sub'), ctx.resolve('real/link'));
+            const file = { filePath: 'link/a.txt', content: 'a\n' };
+            await populateFiles([file], ctx.options);
+
+            await populateFiles([], cleanOptions(ctx));
+
+            expect(await isFile(ctx.resolve('real/sub/a.txt'))).to.equal(false);
+        });
+
+        withDir.test('Fails when a directory cannot be resolved', async ctx => {
+            await populateFiles([{ filePath: 'a.txt', content: 'a\n' }], ctx.options);
+            await rm(ctx.resolve('out'), { recursive: true });
+            await symlink(ctx.resolve('out'), ctx.resolve('out'));
+
+            await expect(populateFiles([], cleanOptions(ctx)))
+                .to.be.rejectedWith(Error)
+                .and.eventually.have.property('code', 'ELOOP');
+        });
+
+        withDir.test('Ignores a listed file whose directory is gone', async ctx => {
+            await populateFiles([{ filePath: 'deep/a.txt', content: 'a\n' }], ctx.options);
+            await rm(ctx.resolve('out'), { recursive: true });
+
+            await populateFiles([], cleanOptions(ctx));
+
+            expect(await ctx.readManifest()).to.deep.equal({});
         });
 
         withDir.test('Keeps files the manifest does not list', async ctx => {

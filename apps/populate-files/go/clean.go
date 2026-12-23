@@ -14,7 +14,7 @@ func stalePlan(path string) plan {
 }
 
 // findStale lists the files to remove when cleaning: with a manifest, the files it listed that are no longer
-// generated, which must still be owned unless forced; without one (only with UnsafeCleanUnlisted), every other file in
+// generated, which must still be owned unless forced, and be in its directory or the target directory; without one (only with UnsafeCleanUnlisted), every other file in
 // the target directory.
 func findStale(targets []normalized, resolved paths, manifest *lookup, force bool) ([]plan, error) {
 	generated := map[string]bool{resolved.manifest: true}
@@ -26,13 +26,18 @@ func findStale(targets []normalized, resolved paths, manifest *lookup, force boo
 		return listStale(resolved.targetDir, generated)
 	}
 
+	unwritten := slices.DeleteFunc(manifest.sortedPaths(), func(path string) bool { return generated[path] })
+
+	// Before reading any
+	for _, path := range unwritten {
+		if err := manifest.checkCleanable(path, resolved.targetDir); err != nil {
+			return nil, err
+		}
+	}
+
 	var stale []plan
 
-	for _, path := range manifest.sortedPaths() {
-		if generated[path] {
-			continue
-		}
-
+	for _, path := range unwritten {
 		existing, err := readIfExists(path)
 		if err != nil {
 			return nil, err

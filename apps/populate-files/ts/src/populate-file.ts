@@ -5,7 +5,7 @@ import type {
     PopulateOptions,
     PopulationResponse,
 } from './lib/lib/types.js';
-import type { ManifestEntries } from './lib/manifest.js';
+import type { LoadedManifest, ManifestEntries } from './lib/manifest.js';
 import type { PopulationPlan } from './lib/populate-file.js';
 import { readdir } from 'node:fs/promises';
 import Path from 'node:path';
@@ -13,6 +13,7 @@ import { stringToUint8Array } from 'uint8array-extras';
 import { hasCode } from 'unknown-error';
 import { safeLoadFile } from './lib/loader.js';
 import {
+    assertCleanable,
     assertOwnedByManifest,
     comparePaths,
     entryFor,
@@ -23,6 +24,7 @@ import { normalizeFileParams, normalizeFilesParams } from './lib/normalize.js';
 import { applyPlans, planFile } from './lib/populate-file.js';
 
 /**
+ * @import { GeneratedSignatureManifestError } from 'generated-signature'
  * @import { PopulateFilesCheckError, PopulateFilesOwnershipError } from './lib/lib/errors.js'
  */
 
@@ -54,6 +56,8 @@ export type PopulateFile = (
  * @rejects {PopulateFilesOwnershipError} as for {@link PopulateFile}
  * @rejects {TypeError} if two files (or one and the `manifest`) resolve to the same path, `signed` content isn't a
  *   string, or `clean` has no `manifest` (unless `unsafeCleanUnlisted`)
+ * @rejects {GeneratedSignatureManifestError} if the `manifest` is invalid, or `clean` would remove a file it lists
+ *   outside of both its directory and `targetDir`
  */
 export type PopulateFiles = (
     params: readonly PopulateFileParams[],
@@ -88,12 +92,12 @@ export const populateFile: PopulateFile = async (params, options) => {
 
     const plan = await planFile(
         normalized,
-        previous && { entry: previous.get(normalized.filePath) }
+        previous && { entry: previous.entries.get(normalized.filePath) }
     );
     const plans = [plan];
     if (manifestPath !== null) {
         // Only this file's entry changes, so other files written to the same manifest are kept
-        const entries = new Map(previous);
+        const entries = new Map(previous?.entries);
         entries.set(normalized.filePath, entryFor(normalized));
         plans.push(await planManifest(manifestPath, entries, normalized.cwd));
     }
@@ -131,11 +135,12 @@ const readdirIfExists = async (dir: string): Promise<Dirent[]> => {
  * @param params - run state
  * @param params.files - files this run writes
  * @param params.targetDir - target directory
- * @param params.previous - previous manifest entries, or `null` without a manifest
+ * @param params.previous - previous manifest, or `null` without one
  * @param params.manifestPath - absolute path of the manifest, or `null`
  * @param params.force - remove stale files even if they were edited
  * @returns absolute paths of stale files, sorted
- * @throws {PopulateFilesOwnershipError} if a stale file listed in the manifest was edited
+ * @rejects {PopulateFilesOwnershipError} if a stale file listed in the manifest was edited
+ * @rejects {GeneratedSignatureManifestError} if one is outside of the manifest's directory and the target directory
  */
 const findStalePaths = async ({
     files,
@@ -146,7 +151,7 @@ const findStalePaths = async ({
 }: {
     files: readonly NormalizedParams[];
     targetDir: string;
-    previous: ManifestEntries | null;
+    previous: LoadedManifest | null;
     manifestPath: string | null;
     force: boolean;
 }): Promise<string[]> => {
@@ -161,17 +166,21 @@ const findStalePaths = async ({
             .toSorted(comparePaths);
     }
 
+    const unwritten = previous.entries
+        .entries()
+        .filter(([filePath]) => !generatedPaths.has(filePath))
+        .toArray()
+        .toSorted(([a], [b]) => comparePaths(a, b));
+    await assertCleanable(previous, {
+        filePaths: unwritten.map(([filePath]) => filePath),
+        targetDir,
+    });
     const listed = await Promise.all(
-        previous
-            .entries()
-            .filter(([filePath]) => !generatedPaths.has(filePath))
-            .toArray()
-            .toSorted(([a], [b]) => comparePaths(a, b))
-            .map(async ([filePath, entry]) => ({
-                filePath,
-                entry,
-                existing: await safeLoadFile(filePath),
-            }))
+        unwritten.map(async ([filePath, entry]) => ({
+            filePath,
+            entry,
+            existing: await safeLoadFile(filePath),
+        }))
     );
     const stale: string[] = [];
     for (const { filePath, entry, existing } of listed) {
@@ -193,7 +202,7 @@ export const populateFiles: PopulateFiles = async (params, options) => {
 
     const filePlans = await Promise.all(
         files.map(async file =>
-            planFile({ ...file, force }, previous && { entry: previous.get(file.filePath) })
+            planFile({ ...file, force }, previous && { entry: previous.entries.get(file.filePath) })
         )
     );
 

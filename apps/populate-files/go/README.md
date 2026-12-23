@@ -27,7 +27,7 @@ Compared to the TypeScript package:
 - Content is bytes, and nothing is formatted. An existing file that has CRLF line breaks where the content has LF is up to date, as in TypeScript, when the content is valid UTF-8. The caller writes JSON content as it should appear, and manifests are written as `generatedsignature.SerializeManifest` writes them, so a project that formats its manifest with Biome or Prettier sees a different layout (the same entries).
 - `Check` is a plain option, where the TypeScript package defaults it to whether it runs in CI.
 
-`Clean` needs a `Manifest`, so it only removes files that an earlier run wrote. Before 0.2.0 it removed every other file in the target directory without one; `UnsafeCleanUnlisted: true` still does that, for a directory that holds nothing but generated files.
+`Clean` needs a `Manifest`, so it only removes files that an earlier run wrote. Before 0.2.0 it removed every other file in the target directory without one; `UnsafeCleanUnlisted: true` still does that, for a directory that holds nothing but generated files. A listed file to remove that is outside of both the manifest's directory and `TargetDir`, or that a link leads out to, fails with `ErrManifest`, naming the entry, and nothing is removed, even with `Force`: a merge or a pull request can change a manifest, so it can't point anywhere.
 
 ## Development
 

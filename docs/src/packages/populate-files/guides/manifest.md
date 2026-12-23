@@ -60,6 +60,8 @@ The last row means adding a manifest to existing output needs no `force`: run on
 
 With a manifest, `clean` removes the files the _previous_ manifest lists that this run doesn't write, and nothing else. A listed file that was edited since fails with `'edited'` instead of being removed, unless `force`. Stale files are checked, removed and reported sorted by path, so the first refusal is always the same file.
 
+A manifest can be changed by a merge or a pull request, so what it lists isn't trusted to be anywhere. When a file that `clean` would remove is outside of both the manifest's directory and `targetDir`, or a link to a directory leads out to it, the run fails with a `GeneratedSignatureManifestError` that names the entry, and removes nothing. `force` doesn't change that. If the file was generated, by a run that wrote to a sibling folder for example, remove it and its entry by hand. Files the current run writes can be anywhere.
+
 Without a manifest, `clean` throws a `TypeError`. `unsafeCleanUnlisted: true` (`--unsafe-clean-unlisted`) makes it remove every file in `targetDir` that this run didn't write instead, hand-written or not, so only use it on a directory that holds nothing but generated files.
 
 ### Migrating from `clean` without a manifest

@@ -3183,6 +3183,246 @@
       }
     },
     {
+      "description": "Clean refuses a listed file outside of the manifest's directory and the target directory",
+      "writes": {
+        "out/manifest.json": "{\"version\": 1, \"files\": {\"../other.txt\": {\"hash\": \"v1:01d09d19c2139a46aebfb577780d123d\"}}}",
+        "other.txt": "old\n"
+      },
+      "call": "populateFiles",
+      "files": [],
+      "options": {
+        "targetDir": "out/deep",
+        "manifest": "out/manifest.json",
+        "clean": true
+      },
+      "error": {
+        "kind": "manifest"
+      },
+      "after": {
+        "other.txt": "old\n"
+      }
+    },
+    {
+      "description": "Clean with force refuses it too",
+      "writes": {
+        "out/manifest.json": "{\"version\": 1, \"files\": {\"../other.txt\": {\"hash\": \"v1:01d09d19c2139a46aebfb577780d123d\"}}}",
+        "other.txt": "old\n"
+      },
+      "call": "populateFiles",
+      "files": [],
+      "options": {
+        "targetDir": "out/deep",
+        "manifest": "out/manifest.json",
+        "clean": true,
+        "force": true
+      },
+      "error": {
+        "kind": "manifest"
+      },
+      "after": {
+        "other.txt": "old\n"
+      }
+    },
+    {
+      "description": "Clean with check refuses it too",
+      "writes": {
+        "out/manifest.json": "{\"version\": 1, \"files\": {\"../other.txt\": {\"hash\": \"v1:01d09d19c2139a46aebfb577780d123d\"}}}",
+        "other.txt": "old\n"
+      },
+      "call": "populateFiles",
+      "files": [],
+      "options": {
+        "targetDir": "out/deep",
+        "manifest": "out/manifest.json",
+        "clean": true,
+        "check": true
+      },
+      "error": {
+        "kind": "manifest"
+      },
+      "after": {
+        "other.txt": "old\n"
+      }
+    },
+    {
+      "description": "Clean refuses a listed file outside that does not exist",
+      "writes": {
+        "out/manifest.json": "{\"version\": 1, \"files\": {\"../other.txt\": {\"hash\": \"v1:01d09d19c2139a46aebfb577780d123d\"}}}"
+      },
+      "call": "populateFiles",
+      "files": [],
+      "options": {
+        "targetDir": "out/deep",
+        "manifest": "out/manifest.json",
+        "clean": true
+      },
+      "error": {
+        "kind": "manifest"
+      },
+      "after": {}
+    },
+    {
+      "description": "Clean refuses a listed absolute path outside",
+      "writes": {
+        "out/manifest.json": "{\"version\": 1, \"files\": {\"/populate-files/other.txt\": {\"hash\": \"v1:01d09d19c2139a46aebfb577780d123d\"}}}",
+        "other.txt": "old\n"
+      },
+      "call": "populateFiles",
+      "files": [],
+      "options": {
+        "targetDir": "out/deep",
+        "manifest": "out/manifest.json",
+        "clean": true
+      },
+      "error": {
+        "kind": "manifest"
+      },
+      "after": {
+        "other.txt": "old\n"
+      }
+    },
+    {
+      "description": "Clean removes nothing when it refuses a listed file",
+      "writes": {
+        "out/manifest.json": "{\"version\": 1, \"files\": {\"../other.txt\": {\"hash\": \"v1:01d09d19c2139a46aebfb577780d123d\"}, \"a.txt\": {\"hash\": \"v1:01d09d19c2139a46aebfb577780d123d\"}}}",
+        "other.txt": "old\n",
+        "out/a.txt": "old\n"
+      },
+      "call": "populateFiles",
+      "files": [],
+      "options": {
+        "targetDir": "out/deep",
+        "manifest": "out/manifest.json",
+        "clean": true
+      },
+      "error": {
+        "kind": "manifest"
+      },
+      "after": {
+        "other.txt": "old\n",
+        "out/a.txt": "old\n"
+      }
+    },
+    {
+      "description": "Clean accepts a listed file outside that is written again",
+      "writes": {
+        "out/manifest.json": "{\"version\": 1, \"files\": {\"../other.txt\": {\"hash\": \"v1:01d09d19c2139a46aebfb577780d123d\"}}}",
+        "other.txt": "old\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "../../other.txt",
+          "content": "new\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out/deep",
+        "manifest": "out/manifest.json",
+        "clean": true
+      },
+      "results": [
+        {
+          "filePath": "other.txt",
+          "reason": "content-changed",
+          "updated": true
+        },
+        {
+          "filePath": "out/manifest.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "other.txt": "new\n"
+      },
+      "manifest": {
+        "../other.txt": {
+          "hash": "v1:7aa7a5359173d05b63cfd682e3c38487"
+        }
+      }
+    },
+    {
+      "description": "Without clean, a listed file outside only drops out of the manifest",
+      "writes": {
+        "out/manifest.json": "{\"version\": 1, \"files\": {\"../other.txt\": {\"hash\": \"v1:01d09d19c2139a46aebfb577780d123d\"}}}",
+        "other.txt": "old\n"
+      },
+      "call": "populateFiles",
+      "files": [],
+      "options": {
+        "targetDir": "out/deep",
+        "manifest": "out/manifest.json"
+      },
+      "results": [
+        {
+          "filePath": "out/manifest.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "other.txt": "old\n"
+      },
+      "manifest": {}
+    },
+    {
+      "description": "Clean removes a listed file in the target directory, outside of the manifest's",
+      "writes": {
+        "meta/manifest.json": "{\"version\": 1, \"files\": {\"../out/a.txt\": {\"hash\": \"v1:01d09d19c2139a46aebfb577780d123d\"}}}",
+        "out/a.txt": "old\n"
+      },
+      "call": "populateFiles",
+      "files": [],
+      "options": {
+        "targetDir": "out",
+        "manifest": "meta/manifest.json",
+        "clean": true
+      },
+      "results": [
+        {
+          "filePath": "meta/manifest.json",
+          "reason": "content-changed",
+          "updated": true
+        },
+        {
+          "filePath": "out/a.txt",
+          "reason": "stale-file",
+          "updated": true
+        }
+      ],
+      "after": {},
+      "manifest": {}
+    },
+    {
+      "description": "Clean removes a listed file in the manifest's directory, outside of the target directory",
+      "writes": {
+        "manifest.json": "{\"version\": 1, \"files\": {\"old/..a.txt\": {\"hash\": \"v1:01d09d19c2139a46aebfb577780d123d\"}}}",
+        "old/..a.txt": "old\n"
+      },
+      "call": "populateFiles",
+      "files": [],
+      "options": {
+        "targetDir": "new",
+        "manifest": "manifest.json",
+        "clean": true
+      },
+      "results": [
+        {
+          "filePath": "manifest.json",
+          "reason": "content-changed",
+          "updated": true
+        },
+        {
+          "filePath": "old/..a.txt",
+          "reason": "stale-file",
+          "updated": true
+        }
+      ],
+      "after": {},
+      "manifest": {}
+    },
+    {
       "description": "populateFile keeps the entries of other files",
       "setup": [
         {

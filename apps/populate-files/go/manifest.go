@@ -1,7 +1,9 @@
 package populatefiles
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -13,7 +15,9 @@ import (
 // A lookup is a manifest, with its entries by absolute path.
 type lookup struct {
 	entries map[string]generatedsignature.ManifestEntry
-	path    string
+	// listedAs is the path each entry is listed by, by absolute path.
+	listedAs map[string]string
+	path     string
 	// raw is its content, or nil when it doesn't exist.
 	raw []byte
 }
@@ -35,14 +39,13 @@ func loadManifest(manifestPath string) (*lookup, error) {
 	}
 
 	entries := map[string]generatedsignature.ManifestEntry{}
+	listedAs := map[string]string{}
 
 	if raw != nil {
 		manifest, err := generatedsignature.ParseManifest(raw)
 		if err != nil {
 			return nil, fmt.Errorf("reading %s: %w", manifestPath, err)
 		}
-
-		listedAs := make(map[string]string, len(manifest.Files))
 
 		// Sorted, so the error names the same pair whatever order the manifest holds them in
 		for _, relative := range sortPaths(slices.Collect(maps.Keys(manifest.Files))) {
@@ -59,7 +62,62 @@ func loadManifest(manifestPath string) (*lookup, error) {
 		}
 	}
 
-	return &lookup{entries: entries, path: manifestPath, raw: raw}, nil
+	return &lookup{entries: entries, listedAs: listedAs, path: manifestPath, raw: raw}, nil
+}
+
+// realPath is a path without symbolic links, or empty when it doesn't exist.
+func realPath(path string) (string, error) {
+	resolved, err := filepath.EvalSymlinks(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+
+	if err != nil {
+		return "", fmt.Errorf("resolving %s: %w", path, err)
+	}
+
+	return resolved, nil
+}
+
+// isInside is whether a path is a directory, or in it, by name.
+func isInside(path, directory string) bool {
+	return filepath.IsLocal(relativeTo(directory, path))
+}
+
+// checkCleanable fails with ErrManifest when a listed file that cleaning would remove is outside of the manifest's
+// directory and the target directory, by its path or through a link to a directory. A manifest is a file that a merge
+// or a pull request can change, so it can't be what allows removing any file the user can write. Whether the file
+// exists makes no difference, so the same manifest fails on every machine.
+func (manifest *lookup) checkCleanable(path, targetDir string) error {
+	parent, err := realPath(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+
+	isListedInside := false
+	// A file in a directory that doesn't exist leads nowhere
+	isReallyInside := parent == ""
+
+	for _, directory := range []string{filepath.Dir(manifest.path), targetDir} {
+		isListedInside = isListedInside || isInside(path, directory)
+
+		resolved, err := realPath(directory)
+		if err != nil {
+			return err
+		}
+
+		isReallyInside = isReallyInside || resolved != "" && isInside(parent, resolved)
+	}
+
+	if isListedInside && isReallyInside {
+		return nil
+	}
+
+	return fmt.Errorf(
+		"reading %s: %w: lists %s, which `clean` would remove, though it is outside of both the manifest's directory "+
+			"and `targetDir`. Remove the entry, and the file too if it was generated",
+		manifest.path, generatedsignature.ErrManifest, manifest.listedAs[path],
+	)
 }
 
 // sortedPaths are a manifest's paths, sorted by comparePaths.

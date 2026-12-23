@@ -7,6 +7,7 @@
 - Signed files use [generated-signature 0.2.0](../../../tools/generated-signature/go/CHANGELOG.md#020): `.mdx` files get an MDX comment, more file types can be signed, and the signature line goes after Dockerfile directives, a CSS `@charset` and a byte order mark. Files already signed are still recognized.
 - An existing file that has CRLF line breaks where text content has LF is up to date, so a check passes in a checkout with `core.autocrlf`. The same goes for the manifest.
 - A file at the path of the `Manifest` fails with `ErrDuplicateFile`. Both were written to it.
+- `Clean` fails with `ErrManifest`, removing nothing, when the manifest lists a file to remove that is outside of both its own directory and the target directory, by its path or through a link. `Force` doesn't get past it. It removed any file the manifest named, so a bad merge or a pull request could have a run delete a file anywhere. If an earlier run wrote the file, remove it and its entry by hand.
 
 ## 0.2.0
 

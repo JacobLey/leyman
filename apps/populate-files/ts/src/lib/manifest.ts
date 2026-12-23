@@ -1,5 +1,6 @@
 import type { ManifestEntry } from 'generated-signature';
 import type { NormalizedParams } from './lib/types.js';
+import { realpath } from 'node:fs/promises';
 import Path from 'node:path';
 import { uint8ArrayToString } from 'uint8array-extras';
 import {
@@ -9,6 +10,7 @@ import {
     serializeManifest,
     verifyManifestEntry,
 } from 'generated-signature';
+import { hasCode } from 'unknown-error';
 import { PopulateFilesOwnershipError } from './lib/errors.js';
 import { safeLoadFile } from './loader.js';
 
@@ -16,6 +18,18 @@ import { safeLoadFile } from './loader.js';
  * Manifest entries by absolute file path.
  */
 export type ManifestEntries = ReadonlyMap<string, ManifestEntry>;
+
+/**
+ * A manifest as it was read.
+ */
+export interface LoadedManifest {
+    readonly manifestPath: string;
+    readonly entries: ManifestEntries;
+    /**
+     * The path each entry is listed by in the manifest, by absolute file path.
+     */
+    readonly listedAs: ReadonlyMap<string, string>;
+}
 
 const slashed = (filePath: string): string => filePath.replaceAll(Path.sep, '/');
 
@@ -40,13 +54,13 @@ export const comparePaths = (a: string, b: string): number =>
  * populate-files never writes them, so the manifest was edited by hand.
  *
  * @param manifestPath - absolute path of the manifest
- * @returns entries by absolute path, empty if there is no manifest yet
+ * @returns the manifest, without entries if there is none yet
  * @rejects {GeneratedSignatureManifestError} if the manifest is invalid, or lists a file twice
  */
-export const loadManifest = async (manifestPath: string): Promise<ManifestEntries> => {
+export const loadManifest = async (manifestPath: string): Promise<LoadedManifest> => {
     const raw = await safeLoadFile(manifestPath);
     if (raw === null) {
-        return new Map();
+        return { manifestPath, entries: new Map(), listedAs: new Map() };
     }
     const { files } = parseManifest(uint8ArrayToString(raw));
     const dir = Path.dirname(manifestPath);
@@ -65,7 +79,60 @@ export const loadManifest = async (manifestPath: string): Promise<ManifestEntrie
         listedAs.set(filePath, relative);
         entries.set(filePath, entry);
     }
-    return entries;
+    return { manifestPath, entries, listedAs };
+};
+
+const realpathIfExists = async (path: string): Promise<string | null> => {
+    try {
+        return await realpath(path);
+    } catch (err) {
+        if (hasCode(err, 'ENOENT')) {
+            return null;
+        }
+        throw err;
+    }
+};
+
+const isInside = (path: string, directory: string): boolean => {
+    const relative = Path.relative(directory, path);
+    // On Windows it is absolute when they are on different drives
+    return relative !== '..' && !relative.startsWith(`..${Path.sep}`) && !Path.isAbsolute(relative);
+};
+
+/**
+ * Refuse to clean when the manifest lists a file outside of its own directory and the target directory, by its path or
+ * through a link to a directory. A manifest is a file that a merge or a pull request can change, so it can't be what
+ * allows removing any file the user can write.
+ *
+ * Whether the file exists makes no difference, so the same manifest fails on every machine.
+ *
+ * @param manifest - previous manifest
+ * @param params - which files, and the target directory
+ * @param params.filePaths - absolute paths of the listed files that `clean` would remove, in the order to check them
+ * @param params.targetDir - absolute path
+ * @rejects {GeneratedSignatureManifestError} for the first file outside, naming its entry
+ */
+export const assertCleanable = async (
+    { manifestPath, listedAs }: LoadedManifest,
+    { filePaths, targetDir }: { readonly filePaths: readonly string[]; readonly targetDir: string }
+): Promise<void> => {
+    const directories = [Path.dirname(manifestPath), targetDir];
+    const realDirectories = await Promise.all(
+        directories.map(async directory => realpathIfExists(directory))
+    );
+    for (const filePath of filePaths) {
+        const parent = await realpathIfExists(Path.dirname(filePath));
+        const isListedInside = directories.some(directory => isInside(filePath, directory));
+        // A file in a directory that doesn't exist leads nowhere
+        const isReallyInside =
+            parent === null ||
+            realDirectories.some(directory => directory !== null && isInside(parent, directory));
+        if (!isListedInside || !isReallyInside) {
+            throw new GeneratedSignatureManifestError(
+                `${manifestPath} lists ${listedAs.get(filePath)!}, which \`clean\` would remove, though it is outside of both the manifest's directory and \`targetDir\`. Remove the entry, and the file too if it was generated`
+            );
+        }
+    }
 };
 
 /**
