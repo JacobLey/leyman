@@ -137,7 +137,6 @@ const checkRegions = ({ conditions, entries, packages }, files) => {
         });
 };
 
-// Whatever a fork asks for, what it gets must hang together: with nothing optional, and with everything
 /**
  * The problems the fork's own `check-skill-references` finds in the skills it took, but for the Nx commands, which need
  * an install. It lists files with Git, so the fork gets a repository of its own first.
@@ -153,12 +152,18 @@ const skillReferenceProblems = to => {
     return status === 0 ? [] : stderr.trim().split('\n');
 };
 
-const checkApplied = ({ conditions }) =>
-    [[], Object.keys(conditions)].flatMap(requested => {
+// Whatever a fork asks for, what it gets must hang together: with nothing optional, with each condition alone (where
+// what it takes can name what only another condition brings), and with everything
+const checkApplied = ({ conditions }) => {
+    const names = Object.keys(conditions);
+    return [
+        { label: 'no conditions', requested: [] },
+        ...names.map(name => ({ label: `only ${name}`, requested: [name] })),
+        { label: 'all conditions', requested: names },
+    ].flatMap(({ label, requested }) => {
         const to = mkdtempSync(path.join(tmpdir(), 'fork-manifest-'));
         try {
             const { files } = apply({ conditions: requested, extraPackages: [samplePackage], to });
-            const label = requested.length === 0 ? 'no conditions' : 'all conditions';
             return [
                 ...inspect({ conditions: requested, files, to }),
                 ...skillReferenceProblems(to),
@@ -167,6 +172,7 @@ const checkApplied = ({ conditions }) =>
             rmSync(to, { force: true, recursive: true });
         }
     });
+};
 
 const failures = () => {
     const manifest = readManifest();

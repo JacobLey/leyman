@@ -216,7 +216,7 @@ const dropConditionalDependencies = (
     }
 };
 
-// A kept target that names an unrequested condition's target must not keep waiting for it
+// A kept target that names an unrequested condition's target must not keep waiting for it, nor hash its named input
 const stripNxJson = ({ nx }, requested, to) => {
     const file = path.join(to, 'nx.json');
     const nxJson = readJson(file);
@@ -234,16 +234,20 @@ const stripNxJson = ({ nx }, requested, to) => {
         delete packageDefaults.repository;
         delete packageDefaults.author;
     }
-    nxJson.namedInputs = without(nxJson.namedInputs, new Set(unrequested(nx.namedInputs)));
+    const cutInputs = new Set(unrequested(nx.namedInputs).flatMap(name => [name, `^${name}`]));
+    nxJson.namedInputs = without(nxJson.namedInputs, cutInputs);
     nxJson.targetDefaults = Object.fromEntries(
         Object.entries(without(nxJson.targetDefaults, targets)).map(([name, target]) => [
             name,
-            target.dependsOn
-                ? {
-                      ...target,
-                      dependsOn: target.dependsOn.filter(dependency => !targets.has(dependency)),
-                  }
-                : target,
+            {
+                ...target,
+                ...(target.dependsOn && {
+                    dependsOn: target.dependsOn.filter(dependency => !targets.has(dependency)),
+                }),
+                ...(target.inputs && {
+                    inputs: target.inputs.filter(input => !cutInputs.has(input)),
+                }),
+            },
         ])
     );
     writeJson(file, nxJson);
