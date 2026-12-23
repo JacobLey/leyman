@@ -3,6 +3,7 @@
 ## 0.4.0
 
 - **Breaking:** an `enum` or `const` of only integers, and a type narrowed from an `integer` (an `allOf` with one, or a `$ref` to one beside other keywords), is an `int64` instead of a `float64`, as an `integer` is. A `float64` rounded an ID beyond 2^53: `9007199254740993` was read as `9007199254740992`. Code that uses such a field as a `float64` needs a conversion, and `1.0` or `1e2` now fails to decode into one, as into any `integer`. An integer literal in a schema keeps its digits in constants and documentation too.
+- **Breaking:** an output with content genever didn't write fails, unless `--force` (or `Force`). `genever config.json` replaced a hand-written `config.go` beside it. Every version's files have the header it looks for, so those are still updated. `--force` no longer needs `--signed`.
 - An object with `additionalProperties: true` (or `patternProperties`) keeps the keys of closed objects in the `anyOf`, `oneOf` or `allOf` beside it. The struct only had the object's own `properties`, so of `{ "properties": { "a": {} }, "additionalProperties": true, "anyOf": [{ "properties": { "a": {} }, "required": ["a"], "additionalProperties": false }, { "properties": { "b": {} }, "additionalProperties": false }] }`, `{"b": 1}` failed to decode with `unknown property "b"`. When yet another part required such a key, strict mode said the schema has no valid value.
 - An unquoted date in YAML, such as `version: 2024-01-01` of an OpenAPI document, is a string, as YAML 1.2's core schema and the TypeScript genever read it. It failed with `Tag !!timestamp has no JSON equivalent`, as did a plain `<<` that isn't a key.
 - A definition named `Null`, `Never` or `OptionalOf` is `Null2`, `Never2` or `OptionalOf2`, as one named `Optional` already was, since the generated file declares helpers of those names. The file didn't compile. One named `Nullable` keeps its name, instead of being `Nullable2`.
@@ -20,7 +21,7 @@
 - A key required beside an `additionalProperties` schema, or a pattern matching it, has the type those give it. It was a `json.RawMessage`.
 - OpenAPI 3.0's `nullable: true` allows null in an `enum`, or in a schema of `allOf`, as `{ "type": "string", "nullable": true, "enum": ["a", null] }` does, which failed. An `enum` or `const` without null has none, as it lists every value, and is an error in strict mode.
 - **Security:** a schema loaded from a URL can't refer to files, by a `file:` `$ref` or `$id`. Whoever served it could have the contents of a local JSON or YAML file, such as an `enum`, written into the generated types.
-- An `--output` that is the input, or a file it refers to, fails as the new `ErrOutput` instead of replacing the schema with Go code.
+- An `--output` that is the input, or a file it refers to, fails as the new `ErrOutput`, even with `--force`, instead of replacing the schema with Go code.
 - `--help` prints to stdout, so it can be piped.
 - An `enum` or `const` with a number too large for a `float64`, such as `1e400`, is a `float64` without a constant. The constant it had didn't compile.
 - The comments of generated `MarshalJSON` and `UnmarshalJSON` methods only name what the type has.

@@ -51,6 +51,24 @@ func TestGenerate(t *testing.T) {
 	}
 }
 
+func TestForce(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeSchema(t, dir, "a.json", `{"type": "string"}`)
+	writeSchema(t, dir, "a.go", "package hand\n")
+
+	code, stdout, stderr := command(t, noEnv, "a.json", "--cwd", dir)
+	if code != 1 || stdout != "" || !strings.Contains(stderr, "Pass --force") ||
+		!strings.Contains(stderr, filepath.Join(dir, "a.go")) {
+		t.Errorf("got %d, %q, %q", code, stdout, stderr)
+	}
+
+	if code, _, stderr := command(t, noEnv, "a.json", "--cwd", dir, "--force"); code != 0 {
+		t.Errorf("got %d, %q", code, stderr)
+	}
+}
+
 // `go generate` says which package its line is in.
 func TestGoGeneratePackage(t *testing.T) {
 	t.Parallel()

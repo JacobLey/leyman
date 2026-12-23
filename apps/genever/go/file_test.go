@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	genever "github.com/JacobLey/leyman/apps/genever/go"
+	"github.com/JacobLey/leyman/apps/genever/go/internal/golang"
 	populatefiles "github.com/JacobLey/leyman/apps/populate-files/go"
 	generatedsignature "github.com/JacobLey/leyman/tools/generated-signature/go"
 )
@@ -161,6 +162,7 @@ func TestGenerateFileOverSchema(t *testing.T) {
 	for _, output := range []string{"a.json", "./b.json", "link.go"} {
 		options := fileOptions(dir)
 		options.Output = output
+		options.Force = true
 
 		if _, err := genever.GenerateFile(t.Context(), "a.json", options); !errors.Is(err, genever.ErrOutput) {
 			t.Errorf("%s: got %v", output, err)
@@ -171,6 +173,79 @@ func TestGenerateFileOverSchema(t *testing.T) {
 		if got := string(readFile(t, filepath.Join(dir, name))); got != content {
 			t.Errorf("%s is %s", name, got)
 		}
+	}
+}
+
+// An output genever didn't write is only replaced with Force, as it may be written by hand.
+func TestGenerateFileOverOther(t *testing.T) {
+	t.Parallel()
+
+	const written = "package hand // as " + golang.Header + "\n"
+
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"a.json": `{"type": "string"}`, "a.go": written})
+
+	if err := os.Symlink("a.go", filepath.Join(dir, "link.go")); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, output := range []string{"a.go", "link.go"} {
+		for _, dryRun := range []bool{false, true} {
+			options := fileOptions(dir)
+			options.Output, options.DryRun = output, dryRun
+
+			_, err := genever.GenerateFile(t.Context(), "a.json", options)
+
+			var ownership *populatefiles.OwnershipError
+			if !errors.As(err, &ownership) || ownership.Reason != populatefiles.OwnershipNotOwned ||
+				ownership.Path != filepath.Join(dir, output) {
+				t.Errorf("%s: got %v", output, err)
+			}
+		}
+	}
+
+	check := fileOptions(dir)
+	check.Check = true
+
+	if _, err := genever.GenerateFile(t.Context(), "a.json", check); !errors.Is(err, populatefiles.ErrCheck) {
+		t.Errorf("got %v", err)
+	}
+
+	if got := string(readFile(t, filepath.Join(dir, "a.go"))); got != written {
+		t.Errorf("got %s", got)
+	}
+
+	forced := fileOptions(dir)
+	forced.Force = true
+
+	if !generateFile(t, "a.json", forced).Updated {
+		t.Error("not overwritten")
+	}
+}
+
+// An output genever wrote, or that holds nothing, is replaced.
+func TestGenerateFileOverOwn(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+
+	for _, existing := range []string{
+		"", " \n", golang.Header + "\n\npackage old\n", golang.Header + "\r\n\r\npackage old\r\n",
+		"// @generated-signature v1:0 Generated file.\n" + golang.Header + "\n\npackage old\n",
+	} {
+		writeFiles(t, dir, map[string]string{"a.json": `{"type": "string"}`, "a.go": existing})
+
+		if !generateFile(t, "a.json", fileOptions(dir)).Updated {
+			t.Errorf("%q isn't overwritten", existing)
+		}
+	}
+
+	// A directory is neither
+	options := fileOptions(dir)
+	options.Output = "."
+
+	if _, err := genever.GenerateFile(t.Context(), "a.json", options); err == nil || errors.Is(err, populatefiles.ErrOwnership) {
+		t.Errorf("got %v", err)
 	}
 }
 

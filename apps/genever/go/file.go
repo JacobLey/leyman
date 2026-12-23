@@ -1,10 +1,13 @@
 package genever
 
 import (
+	"bytes"
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
@@ -13,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/JacobLey/leyman/apps/genever/go/internal/convert"
+	"github.com/JacobLey/leyman/apps/genever/go/internal/golang"
 	"github.com/JacobLey/leyman/apps/genever/go/internal/jsonv"
 	populatefiles "github.com/JacobLey/leyman/apps/populate-files/go"
 	generatedsignature "github.com/JacobLey/leyman/tools/generated-signature/go"
@@ -52,7 +56,7 @@ type FileOptions struct {
 	DryRun bool
 	// Signed signs the output, and refuses to overwrite it if it was edited or isn't signed.
 	Signed bool
-	// Force overwrites a signed output even if it was edited.
+	// Force overwrites the output even if genever didn't write it or, with Signed or Manifest, if it was edited.
 	Force bool
 }
 
@@ -222,6 +226,9 @@ func resolveFilePaths(input string, options FileOptions) (filePaths, error) {
 // up to date, as populate-files writes a file. The files and URLs the schema refers to are loaded, as JSON, or as YAML
 // for a .yaml or .yml path (or a URL served as YAML).
 //
+// An output with content genever didn't write fails with a populatefiles.OwnershipError, unless Force, and one that is
+// the input, or a file it refers to, always fails with ErrOutput.
+//
 // Options.BaseURI is the input file's URL.
 func GenerateFile(ctx context.Context, input string, options FileOptions) (FileResult, error) {
 	paths, err := resolveFilePaths(input, options)
@@ -241,17 +248,13 @@ func GenerateFile(ctx context.Context, input string, options FileOptions) (FileR
 		return FileResult{}, err
 	}
 
-	if isSource(output, sources) {
-		return FileResult{}, fmt.Errorf("%w: %s", ErrOutput, output)
+	if err := checkOutput(output, sources, options); err != nil {
+		return FileResult{}, err
 	}
 
 	var inputs map[string]string
-
 	if manifestPath != "" {
-		inputs = map[string]string{"generator": generator.generator, "options": generator.options}
-		for uri, text := range sources {
-			inputs[inputKey(filepath.Dir(manifestPath), uri)] = generatedsignature.ContentHash(text)
-		}
+		inputs = manifestInputs(filepath.Dir(manifestPath), generator, sources)
 	}
 
 	result, err := populatefiles.PopulateFile(
@@ -272,6 +275,55 @@ func GenerateFile(ctx context.Context, input string, options FileOptions) (FileR
 	}
 
 	return FileResult{Output: output, Updated: result.Updated}, nil
+}
+
+// manifestInputs are what a manifest entry records of what generated the output, and each file and URL read.
+func manifestInputs(manifestDir string, generator identity, sources map[string][]byte) map[string]string {
+	inputs := map[string]string{"generator": generator.generator, "options": generator.options}
+	for uri, text := range sources {
+		inputs[inputKey(manifestDir, uri)] = generatedsignature.ContentHash(text)
+	}
+
+	return inputs
+}
+
+// checkOutput fails if writing the output would lose a schema that was read, or content genever didn't write.
+func checkOutput(output string, sources map[string][]byte, options FileOptions) error {
+	if isSource(output, sources) {
+		return fmt.Errorf("%w: %s", ErrOutput, output)
+	}
+
+	// With a signature or a manifest, populate-files decides, by the output's hash. A check never writes
+	if options.Manifest != "" || options.Check || options.Signed || options.Force {
+		return nil
+	}
+
+	return checkGenerated(output)
+}
+
+// checkGenerated fails unless a file is genever's to overwrite: one with genever's header, or with nothing to lose.
+func checkGenerated(path string) error {
+	existing, err := os.ReadFile(path) //nolint:gosec // The output asked for
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("reading %s: %w", path, err)
+	}
+
+	if len(bytes.TrimSpace(existing)) == 0 {
+		return nil
+	}
+
+	// Under a signature's line, in a file that was signed
+	for line := range bytes.Lines(existing) {
+		if string(bytes.TrimRight(line, "\r\n")) == golang.Header {
+			return nil
+		}
+	}
+
+	return &populatefiles.OwnershipError{Err: nil, Path: path, Reason: populatefiles.OwnershipNotOwned, Detail: ""}
 }
 
 // isSource reports whether a path is of one of the files read, by URI.

@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	genever "github.com/JacobLey/leyman/apps/genever/go"
+	populatefiles "github.com/JacobLey/leyman/apps/populate-files/go"
 )
 
 // exit ends the process, swapped by tests.
@@ -104,7 +105,8 @@ func newFlagSet(parsed *flags, stderr io.Writer, getenv func(string) string) *fl
 	set.BoolVar(&options.DryRun, "dry-run", false, "Do not write the output file")
 	set.BoolVar(&options.Signed, "signed", false,
 		"Sign the output file, and refuse to overwrite it if it was edited or is not signed")
-	set.BoolVar(&options.Force, "force", false, "With --signed, overwrite the output file even if it was edited")
+	set.BoolVar(&options.Force, "force", false, "Overwrite the output file even if genever didn't write it or, "+
+		"with --signed or --manifest, if it was edited")
 	set.StringVar(&options.Manifest, "manifest", "", "Record the output, and hashes of its inputs, in this manifest. "+
 		"With --ci, an output still matching it is up to date without fetching URLs")
 	set.StringVar(&options.Cwd, "cwd", ".", "Directory the paths are relative to")
@@ -171,6 +173,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	}
 
 	result, err := genever.GenerateFile(ctx, parsed.positionals[0], parsed.options)
+	if errors.Is(err, populatefiles.ErrOwnership) {
+		_, _ = fmt.Fprintln(stderr, "The output file may hold edits, so it was not overwritten. Pass --force to overwrite "+
+			"it, or --output to write another")
+	}
+
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 

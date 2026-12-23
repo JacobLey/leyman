@@ -59,9 +59,11 @@ Writes `openapi.go` beside the input, and prints its path when it changed. Flags
 | `--ci`                 | in CI                  | Fail if the output is not up to date, without writing                                                                                       |
 | `--dry-run`            |                        | Do not write the output                                                                                                                     |
 | `--signed`             |                        | Sign the output, and refuse to overwrite it if it was edited or is not signed                                                               |
-| `--force`              |                        | With `--signed`, overwrite the output even if it was edited                                                                                 |
+| `--force`              |                        | Overwrite the output even if genever didn't write it or, with `--signed` or `--manifest`, if it was edited                                  |
 | `--manifest`           |                        | Record the output, and hashes of its inputs, in this manifest. With `--ci`, an output still matching it is up to date without fetching URLs |
 | `--cwd`                | `.`                    | Directory the paths are relative to                                                                                                         |
+
+It only overwrites its own files: an output with other content, such as a `config.go` written by hand beside `config.json`, is left as it is and fails, unless `--force`. The input, and the files it refers to, are never overwritten. `--ci` never writes.
 
 It exits with 1 on any error, printed to stderr.
 
