@@ -464,6 +464,7 @@ suite('ObjectSchema', () => {
                       baz?: number;
                       foo?: number;
                   }
+                | null
             >();
         });
     });
@@ -513,6 +514,24 @@ suite('ObjectSchema', () => {
                 minProperties: 0,
             });
         });
+    });
+
+    test('A nullable schema with only a then, or an else, still accepts null', () => {
+        const base = objectSchema({ properties: { a: stringSchema() } }).nullable();
+        const required = objectSchema({ required: [] }).minProperties(1);
+        const withThen = base.if(objectSchema(), { then: required });
+        const withElse = base.if(objectSchema().nullable(), { else: required });
+
+        expectTypeOf<null>().toExtend<SchemaType<typeof withThen>>();
+        expectTypeOf<{ a: string }>().toExtend<SchemaType<typeof withThen>>();
+        expectTypeOf<null>().toExtend<SchemaType<typeof withElse>>();
+        expect(compile(withThen.toJSON())(null)).to.equal(true);
+        expect(compile(withElse.toJSON())(null)).to.equal(true);
+
+        // `null` takes the `else`, which rejects it
+        const withoutNull = base.if(objectSchema(), { else: required });
+        expectTypeOf<null>().not.toExtend<SchemaType<typeof withoutNull>>();
+        expect(compile(withoutNull.toJSON())(null)).to.equal(false);
     });
 
     suite('dependentSchemas in OpenAPI 3.0', () => {

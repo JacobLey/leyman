@@ -1,7 +1,14 @@
 import type { SchemaType } from 'juniper';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
-import { ArraySchema, arraySchema, stringSchema, TupleSchema, tupleSchema } from 'juniper';
+import {
+    ArraySchema,
+    arraySchema,
+    numberSchema,
+    stringSchema,
+    TupleSchema,
+    tupleSchema,
+} from 'juniper';
 import { suite, test } from 'mocha-chain';
 import { compile } from '#test/ajv.js';
 
@@ -296,6 +303,25 @@ suite('TupleSchema', () => {
             minItems: 1,
             maxItems: 1,
         });
+    });
+
+    test('A condition with only a then, or an else, leaves the other branch as it was', () => {
+        const base = tupleSchema().prefixItem(numberSchema()).nullable();
+        const one = arraySchema(numberSchema().maximum(1));
+        const withThen = base.if(one, { then: arraySchema().uniqueItems(true) });
+        const withElse = base.if(one.nullable(), { else: arraySchema().uniqueItems(true) });
+
+        expectTypeOf<[number] | null>().toExtend<SchemaType<typeof withThen>>();
+        expectTypeOf<[number] | null>().toExtend<SchemaType<typeof withElse>>();
+        for (const schema of [withThen, withElse]) {
+            const validate = compile(schema.toJSON());
+            expect([[1], [2], null, []].map(value => validate(value))).to.deep.equal([
+                true,
+                true,
+                true,
+                false,
+            ]);
+        }
     });
 
     suite('contains', () => {

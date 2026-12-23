@@ -373,6 +373,17 @@ suite('ArraySchema', () => {
         });
     });
 
+    test('A nullable schema with only a then, or an else, still accepts null', () => {
+        const base = arraySchema(stringSchema()).nullable();
+        const withThen = base.if(arraySchema(), { then: arraySchema().uniqueItems(true) });
+        const withElse = base.if(arraySchema().nullable(), { else: arraySchema() });
+
+        expectTypeOf<string[] | null>().toExtend<SchemaType<typeof withThen>>();
+        expectTypeOf<string[] | null>().toExtend<SchemaType<typeof withElse>>();
+        expect(compile(withThen.toJSON())(null)).to.equal(true);
+        expect(compile(withElse.toJSON())(null)).to.equal(true);
+    });
+
     suite('minItems type', () => {
         test('requires that many items', () => {
             const one = arraySchema(stringSchema()).minItems(1);

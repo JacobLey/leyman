@@ -87,8 +87,8 @@ export class TupleSchema<
         IfM,
         IfN extends boolean,
         IfI extends number,
-        Then extends Schema<unknown[] | null> = TupleSchema,
-        Else extends Schema<unknown[] | null> = TupleSchema,
+        Then extends Schema<unknown[] | null> = ReturnType<ArraySchema['nullable']>,
+        Else extends Schema<unknown[] | null> = ReturnType<ArraySchema['nullable']>,
     >(
         this: AnyTupleSchema,
         schema: ArraySchema<IfT, IfP, IfC, IfM, IfN, IfI>,

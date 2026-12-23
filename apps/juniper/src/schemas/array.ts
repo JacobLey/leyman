@@ -221,8 +221,8 @@ export class ArraySchema<
         IfM,
         IfN extends boolean,
         IfI extends number,
-        Then extends Schema<unknown[] | null> = ArraySchema,
-        Else extends Schema<unknown[] | null> = ArraySchema,
+        Then extends Schema<unknown[] | null> = ReturnType<ArraySchema['nullable']>,
+        Else extends Schema<unknown[] | null> = ReturnType<ArraySchema['nullable']>,
     >(
         this: AnyArraySchema,
         schema: ArraySchema<IfT, IfP, IfC, IfM, IfN, IfI>,
@@ -594,7 +594,7 @@ export class ArraySchema<
         // The prefix items' positions are lost, which only makes no difference when every item is the same schema
         const isClosed =
             this.#items === ArraySchema.falseItems && this.#maxItems <= this.#prefixItems.length;
-        return !(isClosed ? others : [...others, this.#items]).every(schema => schema === first);
+        return (isClosed ? others : [...others, this.#items]).some(schema => schema !== first);
     }
 
     /**
@@ -718,8 +718,8 @@ export declare class IArraySchemaOverride<
         IfM,
         IfN extends boolean,
         IfI extends number,
-        Then extends Schema<unknown[] | null> = ArraySchema,
-        Else extends Schema<unknown[] | null> = ArraySchema,
+        Then extends Schema<unknown[] | null> = ReturnType<ArraySchema['nullable']>,
+        Else extends Schema<unknown[] | null> = ReturnType<ArraySchema['nullable']>,
     >(
         this: any,
         schema: ArraySchema<IfT, IfP, IfC, IfM, IfN, IfI>,

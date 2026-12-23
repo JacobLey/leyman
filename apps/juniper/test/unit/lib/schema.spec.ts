@@ -1,12 +1,5 @@
 import type { StandardJSONSchemaV1 } from '@standard-schema/spec';
-import type {
-    JsonSchema,
-    NestableSchema,
-    OpenApi30JsonSchema,
-    PatternProperties,
-    Schema,
-    SchemaType,
-} from 'juniper';
+import type { JsonSchema, NestableSchema, OpenApi30JsonSchema, Schema, SchemaType } from 'juniper';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import {
@@ -1246,10 +1239,7 @@ suite('schema', () => {
     suite('OpenAPI 3.0 never accepts less when it drops a keyword', () => {
         const openApi30 = { openApi30: true } as const;
         // Each accepts more in OpenAPI 3.0
-        const vendor = objectSchema().patternProperties(
-            '^x-' as PatternProperties<`x-${string}`>,
-            numberSchema()
-        );
+        const vendor = objectSchema().patternProperties('^x-', numberSchema());
         const point = tupleSchema().prefixItem(numberSchema()).prefixItem(stringSchema());
 
         test('not', () => {

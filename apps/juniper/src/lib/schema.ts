@@ -839,6 +839,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
      *
      * @returns whether the OpenAPI 3.0 form accepts more
      */
+    // eslint-disable-next-line @typescript-eslint/class-methods-use-this -- Subclasses answer from their keywords
     protected isWiderInOpenApi30(): boolean {
         return false;
     }

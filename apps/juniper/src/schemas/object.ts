@@ -299,8 +299,8 @@ export class ObjectSchema<
         IfX extends Record<string, unknown>,
         IfM,
         IfN extends boolean,
-        Then extends Schema<Record<string, unknown> | null> = ObjectSchema,
-        Else extends Schema<Record<string, unknown> | null> = ObjectSchema,
+        Then extends Schema<Record<string, unknown> | null> = ReturnType<ObjectSchema['nullable']>,
+        Else extends Schema<Record<string, unknown> | null> = ReturnType<ObjectSchema['nullable']>,
     >(
         this: AnyObjectSchema,
         schema: ObjectSchema<IfP, IfR, IfA, IfX, IfM, IfN>,
