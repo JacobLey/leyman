@@ -6,7 +6,7 @@ import { createTableInput } from 'idempotency-keys/dynamodb';
 import { before } from 'mocha-chain';
 
 /**
- * How the SDK's waiter polls a new table, in seconds: often, as the emulator makes one active within seconds (the
+ * How the SDK's waiter polls a new table, in seconds: often, as the emulator makes one active in about 3 s (the
  * waiter's own minimum delay is 20 s), and only so long, so a table that never becomes active fails the run.
  */
 const tableWaiter = { minDelay: 0.1, maxDelay: 0.5, maxWaitTime: 30 };
@@ -50,28 +50,35 @@ export interface DynamoDbContext {
 const shared: { context?: DynamoDbContext } = {};
 
 /**
- * The emulator's client and the run's table. At the top level of a module, a hook applies to every test: a root hook,
- * run once per process. The emulator keeps everything in memory, so it starts empty, and tests share the table, each
- * on identities of its own.
+ * An emulator and a table for the suite it's called in, which its tests share, each on identities of its own. The
+ * emulator keeps everything in memory, so it starts empty.
+ *
+ * @returns Fixture, with `dynamodb`, the client, and `table`
  */
-export const withDynamoDb = before(async () => {
-    const emulator = await startEmulator();
-    // Authentication stays on, as on AWS: requests are signed with this run's keys
-    const dynamodb = new DynamoDB(awsClientConfig(emulator));
-    const table = `idempotency_keys_${randomUUID()}`;
-    // As on AWS, a new table takes a few seconds to be ready
-    await createTable(dynamodb, table);
-    shared.context = { dynamodb, table };
-    return { emulator, ...shared.context };
-});
-// The table goes with the emulator, which keeps everything in memory
-withDynamoDb.after(async ({ emulator, dynamodb }) => {
-    dynamodb.destroy();
-    await emulator.stop();
-});
+// eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types -- mocha-chain's fixture type is inferred
+export const withDynamoDb = () => {
+    const withEmulator = before(async () => ({ emulator: await startEmulator() }));
+    // Authentication stays on, as on AWS: requests are signed with this emulator's keys
+    const withClient = withEmulator.before(({ emulator }) => ({
+        dynamodb: new DynamoDB(awsClientConfig(emulator)),
+    }));
+    withClient.after(({ dynamodb }) => {
+        dynamodb.destroy();
+    });
+    withEmulator.after(async ({ emulator }) => {
+        await emulator.stop();
+    });
+    return withClient.before(async ({ dynamodb }) => {
+        const table = `idempotency_keys_${randomUUID()}`;
+        // The emulator takes about 3 s to make a table active, so a suite whose nested suites need one calls this once
+        await createTable(dynamodb, table);
+        shared.context = { dynamodb, table };
+        return { table };
+    });
+};
 
 /**
- * The same as {@link withDynamoDb}'s context, for a hook chained from another fixture.
+ * The same as {@link withDynamoDb}'s context, for a hook chained from another fixture, in a suite that called it.
  *
  * @returns The client and table
  */

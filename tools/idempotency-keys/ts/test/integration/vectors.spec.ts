@@ -11,7 +11,7 @@ import { ValkeyNotifier, ValkeyStore } from 'idempotency-keys/valkey';
 import { suite, test } from 'mocha-chain';
 import { advanceDynamoDb, advancePostgres, advanceValkey } from '#test/helpers/advance.js';
 import { withDatabase } from '#test/helpers/database.js';
-import { dynamoDb } from '#test/helpers/dynamodb.js';
+import { dynamoDb, withDynamoDb } from '#test/helpers/dynamodb.js';
 import { MemoryStore } from '#test/helpers/memory-store.js';
 import { runScenario } from '#test/helpers/scenario.js';
 import { bufferConnection, closeValkey, valkeyContext } from '#test/helpers/valkey.js';
@@ -111,6 +111,9 @@ const notifiers: readonly (readonly [
 ];
 
 suite('Test vectors', () => {
+    // One for every store's suite below: they read it with `dynamoDb`
+    withDynamoDb();
+
     test('Implements their spec version', () => {
         expect(SPEC_VERSION).to.equal(vectors.specVersion);
     });

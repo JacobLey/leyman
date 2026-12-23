@@ -163,7 +163,7 @@ suite('DynamoDbStore', () => {
         expect([claimed, released]).to.deep.equal([null, null]);
     });
 
-    const withStore = withDynamoDb.beforeEach(({ dynamodb, table }) => {
+    const withStore = withDynamoDb().beforeEach(({ dynamodb, table }) => {
         const identity = randomBytes(32).toString('hex');
         return {
             store: new DynamoDbStore({ connection: dynamodb, table }),
