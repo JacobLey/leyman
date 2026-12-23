@@ -13,6 +13,7 @@ import { isSchema } from 'juniper';
 import { addMetadataKeywords, compile, createAjv } from './lib/ajv.js';
 import { idnFormatName } from './lib/idn-format.js';
 import { removeUnreadSchemas, schemaDeclarations } from './lib/schema-constants.js';
+import { checkId, nestedObjects } from './lib/schema-ids.js';
 import { removeHeader } from './lib/standalone-header.js';
 
 const standaloneCode = defaultImport(standaloneCodeModule);
@@ -239,8 +240,7 @@ const checkOptions = (
 /**
  * Check that nothing in a schema is written into the module wrongly:
  *
- * - An `$id` holding `*\/`, which would end the comment Ajv writes it into (`/*# sourceURL=<$id> *\/`, unescaped), and
- * let the rest run as code.
+ * - An `$id` holding `*\/` (see {@link checkId}).
  *
  * - An own `__proto__` key, which Ajv writes into an object literal (a `const`, an `enum` or a `default`), where it
  * sets the object's prototype rather than a property: `{ const: { __proto__: 1 } }` would accept `{}` and reject the
@@ -252,30 +252,17 @@ const checkOptions = (
  * @param json - JSON Schema to check
  * @param idKeyword - the keyword of schema ids (Ajv's `schemaId` option)
  * @throws {Error} for an `$id` holding `*\/` or an own `__proto__` key
- * @see https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/compile/validate/index.ts#L114-L117
- *
  * @see https://github.com/ajv-validator/ajv/issues/2679
  */
 const checkContents = (label: string, json: unknown, idKeyword: string): void => {
-    const pending: unknown[] = [json];
-    while (pending.length > 0) {
-        const value = pending.pop();
-        if (typeof value !== 'object' || value === null) {
-            continue;
-        }
-        const id = (value as Record<string, unknown>)[idKeyword];
-        if (typeof id === 'string' && id.includes('*/')) {
-            throw new Error(
-                `${label} has an ${idKeyword} holding "*/", which standaloneModule can't write into the module (${JSON.stringify(id)}): Ajv writes each ${idKeyword} into a comment of its code, which "*/" would end`
-            );
-        }
+    for (const value of nestedObjects(json)) {
+        checkId(value, idKeyword, label, "standaloneModule can't write into the module");
         // @drop-when released https://github.com/ajv-validator/ajv/issues/2679
         if (Object.hasOwn(value, '__proto__')) {
             throw new Error(
                 `${label} has a "__proto__" key, which standaloneModule can't write into the module: Ajv writes values such as a \`const\` into an object literal, where "__proto__" sets the prototype instead (ajv-validator/ajv#2679)`
             );
         }
-        pending.push(...Object.values(value as Record<string, unknown>));
     }
 };
 

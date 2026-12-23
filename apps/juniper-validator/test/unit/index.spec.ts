@@ -623,6 +623,44 @@ suite('juniper-validator', () => {
         });
     }
 
+    suite('An $id holding */', () => {
+        const $id = 'https://example.com/*/;globalThis.pwned=1;/*';
+
+        test('Is rejected where Ajv would write it into a comment of the code it runs', () => {
+            for (const code of [{ source: true }, { process: (source: string) => source }]) {
+                expect(() => makeValidator({ $id, type: 'string' }, { code })).to.throw(
+                    `Schema has an $id holding "*/", which makeValidator can't compile with Ajv's \`code.source\` or \`code.process\` option (${JSON.stringify($id)}): Ajv writes each $id into a comment of its code, which "*/" would end`
+                );
+            }
+        });
+
+        test('Is rejected in a subschema, and in the schemas option', () => {
+            const code = { source: true };
+            expect(() =>
+                makeValidator(
+                    { $ref: '#/$defs/a', $defs: { a: { $id, type: 'string' } } },
+                    { code }
+                )
+            ).to.throw('Schema has an $id holding "*/"');
+            expect(() =>
+                makeValidator({ $ref: $id }, { code, schemas: { a: { $id, type: 'string' } } })
+            ).to.throw('Schema "a" of Ajv\'s `schemas` option has an $id holding "*/"');
+        });
+
+        test('Is accepted otherwise', () => {
+            expect(makeValidator({ $id, type: 'string' }).is('a')).to.equal(true);
+        });
+
+        test('Leaves others alone with those options', () => {
+            const $ref = 'https://example.com/a';
+            const withSource = makeValidator(
+                { $ref },
+                { code: { source: true }, schemas: { a: { $id: $ref, type: 'string' } } }
+            );
+            expect(withSource.is('a')).to.equal(true);
+        });
+    });
+
     suite('$async schemas', () => {
         const message =
             "juniper-validator doesn't support `$async` schemas: Ajv validates one asynchronously, returning a Promise, but a JuniperValidator's `is`, `assert` and `validate` return their result as they're called";

@@ -703,6 +703,16 @@ suite('standaloneModule', () => {
         });
     }
 
+    test('Takes a schema with more values than a function call takes arguments', () => {
+        const values = Array.from({ length: 200_000 }, () => 0);
+        expect(() =>
+            standaloneModule({
+                schemas: { listed: { 'x-values': values } },
+                ajv: { keywords: ['x-values'] },
+            })
+        ).not.to.throw();
+    });
+
     suite('Options', () => {
         for (const option of ['esm', 'formats', 'process', 'regExp', 'source'] as const) {
             test(`Rejects code.${option}`, () => {
