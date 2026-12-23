@@ -1,6 +1,7 @@
 import type { Uint8ArrayBuffer } from 'iso-crypto';
 import type * as Derive from '#derive';
 import type * as Ecc from '#ecc';
+import type * as Ed25519 from '#ed25519';
 import type * as Encrypt from '#encrypt';
 import type * as Hash from '#hash';
 import type * as Hmac from '#hmac';
@@ -12,6 +13,8 @@ import * as BrowserDerive from '#internal/iso/derive/browser.js';
 import * as NodeDerive from '#internal/iso/derive/node.js';
 import * as BrowserEcc from '#internal/iso/ecc/browser.js';
 import * as NodeEcc from '#internal/iso/ecc/node.js';
+import * as BrowserEd25519 from '#internal/iso/ed25519/browser.js';
+import * as NodeEd25519 from '#internal/iso/ed25519/node.js';
 import * as BrowserEncrypt from '#internal/iso/encrypt/browser.js';
 import * as NodeEncrypt from '#internal/iso/encrypt/node.js';
 import * as BrowserHash from '#internal/iso/hash/browser.js';
@@ -21,18 +24,33 @@ import * as NodeHmac from '#internal/iso/hmac/node.js';
 import * as BrowserSeal from '#internal/iso/seal/browser.js';
 import * as NodeSeal from '#internal/iso/seal/node.js';
 
-type Build = typeof Derive & typeof Ecc & typeof Encrypt & typeof Hash & typeof Hmac & typeof Seal;
+type Build = typeof Derive &
+    typeof Ecc &
+    typeof Ed25519 &
+    typeof Encrypt &
+    typeof Hash &
+    typeof Hmac &
+    typeof Seal;
 
 const builds: Readonly<Record<string, Build>> = {
     Browser: {
         ...BrowserDerive,
         ...BrowserEcc,
+        ...BrowserEd25519,
         ...BrowserEncrypt,
         ...BrowserHash,
         ...BrowserHmac,
         ...BrowserSeal,
     },
-    Node: { ...NodeDerive, ...NodeEcc, ...NodeEncrypt, ...NodeHash, ...NodeHmac, ...NodeSeal },
+    Node: {
+        ...NodeDerive,
+        ...NodeEcc,
+        ...NodeEd25519,
+        ...NodeEncrypt,
+        ...NodeHash,
+        ...NodeHmac,
+        ...NodeSeal,
+    },
 };
 
 type Inputs<Name extends string> = Readonly<Record<Name, Uint8ArrayBuffer>>;
@@ -80,6 +98,8 @@ const eccEncrypted = await NodeEcc.eccEncrypt(
     { data, privateKey: anne, publicKey: bobPublic },
     { additionalData }
 );
+const ed25519PublicKey = await NodeEd25519.generateEd25519PublicKey(key);
+const ed25519Signature = await NodeEd25519.signEd25519({ data, privateKey: key });
 const sealed = await NodeSeal.seal({ data, publicKey: bobPublic }, { info: additionalData });
 
 const calls: readonly Call[] = [
@@ -142,6 +162,22 @@ const calls: readonly Call[] = [
                     )
                 )
         )
+    ),
+    call('generateEd25519PublicKey', { privateKey: key }, async (build, input) =>
+        toHex(build.generateEd25519PublicKey(input.privateKey))
+    ),
+    // Whether the signature is the original data's, as its bytes can differ each time
+    call('signEd25519', { data, privateKey: key }, async (build, input) =>
+        NodeEd25519.verifyEd25519({
+            data,
+            publicKey: ed25519PublicKey,
+            signature: await build.signEd25519(input),
+        })
+    ),
+    call(
+        'verifyEd25519',
+        { data, publicKey: ed25519PublicKey, signature: ed25519Signature },
+        async (build, input) => build.verifyEd25519(input)
     ),
     call('open', { sealed, info: additionalData, privateKey: bob }, async (build, input) =>
         toHex(build.open(input, { info: input.info }))

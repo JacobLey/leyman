@@ -39,6 +39,7 @@ const given: Readonly<Record<string, string>> = {
  */
 const results: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     HMAC: { isValid: true },
+    Signatures: { isValid: true },
     Errors: { decrypted: null },
 };
 
@@ -161,6 +162,7 @@ suite('README examples', () => {
         expect(count('Symmetric Encryption')).to.equal(2);
         expect(count('ECC')).to.equal(2);
         expect(count('Sealed Messages')).to.equal(1);
+        expect(count('Signatures')).to.equal(1);
         expect(count('HMAC')).to.equal(1);
         expect(readme.match(outputPattern)).to.have.length(2);
     });

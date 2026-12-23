@@ -7,7 +7,8 @@ import type { InputText, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
 /**
  * Encrypt a message that only the holder of a private key can read, given nothing but their public key.
  *
- * It says nothing about who sent it: anyone with the public key can seal a message. Nor does it stop a message from
+ * It says nothing about who sent it: anyone with the public key can seal a message, so sign it too, with `signEd25519`,
+ * if the receiver needs to know. Nor does it stop a message from
  * being delivered twice.
  *
  * Each message has a key pair of its own, whose private key is dropped once the message is sealed, so not even the

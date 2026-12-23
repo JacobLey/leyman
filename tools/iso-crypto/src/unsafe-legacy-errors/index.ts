@@ -6,8 +6,8 @@
  * For code that handles iso-crypto 3's errors and isn't migrated yet: import from here instead of `iso-crypto`.
  * It changes nothing else, and only the code that imports from here.
  *
- * The functions iso-crypto 3 didn't have (`seal` and `open`) throw an `IsoCryptoError` here too, as there is no error
- * of iso-crypto 3's to throw.
+ * The functions iso-crypto 3 didn't have (`seal`, `open` and those for Ed25519) throw an `IsoCryptoError` here too, as
+ * there is no error of iso-crypto 3's to throw.
  *
  * @module
  */

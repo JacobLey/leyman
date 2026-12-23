@@ -16,6 +16,8 @@ import * as BrowserDerive from '#internal/iso/derive/browser.js';
 import * as NodeDerive from '#internal/iso/derive/node.js';
 import * as BrowserEcc from '#internal/iso/ecc/browser.js';
 import * as NodeEcc from '#internal/iso/ecc/node.js';
+import * as BrowserEd25519 from '#internal/iso/ed25519/browser.js';
+import * as NodeEd25519 from '#internal/iso/ed25519/node.js';
 import * as BrowserEncrypt from '#internal/iso/encrypt/browser.js';
 import * as NodeEncrypt from '#internal/iso/encrypt/node.js';
 import * as BrowserHash from '#internal/iso/hash/browser.js';
@@ -1846,6 +1848,25 @@ suite('Errors', () => {
             });
         }
 
+        test('Signing and verifying with Ed25519 say what is missing', async () => {
+            const publicKeyEd25519 = await NodeEd25519.generateEd25519PublicKey(privateKey);
+            const signature = await NodeEd25519.signEd25519({ data: 'data', privateKey });
+            for (const result of [
+                BrowserEd25519.generateEd25519PublicKey(privateKey),
+                BrowserEd25519.signEd25519({ data: 'data', privateKey }),
+                BrowserEd25519.verifyEd25519({
+                    data: 'data',
+                    publicKey: publicKeyEd25519,
+                    signature,
+                }),
+            ]) {
+                await expect(result).to.be.rejectedWith(
+                    IsoCryptoInputError,
+                    'This page has no `crypto.subtle`'
+                );
+            }
+        });
+
         test('seal and open say what is missing', async () => {
             const { generateEccPublicKey } = BrowserEcc;
             const sealed = await NodeSeal.seal({
@@ -1918,7 +1939,14 @@ suite('Errors', () => {
                 functions
                     .filter(([name, fn]) => Reflect.get(Legacy, name) === fn)
                     .map(([name]) => name)
-            ).to.deep.equal(['open', 'seal']);
+            ).to.deep.equal([
+                'generateEd25519PrivateKey',
+                'generateEd25519PublicKey',
+                'open',
+                'seal',
+                'signEd25519',
+                'verifyEd25519',
+            ]);
             expect(
                 others.filter(([name, value]) => Reflect.get(Legacy, name) !== value)
             ).to.deep.equal([]);
@@ -1931,6 +1959,9 @@ suite('Errors', () => {
             await expect(Legacy.seal({ data: 'data', publicKey: offCurveKey })).to.be.rejectedWith(
                 IsoCryptoInputError
             );
+            await expect(
+                Legacy.signEd25519({ data: 'data', privateKey: new Uint8Array(31) })
+            ).to.be.rejectedWith(IsoCryptoInputError);
             // An error with none of iso-crypto 3's to give in its place
             await expect(unsafeLegacyErrors(IsoCrypto.open)(params)).to.be.rejectedWith(
                 IsoCryptoDecryptionError
