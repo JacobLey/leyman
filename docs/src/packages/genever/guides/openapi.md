@@ -89,6 +89,8 @@ Two generic types put an operation's types in the shape a typed client or server
 - `OperationInput<Id>`: what a call sends. Its parameters by location (`path`, `query`, `header`, `cookie`) and its JSON `body`, each only if the operation has them, and optional when they are.
 - `OperationResult<Id>`: every response the operation documents, as `{ status, body }`, with the JSON content as `body` (`undefined` without one). Checking `status` narrows `body`. A status that isn't a number (`default`, `2XX`) is `number`.
 
+The body is that of `application/json` and of media types with its suffix, such as `application/problem+json`, with or without parameters (`; charset=utf-8`). With several, it is any of them. Other content, and that of a range such as `*/*`, which may not be JSON, is only in `Operations`.
+
 ```ts
 // @noErrors
 import type { OperationInput, OperationResult } from './api-types.js';

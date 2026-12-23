@@ -174,6 +174,8 @@ type Create = OperationInput<'createUser'>;
 type Created = OperationResult<'createUser'>;
 ```
 
+The body is that of `application/json` or a media type with its suffix, such as `application/problem+json`. Other content is only in `Operations`.
+
 A `requestBody` that isn't `required` is optional, so it includes `undefined`: look into it with `NonNullable<Operations['updateUser']['requestBody']>['content']`. In `OperationResult`, a status that isn't a number (`default`, `2XX`) is `number`, so beside one, checking `status === 200` doesn't narrow `body`.
 
 On a server, a validator that fills in defaults (Ajv's `useDefaults`) leaves a parameter whose schema has a `default` always there, though `OperationInput` has it optional, for callers. With `--parameter-defaults`, genever also writes `OperationRequest<Id>`, the handler's view: as `OperationInput`, but with those parameters required. Request bodies are left as sent.

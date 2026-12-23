@@ -24,6 +24,21 @@ const doc = (description: string): TsDoc => ({
     title: null,
 });
 
+/**
+ * Media types of one JSON value: `application/json`, and those with its suffix, such as `application/problem+json`
+ * (https://datatracker.ietf.org/doc/html/rfc6839#section-3.1), with any parameters, as template literal types. A range
+ * of media types, such as `*\/*`, isn't one, as its content may not be JSON.
+ */
+const jsonMediaTypes = [
+    "'application/json'",
+    // eslint-disable-next-line no-template-curly-in-string -- A template literal type, as TypeScript source
+    '`application/json;${string}`',
+    // eslint-disable-next-line no-template-curly-in-string -- A template literal type, as TypeScript source
+    '`${string}+json`',
+    // eslint-disable-next-line no-template-curly-in-string -- A template literal type, as TypeScript source
+    '`${string}+json;${string}`',
+];
+
 const locations = ['path', 'query', 'header', 'cookie'] as const;
 
 /**
@@ -104,12 +119,20 @@ export const operationHelpers = (
         },
         {
             doc: doc(
-                'The JSON content of a request body or response: `undefined` when it has none, or may be left out.'
+                'The JSON content of a request body or response, of `application/json` or a `+json` media type: `undefined` when it has none, or may be left out.'
             ),
             exported: false,
             name: json,
             parameters: '<Body>',
-            type: "Body extends { content: { 'application/json': infer Json } } ? Json : undefined",
+            type: [
+                'Body extends { content: infer Content }',
+                `    ? keyof Content & (${jsonMediaTypes.join(' | ')}) extends infer Json extends keyof Content`,
+                '      ? [Json] extends [never]',
+                '          ? undefined',
+                '          : Content[Json]',
+                '      : never',
+                '    : undefined',
+            ].join('\n'),
         },
         {
             doc: doc(

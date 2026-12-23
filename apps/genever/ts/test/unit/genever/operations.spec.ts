@@ -63,7 +63,7 @@ const expectOperations = (
  */
 const expectError = (
     input: unknown,
-    errorClass: typeof GeneverInvalidSchemaError,
+    errorClass: typeof GeneverInvalidSchemaError | typeof GeneverStrictModeError,
     message: string,
     pointer: string
 ): void => {
@@ -476,6 +476,50 @@ suite('OpenAPI operations', () => {
             });
         });
 
+        test('JSON of any media type', () => {
+            const text = (value: string): Record<string, unknown> => ({
+                schema: { const: value },
+            });
+            expectOperations(
+                document({
+                    '/a': {
+                        post: {
+                            operationId: 'op',
+                            requestBody: {
+                                required: true,
+                                content: {
+                                    'application/vnd.api+json': text('api'),
+                                    'application/xml': text('xml'),
+                                },
+                            },
+                            responses: {
+                                200: { content: { 'application/json; charset=utf-8': text('a') } },
+                                201: {
+                                    content: {
+                                        'application/json': text('b'),
+                                        'application/hal+json;v=1': text('c'),
+                                    },
+                                },
+                                400: { content: { 'application/problem+json': text('d') } },
+                                // May be JSON, or not
+                                500: { content: { '*/*': text('e'), 'application/*': text('f') } },
+                                // Many JSON values, not one
+                                502: { content: { 'application/jsonl': text('g') } },
+                            },
+                        },
+                    },
+                }),
+                {
+                    'G.OperationInput<"op">': '{ readonly body: "api" }',
+                    'G.OperationResult<"op">': `{ readonly status: 200; readonly body: "a" } |
+                        { readonly status: 201; readonly body: "b" | "c" } |
+                        { readonly status: 400; readonly body: "d" } |
+                        { readonly status: 500; readonly body: undefined } |
+                        { readonly status: 502; readonly body: undefined }`,
+                }
+            );
+        });
+
         test('a misspelled operationId is a type error', () => {
             const source = genever(helpers);
 
@@ -603,7 +647,7 @@ suite('OpenAPI operations', () => {
                 OperationJson: {
                     doc: {
                         description:
-                            'The JSON content of a request body or response: `undefined` when it has none, or may be left out.',
+                            'The JSON content of a request body or response, of `application/json` or a `+json` media type: `undefined` when it has none, or may be left out.',
                         tags: [],
                     },
                     exported: false,
