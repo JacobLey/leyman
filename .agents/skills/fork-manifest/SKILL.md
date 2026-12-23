@@ -140,6 +140,9 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | `.github/workflows/test-uncached.yml` | the weekly CI run with no Nx cache, which catches inputs Nx doesn't hash |
 | `leyman/main/scripts/report-scheduled-run.sh` | keeps an issue open while a scheduled workflow fails, run by the last job of each |
 | `leyman/main/test/report-scheduled-run.test.mjs` | tests report-scheduled-run.sh against a stand-in for gh |
+| `leyman/main/scripts/tag-releases.mjs` | tags the versions npm has, run by the publish job of ci.yml |
+| `leyman/main/test/tag-releases.test.mjs` | tests tag-releases.mjs in a real repository, against a stand-in for npm |
+| `leyman/main/test/data` | a provenance npm serves, which tag-releases.test.mjs reads |
 
 ### `cli`: has packages with a command line interface
 

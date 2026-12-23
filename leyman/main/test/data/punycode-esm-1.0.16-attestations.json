@@ -1,0 +1,24 @@
+{
+  "attestations": [
+    {
+      "predicateType": "https://github.com/npm/attestation/tree/main/specs/publish/v0.1",
+      "bundle": {
+        "mediaType": "application/vnd.dev.sigstore.bundle+json;version=0.2",
+        "dsseEnvelope": {
+          "payloadType": "application/vnd.in-toto+json",
+          "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjAuMSIsInN1YmplY3QiOlt7Im5hbWUiOiJwa2c6bnBtL3B1bnljb2RlLWVzbUAxLjAuMTYiLCJkaWdlc3QiOnsic2hhNTEyIjoiNDkwNGY0NTYzNzg1YWFjYWUyNDE1N2MyMzkwMGM5MjkwNzcxNzNjZmQ3OWMwNzk3Yjc0OTc4NzA0YWYwYzg4NTEwN2FhYmMzNGEzOTA2YzYzYmY3MjIyYzZjZDRhM2ZlMGNlYTQzZmMwYzRiYTM0NjYyZmI0MmE5MTZmNzcyNGQifX1dLCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9naXRodWIuY29tL25wbS9hdHRlc3RhdGlvbi90cmVlL21haW4vc3BlY3MvcHVibGlzaC92MC4xIiwicHJlZGljYXRlIjp7Im5hbWUiOiJwdW55Y29kZS1lc20iLCJ2ZXJzaW9uIjoiMS4wLjE2IiwicmVnaXN0cnkiOiJodHRwczovL3JlZ2lzdHJ5Lm5wbWpzLm9yZyJ9fQ=="
+        }
+      }
+    },
+    {
+      "predicateType": "https://slsa.dev/provenance/v1",
+      "bundle": {
+        "mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+        "dsseEnvelope": {
+          "payloadType": "application/vnd.in-toto+json",
+          "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJzdWJqZWN0IjpbeyJuYW1lIjoicGtnOm5wbS9wdW55Y29kZS1lc21AMS4wLjE2IiwiZGlnZXN0Ijp7InNoYTUxMiI6IjQ5MDRmNDU2Mzc4NWFhY2FlMjQxNTdjMjM5MDBjOTI5MDc3MTczY2ZkNzljMDc5N2I3NDk3ODcwNGFmMGM4ODUxMDdhYWJjMzRhMzkwNmM2M2JmNzIyMmM2Y2Q0YTNmZTBjZWE0M2ZjMGM0YmEzNDY2MmZiNDJhOTE2Zjc3MjRkIn19XSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vc2xzYS5kZXYvcHJvdmVuYW5jZS92MSIsInByZWRpY2F0ZSI6eyJidWlsZERlZmluaXRpb24iOnsiYnVpbGRUeXBlIjoiaHR0cHM6Ly9zbHNhLWZyYW1ld29yay5naXRodWIuaW8vZ2l0aHViLWFjdGlvbnMtYnVpbGR0eXBlcy93b3JrZmxvdy92MSIsImV4dGVybmFsUGFyYW1ldGVycyI6eyJ3b3JrZmxvdyI6eyJyZWYiOiJyZWZzL2hlYWRzL3JlbGVhc2UvcHVueWNvZGUtZXNtLTEueCIsInJlcG9zaXRvcnkiOiJodHRwczovL2dpdGh1Yi5jb20vSmFjb2JMZXkvbGV5bWFuIiwicGF0aCI6Ii5naXRodWIvd29ya2Zsb3dzL2NpLnltbCJ9fSwiaW50ZXJuYWxQYXJhbWV0ZXJzIjp7ImdpdGh1YiI6eyJldmVudF9uYW1lIjoicHVzaCIsInJlcG9zaXRvcnlfaWQiOiI3ODU5MzI1ODYiLCJyZXBvc2l0b3J5X293bmVyX2lkIjoiMzcxNTE4NTAifX0sInJlc29sdmVkRGVwZW5kZW5jaWVzIjpbeyJ1cmkiOiJnaXQraHR0cHM6Ly9naXRodWIuY29tL0phY29iTGV5L2xleW1hbkByZWZzL2hlYWRzL3JlbGVhc2UvcHVueWNvZGUtZXNtLTEueCIsImRpZ2VzdCI6eyJnaXRDb21taXQiOiI4M2M1Nzg0MzM4NjI4NWM0MGJmYzNiMDk5MWYxMjAwNWU1MTY0YWFkIn19XX0sInJ1bkRldGFpbHMiOnsiYnVpbGRlciI6eyJpZCI6Imh0dHBzOi8vZ2l0aHViLmNvbS9hY3Rpb25zL3J1bm5lci9naXRodWItaG9zdGVkIn0sIm1ldGFkYXRhIjp7Imludm9jYXRpb25JZCI6Imh0dHBzOi8vZ2l0aHViLmNvbS9KYWNvYkxleS9sZXltYW4vYWN0aW9ucy9ydW5zLzUxMjA5NTU5ODUzL2F0dGVtcHRzLzEifX19fQ=="
+        }
+      }
+    }
+  ]
+}

@@ -311,6 +311,21 @@
       "why": "tests report-scheduled-run.sh against a stand-in for gh"
     },
     {
+      "path": "leyman/main/scripts/tag-releases.mjs",
+      "when": "ci",
+      "why": "tags the versions npm has, run by the publish job of ci.yml"
+    },
+    {
+      "path": "leyman/main/test/tag-releases.test.mjs",
+      "when": "ci",
+      "why": "tests tag-releases.mjs in a real repository, against a stand-in for npm"
+    },
+    {
+      "path": "leyman/main/test/data",
+      "when": "ci",
+      "why": "a provenance npm serves, which tag-releases.test.mjs reads"
+    },
+    {
       "path": "leyman/main/scripts/visible-files.mjs",
       "why": "lists the files Git would see from the .gitignore files, for the checks that read the workspace"
     },

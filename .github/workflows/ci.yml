@@ -76,9 +76,9 @@ jobs:
       - name: Test Nx cache server
         run: node --test leyman/main/test/nx-cache-server.test.mjs
 
-      # Here because the toolchain Dagger tests with has no `jq`
+      # Here because the toolchain Dagger tests with has neither `git` nor `jq`
       - name: Test CI's scripts
-        run: node --test leyman/main/test/report-scheduled-run.test.mjs
+        run: node --test leyman/main/test/report-scheduled-run.test.mjs leyman/main/test/tag-releases.test.mjs
       # fork-manifest:end
 
       # Here for the same reason, and because it lists files with git, which that source also leaves out
@@ -329,8 +329,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Only the tag step pushes, with its own token
+          # Only the tag steps push, with their own token
           persist-credentials: false
+
+      # As in `test`
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
 
       # npm runs inside Dagger, so hand it the GitHub Actions environment it uses for OIDC and provenance
       - name: Capture GitHub environment
@@ -349,48 +355,41 @@ jobs:
           cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
           args: publish --github-env=file://${{ runner.temp }}/github-env
 
-      # Tags what was published even when a later package failed, since a rerun skips what is already on npm
+      # Tags what was published even when a later package failed, since a rerun skips what is already on npm. Also what
+      # an earlier run published and stopped before tagging, at the commit npm's provenance names
       - name: Tag releases
+        id: tag
         env:
           RESULTS: ${{ steps.publish.outputs.output }}
           # A fine-grained PAT (Contents and Workflows write on this repository only) in the `npm` environment.
           # GITHUB_TOKEN can't push a tag whose commit's workflows differ from main's, as when main changed them during
           # the release
           TAG_TOKEN: ${{ secrets.RELEASE_TAG_TOKEN }}
-        run: |
-          tags=$(printf '%s\n' "$RESULTS" | sed -n 's/^published //p')
-          for tag in $tags; do
-            git tag "$tag"
-          done
-          if [ -n "$tags" ]; then
-            git push "https://x-access-token:${TAG_TOKEN}@github.com/${GITHUB_REPOSITORY}" --tags
-          fi
-          if printf '%s\n' "$RESULTS" | grep '^failed '; then
-            exit 1
-          fi
+        run: node leyman/main/scripts/tag-releases.mjs "https://x-access-token:${TAG_TOKEN}@github.com/${GITHUB_REPOSITORY}"
 
-      # One GitHub release per run that published anything, for the Releases tab and watchers' notifications: each
-      # package published, then its changelog section. Its own tag, `published-<date>-<commit>`, names the run; each
-      # package's `name@version` tag stays the one to check out. A patch to an older major (a `release/*` branch) is
-      # never marked latest
+      # One GitHub release per run that tagged anything, for the Releases tab and watchers' notifications: each package
+      # tagged, one an earlier run published included, then its changelog section. Its own tag,
+      # `published-<date>-<commit>`, names the run, with the attempt after it for a rerun, whose first attempt may have
+      # made a release already; each package's `name@version` tag stays the one to check out. A patch to an older major
+      # (a `release/*` branch) is never marked latest
       - name: Create GitHub release
         if: ${{ !cancelled() }}
         env:
-          RESULTS: ${{ steps.publish.outputs.output }}
+          # Separated by spaces, which no package's name has
+          TAGS: ${{ steps.tag.outputs.tags }}
           # See `Tag releases`
           GH_TOKEN: ${{ secrets.RELEASE_TAG_TOKEN }}
         run: |
-          published=$(printf '%s\n' "$RESULTS" | sed -n 's/^published //p')
-          if [ -z "$published" ]; then
+          if [ -z "$TAGS" ]; then
             exit 0
           fi
           list="$RUNNER_TEMP/release-list.md"
           notes="$RUNNER_TEMP/release-notes.md"
-          for tag in $published; do
+          for tag in $TAGS; do
             echo "- [\`$tag\`](https://www.npmjs.com/package/${tag%@*}/v/${tag##*@})"
           done > "$list"
           { echo "Published to npm:"; echo; cat "$list"; } > "$notes"
-          for tag in $published; do
+          for tag in $TAGS; do
             name=${tag%@*}
             manifest=$(grep -rlx --include=package.json --exclude-dir=node_modules "  \"name\": \"$name\"," . | head -n 1)
             changelog="$(dirname "$manifest")/CHANGELOG.md"
@@ -408,7 +407,11 @@ jobs:
             latest=true
           fi
           day=$(date -u +%Y-%m-%d)
-          gh release create "published-$day-${GITHUB_SHA::7}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          attempt=
+          if [ "$GITHUB_RUN_ATTEMPT" != 1 ]; then
+            attempt="-$GITHUB_RUN_ATTEMPT"
+          fi
+          gh release create "published-$day-${GITHUB_SHA::7}$attempt" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Published $day" --notes-file "$notes" --latest="$latest"
 
       # A Go module is released by its tag, `<directory>/v<VERSION>`: tags, in one push, each module with a VERSION
