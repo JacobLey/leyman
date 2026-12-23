@@ -796,7 +796,7 @@ ${manual(filePath, 'intro')}
 
 ${manual(filePath, 'skills')}
 
-${table(
+${skillTable(
     ['Skill', 'What it covers', 'Source'],
     skills().map(skill => [
         `[${code(skill.name)}](./${skill.filePath})`,
