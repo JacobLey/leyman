@@ -9,15 +9,6 @@ import { seedSql } from '#test/helpers/seed.js';
 
 const schema = await readFile(new URL('../../schema.sql', import.meta.url), 'utf8');
 
-// At the top level of a module, a hook applies to every test: a root hook, run once per process
-const withDolly = before(async () => {
-    const dolly = await PgDolly.connect();
-    return { dolly, template: await dolly.template(`${schema}\n${seedSql}`) };
-});
-withDolly.after(async ({ dolly }) => {
-    await dolly.close();
-});
-
 /**
  * A database of its own for each test of the suite it's called in, holding `schema.sql` and the seed, with a small
  * pool, and both data modules on it. A failed test's database is kept.
@@ -26,7 +17,15 @@ withDolly.after(async ({ dolly }) => {
  */
 // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types -- mocha-chain's fixture type is inferred
 export const withDatabase = () => {
-    const withClone = withDolly.beforeEach(async ({ template }) => {
+    const withDolly = before(async () => ({ dolly: await PgDolly.connect() }));
+    withDolly.after(async ({ dolly }) => {
+        await dolly.close();
+    });
+    // Built by the first suite to ask for it, and found on the server by every other
+    const withTemplate = withDolly.before(async ({ dolly }) => ({
+        template: await dolly.template(`${schema}\n${seedSql}`),
+    }));
+    const withClone = withTemplate.beforeEach(async ({ template }) => {
         const database = await template.clone();
         // Keep pools small: every test shares the server's `max_connections`
         const pool = new Pool({ connectionString: database.url, max: 3 });
