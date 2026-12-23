@@ -291,7 +291,7 @@ A reference to the head of a substitution group becomes an `x.choice`, with the 
 
 Each named type keeps its `name` and `namespace`, and a complex type `abstract` when it is. An element whose type has other types derived from it gets them as its [`types`](#types-the-document-chooses), in document order, so the value of an element of a complex type other than `xs:anyType` has a `type`. An element of `xs:anyType` gets every named type. Abstract types are left out, as are those derived by a method that the element's `block`, or its type's, rules out. An element of a simple type or of `xs:anyType` whose `block` lists `restriction` gets `blockBuiltins`, as every built-in type derives by restriction.
 
-Files are only ever read from local paths, through `readFile`, which defaults to the file system. A `schemaLocation` that is a URL needs a `catalog` entry, and nothing is fetched. The XML namespace (`xml:lang` and the rest) is built in.
+Files are only ever read from local paths, through `readFile`, which defaults to the file system. A `schemaLocation` that is a URL needs a `catalog` entry, and nothing is fetched. The XML namespace (`xml:lang` and the rest) is built in. An XSD may have a DOCTYPE, which is skipped rather than read (see [Limits](#limits)); a document may not.
 
 The options:
 
@@ -374,6 +374,7 @@ Each of these fails with `XeneverUnsupportedError` when the XSD is loaded, at th
 - A definition of a built-in type other than `anyType` in the XML Schema namespace, as the normative schema for schemas has: redefining built-in types isn't supported.
 - Enumeration values of one restriction that bind one prefix to different namespaces, as a type's `namespaces` binds each prefix once.
 - Unicode block escapes in patterns, such as `\p{IsBasicLatin}`, as JavaScript regular expressions have no Unicode blocks.
+- A DOCTYPE that gives an attribute other than a namespace declaration a default, or refers to a parameter entity. Nothing in a DOCTYPE is read, so a reference to an entity it declares is an error too (`XeneverInvalidSchemaError`).
 - `minOccurs` or `maxOccurs` past `Number.MAX_SAFE_INTEGER`, which a number can't count exactly.
 
 ## Compared to alternatives

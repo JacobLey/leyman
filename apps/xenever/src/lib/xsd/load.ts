@@ -22,6 +22,7 @@ import { xmlNamespace } from '#internal/lib/xml/nodes.js';
 import { readXml } from '#internal/lib/xml/read-xml.js';
 import { SchemaBuilder } from './build.js';
 import { createXmlAttributes } from './builtins.js';
+import { blankDoctype } from './doctype.js';
 import {
     checkDerivationSet,
     clark,
@@ -222,12 +223,14 @@ const inSchema = <T>(filePath: string, read: () => T): T => {
  * @param text - its text
  * @returns the file, and its includes and imports
  * @throws {XeneverInvalidSchemaError} when it isn't well-formed XML or an XSD
+ * @throws {XeneverUnsupportedError} when its DOCTYPE declares what would change its meaning
  */
 const readDocument = (
     filePath: string,
     text: string
 ): { readonly doc: SchemaDocument; readonly directives: readonly Located[] } => {
-    const root = inSchema(filePath, () => readXml(text));
+    const withoutDoctype = blankDoctype(text, filePath);
+    const root = inSchema(filePath, () => readXml(withoutDoctype));
     const components: Located[] = [];
     const doc: SchemaDocument = {
         filePath,

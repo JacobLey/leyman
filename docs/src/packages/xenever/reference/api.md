@@ -351,6 +351,8 @@ Reads an XSD, with every file it includes and imports, into the same schema valu
 
 `path` is relative to the current directory. Files are only read from local paths, and nothing is fetched, so a `schemaLocation` that is a URL needs a `catalog` entry.
 
+A DOCTYPE in an XSD, as the schema of XML Signature has, is skipped: nothing in it is read, expanded or fetched. When it declares what would change the schema, loading fails: with `XeneverUnsupportedError` for a parameter entity reference, or a default for an attribute other than a namespace declaration, and with `XeneverInvalidSchemaError` where the schema refers to an entity it declares.
+
 **Returns** `Promise<XsdSchemaSet>`: `{ elements, types }`, in document order, the file loaded first and then the files it includes and imports, depth first. `elements` are `XsdElement`s, and `types` are `XsdNamedType`s, `{ name, namespace?, type }`.
 
 **Rejects** with:
