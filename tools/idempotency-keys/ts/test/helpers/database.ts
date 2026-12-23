@@ -4,15 +4,6 @@ import { createTableSql } from 'idempotency-keys/postgres';
 import { before } from 'mocha-chain';
 import { PgDolly } from 'pg-dolly';
 
-// At the top level of a module, a hook applies to every test: a root hook, run once per process
-const withDolly = before(async () => {
-    const dolly = await PgDolly.connect();
-    return { dolly, template: await dolly.template(createTableSql()) };
-});
-withDolly.after(async ({ dolly }) => {
-    await dolly.close();
-});
-
 /**
  * A database of its own for each test of the suite it's called in, holding the default table, with a small pool
  * and a client to listen on. A failed test's database is kept.
@@ -21,7 +12,15 @@ withDolly.after(async ({ dolly }) => {
  */
 // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types -- mocha-chain's fixture type is inferred
 export const withDatabase = () => {
-    const withClone = withDolly.beforeEach(async ({ template }) => {
+    const withDolly = before(async () => ({ dolly: await PgDolly.connect() }));
+    withDolly.after(async ({ dolly }) => {
+        await dolly.close();
+    });
+    // Built by the first suite to ask for it, and found on the server by every other
+    const withTemplate = withDolly.before(async ({ dolly }) => ({
+        template: await dolly.template(createTableSql()),
+    }));
+    const withClone = withTemplate.beforeEach(async ({ template }) => {
         const database = await template.clone();
         const listener = new Client({ connectionString: database.url });
         await listener.connect();
