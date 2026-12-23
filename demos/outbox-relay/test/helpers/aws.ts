@@ -34,26 +34,28 @@ export interface AwsClients {
 const shared: { clients?: AwsClients } = {};
 
 /**
- * Starts the emulator once per process: at the top level of a module, a hook is a root hook. It keeps everything in
- * memory, so it starts empty.
+ * Runs an emulator for the suite it's called in, which its tests share, and reach through {@link aws}. It keeps
+ * everything in memory, so it starts empty.
  */
-const withEmulator = before(async () => {
-    const emulator = await startEmulator();
-    // Nothing from the environment or `~/.aws`: requests signed with this run's keys, HTTPS trusting only its CA
-    shared.clients = {
-        eventBridge: new EventBridge(awsClientConfig(emulator)),
-        sqs: new SQS(awsClientConfig(emulator)),
-    };
-    return { emulator };
-});
-withEmulator.after(async ({ emulator }) => {
-    shared.clients!.eventBridge.destroy();
-    shared.clients!.sqs.destroy();
-    await emulator.stop();
-});
+export const useAws = (): void => {
+    const withEmulator = before(async () => {
+        const emulator = await startEmulator();
+        // Nothing from the environment or `~/.aws`: requests signed with its own keys, HTTPS trusting only its CA
+        shared.clients = {
+            eventBridge: new EventBridge(awsClientConfig(emulator)),
+            sqs: new SQS(awsClientConfig(emulator)),
+        };
+        return { emulator };
+    });
+    withEmulator.after(async ({ emulator }) => {
+        shared.clients!.eventBridge.destroy();
+        shared.clients!.sqs.destroy();
+        await emulator.stop();
+    });
+};
 
 /**
- * The run's clients, once the root hook has started the emulator.
+ * The suite's clients, in a suite that called {@link useAws}.
  *
  * @returns Clients
  */

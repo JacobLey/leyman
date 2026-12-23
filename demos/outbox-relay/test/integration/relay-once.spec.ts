@@ -2,7 +2,14 @@ import type { Pool } from 'pg';
 import { claim, placeOrder, relayOnce } from '@leyman/demo-outbox-relay';
 import { expect } from '@leyman/expect';
 import { suite } from 'mocha-chain';
-import { aws, createBus, queueDepth, receiveEvents, subscribeQueue } from '#test/helpers/aws.js';
+import {
+    aws,
+    createBus,
+    queueDepth,
+    receiveEvents,
+    subscribeQueue,
+    useAws,
+} from '#test/helpers/aws.js';
 import { expireLeases, outboxRows, withDatabase } from '#test/helpers/database.js';
 import {
     dropLastResult,
@@ -28,6 +35,7 @@ const insertEvents = async (pool: Pool, count: number): Promise<void> => {
 };
 
 suite('relayOnce', () => {
+    useAws();
     const withBus = withDatabase().beforeEach(async () => {
         const busName = await createBus();
         return { busName, queueUrl: await subscribeQueue({ busName }) };

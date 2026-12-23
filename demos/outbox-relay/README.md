@@ -129,7 +129,7 @@ The relay can't see either, so marks those rows sent. Catch them outside it: a c
 
 ## Testing
 
-The tests run against a Postgres database of its own per test, from [pg-dolly](../../tools/pg-dolly), and AWS Emulator, started once per test run with [aws-emulator-launch](../../tools/aws-emulator-launch/ts). Each test reads what arrived from SQS queues subscribed to a bus of its own, so nothing is deleted between tests.
+The tests run against a Postgres database of its own per test, from [pg-dolly](../../tools/pg-dolly), and AWS Emulator, started once per suite with [aws-emulator-launch](../../tools/aws-emulator-launch/ts). Each test reads what arrived from SQS queues subscribed to a bus of its own, so nothing is deleted between tests.
 
 - Nothing waits on time. A lease or retry delay is ended by setting `available_at` in the past in SQL, the doorbell test sets a poll of an hour, and the test for a ring mid-drain holds the first `PutEvents` until it has seen the ring.
 - What the emulator can produce is real: `MalformedDetail` for a detail that isn't an object, `NotAuthorizedForSourceException` for a source starting `aws.`, the silent drop without a queue policy, FIFO delivery, and the refusal of a request over 1 MiB as a whole.

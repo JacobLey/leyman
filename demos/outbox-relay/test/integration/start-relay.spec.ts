@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { placeOrder, startRelay } from '@leyman/demo-outbox-relay';
 import { expect } from '@leyman/expect';
 import { suite } from 'mocha-chain';
-import { aws, createBus, receiveEvents, subscribeQueue } from '#test/helpers/aws.js';
+import { aws, createBus, receiveEvents, subscribeQueue, useAws } from '#test/helpers/aws.js';
 import { expireLeases, outboxRows, withDatabase } from '#test/helpers/database.js';
 import { failOnce, holdFirst } from '#test/helpers/fake-event-bridge.js';
 
@@ -38,6 +38,7 @@ const whileRelaying = async (
 };
 
 suite('startRelay', () => {
+    useAws();
     const withBus = withDatabase().beforeEach(async () => {
         const busName = await createBus();
         return { busName, queueUrl: await subscribeQueue({ busName }) };
