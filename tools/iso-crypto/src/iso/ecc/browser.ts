@@ -14,6 +14,7 @@ import {
     readEncryption,
 } from '#internal/iso/lib/options.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
+import { subtleCrypto } from '#internal/iso/lib/subtle.js';
 import { Algorithms, defaultCurve, defaultEncryption } from '#internal/iso/lib/types.js';
 import { decompressEccPublicKey } from './compression.js';
 import { eccKey } from './key.js';
@@ -21,8 +22,6 @@ import { invalidPrivateKey, publicKeyError } from './validation.js';
 
 const BITS_PER_BYTE = 8;
 const HEX_SIZE = 16;
-
-const { crypto } = globalThis;
 
 const curveToKeyParams = (curve: Curve): EcKeyGenParams => ({
     name: 'ECDH',
@@ -61,8 +60,8 @@ export const generateEccPrivateKey: (typeof Ecc)['generateEccPrivateKey'] = asyn
     curve = defaultCurve
 ) => {
     checkCurve(curve);
-    const ecdh = await crypto.subtle.generateKey(curveToKeyParams(curve), true, ['deriveKey']);
-    const key = await crypto.subtle.exportKey('jwk', ecdh.privateKey);
+    const ecdh = await subtleCrypto().generateKey(curveToKeyParams(curve), true, ['deriveKey']);
+    const key = await subtleCrypto().exportKey('jwk', ecdh.privateKey);
     return padBytes(decode({ text: key.d!, encoding: 'base64url' }), eccMeta(curve).bytes);
 };
 
@@ -117,8 +116,9 @@ export const generateEccPublicKey: (typeof Ecc)['generateEccPublicKey'] = (
  * @rejects {IsoCryptoInputError} if Web Crypto refuses the key, which `checkPublicKey` already found on the curve
  */
 const importPublicKey = async (publicKey: Uint8ArrayBuffer, curve: Curve): Promise<CryptoKey> => {
+    const subtle = subtleCrypto();
     try {
-        return await crypto.subtle.importKey('raw', publicKey, curveToKeyParams(curve), true, []);
+        return await subtle.importKey('raw', publicKey, curveToKeyParams(curve), true, []);
     } catch (error) {
         throw publicKeyError(error);
     }
@@ -148,7 +148,7 @@ const eccSecret = async ({
     checkPublicKey(bufferPublicKey, curve);
 
     const [privateEc, publicEc] = await Promise.all([
-        crypto.subtle.importKey(
+        subtleCrypto().importKey(
             'jwk',
             {
                 crv: curveParams.namedCurve,
@@ -163,7 +163,7 @@ const eccSecret = async ({
         importPublicKey(bufferPublicKey, curve),
     ]);
 
-    const derivedSecret = await crypto.subtle.deriveKey(
+    const derivedSecret = await subtleCrypto().deriveKey(
         {
             name: 'ECDH',
             public: publicEc,
@@ -177,7 +177,7 @@ const eccSecret = async ({
         true,
         ['sign']
     );
-    const secret = await crypto.subtle.exportKey('raw', derivedSecret);
+    const secret = await subtleCrypto().exportKey('raw', derivedSecret);
 
     return {
         secret: new Uint8Array(secret),
@@ -205,7 +205,7 @@ export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (params, options = {
             { data: decodedData, secret },
             { encryption, additionalData: aad, hash: Algorithms.RAW }
         ),
-        crypto.subtle.exportKey('jwk', secretKey.privateEc),
+        subtleCrypto().exportKey('jwk', secretKey.privateEc),
     ]);
 
     const odd = decode({ text: jwk.y!, encoding: 'base64url' }).at(-1)! & 1;

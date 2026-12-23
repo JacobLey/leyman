@@ -3,9 +3,8 @@ import type * as Hmac from './types.js';
 import { decodeCopy } from '#encode';
 import { decodeHmacSecret } from '#internal/iso/lib/hmac-secret.js';
 import { checkOptions, checkParams, readHashAlgorithm } from '#internal/iso/lib/options.js';
+import { subtleCrypto } from '#internal/iso/lib/subtle.js';
 import { defaultHash } from '#internal/iso/lib/types.js';
-
-const { crypto } = globalThis;
 
 const hashAlgorithm = ({ algorithm, size }: HashAlgorithm): string =>
     algorithm === 'SHA1' ? 'SHA-1' : `SHA-${size}`;
@@ -15,7 +14,7 @@ const importKey = async (
     hash: HashAlgorithm,
     usage: KeyUsage
 ): Promise<CryptoKey> =>
-    crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: hashAlgorithm(hash) }, false, [
+    subtleCrypto().importKey('raw', secret, { name: 'HMAC', hash: hashAlgorithm(hash) }, false, [
         usage,
     ]);
 
@@ -27,7 +26,7 @@ export const hmac: (typeof Hmac)['hmac'] = async (params, options = {}) => {
     const decodedSecret = decodeHmacSecret(secret);
     const decodedData = decodeCopy(data);
     const key = await importKey(decodedSecret, algorithm, 'sign');
-    const signature = await crypto.subtle.sign('HMAC', key, decodedData);
+    const signature = await subtleCrypto().sign('HMAC', key, decodedData);
     return new Uint8Array(signature);
 };
 
@@ -42,5 +41,5 @@ export const verifyHmac: (typeof Hmac)['verifyHmac'] = async (params, options = 
     const decodedData = decodeCopy(data);
     const decodedSignature = decodeCopy(signature);
     const key = await importKey(decodedSecret, algorithm, 'verify');
-    return crypto.subtle.verify('HMAC', key, decodedSignature, decodedData);
+    return subtleCrypto().verify('HMAC', key, decodedSignature, decodedData);
 };

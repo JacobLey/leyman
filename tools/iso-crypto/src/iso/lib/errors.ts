@@ -19,7 +19,8 @@ export class IsoCryptoDecryptionError extends IsoCryptoError {
  * `SharedArrayBuffer`, or a resizable or detached `ArrayBuffer`), text that isn't valid in its encoding, an IV of the
  * wrong size, a size or count out of range, options that don't work together, or a key that isn't valid (a raw GCM key
  * of the wrong size, an empty HMAC secret, an ECC private key outside the curve's range, or an ECC public key that
- * isn't a point on the curve or is in hybrid form).
+ * isn't a point on the curve or is in hybrid form). So can any input to a browser page without `crypto.subtle`, which
+ * browsers only provide in a secure context.
  */
 export class IsoCryptoInputError extends IsoCryptoError {
     public override readonly name: string = 'IsoCryptoInputError';

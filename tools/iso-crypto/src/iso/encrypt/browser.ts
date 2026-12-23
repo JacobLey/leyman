@@ -8,10 +8,9 @@ import { IsoCryptoInputError, platformError } from '#internal/iso/lib/errors.js'
 import { fitKey } from '#internal/iso/lib/fit-key.js';
 import { checkOptions, checkParams, readEncryption, readHash } from '#internal/iso/lib/options.js';
 import { encryptionMeta } from '#internal/iso/lib/size-meta.js';
+import { subtleCrypto } from '#internal/iso/lib/subtle.js';
 import { defaultEncryption, defaultHash } from '#internal/iso/lib/types.js';
 import { randomBytes } from '#random';
-
-const { crypto } = globalThis;
 
 /**
  * Bits of the CTR counter block that increment, as opposed to a fixed nonce.
@@ -40,14 +39,11 @@ const importKey = async (
     encryption: Encryption,
     usage: KeyUsage
 ): Promise<CryptoKey> => {
+    const subtle = subtleCrypto();
     try {
-        return await crypto.subtle.importKey(
-            'raw',
-            key,
-            encryptionToAlgorithm(encryption).name,
-            false,
-            [usage]
-        );
+        return await subtle.importKey('raw', key, encryptionToAlgorithm(encryption).name, false, [
+            usage,
+        ]);
     } catch (error) {
         throw platformError(
             IsoCryptoInputError,
@@ -84,7 +80,7 @@ export const encrypt: (typeof Encrypt)['encrypt'] = async (params, options = {})
         'encrypt'
     );
 
-    const encrypted = await crypto.subtle.encrypt(
+    const encrypted = await subtleCrypto().encrypt(
         {
             ...algorithm,
             counter: iv,
@@ -126,7 +122,7 @@ export const decrypt: (typeof Encrypt)['decrypt'] = async (params, options = {})
     checkTagLength(encryption, content);
 
     try {
-        const decrypted = await crypto.subtle.decrypt(
+        const decrypted = await subtleCrypto().decrypt(
             {
                 ...algorithm,
                 counter: decodedIv,

@@ -11,7 +11,7 @@ import { expect } from '@leyman/expect';
 import * as IsoCrypto from 'iso-crypto';
 import { IsoCryptoDecryptionError, IsoCryptoError, IsoCryptoInputError } from 'iso-crypto';
 import * as Legacy from 'iso-crypto/unsafe-legacy-errors';
-import { afterEach, suite, test } from 'mocha-chain';
+import { afterEach, beforeEach, suite, test } from 'mocha-chain';
 import * as BrowserDerive from '#internal/iso/derive/browser.js';
 import * as NodeDerive from '#internal/iso/derive/node.js';
 import * as BrowserEcc from '#internal/iso/ecc/browser.js';
@@ -1772,6 +1772,81 @@ suite('Errors', () => {
             await expect(
                 unsafeLegacyErrors(BrowserEncrypt.encrypt)({ data: 'data', secret }, { encryption })
             ).to.be.rejectedWith(notSupported);
+        });
+    });
+
+    suite('In a browser page without a secure context', () => {
+        // Only `crypto.subtle` is missing there, not `crypto.getRandomValues`
+        beforeEach(() => {
+            Object.defineProperty(crypto, 'subtle', { configurable: true, value: undefined });
+        });
+
+        afterEach(() => {
+            Reflect.deleteProperty(crypto, 'subtle');
+        });
+
+        const raw = { hash: 'raw' } as const;
+        const key = new Uint8Array(32);
+        const encrypted = new Uint8Array(16);
+        const iv = new Uint8Array(12);
+        const calls: readonly (readonly [
+            name: string,
+            call: (build: Build) => Promise<unknown>,
+        ])[] = [
+            ['decrypt', async ({ encrypt }) => encrypt.decrypt({ encrypted, iv, secret })],
+            [
+                'decrypt with a raw key',
+                async ({ encrypt }) => encrypt.decrypt({ encrypted, iv, secret: key }, raw),
+            ],
+            [
+                'deriveKey with HKDF',
+                async ({ derive }) =>
+                    derive.deriveKey({ secret, salt: 'salt' }, { algorithm: 'HKDF' }),
+            ],
+            [
+                'deriveKey with PBKDF2',
+                async ({ derive }) => derive.deriveKey({ secret, salt: 'salt' }),
+            ],
+            [
+                'eccDecrypt',
+                async ({ ecc }) => ecc.eccDecrypt({ encrypted, iv, privateKey, publicKey }),
+            ],
+            [
+                'eccEncrypt',
+                async ({ ecc }) => ecc.eccEncrypt({ data: 'data', privateKey, publicKey }),
+            ],
+            ['encrypt', async ({ encrypt }) => encrypt.encrypt({ data: 'data', secret })],
+            [
+                'encrypt with a raw key',
+                async ({ encrypt }) => encrypt.encrypt({ data: 'data', secret: key }, raw),
+            ],
+            ['generateEccPrivateKey', async ({ ecc }) => ecc.generateEccPrivateKey()],
+            ['hash', async build => build.hash.hash('data')],
+            ['hmac', async build => build.hmac.hmac({ data: 'data', secret })],
+            [
+                'verifyHmac',
+                async build =>
+                    build.hmac.verifyHmac({ data: 'data', signature: 'signature', secret }),
+            ],
+        ];
+
+        for (const [name, call] of calls) {
+            test(`${name} says what is missing`, async () => {
+                const message =
+                    'This page has no `crypto.subtle`: browsers only provide it in a secure context, such as HTTPS or localhost';
+                await expect(call(builds.Browser))
+                    .to.be.rejectedWith(IsoCryptoInputError)
+                    .and.eventually.have.property('message', message);
+                await expect(call(legacyBuild(builds.Browser))).to.be.rejectedWith(
+                    TypeError,
+                    message
+                );
+            });
+        }
+
+        test('Everything else works', async () => {
+            expect(await BrowserRandom.randomBytes(4)).to.have.length(4);
+            expect(BrowserEcc.generateEccPublicKey(privateKey)).to.have.length(33);
         });
     });
 
