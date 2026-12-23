@@ -33,7 +33,7 @@ Commit the output. In CI, the same command checks instead of writing, and fails 
 
 ## Features
 
-- `check` (`--ci`) computes every file without writing, and fails if any would change. It is on by default in CI.
+- `check` (`--ci`) computes every file without writing, and fails if any would change. It is on unless you ask to [write](/packages/populate-files/getting-started#write-files).
 - Strings and bytes are written as they are. Objects are written as indented JSON, then formatted like the rest of your project.
 - A [signed](/packages/populate-files/guides/signed-files) file carries a hash of its content, so editing it by hand fails the next run, in CI too. An [ESLint rule](/packages/generated-signature/guides/eslint) shows the edit in the editor.
 - Parts of a signed file can be left as manual sections for people to edit, and their content is kept when the file is regenerated.

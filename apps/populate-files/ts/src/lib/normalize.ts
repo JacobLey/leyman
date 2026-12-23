@@ -2,6 +2,7 @@ import type {
     FileContent,
     NormalizedFileParams,
     NormalizedFilesParams,
+    NormalizedOptions,
     NormalizedParams,
     PopulateFileParams,
     PopulateOptions,
@@ -135,7 +136,29 @@ const assertNotManifest = (filePath: string, manifestPath: string | null): void 
     }
 };
 
-const shouldCheck = (check?: boolean | null): boolean => check ?? isCI;
+/**
+ * Whether to check rather than write. Only an explicit `check: false` writes, unless `unsafeCheckInCi` leaves it to where
+ * this runs. A dry run writes nothing either way, so it only checks when asked to.
+ *
+ * @param options - raw user options
+ * @returns whether to check, and whether that is only the default
+ * @throws {TypeError} if both `check` and `unsafeCheckInCi` are given
+ */
+const resolveCheck = ({
+    check = null,
+    dryRun,
+    unsafeCheckInCi,
+}: PopulateOptions): Pick<NormalizedOptions, 'check' | 'isDefaultCheck'> => {
+    if (unsafeCheckInCi === true) {
+        if (check !== null) {
+            throw new TypeError(
+                '`unsafeCheckInCi` does not apply with `check`, which already says whether to check'
+            );
+        }
+        return { check: isCI, isDefaultCheck: false };
+    }
+    return { check: check ?? dryRun !== true, isDefaultCheck: check === null };
+};
 const isDryRun = (dryRun?: boolean | null): boolean => dryRun === true;
 
 /**
@@ -144,12 +167,14 @@ const isDryRun = (dryRun?: boolean | null): boolean => dryRun === true;
  * @param params - file path and (possibly async) content
  * @param options - raw user options
  * @returns resolved file path, content bytes, and flags
- * @rejects {TypeError} if signed content isn't a string, or the file is the manifest
+ * @rejects {TypeError} if signed content isn't a string, the file is the manifest, or both `check` and
+ *   `unsafeCheckInCi` are given
  */
 export const normalizeFileParams = async (
     params: PopulateFileParams,
     options: PopulateOptions = {}
 ): Promise<NormalizedFileParams> => {
+    const checkOptions = resolveCheck(options);
     const directoriesPromise = resolveDirectories(options);
     const [{ cwd }, normalized, manifestPath] = await Promise.all([
         directoriesPromise,
@@ -160,7 +185,7 @@ export const normalizeFileParams = async (
     return {
         ...normalized,
         cwd,
-        check: shouldCheck(options.check),
+        ...checkOptions,
         dryRun: isDryRun(options.dryRun),
         force: options.force ?? false,
         manifestPath,
@@ -205,12 +230,13 @@ const shouldClean = ({ clean, unsafeCleanUnlisted, manifest }: PopulateOptions):
  * @param options - raw user options
  * @returns resolved file paths, content bytes, target dir, and flags
  * @rejects {TypeError} if signed content isn't a string, a file is populated more than once (or is the manifest), or
- *   the `clean` options don't fit together (see {@link shouldClean})
+ *   the `check` or `clean` options don't fit together (see {@link resolveCheck} and {@link shouldClean})
  */
 export const normalizeFilesParams = async (
     params: readonly PopulateFileParams[],
     options: PopulateOptions = {}
 ): Promise<NormalizedFilesParams> => {
+    const checkOptions = resolveCheck(options);
     const isClean = shouldClean(options);
     const directoriesPromise = resolveDirectories(options);
     const [{ cwd, targetDir }, files, manifestPath] = await Promise.all([
@@ -234,7 +260,7 @@ export const normalizeFilesParams = async (
         cwd,
         targetDir,
         manifestPath,
-        check: shouldCheck(options.check),
+        ...checkOptions,
         dryRun: isDryRun(options.dryRun),
         force: options.force ?? false,
         clean: isClean,

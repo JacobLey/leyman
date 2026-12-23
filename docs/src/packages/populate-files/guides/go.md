@@ -21,7 +21,7 @@ results, err := populatefiles.PopulateFiles([]populatefiles.File{
 `PopulateFile` writes one file, keeping the manifest's other entries, and `PopulateFiles` writes a set whose manifest lists exactly those files. As in TypeScript, calls that write the same manifest must not run at the same time, since each writes it back whole. Compared to the TypeScript package:
 
 - Content is bytes. Nothing is formatted, including manifests, so a project that formats its manifest with Biome or Prettier sees a different layout (the same entries).
-- `Check` is a plain option, where the TypeScript package defaults it to whether it runs in CI.
+- `Check` is off unless you set it, so a call writes files, where the TypeScript package checks unless you pass `check: false`. There is no `unsafeCheckInCi`.
 - There is no config module or CLI. [genever's Go implementation](/packages/genever/guides/go) writes through it.
 
 The full API is in the [README](https://github.com/JacobLey/leyman/tree/main/apps/populate-files/go), and versions are in its [changelog](https://github.com/JacobLey/leyman/blob/main/apps/populate-files/go/CHANGELOG.md).

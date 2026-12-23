@@ -84,6 +84,7 @@ export const planFile = async (
  * @param plans - every file of the call
  * @param options - of the call
  * @param options.check - fail instead of writing
+ * @param options.isDefaultCheck - whether nobody asked for the check, so its failure says how to write
  * @param options.dryRun - do not write
  * @param options.firstOnly - with `check`, list only the first outdated file
  * @param options.manifestPath - absolute path of the manifest, or `null`
@@ -93,10 +94,17 @@ export const applyPlans = async (
     plans: readonly PopulationPlan[],
     {
         check,
+        isDefaultCheck,
         dryRun,
         firstOnly,
         manifestPath,
-    }: { check: boolean; dryRun: boolean; firstOnly: boolean; manifestPath: string | null }
+    }: {
+        check: boolean;
+        isDefaultCheck: boolean;
+        dryRun: boolean;
+        firstOnly: boolean;
+        manifestPath: string | null;
+    }
 ): Promise<void> => {
     if (check) {
         const outdated = plans.flatMap(({ response, difference }) =>
@@ -109,7 +117,9 @@ export const applyPlans = async (
                 : []
         );
         if (outdated.length > 0) {
-            throw new PopulateFilesCheckError(firstOnly ? outdated.slice(0, 1) : outdated);
+            throw new PopulateFilesCheckError(firstOnly ? outdated.slice(0, 1) : outdated, {
+                isDefaultCheck,
+            });
         }
         return;
     }

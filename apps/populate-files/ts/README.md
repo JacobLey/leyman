@@ -11,7 +11,7 @@ Write generated files from code, and fail CI when a committed one is out of date
 
 Some files in a repo are generated, but still committed, like a JSON schema built from code or a version constant. They have to be regenerated whenever what they're built from changes, and nothing stops someone from forgetting to, or from editing the output by hand.
 
-`populate-files` is a small library to write those files from code. You give it a file path and the content (a string, bytes, or an object written as JSON), and it writes the file. Missing directories are created, and a file that already has that content is left alone. With `check`, which is on by default in CI, it writes nothing and fails if any file is out of date, so CI catches a file nobody regenerated.
+`populate-files` is a small library to write those files from code. You give it a file path and the content (a string, bytes, or an object written as JSON), and with `check: false` it writes the file. Missing directories are created, and a file that already has that content is left alone. Otherwise it checks: it writes nothing and fails if any file is out of date, so CI catches a file nobody regenerated.
 
 It can also protect generated files from hand edits:
 
@@ -35,6 +35,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
   - [Errors](#errors)
 - [Signed files](#signed-files)
 - [Manifest](#manifest)
+- [Upgrading to 3.0](#upgrading-to-30)
 - [Also See](#also-see)
 
 ## Install
@@ -48,37 +49,44 @@ npm i populate-files
 ```ts
 import { populateFile } from 'populate-files';
 
-// Writes the JSON file (in CI, where `check` is on by default, fails unless it is up to date)
-await populateFile({
-    filePath: './foo.json',
-    content: { bar: 123 },
-});
-
-// Error! File has changed!
+// Writes the JSON file
 await populateFile(
     {
         filePath: './foo.json',
-        content: { baz: 456 },
+        content: { bar: 123 },
     },
     {
-        check: true,
+        check: false,
     }
 );
+
+// Error! File has changed!
+await populateFile({
+    filePath: './foo.json',
+    content: { baz: 456 },
+});
 ```
 
 ## Usage
 
 `populate-files` is an ESM module, and requires Node.js 24 or later. It must be `import`ed. To load from a CJS module, use dynamic import: `const { populateFiles } = await import('populate-files');`.
 
-Provide the file path and content, and the file will be written. With `check: true` nothing is written, and the call fails when the file content would change, to make sure generated files are committed and up to date. That is the default in CI, as [`ci-info`](https://www.npmjs.com/package/ci-info) detects it, so a script that has to write files there, such as a build step, must pass `check: false`.
+Provide the file path and content. By default the file is checked: nothing is written, and the call fails when the file is missing or its content would change, to make sure generated files are committed and up to date. Pass `check: false` to write the file. The default is the same everywhere, so a script that writes on your machine and checks in CI says so, for example with [`ci-info`](https://www.npmjs.com/package/ci-info):
 
-Missing directories are created, and a file that already has this content is not written again. Text is the same when the file only has `\r\n` line breaks where the content has `\n`, as Git checks files out on Windows with `core.autocrlf`. Bytes must match exactly. By default the file is overwritten whatever it contains. Set `signed: true` to sign it instead, so hand edits are detected and manual sections survive regeneration (see [Signed files](#signed-files)).
+```ts
+import { isCI } from 'ci-info';
+import { populateFile } from 'populate-files';
+
+await populateFile({ filePath: './foo.json', content: { bar: 123 } }, { check: isCI });
+```
+
+Missing directories are created, and a file that already has this content is not written again. Text is the same when the file only has `\r\n` line breaks where the content has `\n`, as Git checks files out on Windows with `core.autocrlf`. Bytes must match exactly. A file that is written is overwritten whatever it contains. Set `signed: true` to sign it instead, so hand edits are detected and manual sections survive regeneration (see [Signed files](#signed-files)).
 
 ## API
 
 ### `populateFile(params, options?)`
 
-Writes the provided content to the file at `params.filePath`.
+Checks that the file at `params.filePath` has the provided content, or with `check: false` writes it.
 
 **Parameters**
 
@@ -89,7 +97,7 @@ Writes the provided content to the file at `params.filePath`.
 
 **Returns** `Promise<PopulationResponse>`: `{ filePath, updated: false }` if the file already had this content, else `{ filePath, updated: true, reason }` with `reason` `'file-not-exist'` or `'content-changed'`. `filePath` is absolute. With `dryRun`, what would have been written.
 
-**Throws** (rejects) a `PopulateFilesCheckError` with `check` when the file would be created or changed: `File <path> not up to date. Reason: <reason>`, followed for a changed file by its first differing line, as it would be written and as it is (`(line 3: expected "  \"b\": 2,", found "  \"b\": 3,")`). A `PopulateFilesOwnershipError` for signed or manifest-tracked files (see [Errors](#errors)).
+**Throws** (rejects) a `PopulateFilesCheckError` with `check` (the default) when the file would be created or changed: `File <path> not up to date. Reason: <reason>`, followed for a changed file by its first differing line, as it would be written and as it is (`(line 3: expected "  \"b\": 2,", found "  \"b\": 3,")`). A `PopulateFilesOwnershipError` for signed or manifest-tracked files (see [Errors](#errors)).
 
 #### `params`
 
@@ -104,22 +112,23 @@ Writes the provided content to the file at `params.filePath`.
 
 Typed as `PopulateOptions`.
 
-| Property              | Type            | Default                    | Description                                                                                                                                                                                                                                                                                      |
-| --------------------- | --------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `check`               | `boolean`       | `true` in CI, else `false` | If `true`, fails if writing the file would change its content. Useful for CI environments to verify version-controlled files are up to date before deployment.                                                                                                                                   |
-| `dryRun`              | `boolean`       | `false`                    | If `true`, does not write the file regardless of changes. Can still fail if `check` is `true`.                                                                                                                                                                                                   |
-| `cwd`                 | `string \| URL` | `process.cwd()`            | Used as the current working directory when `params.filePath` is a relative path, and where the formatter config for object `content` and the manifest is found from. A path must be an existing directory.                                                                                       |
-| `targetDir`           | `string`        | `'.'`                      | Directory used to resolve relative `filePath`s in params. Resolved relative to `cwd`.                                                                                                                                                                                                            |
-| `clean`               | `boolean`       | `false`                    | Only applies to `populateFiles`. If `true`, removes the files the previous `manifest` lists that are not in the provided params (see [Manifest](#manifest)). In `check` mode, fails instead of removing. Without a `manifest`, throws a `TypeError` unless `unsafeCleanUnlisted`.                |
-| `unsafeCleanUnlisted` | `boolean`       | `false`                    | Only applies to `populateFiles`, with `clean` and no `manifest`. If `true`, `clean` removes every file in `targetDir` that is not in the provided params, hand-written or not, so only use it on a directory that holds nothing else. Throws a `TypeError` without `clean` or with a `manifest`. |
-| `force`               | `boolean`       | `false`                    | Applies to `signed` files and the `manifest`. If `true`, overwrites files that were edited (outside manual sections), are not signed or not listed, or are malformed, and drops orphaned manual sections. Use it once when starting to sign an existing file.                                    |
-| `manifest`            | `string`        | —                          | Path of a manifest file (relative to `cwd`) recording the generated files. See [Manifest](#manifest).                                                                                                                                                                                            |
+| Property              | Type            | Default                          | Description                                                                                                                                                                                                                                                                                      |
+| --------------------- | --------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `check`               | `boolean`       | `true`, or `false` with `dryRun` | If `true`, writes nothing, and fails if the file is missing or its content would change. Only `false` writes files.                                                                                                                                                                              |
+| `unsafeCheckInCi`     | `boolean`       | `false`                          | If `true`, checks in CI, as [`ci-info`](https://www.npmjs.com/package/ci-info) detects it, and writes anywhere else. Throws a `TypeError` when `check` is given too. See [Upgrading to 3.0](#upgrading-to-30).                                                                                   |
+| `dryRun`              | `boolean`       | `false`                          | If `true`, writes nothing and doesn't fail on files that are out of date, so the result says what would be written. With `check: true` it still fails.                                                                                                                                           |
+| `cwd`                 | `string \| URL` | `process.cwd()`                  | Used as the current working directory when `params.filePath` is a relative path, and where the formatter config for object `content` and the manifest is found from. A path must be an existing directory.                                                                                       |
+| `targetDir`           | `string`        | `'.'`                            | Directory used to resolve relative `filePath`s in params. Resolved relative to `cwd`.                                                                                                                                                                                                            |
+| `clean`               | `boolean`       | `false`                          | Only applies to `populateFiles`. If `true`, removes the files the previous `manifest` lists that are not in the provided params (see [Manifest](#manifest)). In `check` mode, fails instead of removing. Without a `manifest`, throws a `TypeError` unless `unsafeCleanUnlisted`.                |
+| `unsafeCleanUnlisted` | `boolean`       | `false`                          | Only applies to `populateFiles`, with `clean` and no `manifest`. If `true`, `clean` removes every file in `targetDir` that is not in the provided params, hand-written or not, so only use it on a directory that holds nothing else. Throws a `TypeError` without `clean` or with a `manifest`. |
+| `force`               | `boolean`       | `false`                          | Applies to `signed` files and the `manifest`. If `true`, overwrites files that were edited (outside manual sections), are not signed or not listed, or are malformed, and drops orphaned manual sections. Use it once when starting to sign an existing file.                                    |
+| `manifest`            | `string`        | —                                | Path of a manifest file (relative to `cwd`) recording the generated files. See [Manifest](#manifest).                                                                                                                                                                                            |
 
 ---
 
 ### `populateFiles(params, options?)`
 
-Writes multiple files in parallel. Each `filePath` must be unique: two that resolve to the same path, or to the `manifest`, reject with a `TypeError`. So does `clean` without a `manifest` (unless `unsafeCleanUnlisted`).
+Checks multiple files in parallel, or with `check: false` writes them. Each `filePath` must be unique: two that resolve to the same path, or to the `manifest`, reject with a `TypeError`. So does `clean` without a `manifest` (unless `unsafeCleanUnlisted`), and `check` together with `unsafeCheckInCi`.
 
 **Parameters**
 
@@ -140,7 +149,7 @@ New content is written to temporary files beside the files it is for, which are 
 
 Both errors are exported (`import { PopulateFilesCheckError, PopulateFilesOwnershipError } from 'populate-files'`) and extend the abstract `PopulateFilesError`.
 
-`PopulateFilesCheckError` is thrown with `check` when files are out of date. Its `files` property lists each one, with its `filePath` and a `reason`: `'file-not-exist'`, `'content-changed'` or `'stale-file'`. A changed file also has a `difference` string, such as `line 3: expected "  \"b\": 2,", found "  \"b\": 3,"`: the number of the first line that differs, and that line as it would be written and as it is, each quoted as JSON (so whitespace shows) and cut to 60 characters around the first that differs.
+`PopulateFilesCheckError` is thrown with `check` when files are out of date. When `check` was only the default, its message ends with how to write them: ``Pass `check: false` to write the changes.`` Its `files` property lists each one, with its `filePath` and a `reason`: `'file-not-exist'`, `'content-changed'` or `'stale-file'`. A changed file also has a `difference` string, such as `line 3: expected "  \"b\": 2,", found "  \"b\": 3,"`: the number of the first line that differs, and that line as it would be written and as it is, each quoted as JSON (so whitespace shows) and cut to 60 characters around the first that differs.
 
 `PopulateFilesOwnershipError` is thrown when an existing `signed` file, or with a `manifest` an unsigned one, can't be overwritten (or, with `clean`, removed) without `force`. Its `filePath` property is the file, and `reason` is one of:
 
@@ -161,13 +170,16 @@ With `signed: true`, the file gets a [`generated-signature`](https://www.npmjs.c
 import { manualSection } from 'generated-signature';
 import { populateFile } from 'populate-files';
 
-await populateFile({
-    filePath: './config.ts',
-    content: `export const generated = true;
+await populateFile(
+    {
+        filePath: './config.ts',
+        content: `export const generated = true;
 ${manualSection({ id: 'overrides', body: 'export const timeout = 1000;', filePath: './config.ts' })}
 `,
-    signed: true,
-});
+        signed: true,
+    },
+    { check: false }
+);
 ```
 
 On each write:
@@ -193,7 +205,7 @@ await populateFiles(
         { filePath: 'schema.json', content: schema },
         { filePath: 'types.ts', content: types, signed: true },
     ],
-    { targetDir: './out', manifest: './out/generated.json', clean: true }
+    { check: false, targetDir: './out', manifest: './out/generated.json', clean: true }
 );
 ```
 
@@ -206,6 +218,17 @@ await populateFiles(
 ### Migrating from `clean` without a manifest
 
 Before 2.0, `clean` without a `manifest` removed every file in `targetDir` that a run didn't write, which with the default `targetDir` of `.` meant the whole project. It now throws a `TypeError`. Add a `manifest` so `clean` only removes files it wrote (the first run adopts the files that are already up to date, without `force`), or pass `unsafeCleanUnlisted: true` to keep the old behavior on a directory that holds nothing but generated files.
+
+## Upgrading to 3.0
+
+Files are only written with `check: false`. `check` used to default to whether the script runs in CI, and is now on everywhere, so a script that writes files on your machine fails there with a `PopulateFilesCheckError` until it says when to write:
+
+- `check: isCI` keeps what it did, with `isCI` from [`ci-info`](https://www.npmjs.com/package/ci-info), as in [Usage](#usage).
+- `check: false` always writes, for a script that never runs in CI, or has to write there.
+
+`unsafeCheckInCi: true` also keeps the old default, without importing anything. It is meant for migrating, and is `unsafe` because what the same call does then depends on where it runs.
+
+In CI, a script that doesn't pass `check` keeps checking, and one that passes `check: false` keeps writing. The exception is `dryRun: true` without `check`, which used to check in CI. It now only returns what would be written, and passes, so add `check: true` if CI relied on it.
 
 ## Also See
 

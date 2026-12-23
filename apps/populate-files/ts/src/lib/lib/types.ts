@@ -65,12 +65,21 @@ export type NormalizedParams = {
 export interface PopulateOptions {
     /**
      * Write nothing, and reject with `PopulateFilesCheckError` if any file would be created, changed or removed.
+     * Files are only written with `false`, or outside of CI with `unsafeCheckInCi`.
      *
-     * @default true in CI (as `ci-info` detects it), else false
+     * @default true, or `false` with `dryRun`
      */
     check?: boolean | null | undefined;
     /**
-     * Write nothing, but resolve to what would be written. `check` still applies.
+     * `check` in CI (as `ci-info` detects it) and write anywhere else, so what a call does depends on where it runs.
+     * Rejects with a `TypeError` if `check` is given too.
+     *
+     * @default false
+     */
+    unsafeCheckInCi?: boolean | null | undefined;
+    /**
+     * Write nothing, but resolve to what would be written. It only fails on files that are out of date with `check: true`,
+     * or in CI with `unsafeCheckInCi`.
      *
      * @default false
      */
@@ -118,6 +127,10 @@ export interface NormalizedOptions {
      */
     cwd: string;
     check: boolean;
+    /**
+     * Whether `check` is only the default, so its failure has to say how to write the files.
+     */
+    isDefaultCheck: boolean;
     dryRun: boolean;
     force: boolean;
     /**

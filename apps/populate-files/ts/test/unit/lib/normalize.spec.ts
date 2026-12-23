@@ -1,6 +1,5 @@
 import { writeFile } from 'node:fs/promises';
 import Path from 'node:path';
-import { isCI } from 'ci-info';
 import { dir } from 'tmp-promise';
 import { stringToUint8Array, uint8ArrayToString } from 'uint8array-extras';
 import { expect } from '@leyman/expect';
@@ -31,6 +30,7 @@ suite('normalize', () => {
                 signed: false,
                 dryRun: true,
                 check: false,
+                isDefaultCheck: false,
                 force: false,
                 manifestPath: null,
                 cwd,
@@ -95,7 +95,8 @@ suite('normalize', () => {
                 isLfText: true,
                 signed: false,
                 dryRun: false,
-                check: isCI,
+                check: true,
+                isDefaultCheck: true,
                 force: false,
                 manifestPath: null,
                 cwd: process.cwd(),
@@ -143,6 +144,7 @@ suite('normalize', () => {
                 ],
                 targetDir: Path.join(cwd, 'target'),
                 check: false,
+                isDefaultCheck: false,
                 dryRun: true,
                 clean: true,
                 force: false,
@@ -174,7 +176,8 @@ suite('normalize', () => {
                     },
                 ],
                 targetDir: Path.resolve(),
-                check: isCI,
+                check: true,
+                isDefaultCheck: true,
                 dryRun: false,
                 clean: false,
                 force: false,

@@ -29,15 +29,16 @@ import { applyPlans, planFile } from './lib/populate-file.js';
  */
 
 /**
- * Write one file, or with `check` fail if it would change.
+ * Write one file with `check: false`. By default nothing is written, and it fails if the file would change.
  *
  * Resolves to whether the file was (or, with `dryRun`, would be) written, with an absolute `filePath`. With a
  * manifest, the file and manifest are both decided before either is written.
  *
  * @rejects {PopulateFilesCheckError} `File <path> not up to date. Reason: <reason>` (and the first differing line, for
- *   `content-changed`) with `check`, when the file would be created or changed
+ *   `content-changed`) with `check`, the default, when the file would be created or changed
  * @rejects {PopulateFilesOwnershipError} if a signed or manifest-tracked file can't be overwritten without losing edits (unless `force`)
- * @rejects {TypeError} if `signed` content isn't a string, or the file is the `manifest`
+ * @rejects {TypeError} if `signed` content isn't a string, the file is the `manifest`, or both `check` and
+ *   `unsafeCheckInCi` are given
  */
 export type PopulateFile = (
     params: PopulateFileParams,
@@ -45,7 +46,8 @@ export type PopulateFile = (
 ) => Promise<PopulationResponse>;
 
 /**
- * Write several files in parallel. Each `filePath` must be unique.
+ * Write several files in parallel with `check: false`. By default nothing is written, and it fails if any file would
+ * change. Each `filePath` must be unique.
  *
  * Resolves to one result per file, then one for the manifest, then one per file removed by `clean`.
  * Every file is decided before any is written or removed, so a refusal (or, with `check`, the one `Error` listing
@@ -55,7 +57,7 @@ export type PopulateFile = (
  * @rejects {PopulateFilesCheckError} as for {@link PopulateFile}, joined with `, ` per file
  * @rejects {PopulateFilesOwnershipError} as for {@link PopulateFile}
  * @rejects {TypeError} if two files (or one and the `manifest`) resolve to the same path, `signed` content isn't a
- *   string, or `clean` has no `manifest` (unless `unsafeCleanUnlisted`)
+ *   string, `clean` has no `manifest` (unless `unsafeCleanUnlisted`), or both `check` and `unsafeCheckInCi` are given
  * @rejects {GeneratedSignatureManifestError} if the `manifest` is invalid, or `clean` would remove a file it lists
  *   outside of both its directory and `targetDir`
  */
@@ -105,6 +107,7 @@ export const populateFile: PopulateFile = async (params, options) => {
     // The file is reported before its manifest, as a check of either fails the call
     await applyPlans(plans, {
         check: normalized.check,
+        isDefaultCheck: normalized.isDefaultCheck,
         dryRun: normalized.dryRun,
         firstOnly: true,
         manifestPath,
@@ -196,7 +199,7 @@ const findStalePaths = async ({
 };
 
 export const populateFiles: PopulateFiles = async (params, options) => {
-    const { files, cwd, check, dryRun, force, clean, targetDir, manifestPath } =
+    const { files, cwd, check, isDefaultCheck, dryRun, force, clean, targetDir, manifestPath } =
         await normalizeFilesParams(params, options);
     const previous = manifestPath === null ? null : await loadManifest(manifestPath);
 
@@ -231,6 +234,6 @@ export const populateFiles: PopulateFiles = async (params, options) => {
         })),
     ];
 
-    await applyPlans(plans, { check, dryRun, manifestPath, firstOnly: false });
+    await applyPlans(plans, { check, isDefaultCheck, dryRun, manifestPath, firstOnly: false });
     return plans.map(({ response }) => response);
 };

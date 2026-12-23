@@ -63,16 +63,23 @@ export class PopulateFilesOwnershipError extends PopulateFilesError {
 }
 
 /**
- * With `check`, files are out of date: they would be created, changed or (with `clean`) removed.
+ * With `check`, files are out of date: they would be created, changed or (with `clean`) removed. When `check` wasn't
+ * passed, and is only the default, the message says how to write them.
  */
 export class PopulateFilesCheckError extends PopulateFilesError {
     public readonly files: readonly OutdatedFile[];
 
     /**
      * @param files - every file that is out of date, and why
+     * @param options - how the check came about
+     * @param options.isDefaultCheck - whether nobody asked for the check, so the message says how to write instead
      */
-    public constructor(files: readonly OutdatedFile[]) {
-        super(files.map(file => formatErrorMessage(file)).join(', '));
+    public constructor(
+        files: readonly OutdatedFile[],
+        { isDefaultCheck = false }: { readonly isDefaultCheck?: boolean } = {}
+    ) {
+        const message = files.map(file => formatErrorMessage(file)).join(', ');
+        super(isDefaultCheck ? `${message}. Pass \`check: false\` to write the changes.` : message);
         this.name = 'PopulateFilesCheckError';
         this.files = files;
     }

@@ -8,12 +8,12 @@ Both packages are ESM only. From CommonJS, load them with a dynamic import: `con
 
 ## `populateFile(params, options?)`
 
-Writes one file, from `populate-files`.
+Checks one file, or with `check: false` writes it. From `populate-files`.
 
 ```ts
 import { populateFile } from 'populate-files';
 
-const result = await populateFile({ filePath: './out/config.json', content: { port: 8080 } });
+const result = await populateFile({ filePath: 'port.json', content: { port: 1 } }, { check: false });
 //    ^?
 ```
 
@@ -26,7 +26,7 @@ const result = await populateFile({ filePath: './out/config.json', content: { po
 | `true`    | `'content-changed'` | The file was overwritten.                               |
 | `true`    | `'stale-file'`      | The file was removed by `clean` (`populateFiles` only). |
 
-With `check`, any of the `updated` results throws a `PopulateFilesCheckError` instead: `File <path> not up to date. Reason: <reason>`, and for `content-changed` the first line that differs, as it would be written and as it is (`(line 3: expected "  \"b\": 2,", found "  \"b\": 3,")`). Its `files` lists each file and reason, with that `difference` for a changed file.
+With `check`, which is the default, any of the `updated` results throws a `PopulateFilesCheckError` instead: `File <path> not up to date. Reason: <reason>`, and for `content-changed` the first line that differs, as it would be written and as it is (`(line 3: expected "  \"b\": 2,", found "  \"b\": 3,")`). When `check` was only the default, the message ends with ``Pass `check: false` to write the changes.`` Its `files` lists each file and reason, with that `difference` for a changed file.
 
 ### `params`
 
@@ -52,20 +52,21 @@ const file = {
 
 ### `options`
 
-| Option                | Type            | Default                    | Description                                                                                                                                                                                                                              |
-| --------------------- | --------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check`               | `boolean`       | `true` in CI, else `false` | Don't write. Throw if any file would be created, changed or removed. Pass `false` to write files in CI.                                                                                                                                  |
-| `dryRun`              | `boolean`       | `false`                    | Don't write, but return what would change. Still throws with `check`.                                                                                                                                                                    |
-| `cwd`                 | `string \| URL` | the current directory      | Directory that `targetDir` and `manifest` are resolved from, and the formatter config for object `content` and the manifest is found from.                                                                                               |
-| `targetDir`           | `string`        | `'.'`                      | Directory that `filePath`s are resolved from, relative to `cwd`.                                                                                                                                                                         |
-| `clean`               | `boolean`       | `false`                    | `populateFiles` only. Remove the files the previous `manifest` lists that are no longer generated. Throws a `TypeError` without a `manifest`, unless `unsafeCleanUnlisted`. See [Clean](/packages/populate-files/guides/manifest#clean). |
-| `unsafeCleanUnlisted` | `boolean`       | `false`                    | `populateFiles` only, with `clean` and no `manifest`. Remove every other file in `targetDir`, hand-written or not. Throws a `TypeError` without `clean` or with a `manifest`.                                                            |
-| `force`               | `boolean`       | `false`                    | Overwrite or remove files despite an [ownership error](#errors), and drop orphaned manual sections.                                                                                                                                      |
-| `manifest`            | `string`        | —                          | Path of a [manifest](/packages/populate-files/guides/manifest) recording the generated files, relative to `cwd`.                                                                                                                         |
+| Option                | Type            | Default                          | Description                                                                                                                                                                                                                              |
+| --------------------- | --------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check`               | `boolean`       | `true`, or `false` with `dryRun` | Don't write. Throw if any file would be created, changed or removed. Only `false` writes files.                                                                                                                                          |
+| `unsafeCheckInCi`     | `boolean`       | `false`                          | `check` in CI, as [ci-info](https://www.npmjs.com/package/ci-info) detects it, and write anywhere else. Throws a `TypeError` with `check`. See [Upgrading to 3.0](/packages/populate-files/getting-started#upgrading-to-3-0).            |
+| `dryRun`              | `boolean`       | `false`                          | Don't write, but return what would change. Doesn't throw for files that are out of date, unless `check` is `true`.                                                                                                                       |
+| `cwd`                 | `string \| URL` | the current directory            | Directory that `targetDir` and `manifest` are resolved from, and the formatter config for object `content` and the manifest is found from.                                                                                               |
+| `targetDir`           | `string`        | `'.'`                            | Directory that `filePath`s are resolved from, relative to `cwd`.                                                                                                                                                                         |
+| `clean`               | `boolean`       | `false`                          | `populateFiles` only. Remove the files the previous `manifest` lists that are no longer generated. Throws a `TypeError` without a `manifest`, unless `unsafeCleanUnlisted`. See [Clean](/packages/populate-files/guides/manifest#clean). |
+| `unsafeCleanUnlisted` | `boolean`       | `false`                          | `populateFiles` only, with `clean` and no `manifest`. Remove every other file in `targetDir`, hand-written or not. Throws a `TypeError` without `clean` or with a `manifest`.                                                            |
+| `force`               | `boolean`       | `false`                          | Overwrite or remove files despite an [ownership error](#errors), and drop orphaned manual sections.                                                                                                                                      |
+| `manifest`            | `string`        | —                                | Path of a [manifest](/packages/populate-files/guides/manifest) recording the generated files, relative to `cwd`.                                                                                                                         |
 
 ## `populateFiles(params, options?)`
 
-Writes several files in parallel, from `populate-files`. `params` is an array of [`populateFile` params](#params), with unique `filePath`s (it rejects with a `TypeError` if two resolve to the same path or one is the `manifest`, or if `clean` has no `manifest`), and `options` are the [same](#options).
+Checks several files in parallel, or with `check: false` writes them. From `populate-files`. `params` is an array of [`populateFile` params](#params), with unique `filePath`s (it rejects with a `TypeError` if two resolve to the same path or one is the `manifest`, if `clean` has no `manifest`, or if both `check` and `unsafeCheckInCi` are given), and `options` are the [same](#options).
 
 ```ts
 import { populateFiles } from 'populate-files';
@@ -75,7 +76,7 @@ const results = await populateFiles(
         { filePath: 'a.json', content: { a: 1 } },
         { filePath: 'b.txt', content: 'b\n' },
     ],
-    { targetDir: './out', manifest: './out/.generated.json', clean: true }
+    { check: false, targetDir: './out', manifest: './out/.generated.json', clean: true }
 );
 ```
 
@@ -126,7 +127,10 @@ await loadAndPopulateFiles({ filePath: './dist/file-content.js' }, { targetDir: 
 import { populateFile, PopulateFilesOwnershipError } from 'populate-files';
 
 try {
-    await populateFile({ filePath: 'version.ts', content: 'export {};\n', signed: true });
+    await populateFile(
+        { filePath: 'version.ts', content: 'export {};\n', signed: true },
+        { check: false }
+    );
 } catch (error) {
     if (error instanceof PopulateFilesOwnershipError) {
         console.error(`${error.filePath}: ${error.reason}`);

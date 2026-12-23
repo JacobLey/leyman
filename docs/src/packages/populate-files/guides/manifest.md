@@ -18,7 +18,7 @@ await populateFiles(
         { filePath: 'schema.json', content: { type: 'object' } },
         { filePath: 'types.ts', content: 'export type Schema = object;\n', signed: true },
     ],
-    { targetDir: './out', manifest: './out/.generated.json', clean: true }
+    { check: false, targetDir: './out', manifest: './out/.generated.json', clean: true }
 );
 ```
 
@@ -91,7 +91,7 @@ await populateFile(
         content: { title: 'converted from schema.yaml' },
         manifestInputs: { generator: 'my-generator@1.0.0', './schema.yaml': contentHash(source) },
     },
-    { manifest: './.generated.json' }
+    { check: false, manifest: './.generated.json' }
 );
 ```
 
