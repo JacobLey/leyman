@@ -43,10 +43,10 @@ Without the service a test needs, it fails rather than skipping. Neither service
 
 ### Postgres tests
 
-Get each test's database from [`pg-dolly`](../../../tools/pg-dolly/) (a dev dependency): a clone of a template built once per test process from the package's committed `schema.sql`, which the [`schema-snapshot`](../nx-tasks-reference/build.md#schema-snapshot) target keeps up to date with its migrations. `pg-dolly` itself works with any runner; in this repo, follow its README's [mocha-chain pattern](../../../tools/pg-dolly/README.md#in-tests):
+Get each test's database from [`pg-dolly`](../../../tools/pg-dolly/) (a dev dependency): a clone of a template built from the package's committed `schema.sql`, which the [`schema-snapshot`](../nx-tasks-reference/build.md#schema-snapshot) target keeps up to date with its migrations. `pg-dolly` itself works with any runner; in this repo, follow its README's [mocha-chain pattern](../../../tools/pg-dolly/README.md#in-tests):
 
-- `test/helpers/database.ts` connects and builds the template in a root `before` (top level of the module), and closes in its `after`. Only `before`/`after` at the top level: a top-level `beforeEach` would clone a database for every test in the package.
-- It exports a `withDatabase()` fixture, called inside each suite that needs one: it clones in `beforeEach`, and keeps a failed test's database (`database.keep()`) in `afterEach`, so it can be inspected (`psql` with the printed name).
+- `test/helpers/database.ts` exports a `withDatabase()` fixture, called inside each suite that needs one. It connects in a `before` and closes in its `after`, gets the template in a second `before`, clones it in `beforeEach`, and keeps a failed test's database (`database.keep()`) in `afterEach`, so it can be inspected (`psql` with the printed name).
+- Every hook is inside `withDatabase()`, none at the top level of the module. A process evaluates the helper once, so a hook there is a root hook of the first test file to import it: under `mocha --parallel`, the tests of every other file in that process fail with a `HookOrderError`. A connection per suite costs about 10 ms, and the template is still built only once: whichever process asks first builds it, and the others find it on the server.
 - The test connects with the package's own client code, from `database.url`, with a small pool, and closes it in `afterEach`.
 - Data a test starts from is inserted by the test (or a fixture builder next to it). Don't assert values the database makes up (`now()`, generated ids) unless the test passes them in.
 
