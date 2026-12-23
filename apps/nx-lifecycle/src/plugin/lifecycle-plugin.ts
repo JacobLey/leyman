@@ -14,7 +14,7 @@ import Path from 'node:path';
 import { createNodesFromFiles, readJsonFile } from '@nx/devkit';
 import { deepEqual } from 'fast-equals';
 import { NOOP_EXECUTOR, stageOutputs } from '#internal/lifecycle/constants.js';
-import { replacedByScriptRemedy } from '#internal/lifecycle/errors.js';
+import { noProjectJsonMessage, replacedByScriptRemedy } from '#internal/lifecycle/errors.js';
 import { planLifecycle } from '#internal/lifecycle/processor.js';
 import { findUndefinedDependencies, findUnusedBindings } from '#internal/lifecycle/typos.js';
 import { assertProjectJson } from '#schemas';
@@ -94,9 +94,7 @@ const validateProject = (
         }
         const hook = targets[lifecycleTarget.name];
         if (!hook) {
-            errors.push(
-                `${targetName} is bound to ${lifecycleTarget.name}, but nx-lifecycle only adds lifecycle targets to projects with a project.json. Add one`
-            );
+            errors.push(noProjectJsonMessage(targetName, lifecycleTarget.name));
         } else if (!hasDependency(hook.dependsOn, targetName)) {
             errors.push(
                 `${targetName} is bound to ${lifecycleTarget.name}, but is not declared in project.json. Declare it there so nx-lifecycle can wire it`

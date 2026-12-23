@@ -9,7 +9,12 @@ import { formatFiles } from 'format-file';
 import { getErrorMessage, hasCode } from 'unknown-error';
 import { assertNxJson, assertProjectJson } from '#schemas';
 import { NOOP_EXECUTOR } from './constants.js';
-import { NxLifecycleCheckError, NxLifecycleError, replacedByScriptRemedy } from './errors.js';
+import {
+    noProjectJsonMessage,
+    NxLifecycleCheckError,
+    NxLifecycleError,
+    replacedByScriptRemedy,
+} from './errors.js';
 import { normalizeOptions } from './normalizer.js';
 import { planLifecycle, processNxAndProjectJsons } from './processor.js';
 import { findUndefinedDependencies, findUnusedBindings } from './typos.js';
@@ -36,7 +41,8 @@ const loadJsonConfigs = async ({
             try {
                 return { name, path, rawData: await readFile(path, 'utf8') };
             } catch (err) {
-                // Projects inferred from other files (e.g. only a package.json) get no lifecycle targets
+                // Projects inferred from other files (e.g. only a package.json) get no lifecycle targets, see
+                // `assertProjectJsons`
                 if (hasCode(err, 'ENOENT')) {
                     return null;
                 }
@@ -116,6 +122,37 @@ const assertNotReplaced = (
         );
     if (replaced.length > 0) {
         throw new NxLifecycleError(replaced.join('\n'));
+    }
+};
+
+/**
+ * Refuses a project that has a bound target, but no `project.json` to write the stages to, such as one with only a
+ * `package.json`. A stage would pass without running the target there.
+ *
+ * @param plan - bindings
+ * @param context - every project, with the targets Nx finds
+ * @param withProjectJson - names of the projects that get lifecycle targets
+ * @throws {NxLifecycleError} naming each such target and its project
+ */
+const assertProjectJsons = (
+    { boundTargets }: LifecyclePlan,
+    { projects }: NxContext,
+    withProjectJson: ReadonlySet<string>
+): void => {
+    const unwired = projects
+        .filter(({ name }) => !withProjectJson.has(name))
+        .flatMap(({ name, targets = {} }) =>
+            boundTargets
+                .entries()
+                .filter(([targetName]) => Object.hasOwn(targets, targetName))
+                .map(
+                    ([targetName, hook]) =>
+                        `${name}: ${noProjectJsonMessage(targetName, hook.name)}`
+                )
+                .toArray()
+        );
+    if (unwired.length > 0) {
+        throw new NxLifecycleError(unwired.join('\n'));
     }
 };
 
@@ -225,7 +262,9 @@ export const lifecycleInternal = async (
     const { processedNxJson, processedProjectJsons } = processed;
 
     const plan = planLifecycle(normalized);
-    assertNotReplaced(plan, context, new Set(projectJsons.map(({ name }) => name)));
+    const withProjectJson = new Set(projectJsons.map(({ name }) => name));
+    assertProjectJsons(plan, context, withProjectJson);
+    assertNotReplaced(plan, context, withProjectJson);
     assertDefined(plan, context, normalized);
 
     await saveJsonConfigs({

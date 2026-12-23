@@ -47,6 +47,6 @@ Use this sparingly. If many projects need the same dependency, it belongs in the
 
 ## Limitations
 
-- Only projects with a `project.json` get lifecycle targets. Projects inferred from `package.json` alone don't.
+- Only projects with a `project.json` get lifecycle targets. Projects inferred from `package.json` alone don't, and fail if they have a bound target.
 - A target created by another Nx plugin is only wired if it is also declared in `project.json`, e.g. `"vite:build": {}`.
 - Nx must load the plugin before it can build anything, so a workspace can't use the plugin from its own unbuilt source. Depend on a published version, or use the [executor](/packages/nx-lifecycle/guides/executor).

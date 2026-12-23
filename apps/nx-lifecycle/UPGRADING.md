@@ -24,6 +24,12 @@ This is for you if your bindings cover targets that no project has yet, or no lo
 
 The plugin's `warnUnusedBindings` is gone, and fails. Replace `"warnUnusedBindings": false` with `"allowUnusedBindings": true`, and remove `"warnUnusedBindings": true`.
 
+### A bound target in a project without a `project.json` fails
+
+Only a project with a `project.json` gets stages. In one that has only a `package.json`, the executor and the command used to skip a bound target, such as a `compile` script, so `nx run-many -t build` passed without running it. They now fail, naming the project and target, as the plugin does.
+
+This is for you if you have such a project. Add a `project.json` to it (`{}` is enough) and write the files again. If the target has nothing to do with the lifecycle, rename it, or keep Nx from reading the script, by listing only the others in `nx.includedScripts` of the `package.json`.
+
 ### `nx` and `@nx/devkit` are peer dependencies
 
 They used to be regular dependencies, at the version of Nx that nx-lifecycle was built with. In a workspace on another version, that installed a second Nx, which built the project graph for the plugin. nx-lifecycle now runs with the Nx of your workspace, which can be 22, 23 or 24.

@@ -38,3 +38,13 @@ export class NxLifecycleCheckError extends NxLifecycleError {
  */
 export const replacedByScriptRemedy =
     'Rename the script and bind it to a hook, or keep Nx from making it a target, by listing only the others in nx.includedScripts of the package.json';
+
+/**
+ * Why a bound target doesn't run in its hook in a project without a `project.json`.
+ *
+ * @param targetName - bound target the project has
+ * @param hookName - hook it is bound to
+ * @returns error message, without the project
+ */
+export const noProjectJsonMessage = (targetName: string, hookName: string): string =>
+    `${targetName} is bound to ${hookName}, but nx-lifecycle only adds lifecycle targets to projects with a project.json. Add one`;

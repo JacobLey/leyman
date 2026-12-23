@@ -540,6 +540,39 @@ suite('Nx workspace', () => {
         );
 
         withConfig.test(
+            'Refuses a bound target in a project with only a package.json, before writing anything',
+            async function (this: Context, { root, lifecycle }) {
+                this.timeout(60_000);
+                await writeJson(Path.join(root, 'package.json'), {
+                    name: 'workspace',
+                    private: true,
+                    workspaces: ['packages/*'],
+                });
+                const path = Path.join(root, 'packages/c/package.json');
+                await writeJson(path, { name: 'c', scripts: { compile: 'echo', docs: 'echo' } });
+
+                const thrown: unknown = await expect(lifecycle(['--write'])).to.be.rejectedWith(
+                    Error
+                );
+                expect(thrown).to.have.property(
+                    'stderr',
+                    'c: compile is bound to build:run, but nx-lifecycle only adds lifecycle targets to projects with a project.json. Add one\n'
+                );
+                expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.equal('{}');
+
+                // Nothing is lost in one without a bound target
+                await writeJson(path, { name: 'c', scripts: { docs: 'echo' } });
+                await lifecycle(['--write']);
+                await writeJson(path, { name: 'c', scripts: { compile: 'echo' } });
+                await writeJson(Path.join(root, 'packages/c/project.json'), {});
+                await lifecycle(['--write']);
+                expect(
+                    await readFile(Path.join(root, 'packages/c/project.json'), 'utf8')
+                ).to.include('build:run');
+            }
+        );
+
+        withConfig.test(
             'Fails on a missing config file',
             async function (this: Context, { root, lifecycle }) {
                 this.timeout(60_000);

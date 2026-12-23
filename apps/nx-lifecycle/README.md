@@ -112,7 +112,7 @@ Every time Nx builds the project graph, the plugin checks the merged configurati
 
 ### Limitations
 
-- Only projects with a `project.json` get lifecycle targets.
+- Only projects with a `project.json` get lifecycle targets. A bound target in any other project fails, rather than run outside of its stage.
 - A target created by another Nx plugin is only wired if it is also declared in `project.json`.
 - Nx must load the plugin before it can build anything, so a workspace can't use the plugin from its own unbuilt source. Depend on a published version.
 
@@ -438,6 +438,7 @@ The CLI exits with code 1, and prints a message naming the file and what to chan
 - the config file is missing, isn't JSON, or doesn't match the schema;
 - its stages and bindings can't work together, a stage depends on a name that is neither a stage nor a target of any project, or no project has a bound target;
 - a `project.json` target or `package.json` script has the name of a lifecycle target;
+- a project without a `project.json` has a bound target;
 - a target of yours depends on an anchor or hook;
 - `--cwd` doesn't exist, or is passed twice;
 - `nx.json` or a `project.json` isn't valid, or can't be read.
