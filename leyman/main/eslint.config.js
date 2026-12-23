@@ -10,8 +10,8 @@ export default [
         languageOptions: {
             parserOptions: {
                 projectService: {
-                    // No tsconfig, so lint nested scripts like top-level files
-                    allowDefaultProject: ['*.js', 'scripts/*.mjs'],
+                    // No tsconfig, so lint nested scripts and tests like top-level files
+                    allowDefaultProject: ['*.js', 'scripts/*.mjs', 'test/*.mjs'],
                     maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING:
                         maxScriptsLinted,
                 },
@@ -19,8 +19,8 @@ export default [
         },
     },
     {
-        // One-shot scripts that Nx runs per project, not modules anyone imports
-        files: ['scripts/**'],
+        // One-shot scripts that Nx runs per project, not modules anyone imports, and their tests
+        files: ['scripts/**', 'test/**'],
         rules: {
             // Plain JS can't declare return types
             '@typescript-eslint/explicit-function-return-type': 'off',

@@ -289,6 +289,14 @@
       "why": "the gofmt target"
     },
     {
+      "path": "leyman/main/scripts/nx-run-lock.mjs",
+      "why": "the Nx plugin that keeps two runs from building in one worktree at once"
+    },
+    {
+      "path": "leyman/main/test/nx-run-lock.test.mjs",
+      "why": "tests the run lock against the real Nx"
+    },
+    {
       "path": "leyman/main/scripts/visible-files.mjs",
       "why": "lists the files Git would see from the .gitignore files, for the checks that read the workspace"
     },
