@@ -22,7 +22,7 @@ const isOptionalPeer = (specifier: string): boolean =>
     optionalPeers.some(peer => specifier === peer || specifier.startsWith(`${peer}/`));
 
 suite('Published declarations', function (this: Suite) {
-    // Type-checks every published declaration file
+    // TypeScript 6 loads Node.js's types and the libraries' in JavaScript, about a second on an idle machine
     this.timeout(30_000);
 
     test('Type-check without the optional peers installed', async () => {
@@ -67,11 +67,18 @@ suite('Published declarations', function (this: Suite) {
         const program = ts.createProgram(declarations, options, host);
 
         expect(
-            ts.formatDiagnostics(ts.getPreEmitDiagnostics(program), {
-                getCanonicalFileName: fileName => fileName,
-                getCurrentDirectory: () => packageDirectory,
-                getNewLine: () => '\n',
-            })
+            ts.formatDiagnostics(
+                // Of these files alone: checking Node.js's and the libraries' own takes several times as long
+                program
+                    .getSourceFiles()
+                    .filter(({ fileName }) => declarations.includes(fileName))
+                    .flatMap(file => ts.getPreEmitDiagnostics(program, file)),
+                {
+                    getCanonicalFileName: fileName => fileName,
+                    getCurrentDirectory: () => packageDirectory,
+                    getNewLine: () => '\n',
+                }
+            )
         ).to.equal('');
     });
 });
