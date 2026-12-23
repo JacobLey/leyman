@@ -51,17 +51,26 @@ const mochaTimeoutInput: Input = { env: 'MOCHA_TIMEOUT' };
  * @returns each named input
  */
 export const namedInputs = (options: ResolvedOptions): Record<NamedInputName, Input[]> => {
+    // What a package has at its root for others to load
+    const rootFiles = [
+        '{projectRoot}/executors.json',
+        '{projectRoot}/*.{js,cjs,mjs}',
+        '{projectRoot}/*.d.{ts,cts,mts}',
+        // A schema a package exports for dependents to load, e.g. with `import.meta.resolve`
+        '{projectRoot}/*.sql',
+        '{projectRoot}/data/**/*',
+        '{projectRoot}/out/**/*',
+    ];
     const own: Record<NamedInputName, Input[]> = {
-        'dependency-files': [
-            '{projectRoot}/executors.json',
-            '{projectRoot}/*.(c|m)?js',
-            '{projectRoot}/*.d.(c|m)?ts',
-            // A schema a package exports for dependents to load, e.g. with `import.meta.resolve`
-            '{projectRoot}/*.sql',
-            '{projectRoot}/data/**/*',
-            '{projectRoot}/out/**/*',
+        // A dependency's lint config changes nothing for a dependent
+        'dependency-files': [...rootFiles, '!{projectRoot}/eslint.config.js'],
+        // Lists the files again rather than naming `dependency-files`: Nx applies a `!` to every input the project has in
+        // the same target, so that would take the lint config out of `eslint-input` too
+        'package-files': [
+            '{projectRoot}/package.json',
+            ...rootFiles,
+            ...options.namedInputs['dependency-files'],
         ],
-        'package-files': ['{projectRoot}/package.json', 'dependency-files'],
         'eslint-input': ['{projectRoot}/eslint.config.js'],
         'ts-source': [
             nodeVersion,

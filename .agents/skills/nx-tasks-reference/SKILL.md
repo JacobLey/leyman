@@ -35,7 +35,7 @@ Named inputs in [`nx.json`](../../../nx.json):
   <!-- fork-manifest:end -->
 - `dependency-builds`: the `.js` and `.d.ts` files in dependencies' `dist/`, and their `package-surface.json`, via `dependentTasksOutputFiles`. Dependents rebuild when a dependency's build output changes, not when its source changes. This is why tests compile to `dist-test/` rather than `dist/tests/`: `dependentTasksOutputFiles` ignores negated outputs, so tests inside `dist/` would rebuild every dependent when they change.
 - `package-files`: the project's own tracked entry points (`package.json`, `bin.mjs`, `out/`, `data/`…).
-- `^dependency-files`: dependencies' `package-files`, minus `package.json`. Targets list it directly, because Nx does not allow `^` inside a named input. A dependency's `package.json` reaches dependents through its `package-surface.json` instead, written by [`sync-injected`](#sync-injected), which drops fields that can't affect them (`version`, `description`, `scripts`, `devDependencies`…), so a release's version bump reruns only the bumped package's tasks. A task whose result reads one of those fields of a dependency lists `^package-files` instead, as `vitepress-build` does for `homepage`.
+- `^dependency-files`: dependencies' `package-files`, minus `package.json` and `eslint.config.js`. Targets list it directly, because Nx does not allow `^` inside a named input. A dependency's `package.json` reaches dependents through its `package-surface.json` instead, written by [`sync-injected`](#sync-injected), which drops fields that can't affect them (`version`, `description`, `scripts`, `devDependencies`…), so a release's version bump reruns only the bumped package's tasks. A task whose result reads one of those fields of a dependency lists `^package-files` instead, as `vitepress-build` does for `homepage`.
 - `test-source`: `ts-source` plus `test/`, `tsconfig.test.json`, the project's own `package-files`, the builds of its dependencies and itself, and the c8 config.
   <!-- fork-manifest:when go -->
 - `go-project`: a Go project's `goSource` (its `go.mod`, `go.sum` and `.go` files), its `VERSION` (which `go:embed` can read), the Go version, and gonx, which runs the task. gonx defines `goSource` in each Go project, over any in `nx.json`, so an addition to it goes here. Go targets also hash `^go-project`.
@@ -46,11 +46,12 @@ Named inputs in [`nx.json`](../../../nx.json):
 - `shared-globals`: the Node version. The cache is shared between worktrees through the `nx-cache` sidecar.
 - `postgres` and `valkey`: the versions of the services a task runs against (and of `pg_dump`), read from the running server, since the same image in the devcontainer and in Dagger is only pinned by convention. A project whose integration tests use one adds it to the target defaults' inputs with Nx's spread, rather than copying the list: `"mocha-integration-test": { "inputs": ["...", "valkey"] }`. Any other tool from outside the repository that a task's result depends on needs a `runtime` input like these, or a cached result outlives a change to it.
 
-Gotchas, all verified on Nx 23:
+Gotchas:
 
 - Nx hashes the root `tsconfig.base.json` into every task, or the root `tsconfig.json` if there is none. So `tsconfig.base.json` stays empty, and shared compiler options go in [`@leyman/configs`](../../../leyman/configs/): an edit to `tsconfig.base.json` misses the cache on every task. The root `tsconfig.json` is free to change, as its `references` do with each new package.
 - **Hash a dependency's `dist/` with `dependentTasksOutputFiles`.** Nx only sees files Git doesn't ignore, so a glob like `^{projectRoot}/dist/**` matches nothing, which [`check-nx-targets`](#check-nx-targets) fails on.
-- **`dependentTasksOutputFiles` does not support extglobs** like `*.(c|m)?js`. Use one entry per extension. Plain file inputs do support them.
+- **A parenthesis in a glob needs one of `?*+@!` before it,** in inputs, outputs and `dependentTasksOutputFiles` alike. Nx takes the one in `*.(c|m)?js` literally, so that matches nothing: write `*.?(c|m)js` or `*.{js,cjs,mjs}`. [`check-nx-targets`](#check-nx-targets) fails on it.
+- **A `!` pattern applies to every input the project has in the target,** whichever named input it comes from and wherever it is in the list. So one in `package-files` would also take its file out of `eslint-input`. `!(name)` in a glob does the same. Under `^` it only applies to the dependencies.
 - **A generator's inputs must include everything it reads,** not just the files it writes. `barrelify` hashes all of `src/`, since adding a sibling module changes the barrel.
 - **Clean output inside the task that writes it** (as `tsc` and the test targets do), not in a separate uncached target. An uncached cleanup runs every time and forces every cached output to be copied back.
 
@@ -244,7 +245,13 @@ pnpm keeps that by design: peer issues come from resolution, and `pnpm peers che
 
 ### `check-nx-targets`
 
-Fails if a key of `nx.json`'s `targetDefaults` is neither a stage or hook of `lifecycle.json` nor bound by it, a file input of a target or named input (in `nx.json` or a `project.json`) is a pattern under a path Git ignores, which Nx can't see, a target has inputs or is cached but has no `externalDependencies` input (an `nx:noop` needs none), or a project's `README.md` has a `ts` block but the project lacks [`readme-typecheck`](#readme-typecheck) (`leyman/main/scripts/check-nx-targets.mjs`). `{projectRoot}` in `nx.json` is checked against the root `.gitignore`, and only `project.json` files Git would see are read. Runs in `check:lint`.
+Fails if a key of `nx.json`'s `targetDefaults` is neither a stage or hook of `lifecycle.json` nor bound by it, a file input of a target or named input (in `nx.json` or a `project.json`) is a pattern under a path Git ignores, which Nx can't see, a target has inputs or is cached but has no `externalDependencies` input (an `nx:noop` needs none), or a project's `README.md` has a `ts` block but the project lacks [`readme-typecheck`](#readme-typecheck) (`leyman/main/scripts/check-nx-targets.mjs`). It also fails on a binding in `lifecycle.json` for a target `targetDefaults` lacks, and on a parenthesis Nx's globs take literally, such as `*.(c|m)?js`. `{projectRoot}` in `nx.json` is checked against the root `.gitignore`, and only `project.json` files Git would see are read. Runs in `check:lint`.
+
+<!-- fork-manifest:repo-only -->
+
+A file input that matches no file fails too, since a change to what it was written for would rerun nothing. A pattern in `nx.json` has to match in one project at least, and one in a `project.json` in its own. The script lists the few patterns kept for files that may be added, each with the reason. It skips this inside Dagger, whose source leaves files out.
+
+<!-- fork-manifest:end -->
 
 **Add when:** Never: only `@leyman/main` has it.
 

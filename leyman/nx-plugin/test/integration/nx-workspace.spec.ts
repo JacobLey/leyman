@@ -109,7 +109,17 @@ suite('Nx workspace', () => {
             return JSON.parse(stdout) as ShownProject;
         };
 
-        return { root, writeNxJson, showProject };
+        // The files Nx hashes for a target, from the workspace root
+        const showInputs = async (target: string): Promise<string[]> => {
+            const { stdout } = await execFileAsync(
+                process.execPath,
+                [nxBin, 'show', 'target', 'inputs', target, '--json'],
+                { cwd: root, env }
+            );
+            return (JSON.parse(stdout) as { files: string[] }).files;
+        };
+
+        return { root, writeNxJson, showProject, showInputs };
     });
 
     withWorkspace.afterEach(async ({ root }) => {
@@ -165,6 +175,47 @@ suite('Nx workspace', () => {
             expect(Object.keys(a.targets))
                 .to.include('lint')
                 .and.not.include.members(['biome', 'eslint']);
+        }
+    );
+
+    withWorkspace.test(
+        "Hashes a package's root scripts and declarations, and its lint config only to lint it",
+        async function (this: Context, { root, writeNxJson, showInputs }) {
+            this.timeout(60_000);
+            await writeNxJson(undefined);
+            const rootFiles = [
+                'bin.cjs',
+                'bin.js',
+                'bin.mjs',
+                'types.d.cts',
+                'types.d.mts',
+                'types.d.ts',
+            ].map(file => `packages/a/${file}`);
+            for (const file of rootFiles) {
+                await writeFile(Path.join(root, file), '');
+            }
+            // Named here rather than inferred: a target that names packages only resolves where they are installed
+            const target = (inputs: readonly string[]): object => ({
+                command: 'true',
+                cache: true,
+                inputs: [...inputs, { externalDependencies: [] }],
+            });
+            await writeJson(Path.join(root, 'packages/a/project.json'), {
+                name: 'a',
+                targets: { tsc: {}, lint: target(['eslint-input', 'package-files']) },
+            });
+            await writeJson(Path.join(root, 'packages/b/project.json'), {
+                name: 'b',
+                targets: { dependent: target(['^dependency-files']) },
+            });
+
+            const dependent = await showInputs('b:dependent');
+            const lint = await showInputs('a:lint');
+
+            expect(dependent)
+                .to.include.members(rootFiles)
+                .and.not.include('packages/a/eslint.config.js');
+            expect(lint).to.include.members([...rootFiles, 'packages/a/eslint.config.js']);
         }
     );
 

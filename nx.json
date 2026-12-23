@@ -42,7 +42,12 @@
     ],
     "package-files": [
       "{projectRoot}/package.json",
-      "dependency-files"
+      "{projectRoot}/executors.json",
+      "{projectRoot}/*.{js,cjs,mjs}",
+      "{projectRoot}/*.d.{ts,cts,mts}",
+      "{projectRoot}/*.sql",
+      "{projectRoot}/data/**/*",
+      "{projectRoot}/out/**/*"
     ],
     "package-docs": [
       "{projectRoot}/README.md",
@@ -53,11 +58,12 @@
     ],
     "dependency-files": [
       "{projectRoot}/executors.json",
-      "{projectRoot}/*.(c|m)?js",
-      "{projectRoot}/*.d.(c|m)?ts",
+      "{projectRoot}/*.{js,cjs,mjs}",
+      "{projectRoot}/*.d.{ts,cts,mts}",
       "{projectRoot}/*.sql",
       "{projectRoot}/data/**/*",
-      "{projectRoot}/out/**/*"
+      "{projectRoot}/out/**/*",
+      "!{projectRoot}/eslint.config.js"
     ],
     "eslint-input": [
       "{projectRoot}/eslint.config.js"
@@ -430,8 +436,12 @@
         "dependency-builds",
         {
           "externalDependencies": [
-            "ignore"
+            "ignore",
+            "nx"
           ]
+        },
+        {
+          "runtime": "{ git ls-files --cached --others --exclude-per-directory=.gitignore; git ls-files --deleted; } 2>/dev/null | cksum"
         },
         "{workspaceRoot}/leyman/main/scripts/check-nx-targets.mjs",
         "{workspaceRoot}/leyman/main/scripts/visible-files.mjs",
