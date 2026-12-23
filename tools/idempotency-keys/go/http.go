@@ -137,7 +137,8 @@ func (k *Keys) Middleware(options func(r *http.Request) HandleOptions) func(next
 //
 // Once a request with a key runs, it runs to its end: its context has the caller's values, but neither its cancellation
 // nor its deadline, so a caller that hangs up doesn't stop next halfway, with that failure stored as the answer to every
-// retry. A handler that needs a deadline sets its own, below the lease.
+// retry. A handler that needs a deadline sets its own, below the lease, and one that may run longer than the lease renews
+// it with [Renew]. A caller that hangs up while its request waits on another ends the wait.
 //
 // A request without a key runs as is, unless Required. When next panics, the attempt doesn't end: its lease runs out,
 // and a later request with the key runs. When the response can't be stored ([ErrUnsendableResponse]) or the store
@@ -206,9 +207,26 @@ func (k *Keys) handleKey(
 	}
 }
 
+type attemptKey struct{}
+
+// Renew renews the lease of the request being handled by [Keys.Handle], from the context its handler was given, so it runs
+// out a lease from now, as [Attempt.Renew] does. It is for a handler that may run longer than the lease, called between
+// its steps, more often than that.
+//
+// It returns whether the request still holds its key, false once another took over (or the key expired), so the handler
+// should stop. A request without a key has no lease, so it returns true.
+func Renew(ctx context.Context) (bool, error) {
+	attempt, ok := ctx.Value(attemptKey{}).(*Attempt)
+	if !ok {
+		return true, nil
+	}
+
+	return attempt.Renew(ctx)
+}
+
 func (k *Keys) run(writer http.ResponseWriter, request *http.Request, attempt *Attempt, body []byte, next http.Handler) {
 	// A caller that hangs up must not stop the handler halfway: whatever it answers then is every retry's answer
-	ctx := context.WithoutCancel(request.Context())
+	ctx := context.WithValue(context.WithoutCancel(request.Context()), attemptKey{}, attempt)
 	run := request.WithContext(ctx)
 	run.Body = io.NopCloser(bytes.NewReader(body))
 	before := writer.Header().Clone()

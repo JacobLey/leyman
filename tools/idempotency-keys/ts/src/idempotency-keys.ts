@@ -26,6 +26,7 @@ export type {
     BeginResult,
     HandleOptions,
     IdempotencyKeysOptions,
+    RunningRequest,
 } from './lib/idempotency-keys.js';
 export { defaultRespondPolicy, IdempotencyKeys } from './lib/idempotency-keys.js';
 export { parseIdempotencyKey } from './lib/key.js';

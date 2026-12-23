@@ -28,13 +28,13 @@ While a request waits, it claims the key again 50 ms after its first try, then t
 
 Reads the request's `Idempotency-Key`, runs `run(request)` for the first request with the key, and stores its response by the policy. Another request runs it again only if the first [never answered](/packages/idempotency-keys/guides/responses#requests-that-never-answer) and its lease ran out, or the policy released its response.
 
-| Parameter           | Type                                      | Description                                                     |
-| ------------------- | ----------------------------------------- | --------------------------------------------------------------- |
-| `request`           | `Request`                                 | The request. Its body must be unread.                           |
-| `options.scope`     | `string`                                  | Required, not empty. Who is calling.                            |
-| `options.operation` | `string`                                  | Optional, not empty. Which operation the request is for.        |
-| `options.required`  | `boolean`                                 | Whether a request without a key is a `400`. `false` by default. |
-| `run`               | `(request: Request) => Promise<Response>` | Runs the request, given an unread copy of it.                   |
+| Parameter           | Type                                                               | Description                                                                       |
+| ------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `request`           | `Request`                                                          | The request. Its body must be unread.                                             |
+| `options.scope`     | `string`                                                           | Required, not empty. Who is calling.                                              |
+| `options.operation` | `string`                                                           | Optional, not empty. Which operation the request is for.                          |
+| `options.required`  | `boolean`                                                          | Whether a request without a key is a `400`. `false` by default.                   |
+| `run`               | `(request: Request, running: RunningRequest) => Promise<Response>` | Runs the request, given an unread copy of it. `running.renew()` renews its lease. |
 
 The copy's `signal` never aborts, so a request with a key [runs to its end](/packages/idempotency-keys/guides/responses#callers-that-hang-up) even if its caller hangs up. A request without a key runs as it came.
 
@@ -57,12 +57,13 @@ The fingerprint is the method, the path and query of `request.url` (`/notes?draf
 
 Claims a key, for a framework without `fetch`'s `Request`. A completed request's response is replayed, and a running one is waited on (up to `waitMs`). A key on a different request is a mismatch at once, without waiting. See [Other frameworks](/packages/idempotency-keys/guides/other-frameworks).
 
-| Parameter     | Type     | Description                                                                   |
-| ------------- | -------- | ----------------------------------------------------------------------------- |
-| `scope`       | `string` | Required, not empty.                                                          |
-| `operation`   | `string` | Optional, not empty.                                                          |
-| `key`         | `string` | The key, from [`parseIdempotencyKey()`](#parseidempotencykey-values).         |
-| `fingerprint` | `string` | The request's hash, from [`computeFingerprint()`](#computefingerprint-input). |
+| Parameter     | Type          | Description                                                                        |
+| ------------- | ------------- | ---------------------------------------------------------------------------------- |
+| `scope`       | `string`      | Required, not empty.                                                               |
+| `operation`   | `string`      | Optional, not empty.                                                               |
+| `key`         | `string`      | The key, from [`parseIdempotencyKey()`](#parseidempotencykey-values).              |
+| `fingerprint` | `string`      | The request's hash, from [`computeFingerprint()`](#computefingerprint-input).      |
+| `signal`      | `AbortSignal` | Optional. Ends the wait once it aborts. A request that already holds the key runs. |
 
 **Returns** `Promise<BeginResult>`, one of:
 

@@ -94,6 +94,11 @@ export interface BeginParams {
      * The request's fingerprint, from {@link computeFingerprint}.
      */
     readonly fingerprint: string;
+    /**
+     * Ends the wait on a running request once it aborts, such as when the caller hung up. It only ever stops a request
+     * that doesn't hold the key: one that claimed it runs.
+     */
+    readonly signal?: AbortSignal;
 }
 
 /**
@@ -124,6 +129,23 @@ export interface HandleOptions {
      */
     readonly required?: boolean;
 }
+
+/**
+ * What a handler can do about the request it runs, in `handle()`.
+ */
+export interface RunningRequest {
+    /**
+     * Renews the request's lease: it runs out `leaseMs` from now, and the key expires `ttlMs` from now. For a handler
+     * that may run longer than `leaseMs`, called between its steps, more often than that.
+     *
+     * @returns Whether the request still holds its key, `false` once another took over (or the key expired), so the
+     * handler should stop. A request without a key has no lease, so `true`
+     * @rejects When the store has no `renew`, with `IdempotencyKeysRenewUnsupportedError`
+     */
+    readonly renew: () => Promise<boolean>;
+}
+
+const withoutKey: RunningRequest = { renew: async () => true };
 
 const defaultTtlMs = 86_400_000;
 const defaultLeaseMs = 60_000;
@@ -253,23 +275,27 @@ export class IdempotencyKeys {
      * Claims a key for a request. A request with the key that completed is replayed, and one still running is
      * waited on (up to `waitMs`). A key used on a different request is a mismatch, at once.
      *
-     * @param params - Scope, operation, key and fingerprint
+     * @param params - Scope, operation, key and fingerprint, and a signal that ends the wait
      * @returns Whether to run, replay, or answer `409` or `422`
      * @throws {IdempotencyKeysOptionError} When `scope`, `operation` or `key` is empty or not well-formed Unicode
+     * @rejects {unknown} The signal's reason, once it aborts before the request holds the key
      */
     public async begin(params: BeginParams): Promise<BeginResult> {
         checkPart('scope', params.scope);
         checkPart('operation', params.operation);
         checkPart('key', params.key);
         const identity = await computeIdentity(params);
-        const { fingerprint } = params;
+        const { fingerprint, signal } = params;
+        signal?.throwIfAborted();
         const deadline = performance.now() + this.#waitMs;
 
         // Subscribed before the first claim, so no notification after it is missed
         const wakeup = new Wakeup();
-        const unsubscribe = this.#notifier?.subscribe(identity, () => {
+        const wake = (): void => {
             wakeup.wake();
-        });
+        };
+        const unsubscribe = this.#notifier?.subscribe(identity, wake);
+        signal?.addEventListener('abort', wake);
         try {
             let { attempt, result } = await this.#claim(identity, fingerprint);
             // Waits while another request with the same fingerprint runs. A mismatch never waits
@@ -280,6 +306,7 @@ export class IdempotencyKeys {
                     return { outcome: 'conflict' };
                 }
                 await wakeup.sleep(Math.min(firstPollMs * 2 ** polls, maxPollMs, remaining));
+                signal?.throwIfAborted();
                 polls++;
                 wakeup.reset();
                 ({ attempt, result } = await this.#claim(identity, fingerprint));
@@ -294,39 +321,43 @@ export class IdempotencyKeys {
             return { outcome: 'replay', response: result.response };
         } finally {
             unsubscribe?.();
+            signal?.removeEventListener('abort', wake);
         }
     }
 
     /**
-     * Handles a request with fetch's `Request` and `Response`: reads its `Idempotency-Key` header, runs `run`
-     * for the first request with the key, and stores its response by the respond policy. A replay has the header
-     * `Idempotent-Replayed: true`. Each response is read whole, to store it, so a streamed one is buffered before it is sent.
+     * Handles a request with fetch's `Request` and `Response`: reads its `Idempotency-Key` header, runs `run` for the
+     * first request with the key, and stores its response by the respond policy. A replay has the header
+     * `Idempotent-Replayed: true`. Each response is read whole, to store it, so a streamed one is buffered before it is
+     * sent.
      *
      * A request without a key runs as is, unless `required`. When `run` rejects, the attempt doesn't end:
      * its lease runs out, and a later request with the key runs. When the response can't be stored (a replay couldn't
      * send it, or the store fails to complete or release it), it is still returned, and the failure goes to `onError`.
      *
-     * Once a request with a key runs, it runs to its end: `run` gets a copy whose `signal` never aborts, so a caller
+     * A caller that hangs up while its request waits on another ends the wait, and `handle()` rejects with its signal's
+     * reason. Once a request with a key runs, it runs to its end: `run` gets a copy whose `signal` never aborts, so a caller
      * that hangs up doesn't stop it halfway, with that failure stored as the answer to every retry. A handler that needs a
-     * deadline sets its own, below `leaseMs`. The request given to `handle()` keeps its signal and stays unread.
+     * deadline sets its own, below `leaseMs`, and one that may run longer than `leaseMs` renews it. The request given to `handle()` keeps its signal and stays unread.
      *
      * @param request - Request to handle
      * @param options - Scope and operation of the request
-     * @param run - Runs the request, given it with its body unread: without a key as it came, else without its `signal`
+     * @param run - Runs the request, given it with its body unread (without a key as it came, else without its `signal`)
+     * and a way to renew its lease
      * @returns `run`'s response, a replay, or a problem response
      * @rejects {IdempotencyKeysBodyUsedError} When the request's body was already read
      */
     public async handle(
         request: Request,
         { required = false, ...identity }: HandleOptions,
-        run: (request: Request) => Promise<Response>
+        run: (request: Request, running: RunningRequest) => Promise<Response>
     ): Promise<Response> {
         if (request.bodyUsed) {
             throw new IdempotencyKeysBodyUsedError();
         }
         const header = request.headers.get('idempotency-key');
         if (header === null) {
-            return required ? this.#problem('missing-key', request) : run(request);
+            return required ? this.#problem('missing-key', request) : run(request, withoutKey);
         }
         const key = readKeyValue(header);
         if (key === false) {
@@ -341,31 +372,33 @@ export class IdempotencyKeys {
             body: requestBody,
         });
 
-        const result = await this.begin({ ...identity, key, fingerprint });
+        const result = await this.begin({ ...identity, key, fingerprint, signal: request.signal });
         if (result.outcome === 'replay') {
             return replayResponse(result.response);
         }
         if (result.outcome !== 'run') {
             return this.#problem(result.outcome, request);
         }
+        const { attempt } = result;
         // Given its body, the copy leaves the original's unread
         const response = await run(
             new Request(request, {
                 method: request.method,
                 signal: null,
                 body: request.body === null ? null : requestBody,
-            })
+            }),
+            { renew: async () => attempt.renew() }
         );
         const body = new Uint8Array(await response.arrayBuffer());
         try {
-            await result.attempt.respond({
+            await attempt.respond({
                 status: response.status,
                 headers: [...response.headers],
                 body,
             });
         } catch (error) {
             // The request ran, so its caller gets the response, which a retry couldn't give
-            this.#onError(error, result.attempt.identity);
+            this.#onError(error, attempt.identity);
         }
         // `new Response()` can't build a status of 0 (a network error from `Response.error()`): it is sent as one
         if (response.status === 0) {

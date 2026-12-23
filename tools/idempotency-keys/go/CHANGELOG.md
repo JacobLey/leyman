@@ -9,7 +9,10 @@
   - `Write` on a `204`, `205` or `304` returns `http.ErrBodyNotAllowed` and writes nothing. The body used to be kept, so the response couldn't be stored, and the request ran again once its lease ran out.
   - A `Content-Type` the handler didn't set is detected and stored, so a TypeScript server replays it too, and a response sent without one is replayed without one.
 - The Postgres notifier's `OnError` may call `Close`, which used to wait for `OnError` to return, forever.
-- `SpecVersion` is `"1.2"`: in all three stores, a claim that finds its own token has the key. Records are laid out as before, so servers on 1.0 and 1.1 share keys with it.
+- `Renew(r.Context())` renews the lease of the request a handler behind `Handle` or `Middleware` is running, so one that may run longer than the lease can call it between its steps. It returns false once another request took over. Only `Attempt.Renew` could, which `Handle` never gave its handler.
+- `DeleteExpired` can use an index on `expires_at`, if you add one, instead of reading the whole table. It compared with `clock_timestamp()`, which no index serves, and now with `now()`. A deletion inside a long transaction leaves rows that expired since it began.
+- The docs show how to claim a key, write, and store the response in one Postgres transaction, so a server that dies between its write and the stored response doesn't make a retry write twice.
+- `SpecVersion` is `"1.2"`, which adds the rule for a claim sent twice to the claims of all three stores. Records are laid out as before, so servers on 1.0 and 1.1 share keys with it.
 
 ## 0.3.1
 

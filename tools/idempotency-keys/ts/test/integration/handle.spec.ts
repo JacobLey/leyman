@@ -9,6 +9,7 @@ import {
 } from 'idempotency-keys';
 import { ValkeyStore } from 'idempotency-keys/valkey';
 import { beforeEach, suite } from 'mocha-chain';
+import { advanceValkey } from '#test/helpers/advance.js';
 import { bufferConnection, closeValkey, valkeyContext } from '#test/helpers/valkey.js';
 import { vectors } from '#test/helpers/vectors.js';
 
@@ -159,6 +160,89 @@ suite('handle', () => {
         expect(retry.status).to.equal(201);
         expect(retry.headers.get('idempotent-replayed')).to.equal('true');
         expect(runs()).to.equal(1);
+    });
+
+    withKeys.test(
+        'Lets a handler renew its lease, and says when another request took over',
+        async ({ create, prefix, valkey }) => {
+            const keys = create();
+            const { run, runs } = handler();
+            await keys.handle(createNote(), options, async (_request, { renew }) => {
+                // Each step is shorter than the lease, and both together are longer
+                await advanceValkey({ valkey, prefix }, 40_000);
+                expect(await renew()).to.equal(true);
+                await advanceValkey({ valkey, prefix }, 40_000);
+                const duplicate = await create({ waitMs: 0 }).handle(createNote(), options, run);
+                expect(duplicate.status).to.equal(409);
+
+                await advanceValkey({ valkey, prefix }, 20_000);
+                await keys.handle(createNote(), options, run);
+                expect(await renew()).to.equal(false);
+                return created();
+            });
+            expect(runs()).to.equal(1);
+        }
+    );
+
+    withKeys.test('Has nothing to renew for a request without a key', async ({ create }) => {
+        let isRenewed = false;
+        await create().handle(createNote({ key: null }), options, async (_request, { renew }) => {
+            isRenewed = await renew();
+            return created();
+        });
+        expect(isRenewed).to.equal(true);
+    });
+
+    withKeys.test('Stops waiting for a caller that is gone', async ({ create }) => {
+        const keys = create();
+        const caller = new AbortController();
+        const { run, runs } = handler();
+        await keys.handle(createNote(), options, async () => {
+            const duplicate = keys.handle(
+                new Request(createNote(), { signal: caller.signal }),
+                options,
+                run
+            );
+            caller.abort();
+            await expect(duplicate).to.be.rejected.and.eventually.have.property(
+                'name',
+                'AbortError'
+            );
+            return created();
+        });
+        expect(runs()).to.equal(0);
+    });
+
+    withKeys.test('Matches a form sent again only as the same bytes', async ({ create }) => {
+        const createForm = () => {
+            const form = new FormData();
+            form.set('title', 'Hi');
+            return new Response(form);
+        };
+        const post = (body: ArrayBuffer, type: string) =>
+            new Request('http://localhost/notes', {
+                method: 'POST',
+                headers: { 'idempotency-key': 'k1', 'content-type': type },
+                body,
+            });
+        const serialized = createForm();
+        const type = serialized.headers.get('content-type')!;
+        const bytes = await serialized.arrayBuffer();
+        // The same fields, between other boundaries
+        const rebuilt = createForm();
+        const rebuiltType = rebuilt.headers.get('content-type')!;
+        const keys = create();
+        const { run } = handler();
+
+        await keys.handle(post(bytes, type), options, run);
+        const again = await keys.handle(post(bytes, type), options, run);
+        const other = await keys.handle(
+            post(await rebuilt.arrayBuffer(), rebuiltType),
+            options,
+            run
+        );
+
+        expect([again.status, other.status]).to.deep.equal([201, 422]);
     });
 
     withKeys.test('Runs a request without a body', async ({ create }) => {

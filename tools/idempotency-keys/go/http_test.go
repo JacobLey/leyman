@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	idempotencykeys "github.com/JacobLey/leyman/tools/idempotency-keys/go"
 )
@@ -370,6 +371,54 @@ func TestHandleRunsARequestToItsEndOnceItsCallerIsGone(t *testing.T) {
 	if retry.Code != http.StatusCreated || retry.Body.String() != "for user_1" || retry.Header().Get("Idempotent-Replayed") != "true" {
 		t.Fatalf("got %d %s %v", retry.Code, retry.Body, retry.Header())
 	}
+}
+
+func TestRenewKeepsTheKeyOfARequestLongerThanItsLease(t *testing.T) {
+	t.Parallel()
+
+	store, advance := testEnv.clockedValkeyStore()
+	keys := newKeys(t, store)
+	impatient := newKeys(t, store, idempotencykeys.WithWait(0))
+	other := &createNote{runs: atomic.Int32{}, status: 0}
+	duplicate, takeover := newRequest(t, "/notes", "k1", "{}"), newRequest(t, "/notes", "k1", "{}")
+
+	serve(keys, newRequest(t, "/notes", "k1", "{}"), handleOptions(), http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		// Each step is shorter than the lease, and both together are longer
+		advance(t, 40*time.Second)
+
+		if renewed, err := idempotencykeys.Renew(request.Context()); err != nil || !renewed {
+			t.Errorf("got %v, %v", renewed, err)
+		}
+
+		advance(t, 40*time.Second)
+
+		if response := serve(impatient, duplicate, handleOptions(), other); response.Code != http.StatusConflict {
+			t.Errorf("got %d", response.Code)
+		}
+
+		advance(t, 20*time.Second)
+		serve(keys, takeover, handleOptions(), other)
+
+		if renewed, err := idempotencykeys.Renew(request.Context()); err != nil || renewed {
+			t.Errorf("got %v, %v after another request took over", renewed, err)
+		}
+	}))
+
+	if runs := other.runs.Load(); runs != 1 {
+		t.Errorf("took over %d times", runs)
+	}
+}
+
+func TestRenewHasNothingToRenewForARequestWithoutAKey(t *testing.T) {
+	t.Parallel()
+
+	serve(newKeys(t, testEnv.valkeyStore()), newRequest(t, "/notes", "", "{}"), handleOptions(), http.HandlerFunc(
+		func(_ http.ResponseWriter, r *http.Request) {
+			if renewed, err := idempotencykeys.Renew(r.Context()); err != nil || !renewed {
+				t.Errorf("got %v, %v", renewed, err)
+			}
+		},
+	))
 }
 
 func TestHandleKeepsTheContextOfARequestWithoutAKey(t *testing.T) {

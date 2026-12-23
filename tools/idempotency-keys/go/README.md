@@ -197,6 +197,8 @@ if err == nil && !renewed {
 }
 ```
 
+Behind the middleware, a handler has no `Attempt`, and calls `idempotencykeys.Renew(r.Context())` instead. For a request without a key, which has no lease, that returns true.
+
 It returns false when the attempt no longer holds the key: another request took over after its lease ran out, the attempt already ended, or the key expired. A lease that ran out still renews if nobody took over. The built-in stores all renew. On a store of your own without a `Renew` method, it returns an error matching `ErrRenewUnsupported` (see [Writing a store](#writing-a-store)).
 
 ### Which responses are stored
@@ -262,7 +264,7 @@ Go strings are bytes, so a header value is hashed and stored as the bytes receiv
 - **Only the headers `next` set or changed are stored.** The ones middleware set before it (a request id, CORS) are that middleware's to set on a replay too. A replay sends the stored ones in place of any of the same name. Middleware that sets headers after `next` returns has to go outside `Handle`.
 - **Headers are stored by name, in byte order of their lower-case names.** Go's `http.Header` is a map, so there is no other order to keep. Names differing only in case, which a handler can only set by writing to the map directly, are in byte order of the names as set. The values under each name keep their order.
 - **A request with an empty `RequestURI`** (one built to call a handler directly, rather than read by a server) is hashed by `r.URL.RequestURI()`, which Go has already escaped in its own way.
-- **`Handle` never renews.** Behind the middleware, set the lease above your slowest handler, since a request that runs longer can be taken over and run twice. Use `Begin` and `Attempt.Renew` for longer work.
+- **`Handle` never renews on its own.** Behind the middleware, set the lease above your slowest handler, or have it call `Renew(r.Context())` between its steps, since a request that runs longer than its lease can be taken over and run twice.
 - **DynamoDB uses the servers' clocks**, so on that store the lease also has to cover clock drift between servers, and a stored response is limited to what fits in a 400 KB item.
 
 ## Development

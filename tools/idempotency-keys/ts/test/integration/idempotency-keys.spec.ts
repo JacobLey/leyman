@@ -58,6 +58,27 @@ suite('IdempotencyKeys', () => {
         }
     );
 
+    withStore.test('Stops waiting once its signal aborts', async ({ store, fingerprint }) => {
+        // Aborted during a sleep that would otherwise go on
+        const keys = new IdempotencyKeys({ store, waitMs: 3_600_000 });
+        await keys.begin({ ...request, fingerprint });
+        const reason = new Error('Caller is gone');
+        const caller = new AbortController();
+        const waiting = keys.begin({ ...request, fingerprint, signal: caller.signal });
+        await setTimeout(20);
+        caller.abort(reason);
+        await expect(waiting).to.be.rejectedWith(reason);
+    });
+
+    withStore.test('Claims nothing under a signal that aborted', async ({ store, fingerprint }) => {
+        const keys = new IdempotencyKeys({ store });
+        const reason = new Error('Caller is gone');
+        await expect(
+            keys.begin({ ...request, fingerprint, signal: AbortSignal.abort(reason) })
+        ).to.be.rejectedWith(reason);
+        expect(await keys.begin({ ...request, fingerprint })).to.have.property('outcome', 'run');
+    });
+
     withStore.test('Stores header names in lower case', async ({ store, fingerprint }) => {
         const keys = new IdempotencyKeys({ store });
         const first = attemptOf(await keys.begin({ ...request, fingerprint }));

@@ -35,7 +35,7 @@ A handler that may have partly written must not release, because the retry would
 
 A caller that gives up waiting closes its connection, and most servers then abort the request: its `signal` in TypeScript, its context in Go. A handler that stops there may have written half of its work, and its failure would be stored as the answer to the retry that is probably on its way.
 
-So a request with a key runs to its end once it starts. `handle()` gives your handler a copy of the request whose `signal` never aborts, and Go's middleware a context that is never canceled. The response is stored, and the retry gets it. Read the request from the handler's own argument, not from the one passed to `handle()`, and if the handler needs a deadline, set one inside it, below `leaseMs`.
+So a request with a key runs to its end once it starts. `handle()` gives your handler a copy of the request whose `signal` never aborts, and Go's middleware a context that is never canceled. The response is stored, and the retry gets it. A caller that hangs up while its request is only waiting on another one ends that wait, since it isn't running anything. Read the request from the handler's own argument, not from the one passed to `handle()`, and if the handler needs a deadline, set one inside it, below `leaseMs`.
 
 ## Requests that never answer
 
@@ -43,7 +43,31 @@ A request that fails before it has a response (its server crashed, or the handle
 
 That is what you want for a request that died before it wrote anything. One that died after its write, and before its response was stored, runs again too, and writes twice. If the write is in Postgres, commit it and the key [in one transaction](/packages/idempotency-keys/guides/stores#one-transaction-with-your-writes), and that can't happen. Otherwise, make the write one that is safe to repeat, such as an insert under a unique id made from the key.
 
-So set `leaseMs` above your slowest handler, or have a request that runs longer (through `begin()`) renew its lease with `attempt.renew()` from a heartbeat, more often than `leaseMs`. A request that runs longer than its lease without renewing can be taken over and run twice. Its own caller still gets its response, but it isn't stored, since the request that took over will store its own.
+So set `leaseMs` above your slowest handler, or have a request that runs longer renew its lease, more often than `leaseMs`. `handle()` gives your handler a `renew()` to call between its steps:
+
+```ts
+import type { IdempotencyKeys } from 'idempotency-keys';
+
+declare const keys: IdempotencyKeys;
+declare const request: Request;
+declare const scope: string;
+declare const readBatches: (request: Request) => Promise<readonly string[]>;
+declare const importBatch: (batch: string) => Promise<void>;
+// ---cut---
+await keys.handle(request, { scope }, async (req, { renew }) => {
+    for (const batch of await readBatches(req)) {
+        await importBatch(batch);
+        if (!(await renew())) {
+            throw new Error('Another request took over this import');
+        }
+    }
+    return new Response(null, { status: 204 });
+});
+```
+
+It resolves to `false` once another request took over, so the handler should stop. With `begin()`, `attempt.renew()` does the same, from a heartbeat, say.
+
+A request that runs longer than its lease without renewing can be taken over and run twice. Its own caller still gets its response, but it isn't stored, since the request that took over will store its own.
 
 `handle()` rejects with the handler's error, so your framework answers as it would without the library, and the key stays held until the lease runs out.
 

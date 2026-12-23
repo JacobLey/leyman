@@ -256,7 +256,7 @@ The [test helpers](https://github.com/JacobLey/leyman/blob/main/tools/idempotenc
 | -------------------- | --------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `store`              | `IdempotencyStore`                      | —                      | Required. A `PostgresStore`, a `DynamoDbStore`, a `ValkeyStore`, or [your own](#writing-a-store).                                                                                                                                                                                                                |
 | `notifier`           | `IdempotencyNotifier`                   | none                   | Wakes waiting requests, on this server and others, when a key's request ends. Without one, they only poll.                                                                                                                                                                                                       |
-| `ttlMs`              | `number`                                | `86_400_000` (24 h)    | How long a key lasts from when it was last claimed or renewed.                                                                                                                                                                                                                                                                   |
+| `ttlMs`              | `number`                                | `86_400_000` (24 h)    | How long a key lasts from when it was last claimed or renewed.                                                                                                                                                                                                                                                   |
 | `leaseMs`            | `number`                                | `60_000`               | How long a request may run, from its claim or last `attempt.renew()`, before another may take over. Longer than your slowest handler (or the longest time between renewals), so a slow request never runs twice. Below `ttlMs`.                                                                                  |
 | `waitMs`             | `number`                                | `10_000`               | How long a duplicate waits on a running request before a `409`. `0` answers at once.                                                                                                                                                                                                                             |
 | `respondPolicy`      | `(response) => 'complete' \| 'release'` | `defaultRespondPolicy` | Which responses are stored (`complete`) and which free the key (`release`). The default releases only a `429`.                                                                                                                                                                                                   |
@@ -270,17 +270,19 @@ Durations are whole milliseconds. **Throws** `IdempotencyKeysOptionError` for a 
 
 Reads the request's `Idempotency-Key`, runs `run(request)` for the first request with the key, and stores its response by the policy. Another request runs it again only if the first [never answered](#if-the-server-dies-mid-request) and its lease ran out, or the policy released its response. The fingerprint is the method, the path and query of `request.url`, the `fingerprintHeaders` and the body, read from a clone, so both the request and the copy `run` gets are unread.
 
-| Parameter           | Type                                      | Description                                                     |
-| ------------------- | ----------------------------------------- | --------------------------------------------------------------- |
-| `request`           | `Request`                                 | The request.                                                    |
-| `options.scope`     | `string`                                  | Required, not empty. Who is calling.                            |
-| `options.operation` | `string`                                  | Not empty. Which operation the request is for.                  |
-| `options.required`  | `boolean`                                 | Whether a request without a key is a `400`. `false` by default. |
-| `run`               | `(request: Request) => Promise<Response>` | Runs the request it is given.                                   |
+| Parameter           | Type                                                               | Description                                                       |
+| ------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `request`           | `Request`                                                          | The request.                                                      |
+| `options.scope`     | `string`                                                           | Required, not empty. Who is calling.                              |
+| `options.operation` | `string`                                                           | Not empty. Which operation the request is for.                    |
+| `options.required`  | `boolean`                                                          | Whether a request without a key is a `400`. `false` by default.   |
+| `run`               | `(request: Request, running: RunningRequest) => Promise<Response>` | Runs the request it is given. `running.renew()` renews its lease. |
 
 **Returns** `Promise<Response>`: `run`'s response, a replay (with `Idempotent-Replayed: true`), or a problem. **Rejects** when the store fails before `run`, so a request never runs unprotected, with `run`'s error (the key stays held until its lease runs out), or with `IdempotencyKeysOptionError` for an empty or not well-formed `scope` or `operation` (checked once the request has a key). Once `run` has a response, `handle()` returns it even if it then can't be stored or released, and reports that failure to `onError`.
 
-Once a request with a key runs, it runs to its end. A caller that hangs up aborts its request's `signal`, and a handler that stopped halfway would have its failure stored as the answer to every retry, so `run` gets a copy whose `signal` never aborts. Use that copy rather than the request you passed in, and if the handler needs a deadline, set one of your own below `leaseMs`.
+Once a request with a key runs, it runs to its end. A caller that hangs up aborts its request's `signal`, and a handler that stopped halfway would have its failure stored as the answer to every retry, so `run` gets a copy whose `signal` never aborts. Use that copy rather than the request you passed in, and if the handler needs a deadline, set one of your own below `leaseMs`. A caller that hangs up while its request still waits on another ends the wait, and `handle()` rejects with its signal's reason.
+
+A handler that may run longer than `leaseMs` renews its lease, between its steps and more often than that, with the `renew` it is given. It resolves to `false` once another request took over, or the key expired, and the handler should then stop. For a request without a key it does nothing and resolves to `true`.
 
 The request's body must be unread: `handle()` **rejects** with `IdempotencyKeysBodyUsedError` otherwise, since it couldn't fingerprint it. It reads the whole body, so put a body-size limit before it. It reads each response whole to store it, so a streamed response is buffered before it is sent.
 
@@ -292,12 +294,13 @@ A named `host` is the request's `Host` header. For a request whose target is in 
 
 Claims a key. A completed request's response is replayed, and a running one is waited on (up to `waitMs`). A key on a different request is a mismatch at once, without waiting.
 
-| Parameter     | Type     | Description                                      |
-| ------------- | -------- | ------------------------------------------------ |
-| `scope`       | `string` | Required, not empty.                             |
-| `operation`   | `string` | Not empty.                                       |
-| `key`         | `string` | The key, from `parseIdempotencyKey()`.           |
-| `fingerprint` | `string` | The request's hash, from `computeFingerprint()`. |
+| Parameter     | Type          | Description                                                                        |
+| ------------- | ------------- | ---------------------------------------------------------------------------------- |
+| `scope`       | `string`      | Required, not empty.                                                               |
+| `operation`   | `string`      | Not empty.                                                                         |
+| `key`         | `string`      | The key, from `parseIdempotencyKey()`.                                             |
+| `fingerprint` | `string`      | The request's hash, from `computeFingerprint()`.                                   |
+| `signal`      | `AbortSignal` | Optional. Ends the wait once it aborts. A request that already holds the key runs. |
 
 **Returns** `Promise<BeginResult>`, one of:
 
@@ -306,7 +309,7 @@ Claims a key. A completed request's response is replayed, and a running one is w
 - `{ outcome: 'conflict' }`: still running after `waitMs`.
 - `{ outcome: 'mismatch' }`: the key was used on a different request.
 
-**Rejects** with `IdempotencyKeysOptionError` when `scope`, `operation` or `key` is empty or not well-formed Unicode, and with the store's error.
+**Rejects** with `IdempotencyKeysOptionError` when `scope`, `operation` or `key` is empty or not well-formed Unicode, with the store's error, and with the `signal`'s reason once it aborts before the request holds the key.
 
 A stored response keeps its headers except `Connection`, `Content-Length`, `Keep-Alive`, `Transfer-Encoding` and `Idempotent-Replayed`, which describe one transfer rather than the response. `begin()` returns a replay's response as stored, so send it with `Idempotent-Replayed: true` added, as `handle()` does.
 
@@ -440,6 +443,6 @@ Every error extends `IdempotencyKeysError`.
 - **Responses are read whole** to be stored, so `handle()` buffers a streamed response before sending it.
 - **Headers are stored in the order the response lists them.** For `handle()` that is the order of `fetch`'s `Headers`: sorted by name, repeated values joined, and repeated `Set-Cookie` kept.
 - **Node.js upper-cases `query`.** Its `fetch` (undici 8 and later) normalizes the `QUERY` method in any case, as the [Fetch Standard](https://fetch.spec.whatwg.org/#concept-method-normalize) only does for `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST` and `PUT`, so on Node.js `handle()` hashes a `query` request as `QUERY`, where a Go server (and the spec) hashes `query`. Clients send it upper-case, as with every standard method.
-- **A `FormData` body is never the same twice.** `fetch` gives it a new random boundary for each request, so a retry made from the same `FormData` gets a `422`. The client has to serialize it once and send the same bytes each time, as the [docs](https://jacobley.github.io/leyman/packages/idempotency-keys/guides/identity#fingerprint) show.
+- **A `FormData` body is rarely the same twice.** `fetch` separates its parts with a random boundary, usually a new one for each request, so a retry gets a `422`. The client has to serialize it once and send the same bytes each time, as the [docs](https://jacobley.github.io/leyman/packages/idempotency-keys/guides/identity#fingerprint) show.
 - **A failover loses what the database loses.** Postgres with asynchronous replication, or a DynamoDB global table written in two Regions, can run a key again. See [Stores](https://jacobley.github.io/leyman/packages/idempotency-keys/guides/stores).
 - **A proxied response must match its body.** A response from an upstream `fetch` carries the upstream's `Content-Encoding` with a body `fetch` already decoded; strip that header in `run`, or a replay sends a decoded body labelled as encoded. `handle()` doesn't strip it for you, since a handler may really send an encoded body.
