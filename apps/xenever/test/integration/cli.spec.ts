@@ -11,16 +11,27 @@ import { createTmpDir } from './lib/fixtures.js';
 
 const execAsync = promisify(exec);
 
+// What the command needs to run, and to record its coverage
+/* eslint-disable n/no-process-env -- Only these are passed on, so the tests are the same in CI and outside of it */
+const withoutCi = {
+    NODE_V8_COVERAGE: process.env.NODE_V8_COVERAGE,
+    PATH: process.env.PATH,
+};
+/* eslint-enable n/no-process-env */
+const inCi = { ...withoutCi, CI: 'true' };
+
 /**
  * Runs a command that must fail.
  *
  * @param command - shell command, expected to exit with an error
+ * @param [env] - environment to run it in, by default this process's
  * @returns its exit code and output
  */
 const execFailure = async (
-    command: string
+    command: string,
+    env?: Readonly<Record<string, string | undefined>>
 ): Promise<{ code: number; stderr: string; stdout: string }> => {
-    const thrown: unknown = await expect(execAsync(command)).to.be.rejectedWith(Error);
+    const thrown: unknown = await expect(execAsync(command, { env })).to.be.rejectedWith(Error);
     const { code, stderr, stdout } = thrown as { code: number; stderr: string; stdout: string };
     return { code, stderr, stdout };
 };
@@ -29,7 +40,7 @@ suite('cli', () => {
     test('--help', async () => {
         const result = await execAsync('./bin.mjs --help');
 
-        expect(result.stdout).to.contain('Write a TypeScript schema');
+        expect(result.stdout).to.contain('Check the TypeScript schema');
         expect(result.stderr).to.equal('');
     });
 
@@ -41,9 +52,9 @@ suite('cli', () => {
     });
 
     test('input is required', async () => {
-        const thrown: unknown = await expect(
-            execAsync('./bin.mjs --check=false')
-        ).to.be.rejectedWith(Error);
+        const thrown: unknown = await expect(execAsync('./bin.mjs --write')).to.be.rejectedWith(
+            Error
+        );
         expect(thrown).to.have.property('stderr').that.includes('Not enough non-option arguments');
     });
 
@@ -54,9 +65,7 @@ suite('cli', () => {
         });
 
         withTmpDir.test('writes the output next to the XSD, and logs the file', async ctx => {
-            const result = await execAsync(
-                `./bin.mjs main.xsd --check=false --cwd ${ctx.tmpDir.path}`
-            );
+            const result = await execAsync(`./bin.mjs main.xsd --write --cwd ${ctx.tmpDir.path}`);
 
             expect(result.stdout).to.equal(`${ctx.resolve('main.ts')}\n`);
             expect(result.stderr).to.equal('');
@@ -65,7 +74,7 @@ suite('cli', () => {
 
         withTmpDir.test('-o', async ctx => {
             await execAsync(
-                `./bin.mjs main.xsd -o types/order.ts --check=false --cwd ${ctx.tmpDir.path}`
+                `./bin.mjs main.xsd -o types/order.ts --write --cwd ${ctx.tmpDir.path}`
             );
 
             await access(ctx.resolve('types/order.ts'));
@@ -73,7 +82,7 @@ suite('cli', () => {
 
         withTmpDir.test('--bigint and --ordered', async ctx => {
             await execAsync(
-                `./bin.mjs main.xsd --bigint --ordered order --check=false --cwd ${ctx.tmpDir.path}`
+                `./bin.mjs main.xsd --bigint --ordered order --write --cwd ${ctx.tmpDir.path}`
             );
 
             expect(await ctx.read('main.ts')).to.equal(
@@ -97,7 +106,7 @@ suite('cli', () => {
             );
 
             await execAsync(
-                `./bin.mjs shapes.xsd --unsafe-ignore-derived-types --check=false --cwd ${ctx.tmpDir.path}`
+                `./bin.mjs shapes.xsd --unsafe-ignore-derived-types --write --cwd ${ctx.tmpDir.path}`
             );
 
             const written = await ctx.read('shapes.ts');
@@ -119,7 +128,7 @@ suite('cli', () => {
             await ctx.write('schemas/common.xsd', await ctx.read('common.xsd'));
 
             await execAsync(
-                `./bin.mjs main.xsd --catalog 'https://example.test/c.xsd?v=1=schemas/common.xsd' --check=false --cwd ${ctx.tmpDir.path}`
+                `./bin.mjs main.xsd --catalog 'https://example.test/c.xsd?v=1=schemas/common.xsd' --write --cwd ${ctx.tmpDir.path}`
             );
 
             await access(ctx.resolve('main.ts'));
@@ -128,7 +137,7 @@ suite('cli', () => {
         withTmpDir.test('--catalog fails on an entry without a path', async ctx => {
             expect(
                 await execFailure(
-                    `./bin.mjs main.xsd --catalog urn:common --check=false --cwd ${ctx.tmpDir.path}`
+                    `./bin.mjs main.xsd --catalog urn:common --write --cwd ${ctx.tmpDir.path}`
                 )
             ).to.deep.equal({
                 code: 1,
@@ -140,9 +149,7 @@ suite('cli', () => {
 
         withTmpDir.test('--catalog fails on an entry without a location', async ctx => {
             const thrown: unknown = await expect(
-                execAsync(
-                    `./bin.mjs main.xsd --catalog =a.xsd --check=false --cwd ${ctx.tmpDir.path}`
-                )
+                execAsync(`./bin.mjs main.xsd --catalog =a.xsd --write --cwd ${ctx.tmpDir.path}`)
             ).to.be.rejectedWith(Error);
             expect(thrown).to.have.property('stderr').that.includes('is not <location>=<path>');
         });
@@ -150,7 +157,7 @@ suite('cli', () => {
         withTmpDir.test('--catalog fails on a location mapped twice', async ctx => {
             const thrown: unknown = await expect(
                 execAsync(
-                    `./bin.mjs main.xsd --catalog a=b.xsd --catalog a=c.xsd --check=false --cwd ${ctx.tmpDir.path}`
+                    `./bin.mjs main.xsd --catalog a=b.xsd --catalog a=c.xsd --write --cwd ${ctx.tmpDir.path}`
                 )
             ).to.be.rejectedWith(Error);
             expect(thrown).to.have.property('stderr').that.includes('--catalog maps "a" twice');
@@ -159,16 +166,14 @@ suite('cli', () => {
         withTmpDir.test('--signed and --force', async ctx => {
             await writeFile(ctx.resolve('main.ts'), 'handwritten\n');
 
-            await execAsync(
-                `./bin.mjs main.xsd --signed --force --check=false --cwd ${ctx.tmpDir.path}`
-            );
+            await execAsync(`./bin.mjs main.xsd --signed --force --write --cwd ${ctx.tmpDir.path}`);
 
             expect(verify(await ctx.read('main.ts'))).to.deep.equal({ status: 'valid' });
         });
 
         withTmpDir.test('--manifest', async ctx => {
             await execAsync(
-                `./bin.mjs main.xsd --manifest manifest.json --check=false --cwd ${ctx.tmpDir.path}`
+                `./bin.mjs main.xsd --manifest manifest.json --write --cwd ${ctx.tmpDir.path}`
             );
 
             const { files } = parseManifest(await ctx.read('manifest.json'));
@@ -176,17 +181,15 @@ suite('cli', () => {
         });
 
         withTmpDir.test('does not log files that are up to date', async ctx => {
-            await execAsync(`./bin.mjs main.xsd --check=false --cwd ${ctx.tmpDir.path}`);
+            await execAsync(`./bin.mjs main.xsd --write --cwd ${ctx.tmpDir.path}`);
 
-            const result = await execAsync(
-                `./bin.mjs main.xsd --check=false --cwd ${ctx.tmpDir.path}`
-            );
+            const result = await execAsync(`./bin.mjs main.xsd --write --cwd ${ctx.tmpDir.path}`);
 
             expect(result.stdout).to.equal('');
         });
 
         withTmpDir.test('--check passes when up to date', async ctx => {
-            await execAsync(`./bin.mjs main.xsd --check=false --cwd ${ctx.tmpDir.path}`);
+            await execAsync(`./bin.mjs main.xsd --write --cwd ${ctx.tmpDir.path}`);
 
             const result = await execAsync(`./bin.mjs main.xsd --check --cwd ${ctx.tmpDir.path}`);
 
@@ -194,25 +197,72 @@ suite('cli', () => {
             expect(result.stderr).to.equal('');
         });
 
-        withTmpDir.test('--check fails when out of date, without writing', async ctx => {
-            expect(
-                await execFailure(`./bin.mjs main.xsd --check --cwd ${ctx.tmpDir.path}`)
-            ).to.deep.equal({
-                code: 1,
-                stderr: [
-                    'The output file is out of date. Run xenever without --ci to update it',
-                    `Caused by: PopulateFilesCheckError: File ${ctx.resolve('main.ts')} not up to date. Reason: file-not-exist`,
-                    '',
-                ].join('\n'),
-                stdout: '',
+        for (const [where, env] of [
+            ['in CI', inCi],
+            ['outside of CI', withoutCi],
+        ] as const) {
+            for (const flags of ['', '--check', '--ci', '--dry-run --check']) {
+                withTmpDir.test(
+                    `checks with ${flags || 'no flag'} ${where}, and ends with how to write`,
+                    async ctx => {
+                        expect(
+                            await execFailure(
+                                `./bin.mjs main.xsd ${flags} --cwd ${ctx.tmpDir.path}`,
+                                env
+                            )
+                        ).to.deep.equal({
+                            code: 1,
+                            stderr: [
+                                `File ${ctx.resolve('main.ts')} not up to date. Reason: file-not-exist`,
+                                'To update it, run the same command with --write',
+                                '',
+                            ].join('\n'),
+                            stdout: '',
+                        });
+                        await expect(access(ctx.resolve('main.ts'))).to.be.rejectedWith(Error);
+                    }
+                );
+            }
+
+            for (const flag of ['--write', '--no-check', '--no-ci']) {
+                withTmpDir.test(`writes with ${flag} ${where}`, async ctx => {
+                    const { stdout } = await execAsync(
+                        `./bin.mjs main.xsd ${flag} --cwd ${ctx.tmpDir.path}`,
+                        { env }
+                    );
+
+                    expect(stdout).to.equal(`${ctx.resolve('main.ts')}\n`);
+                    await access(ctx.resolve('main.ts'));
+                });
+            }
+
+            withTmpDir.test(`--dry-run neither writes nor fails ${where}`, async ctx => {
+                const { stdout } = await execAsync(
+                    `./bin.mjs main.xsd --dry-run --cwd ${ctx.tmpDir.path}`,
+                    { env }
+                );
+
+                expect(stdout).to.equal(`${ctx.resolve('main.ts')}\n`);
+                await expect(access(ctx.resolve('main.ts'))).to.be.rejectedWith(Error);
             });
-            await expect(access(ctx.resolve('main.ts'))).to.be.rejectedWith(Error);
-        });
+        }
+
+        for (const flags of ['--write --check', '--write --ci', '--write --no-ci']) {
+            withTmpDir.test(`refuses ${flags}`, async ctx => {
+                const { code, stderr } = await execFailure(
+                    `./bin.mjs main.xsd ${flags} --cwd ${ctx.tmpDir.path}`
+                );
+
+                expect(code).to.equal(1);
+                expect(stderr).to.contain('mutually exclusive');
+                await expect(access(ctx.resolve('main.ts'))).to.be.rejectedWith(Error);
+            });
+        }
 
         withTmpDir.test(
             '--manifest refuses to overwrite an edited file, without a stack',
             async ctx => {
-                const command = `./bin.mjs main.xsd --manifest manifest.json --check=false --cwd ${ctx.tmpDir.path}`;
+                const command = `./bin.mjs main.xsd --manifest manifest.json --write --cwd ${ctx.tmpDir.path}`;
                 await execAsync(command);
                 await writeFile(ctx.resolve('main.ts'), 'handwritten\n');
 
@@ -233,7 +283,7 @@ suite('cli', () => {
 
             expect(
                 await execFailure(
-                    `./bin.mjs main.xsd --check=false --manifest manifest.json --cwd ${ctx.tmpDir.path}`
+                    `./bin.mjs main.xsd --write --manifest manifest.json --cwd ${ctx.tmpDir.path}`
                 )
             ).to.deep.equal({
                 code: 1,
@@ -244,7 +294,7 @@ suite('cli', () => {
 
         withTmpDir.test('fails on an output that is a directory, without a stack', async ctx => {
             expect(
-                await execFailure(`./bin.mjs main.xsd --check=false -o . --cwd ${ctx.tmpDir.path}`)
+                await execFailure(`./bin.mjs main.xsd --write -o . --cwd ${ctx.tmpDir.path}`)
             ).to.deep.equal({
                 code: 1,
                 stderr: [
@@ -260,7 +310,7 @@ suite('cli', () => {
             await ctx.write('prettier.config.mjs', "throw new Error('The config is broken');");
 
             const { code, stderr } = await execFailure(
-                `cd ${ctx.tmpDir.path} && ${Path.resolve('bin.mjs')} main.xsd --check=false`
+                `cd ${ctx.tmpDir.path} && ${Path.resolve('bin.mjs')} main.xsd --write`
             );
 
             expect(code).to.equal(1);
@@ -272,7 +322,7 @@ suite('cli', () => {
             const directory = Path.resolve('missing-directory');
 
             expect(
-                await execFailure('./bin.mjs main.xsd --check=false --cwd ./missing-directory')
+                await execFailure('./bin.mjs main.xsd --write --cwd ./missing-directory')
             ).to.deep.include({
                 code: 1,
                 stderr: [
@@ -288,7 +338,7 @@ suite('cli', () => {
         withTmpDir.test('fails on an --ordered that names nothing, without a stack', async ctx => {
             expect(
                 await execFailure(
-                    `./bin.mjs main.xsd --ordered '{urn:x}order' --check=false --cwd ${ctx.tmpDir.path}`
+                    `./bin.mjs main.xsd --ordered '{urn:x}order' --write --cwd ${ctx.tmpDir.path}`
                 )
             ).to.deep.equal({
                 code: 1,
@@ -303,7 +353,7 @@ suite('cli', () => {
 
         withTmpDir.test('fails on a missing input, without a stack', async ctx => {
             expect(
-                await execFailure(`./bin.mjs missing.xsd --check=false --cwd ${ctx.tmpDir.path}`)
+                await execFailure(`./bin.mjs missing.xsd --write --cwd ${ctx.tmpDir.path}`)
             ).to.deep.equal({
                 code: 1,
                 stderr: [
@@ -325,17 +375,11 @@ suite('cli', () => {
             expect(result.stderr).to.equal('');
         });
 
-        withTmpDir.test('--dry-run does not write', async ctx => {
-            await execAsync(`./bin.mjs main.xsd --check=false --dry-run --cwd ${ctx.tmpDir.path}`);
-
-            await expect(access(ctx.resolve('main.ts'))).to.be.rejectedWith(Error);
-        });
-
         withTmpDir.test('fails on an invalid schema, saying where', async ctx => {
             await ctx.edit('common.xsd', 'xs:token', 'xs:nope');
 
             const { code, stderr } = await execFailure(
-                `./bin.mjs main.xsd --check=false --cwd ${ctx.tmpDir.path}`
+                `./bin.mjs main.xsd --write --cwd ${ctx.tmpDir.path}`
             );
 
             expect(code).to.equal(1);

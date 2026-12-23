@@ -434,23 +434,23 @@ const { text } = generate(await loadXsd('schemas/order.xsd'));
 
 ### `xeneverFile(input, options?)`
 
-Loads an XSD, generates its TypeScript, formats it with the project's Biome or Prettier when it has one, and writes the file. This is what the CLI runs.
+Loads an XSD, generates its TypeScript, formats it with the project's Biome or Prettier when it has one, and fails if the file at `output` is out of date. With `check: false`, it writes the file instead. This is what the CLI runs.
 
-| Option                                          | Type                     | Default                    | Description                                                                                                                                    |
-| ----------------------------------------------- | ------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `output`                                        | `string`                 | the input path, with `.ts` | Path of the TypeScript file to write, relative to `cwd`.                                                                                       |
-| `cwd`                                           | `string \| URL`          | `process.cwd()`            | Directory that `input`, `output`, `manifest` and `catalog` paths resolve from.                                                                 |
-| `check`                                         | `boolean`                | `false`                    | Fail, rather than write, if the file is out of date.                                                                                           |
-| `dryRun`                                        | `boolean`                | `false`                    | Don't write the file.                                                                                                                          |
-| `signed`                                        | `boolean`                | `false`                    | Sign the file with [generated-signature](/packages/generated-signature/), and refuse to overwrite it once it is edited, or if it isn't signed. |
-| `force`                                         | `boolean`                | `false`                    | With `signed` or `manifest`, overwrite the file even if it was edited.                                                                         |
-| `manifest`                                      | `string`                 | —                          | Path of a manifest to record the file in, with hashes of every XSD read, xenever's version and the options.                                    |
-| `catalog`                                       | `Record<string, string>` | —                          | As `loadXsd`'s, with paths relative to `cwd`.                                                                                                  |
-| `bigint`, `ordered`, `unsafeIgnoreDerivedTypes` |                          |                            | As [`loadXsd`](#loadxsd-path-options)'s.                                                                                                       |
+| Option                                          | Type                     | Default                          | Description                                                                                                                                    |
+| ----------------------------------------------- | ------------------------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `output`                                        | `string`                 | the input path, with `.ts`       | Path of the TypeScript file to write, relative to `cwd`.                                                                                       |
+| `cwd`                                           | `string \| URL`          | `process.cwd()`                  | Directory that `input`, `output`, `manifest` and `catalog` paths resolve from.                                                                 |
+| `check`                                         | `boolean`                | `true`, or `false` with `dryRun` | Fail if the file is out of date, rather than write it. It is only written with `false`.                                                        |
+| `dryRun`                                        | `boolean`                | `false`                          | Don't write the file, nor fail if it is out of date, unless `check` is `true`. `updated` says whether it would change.                         |
+| `signed`                                        | `boolean`                | `false`                          | Sign the file with [generated-signature](/packages/generated-signature/), and refuse to overwrite it once it is edited, or if it isn't signed. |
+| `force`                                         | `boolean`                | `false`                          | With `signed` or `manifest`, overwrite the file even if it was edited.                                                                         |
+| `manifest`                                      | `string`                 | —                                | Path of a manifest to record the file in, with hashes of every XSD read, xenever's version and the options.                                    |
+| `catalog`                                       | `Record<string, string>` | —                                | As `loadXsd`'s, with paths relative to `cwd`.                                                                                                  |
+| `bigint`, `ordered`, `unsafeIgnoreDerivedTypes` |                          |                                  | As [`loadXsd`](#loadxsd-path-options)'s.                                                                                                       |
 
 **Returns** `Promise<{ output: string; updated: boolean }>`: the absolute path of the file, and whether its content changed.
 
-**Rejects** with the errors of `loadXsd` and `generate`, and with two errors from [populate-files](/packages/populate-files/reference/api#errors), which you import from `populate-files`: `PopulateFilesCheckError` with `check` when the file is out of date, and `PopulateFilesOwnershipError` with `signed` or `manifest` when the file was edited, or isn't signed or listed yet.
+**Rejects** with the errors of `loadXsd` and `generate`, and with two errors from [populate-files](/packages/populate-files/reference/api#errors), which you import from `populate-files`: `PopulateFilesCheckError` when the file is out of date, unless `check` is `false`, and `PopulateFilesOwnershipError` with `signed` or `manifest` when the file was edited, or isn't signed or listed yet.
 
 ## CLI
 
@@ -460,21 +460,28 @@ xenever <input> [options]
 
 Runs [`xeneverFile`](#xeneverfile-input-options) on the XSD at `input`, and logs the path of the file when it changed.
 
-| Option                          | Default               | Description                                                                                                                |
-| ------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `-o`, `--output`                | input path with `.ts` | Path of the TypeScript file to write.                                                                                      |
-| `--ci`, `--check`               | `true` in CI          | Fail if the file is out of date, without writing it. `--no-ci` turns it off in CI.                                         |
-| `--dry-run`                     | `false`               | Don't write the file.                                                                                                      |
-| `--signed`                      | `false`               | Sign the file, and refuse to overwrite it if it was edited or isn't signed.                                                |
-| `--force`                       | `false`               | With `--signed` or `--manifest`, overwrite the file even if it was edited.                                                 |
-| `--manifest`                    |                       | Record the file, and hashes of every XSD read, in this manifest.                                                           |
-| `--bigint`                      | `false`               | Read the big integer types as `bigint`.                                                                                    |
-| `--ordered`                     |                       | A complex type, or an element with an anonymous type, whose children keep their order, in Clark notation. Repeat for more. |
-| `--unsafe-ignore-derived-types` | `false`               | The `unsafeIgnoreDerivedTypes` option.                                                                                     |
-| `--catalog`                     |                       | A local path for a `schemaLocation` or import namespace, as `<location>=<path>`. Repeat for more.                          |
-| `--cwd`                         | `.`                   | Directory relative paths resolve from.                                                                                     |
+| Option                          | Default                                 | Description                                                                                                                              |
+| ------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `-o`, `--output`                | input path with `.ts`                   | Path of the TypeScript file to write.                                                                                                    |
+| `--write`                       | `false`                                 | Write the file. Without it, nothing is written, and a file that is out of date fails.                                                    |
+| `--check`, `--ci`               | `true`, unless `--write` or `--dry-run` | Write nothing, and fail if the file is out of date. `--no-check` and `--no-ci` are the same as `--write`. Fails together with `--write`. |
+| `--dry-run`                     | `false`                                 | Print the path of the file if it would change, without writing it or failing, unless `--check` is given.                                 |
+| `--signed`                      | `false`                                 | Sign the file, and refuse to overwrite it if it was edited or isn't signed.                                                              |
+| `--force`                       | `false`                                 | With `--signed` or `--manifest`, overwrite the file even if it was edited.                                                               |
+| `--manifest`                    |                                         | Record the file, and hashes of every XSD read, in this manifest.                                                                         |
+| `--bigint`                      | `false`                                 | Read the big integer types as `bigint`.                                                                                                  |
+| `--ordered`                     |                                         | A complex type, or an element with an anonymous type, whose children keep their order, in Clark notation. Repeat for more.               |
+| `--unsafe-ignore-derived-types` | `false`                                 | The `unsafeIgnoreDerivedTypes` option.                                                                                                   |
+| `--catalog`                     |                                         | A local path for a `schemaLocation` or import namespace, as `<location>=<path>`. Repeat for more.                                        |
+| `--cwd`                         | `.`                                     | Directory relative paths resolve from.                                                                                                   |
 
-CI is detected by [ci-info](https://www.npmjs.com/package/ci-info). An error caused by the input, such as an invalid XSD, a file that can't be read, an edited output or a failed `--ci` check, prints what to do and the error behind it, without a stack trace, and exits with code 1.
+For one command, such as an npm script, that writes on your machine and checks in CI, add `--write` only when `CI` is empty. In a POSIX shell:
+
+```sh
+xenever schemas/order.xsd $(test -n "$CI" || echo --write)
+```
+
+An error caused by the input, such as an invalid XSD, a file that can't be read, an edited output or one that is out of date, prints what to do and the error behind it, without a stack trace, and exits with code 1.
 
 ## Types
 

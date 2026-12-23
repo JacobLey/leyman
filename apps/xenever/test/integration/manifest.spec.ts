@@ -8,7 +8,11 @@ import { createTmpDir } from './lib/fixtures.js';
 suite('manifest', () => {
     const withGenerated = beforeEach(async () => {
         const ctx = await createTmpDir();
-        const options = { manifest: 'manifest.json', cwd: ctx.tmpDir.path } as const;
+        const options = {
+            check: false,
+            manifest: 'manifest.json',
+            cwd: ctx.tmpDir.path,
+        } as const;
         await xeneverFile('main.xsd', options);
         return { ...ctx, options };
     });

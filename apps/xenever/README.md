@@ -333,7 +333,7 @@ The loader is strict. A construct outside the supported subset throws `XeneverUn
 Loading an XSD at runtime gives you a schema, but not types: the compiler can't see inside a file read while the program runs. So xenever can also turn an XSD into a TypeScript file, written once and committed like any other generated code. The file holds the same schema values `loadXsd` would build, written with the `x` builders, and a named type for each value, so `parse` returns a type you can import.
 
 ```sh
-npx xenever schemas/order.xsd
+npx xenever schemas/order.xsd --write
 ```
 
 That writes `schemas/order.ts`, next to the XSD, formatted with the project's Biome or Prettier when it has one (through [`format-file`](https://www.npmjs.com/package/format-file)). For a schema like this one:
@@ -376,8 +376,9 @@ What the XSD leaves without a name is written where it is used, unless that is i
 The options:
 
 - `-o <path>`: where to write the file, instead of next to the XSD.
-- `--ci` (or `--check`): fail if the file is out of date, without writing it. This is on by default in CI, as [`ci-info`](https://www.npmjs.com/package/ci-info) detects it, and `--no-ci` turns it off there.
-- `--dry-run`: don't write the file.
+- `--write`: write the file. Without it, xenever writes nothing, and fails if the file is out of date, so CI can run the same command as a check. For one command, such as an npm script, that writes on your machine and checks in CI, end it with `$(test -n "$CI" || echo --write)` in a POSIX shell.
+- `--check` (or `--ci`): what happens without `--write`, and an error together with it. `--no-check` and `--no-ci` are the same as `--write`.
+- `--dry-run`: print the path of the file if it would change, without writing it or failing, unless `--check` is given.
 - `--signed`: sign the file with [`generated-signature`](https://www.npmjs.com/package/generated-signature), and refuse to overwrite it once someone edits it. `--force` overwrites it anyway.
 - `--manifest <path>`: record the file in a manifest, with a hash of every XSD read. As with `--signed`, a file the manifest doesn't list, or that was edited, isn't overwritten without `--force`.
 - `--cwd <path>`: the directory the input, `-o`, `--manifest` and `--catalog` paths resolve from, instead of the current one.
@@ -385,7 +386,7 @@ The options:
 - `--unsafe-ignore-derived-types`: the `loadXsd` option `unsafeIgnoreDerivedTypes`.
 - `--catalog <location>=<path>`: a local path for a `schemaLocation` or import namespace. Repeat it for each one.
 
-The same is available as an API, from `xenever/xsd`: `xeneverFile(path, options)` writes the file and resolves to `{ output, updated }` (with `check`, a stale file rejects with `PopulateFilesCheckError`, which you import from `populate-files`, not xenever), and `generate(set)` returns the TypeScript for a schema set without touching the disk.
+The same is available as an API, from `xenever/xsd`: `xeneverFile(path, { check: false })` writes the file and resolves to `{ output, updated }` (without `check: false`, a stale file rejects with `PopulateFilesCheckError`, which you import from `populate-files`, not xenever), and `generate(set)` returns the TypeScript for a schema set without touching the disk.
 
 ## Limits
 

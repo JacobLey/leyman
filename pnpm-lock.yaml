@@ -1655,9 +1655,6 @@ importers:
       '@rgrove/parse-xml':
         specifier: 'catalog:'
         version: 5.2.0
-      ci-info:
-        specifier: 'catalog:'
-        version: 4.5.0
       entry-script:
         specifier: workspace:^
         version: file:tools/entry-script
@@ -21988,7 +21985,6 @@ snapshots:
 
   genever@file:apps/genever/ts(@biomejs/biome@2.6.10)(eslint@10.16.0(supports-color@8.1.1))(prettier@3.10.2):
     dependencies:
-      ci-info: 4.5.0
       entry-script: file:tools/entry-script
       format-file: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       generated-signature: file:tools/generated-signature/ts(eslint@10.16.0(supports-color@8.1.1))
@@ -24782,7 +24778,6 @@ snapshots:
 
   turbo-lifecycle@file:apps/turbo-lifecycle(@biomejs/biome@2.6.10)(eslint@10.16.0(supports-color@8.1.1))(prettier@3.10.2)(turbo@2.11.14):
     dependencies:
-      ci-info: 4.5.0
       entry-script: file:tools/entry-script
       format-file: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       haywire: file:tools/haywire
@@ -25456,7 +25451,6 @@ snapshots:
   xenever@file:apps/xenever(@biomejs/biome@2.6.10)(eslint@10.16.0(supports-color@10.2.2))(prettier@3.10.2):
     dependencies:
       '@rgrove/parse-xml': 5.2.0
-      ci-info: 4.5.0
       entry-script: file:tools/entry-script
       format-file: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       generated-signature: file:tools/generated-signature/ts(eslint@10.16.0(supports-color@10.2.2))
@@ -25471,7 +25465,6 @@ snapshots:
   xenever@file:apps/xenever(@biomejs/biome@2.6.10)(eslint@10.16.0(supports-color@8.1.1))(prettier@3.10.2):
     dependencies:
       '@rgrove/parse-xml': 5.2.0
-      ci-info: 4.5.0
       entry-script: file:tools/entry-script
       format-file: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       generated-signature: file:tools/generated-signature/ts(eslint@10.16.0(supports-color@8.1.1))

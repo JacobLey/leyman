@@ -24,9 +24,9 @@ export interface XeneverFileOptions
      */
     readonly catalog?: Readonly<Record<string, string>>;
     /**
-     * Fail, rather than write, if the output file is not up to date.
+     * Fail if the output file is not up to date, rather than write it. It is only written with `false`.
      *
-     * @default false
+     * @default true, or false with `dryRun`
      */
     readonly check?: boolean;
     /**
@@ -36,7 +36,8 @@ export interface XeneverFileOptions
      */
     readonly cwd?: Directory;
     /**
-     * Do not write the output file.
+     * Do not write the output file, nor fail if it is out of date, unless `check` is `true`. `updated` says whether it
+     * would change.
      *
      * @default false
      */
@@ -69,8 +70,8 @@ export interface XeneverFileOptions
 }
 
 /**
- * Generates a TypeScript file from an XSD and the files it includes and imports (see `generate`), formatted
- * with the project's formatter.
+ * Generates TypeScript from an XSD and the files it includes and imports (see `generate`), formatted with the
+ * project's formatter, and checks the output file holds it, or with `check: false` writes it.
  *
  * @param input - path of the XSD, relative to `cwd`
  * @param [options] - optional, see {@link XeneverFileOptions}
@@ -78,7 +79,7 @@ export interface XeneverFileOptions
  * @throws {XeneverSchemaError} if a schema is invalid, or uses a construct xenever doesn't support
  * @throws {XeneverLoadError} if a file can't be read, or a `schemaLocation` is a URL without a catalog entry
  * @throws {XeneverOptionError} if `ordered` names something other than a complex type with child elements
- * @throws {PopulateFilesCheckError} with `check`, if the output file is not up to date
+ * @throws {PopulateFilesCheckError} with `check` (the default), if the output file is not up to date
  * @throws {PopulateFilesOwnershipError} with `signed` or `manifest`, if the output file was edited or is not
  * signed or listed
  */
@@ -130,7 +131,8 @@ export const xeneverFile = async (
             ? { content, filePath: output, signed: true, ...manifestInputs }
             : { content, filePath: output, ...manifestInputs },
         {
-            check: options.check ?? false,
+            // Left out by default, so that the error says how to write
+            ...(options.check !== undefined && { check: options.check }),
             dryRun: options.dryRun ?? false,
             force: options.force ?? false,
             manifest: manifestPath,

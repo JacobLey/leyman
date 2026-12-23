@@ -45,7 +45,6 @@
   },
   "dependencies": {
     "@rgrove/parse-xml": "catalog:",
-    "ci-info": "catalog:",
     "entry-script": "workspace:^",
     "format-file": "workspace:^",
     "generated-signature": "workspace:^",

@@ -148,7 +148,7 @@ try {
 For an existing XSD, the CLI writes the schema for you, with a named type for each value:
 
 ```sh
-npx xenever schemas/order.xsd
+npx xenever schemas/order.xsd --write
 ```
 
 It reads the XSD and every file it includes and imports (from local paths only, nothing is fetched), and writes `schemas/order.ts` next to it. For this XSD:
@@ -193,7 +193,7 @@ const value = parse('<order id="A-17"><item>Lawnmower</item></order>', order);
 //    ^?
 ```
 
-Commit the generated file. Run the same command with `--ci` (or its alias `--check`) in CI, or anywhere [ci-info](https://www.npmjs.com/package/ci-info) detects CI, where it is on by default, and it fails when the file is out of date instead of writing it. The same XSD always gives the same file.
+Commit the generated file. In CI, run the same command without `--write`. It writes nothing, and fails when the file is out of date. The same XSD always gives the same file.
 
 An XSD construct xenever doesn't support, such as `xs:redefine`, fails with its file, line and column. The `--ordered`, `--bigint`, `--catalog` and `--unsafe-ignore-derived-types` options, and the same steps as an API (`loadXsd`, `generate` and `xeneverFile` in `xenever/xsd`), are in the [API reference](/packages/xenever/reference/api#xenever-xsd).
 
