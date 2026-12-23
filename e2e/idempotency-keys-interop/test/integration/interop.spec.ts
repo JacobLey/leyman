@@ -1,4 +1,6 @@
 import type { Context } from 'mocha';
+import type { DollyDatabase, DollyTemplate } from 'pg-dolly';
+import type { DynamoDbConfig } from '#test/helpers/dynamodb.js';
 import type { InteropResponse } from '#test/helpers/http.js';
 import type { Language, Server, ServerConfig } from '#test/helpers/servers.js';
 import { randomUUID } from 'node:crypto';
@@ -29,6 +31,10 @@ const directions = [
 
 const leaseMs = 1500;
 const waitMs = 1000;
+/**
+ * The lease of the takeover test, which waits it out: nothing else has to happen within it.
+ */
+const takeoverLeaseMs = 300;
 
 /**
  * Both implementations poll a running record after sleeping 50 ms, then twice as long each time (up to a second):
@@ -202,6 +208,67 @@ const waitOnTheOther = async ({
     return duplicate.at - original.at;
 };
 
+interface Pair {
+    readonly database: DollyDatabase | null;
+    readonly first: Server;
+    readonly second: Server;
+}
+
+/**
+ * Starts a server of each language on one store and notifier, with a database, key prefix and channel of their own.
+ *
+ * @param languages - The first server's language, then the second's
+ * @param options - Store, notifier, lease, and where to create the database
+ * @returns The servers, and their database if they use one
+ */
+const startServers = async (
+    [firstLanguage, secondLanguage]: readonly [Language, Language],
+    {
+        template,
+        dynamoDb,
+        ...options
+    }: Pick<ServerConfig, 'leaseMs' | 'notifier' | 'store'> & {
+        readonly template: DollyTemplate;
+        readonly dynamoDb: DynamoDbConfig;
+    }
+): Promise<Pair> => {
+    const isPostgresUsed = options.store === 'postgres' || options.notifier === 'postgres';
+    const database = isPostgresUsed ? await template.clone() : null;
+    const id = randomUUID();
+    const config: ServerConfig = {
+        ...options,
+        waitMs,
+        valkeyUrl,
+        dynamoDb,
+        // The pair's own database, or the run's DynamoDB table
+        table: options.store === 'dynamodb' ? dynamoDb.table : 'idempotency_keys',
+        prefix: `idempotency-keys-interop:${id}`,
+        channel: `idempotency_keys_${id}`,
+        databaseUrl: database?.url ?? '',
+    };
+    const [first, second] = await Promise.all([
+        startServer(firstLanguage, config),
+        startServer(secondLanguage, config),
+    ]);
+    return { database, first, second };
+};
+
+const stopServers = async ({ first, second }: Pair): Promise<void> => {
+    await Promise.all([first.kill('SIGTERM'), second.kill('SIGTERM')]);
+};
+
+/**
+ * Keeps the servers' database for inspection when a test on it failed.
+ *
+ * @param pair - The servers
+ * @param test - The test that ended
+ */
+const keepFailed = ({ database }: Pair, test: Context['currentTest']): void => {
+    if (test?.state === 'failed') {
+        database?.keep();
+    }
+};
+
 for (const { store, notifier } of combinations as readonly Pick<
     ServerConfig,
     'notifier' | 'store'
@@ -209,35 +276,25 @@ for (const { store, notifier } of combinations as readonly Pick<
     suite(`${store} store, ${notifier === 'none' ? 'no' : notifier} notifier`, () => {
         for (const [firstLanguage, secondLanguage] of directions) {
             suite(`${firstLanguage} first, then ${secondLanguage}`, () => {
-                const withServers = withDynamoDb.beforeEach(async ({ template, dynamoDb }) => {
-                    const isPostgresUsed = store === 'postgres' || notifier === 'postgres';
-                    const database = isPostgresUsed ? await template.clone() : null;
-                    const id = randomUUID();
-                    const config: ServerConfig = {
+                const languages = [firstLanguage, secondLanguage] as const;
+                const withShared = withDynamoDb.before(async ({ template, dynamoDb }) =>
+                    startServers(languages, {
                         store,
                         notifier,
                         leaseMs,
-                        waitMs,
-                        valkeyUrl,
+                        template,
                         dynamoDb,
-                        // Each test's own database, or the run's DynamoDB table
-                        table: store === 'dynamodb' ? dynamoDb.table : 'idempotency_keys',
-                        prefix: `idempotency-keys-interop:${id}`,
-                        channel: `idempotency_keys_${id}`,
-                        databaseUrl: database?.url ?? '',
-                    };
-                    const [first, second] = await Promise.all([
-                        startServer(firstLanguage, config),
-                        startServer(secondLanguage, config),
-                    ]);
-                    return { database, first, second, scope: randomUUID(), key: randomUUID() };
+                    })
+                );
+                withShared.after(stopServers);
+                withShared.afterEach(function (this: Context, pair) {
+                    keepFailed(pair, this.currentTest);
                 });
-                withServers.afterEach(async function (this: Context, { database, first, second }) {
-                    await Promise.all([first.kill('SIGTERM'), second.kill('SIGTERM')]);
-                    if (this.currentTest?.state === 'failed') {
-                        database?.keep();
-                    }
-                });
+                // Both servers count their runs by scope, and every record is under a scope, so tests stay apart
+                const withServers = withShared.beforeEach(() => ({
+                    scope: randomUUID(),
+                    key: randomUUID(),
+                }));
 
                 withServers.test(
                     'Replays a response from the other server',
@@ -294,26 +351,6 @@ for (const { store, notifier } of combinations as readonly Pick<
                             422
                         );
                         expect(await runs(second, scope)).to.equal(0);
-                    }
-                );
-
-                withServers.test(
-                    'Takes over a request whose server was killed, once its lease runs out',
-                    async ({ first, second, scope, key }) => {
-                        const started = first.started(scope);
-                        // Rejects once the server is killed: no response comes
-                        const running = expect(send(first.port, { scope, key, delayMs: 60_000 })).to
-                            .be.rejected;
-                        await started;
-                        // The claim came before the handler started, so its lease ends by then
-                        const leaseEnds = performance.now() + leaseMs;
-                        await first.kill('SIGKILL');
-                        await running;
-
-                        await setTimeout(leaseEnds + 100 - performance.now());
-                        const takenOver = await send(second.port, { scope, key });
-                        expectFirstRun(takenOver, second);
-                        expectReplayOf(await send(second.port, { scope, key }), takenOver);
                     }
                 );
 
@@ -376,6 +413,45 @@ for (const { store, notifier } of combinations as readonly Pick<
                         expect(rawNonAscii.status).to.equal(400);
                     }
                 );
+
+                suite('With servers of its own', () => {
+                    const withOwn = withDynamoDb.beforeEach(async ({ template, dynamoDb }) =>
+                        startServers(languages, {
+                            store,
+                            notifier,
+                            template,
+                            dynamoDb,
+                            leaseMs: takeoverLeaseMs,
+                        })
+                    );
+                    withOwn.afterEach(function (this: Context, pair) {
+                        keepFailed(pair, this.currentTest);
+                    });
+                    withOwn.afterEach(stopServers);
+
+                    withOwn.test(
+                        'Takes over a request whose server was killed, once its lease runs out',
+                        async ({ first, second }) => {
+                            const scope = randomUUID();
+                            const key = randomUUID();
+                            const started = first.started(scope);
+                            // Rejects once the server is killed: no response comes
+                            const running = expect(
+                                send(first.port, { scope, key, delayMs: 60_000 })
+                            ).to.be.rejected;
+                            await started;
+                            // The claim came before the handler started, so its lease ends by then
+                            const leaseEnds = performance.now() + takeoverLeaseMs;
+                            await first.kill('SIGKILL');
+                            await running;
+
+                            await setTimeout(leaseEnds + 100 - performance.now());
+                            const takenOver = await send(second.port, { scope, key });
+                            expectFirstRun(takenOver, second);
+                            expectReplayOf(await send(second.port, { scope, key }), takenOver);
+                        }
+                    );
+                });
             });
         }
     });

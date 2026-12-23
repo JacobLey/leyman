@@ -18,7 +18,7 @@ Every case runs on each combination, in both directions (TypeScript first then G
 
 DynamoDB isn't paired with the Postgres notifier: notifiers don't depend on the store, and the Postgres store already runs with it.
 
-Each test gets a Postgres database of its own (from [`pg-dolly`](../../tools/pg-dolly/), holding the library's `createTableSql()` table), a Valkey key prefix and channel of its own, and two new servers. DynamoDB has one table for the whole run, on one [AWS Emulator](https://github.com/aws/aws-emulator) the tests start, since a new table takes a few seconds to be ready, as on AWS. Tests share it safely, as each one claims new keys (a scope and key of its own).
+Each combination and direction gets two servers, with a Postgres database (from [`pg-dolly`](../../tools/pg-dolly/), holding the library's `createTableSql()` table), a Valkey key prefix and a channel of their own. Its tests share them, and stay apart by scope: each uses a new one, which every key is under and by which the servers count their runs. Only the test that kills a server starts two of its own. DynamoDB has one table for the whole run, on one [AWS Emulator](https://github.com/aws/aws-emulator) the tests start, since a new table takes a few seconds to be ready, as on AWS. Tests share it safely for the same reason.
 
 ## Cases
 
@@ -26,7 +26,7 @@ Each test gets a Postgres database of its own (from [`pg-dolly`](../../tools/pg-
 - A duplicate sent to the other server while the first request runs waits, and gets the same response. Both implementations poll at 0, 50, 150, 350 and 750 ms after a request arrives, and the first request completes about 450 ms after the duplicate arrives, so polling alone would answer some 300 ms after it. With a notifier, the duplicate must answer within 150 ms of the first request, which only a notification can do. Without one, it answers by polling.
 - A duplicate whose wait (1 s) runs out while the first request still holds its lease (1.5 s) gets a `409`.
 - The same key with another body, sent to the other server, gets a `422`.
-- When the first server is killed (`SIGKILL`) mid-request, the other server runs the request once the lease runs out.
+- When the first server is killed (`SIGKILL`) mid-request, the other server runs the request once the lease runs out (300 ms, on these two servers).
 - A `429` on one server frees the key, and a retry on the other runs again.
 - A target sent raw to one server and normalized to the other is one request (`/a/../notes` and `/notes`, a backslash, `%2e` dot segments, an absolute-form target, non-ASCII paths), picked from the test vectors, while `/notes/%61` and `/notes/a` are two (`422`).
 
