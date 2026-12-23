@@ -2,7 +2,7 @@
 
 Server-side support for the Idempotency-Key header in Go, so clients can safely retry a POST. Works across instances, on Postgres, Valkey or DynamoDB.
 
-When a client sends a `POST` and the connection drops before the response arrives, it can't tell whether the server handled the request, and a retry might create the same order twice. The `Idempotency-Key` header, popularized by Stripe and now an [IETF draft](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-07), lets the client send one unique key with every attempt of a request, so the server can recognize a retry and send back what it answered the first time.
+When a client sends a `POST` and the connection drops before the response arrives, it can't tell whether the server handled the request, and a retry might create the same order twice. The `Idempotency-Key` header, popularized by Stripe and now an [IETF draft](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-09), lets the client send one unique key with every attempt of a request, so the server can recognize a retry and send back what it answered the first time.
 
 This module handles that header in a Go server, with `net/http` middleware. The first request with a key runs your handler, and its status, headers and body are saved in Postgres, Valkey or DynamoDB, through your own `pgx` pool, `valkey-go` client or AWS SDK client. A retry with the same key gets that response back, marked `Idempotent-Replayed: true`, on whichever instance it reaches. A request only counts as a retry if its method, path, query, body and any headers you name match the first one, and a key reused on a different request gets a `422`.
 
@@ -75,7 +75,7 @@ Keys are kept per caller. Pass the user or tenant id as `Scope`, so that two use
 
 Once a request with a key runs, it runs to its end. `net/http` cancels a request's context when its caller hangs up, and a handler that stopped halfway would have its failure stored as the answer to every retry. So the handler's context keeps the values of the one it came with, but not its cancellation or deadline, including one set by middleware outside this one. If the handler needs a deadline, set it inside, below the lease. Requests without a key keep their context as it is.
 
-When `Handle` or `Middleware` turns a request away itself, it responds with an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem document (`application/problem+json`), using the status codes from the [IETF draft](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-07):
+When `Handle` or `Middleware` turns a request away itself, it responds with an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem document (`application/problem+json`), using the status codes from the [IETF draft](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-09):
 
 | Status | When                                                                                                |
 | ------ | --------------------------------------------------------------------------------------------------- |
@@ -89,7 +89,7 @@ To send something else, pass `WithProblem` and `WithErrorHandler`.
 
 The path and query are hashed the way a WHATWG URL serializes them, which is how the TypeScript implementation sees them through `Request.url`. `RequestTarget` parses `r.RequestURI` with the URL Standard's rules for an http(s) path and query. That means `/a/../notes` and `/notes` count as the same request, `/café` is hashed as `/caf%C3%A9`, and an absolute-form target (`http://host/notes`) is hashed as just its path. A `GET` or `HEAD` request's body is never hashed, since a `fetch` server never sees one. `RequestTarget` never fails, so it gives a target for some raw targets the URL Standard can't parse at all (an absolute-form target with a host it rejects), where a TypeScript server can't build a `Request`: matching it there would take the URL Standard's host parser, IDNA included, which Go's standard library doesn't have.
 
-Keys expire after 24 hours by default (`WithTTL`). Postgres doesn't delete expired rows by itself. They do no harm, since the next request with the same key overwrites the row, but the table keeps growing, so call `DeleteExpired` from a scheduled job.
+Keys expire after 24 hours by default (`WithTTL`). Postgres doesn't delete expired rows by itself. They do no harm, since the next request with the same key overwrites the row, but the table keeps growing, so call `DeleteExpired` from a scheduled job. It reads the whole table, so give a large one an index on `expires_at`.
 
 ### Valkey
 
@@ -167,7 +167,10 @@ result, err := keys.Begin(ctx, idempotencykeys.BeginParams{Scope: scope, Operati
 switch result.Outcome {
 case idempotencykeys.OutcomeRun:
 	response := createNote()
-	result.Attempt.Respond(ctx, response) // stored, released by the policy, or lost
+	// Stored, released by the policy, or lost
+	if _, err := result.Attempt.Respond(ctx, response); err != nil {
+		report(err) // the note was created, so the caller gets its response, which a retry couldn't give
+	}
 	return response
 case idempotencykeys.OutcomeReplay:
 	// The response as stored: a replay adds Idempotent-Replayed, as Handle does

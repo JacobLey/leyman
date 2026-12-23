@@ -14,10 +14,10 @@ through a store only when both write the same layout: the [Postgres](#postgres),
 [DynamoDB](#dynamodb) layouts below are pinned byte for byte, so every implementation's built-in stores interoperate, while a custom store is shared
 across languages only if each language implements its layout.
 
-Status codes follow the IETF draft [The Idempotency-Key HTTP Header Field][draft] (draft 07): `400` for a key that
+Status codes follow the IETF draft [The Idempotency-Key HTTP Header Field][draft] (draft 09): `400` for a key that
 can't be read, `409` for a request whose key is in use, and `422` for a key reused on a different request.
 
-[draft]: https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-07
+[draft]: https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-09
 
 ## Requests
 
@@ -211,7 +211,9 @@ are never stored.
 
 ### Postgres
 
-Strict: a claim is a row written in a transaction, so it is exclusive and durable. The default.
+Strict: a claim is a row written in a transaction, so it is exclusive and as durable as any other commit. The default.
+A failover to a standby that replicates asynchronously, or a crash with `synchronous_commit = off`, loses the last commits,
+and a request whose key was among them runs again.
 
 ```sql
 CREATE TABLE idempotency_keys (
@@ -312,7 +314,8 @@ strings, numbers in decimal:
 Strict: a claim is a conditional write, so it is exclusive, and DynamoDB keeps it durably. DynamoDB has no clock a
 condition can read, so every time is the server's own (`Date.now()`, `time.Now()`), sent with each request as `:now`
 in milliseconds since the epoch. As [Attempts](#attempts) says, `leaseMs` must then cover the worst drift between
-servers as well as the slowest handler.
+servers as well as the slowest handler. In a global table with eventual consistency, a claim is exclusive only in its own
+Region, so every request for a key goes to one Region.
 
 A record is one item in a table whose name is configurable (`idempotency_keys` unless configured), with the partition
 key `identity` (binary) and no sort key. Its attributes:

@@ -146,7 +146,7 @@ What `store` takes: the four operations of the [specification](https://github.co
 
 #### `store.deleteExpired()`
 
-Deletes every expired row. **Returns** `Promise<number>`, how many. Postgres never deletes them on its own: run it from a scheduled job.
+Deletes every expired row. **Returns** `Promise<number>`, how many. Postgres never deletes them on its own: run it from a scheduled job. It reads the whole table, unless it has an [index on `expires_at`](/packages/idempotency-keys/guides/stores#postgres).
 
 ### `createTableSql(table?)`
 
@@ -235,7 +235,7 @@ The fingerprint hash. **Returns** `Promise<string>`, 64 hex characters.
 
 ### `SPEC_VERSION`
 
-The version of the [specification](/packages/idempotency-keys/reference/specification) this package implements, as `'major.minor'` (`'1.1'`). Servers whose implementations share a major version share keys.
+The version of the [specification](/packages/idempotency-keys/reference/specification) this package implements, as `'major.minor'` (`'1.2'`). Servers whose implementations share a major version share keys.
 
 ## Errors
 

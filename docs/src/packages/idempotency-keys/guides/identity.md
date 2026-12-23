@@ -70,3 +70,21 @@ Node.js's `fetch` (undici 8 and later) upper-cases a `query` method, which the [
 A mismatch is answered at once, without waiting on the request that holds the key, and without disturbing it.
 
 The body is the raw bytes, so two JSON bodies that differ only in key order or whitespace are two requests. Clients retrying a request should send the same bytes again.
+
+A `multipart/form-data` body is the case to watch. `fetch` separates its parts with a random boundary, so a form built again never has the same bytes, and in most runtimes neither does the same `FormData` passed to `fetch` twice. The retry then gets a `422`. The client has to serialize the form once, and send those bytes with every attempt:
+
+```ts
+declare const form: FormData;
+// ---cut---
+const serialized = new Response(form);
+const contentType = serialized.headers.get('content-type')!;
+const body = await serialized.arrayBuffer();
+
+const send = async (key: string): Promise<Response> =>
+    fetch('/uploads', {
+        method: 'POST',
+        // The boundary is in the content type
+        headers: { 'idempotency-key': key, 'content-type': contentType },
+        body,
+    });
+```

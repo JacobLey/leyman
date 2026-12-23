@@ -232,7 +232,8 @@ func (s *Store) Renew(ctx context.Context, identity, token string, lease, ttl ti
 	return tag.RowsAffected() == 1, nil
 }
 
-// DeleteExpired deletes every expired row, for a scheduled job, and returns how many it deleted.
+// DeleteExpired deletes every expired row, for a scheduled job, and returns how many it deleted. It reads the whole
+// table, unless the table has an index on expires_at.
 func (s *Store) DeleteExpired(ctx context.Context) (int64, error) {
 	tag, err := s.db.Exec(ctx, s.expiredSQL)
 	if err != nil {

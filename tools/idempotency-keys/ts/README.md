@@ -9,7 +9,7 @@ Server-side support for the Idempotency-Key header, so clients can safely retry 
 
 </div>
 
-When a client sends a `POST` and the connection drops before the response arrives, it has no way to know whether the server got the request. Retrying might create a second order, or send a second email. The fix that Stripe popularized, and that is now an [IETF draft](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-07), is the `Idempotency-Key` header: the client generates a unique key and sends it with every attempt of the same request, and the server remembers what it answered for that key.
+When a client sends a `POST` and the connection drops before the response arrives, it has no way to know whether the server got the request. Retrying might create a second order, or send a second email. The fix that Stripe popularized, and that is now an [IETF draft](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-09), is the `Idempotency-Key` header: the client generates a unique key and sends it with every attempt of the same request, and the server remembers what it answered for that key.
 
 `idempotency-keys` is a library to handle these requests on the server, storing the keys in a store every instance shares: Postgres, DynamoDB or Valkey, or one you write. Wrap a handler with `handle()`, and the first request with a given key runs normally and has its response saved. Retries with the same key get the saved response back instead of running the handler again. Since the keys aren't kept in memory, it works no matter which instance a retry lands on.
 
@@ -18,7 +18,7 @@ It also covers the cases that are easy to get wrong:
 - A retry that arrives while the first request is still running waits for it to finish, rather than running alongside it.
 - A key reused on a different request (a different body, say) gets a `422`, not the other request's response.
 - If a server crashes mid-request, its hold on the key expires after a timeout and the next retry runs. With Postgres, the key and your own writes can be [one transaction](#if-the-server-dies-mid-request), so the retry never repeats a write that was made.
-- A Go server can share the same keys, since both implementations follow one [specification](https://github.com/JacobLey/leyman/blob/main/tools/idempotency-keys/SPEC.md). This package implements version 1.1 of it, exported as `SPEC_VERSION`.
+- A Go server can share the same keys, since both implementations follow one [specification](https://github.com/JacobLey/leyman/blob/main/tools/idempotency-keys/SPEC.md). This package implements version 1.2 of it, exported as `SPEC_VERSION`.
 
 Use the Postgres or DynamoDB store when a duplicate would really hurt, like a payment. Valkey works too, but a failover or a flush can lose keys, and a retry after that runs again. Any other database can hold the keys through a store of your own, written to a short [contract](#writing-a-store).
 
@@ -143,6 +143,8 @@ app.post(
 );
 ```
 
+Hono turns an error thrown by a handler after this middleware into a response inside `next()`, usually a `500`, so `handle()` never sees the error. It stores that `500` like any other, and a retry gets it back rather than running again. If your handlers are transactional, [release `5xx` responses](#which-responses-are-stored) and a retry runs.
+
 ### Without fetch
 
 `begin()` is the same flow for any framework. Hash the request with `computeFingerprint()`, then run, replay, or answer as it says:
@@ -158,6 +160,7 @@ declare const headers: readonly (readonly [string, string])[];
 declare const body: Uint8Array;
 declare const scope: string;
 declare function createNote(): Promise<StoredResponse>;
+declare function report(error: unknown): void;
 declare function conflict409(): StoredResponse;
 declare function unprocessable422(): StoredResponse;
 -->
@@ -178,7 +181,12 @@ async function createNoteOnce() {
         case 'run': {
             // A response is { status, headers: [name, value][], body: Uint8Array }, not a fetch Response
             const response = await createNote();
-            await result.attempt.respond(response); // stored, released by the policy, or lost
+            try {
+                await result.attempt.respond(response); // stored, released by the policy, or lost
+            } catch (error) {
+                // The note was created, so the caller gets its response, which a retry couldn't give
+                report(error);
+            }
             return response;
         }
         case 'replay': {
@@ -248,7 +256,7 @@ The [test helpers](https://github.com/JacobLey/leyman/blob/main/tools/idempotenc
 | -------------------- | --------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `store`              | `IdempotencyStore`                      | —                      | Required. A `PostgresStore`, a `DynamoDbStore`, a `ValkeyStore`, or [your own](#writing-a-store).                                                                                                                                                                                                                |
 | `notifier`           | `IdempotencyNotifier`                   | none                   | Wakes waiting requests, on this server and others, when a key's request ends. Without one, they only poll.                                                                                                                                                                                                       |
-| `ttlMs`              | `number`                                | `86_400_000` (24 h)    | How long a key lasts from when it was claimed.                                                                                                                                                                                                                                                                   |
+| `ttlMs`              | `number`                                | `86_400_000` (24 h)    | How long a key lasts from when it was last claimed or renewed.                                                                                                                                                                                                                                                                   |
 | `leaseMs`            | `number`                                | `60_000`               | How long a request may run, from its claim or last `attempt.renew()`, before another may take over. Longer than your slowest handler (or the longest time between renewals), so a slow request never runs twice. Below `ttlMs`.                                                                                  |
 | `waitMs`             | `number`                                | `10_000`               | How long a duplicate waits on a running request before a `409`. `0` answers at once.                                                                                                                                                                                                                             |
 | `respondPolicy`      | `(response) => 'complete' \| 'release'` | `defaultRespondPolicy` | Which responses are stored (`complete`) and which free the key (`release`). The default releases only a `429`.                                                                                                                                                                                                   |
@@ -315,11 +323,11 @@ From `idempotency-keys/postgres`, like `createTableSql` and `PostgresNotifier`.
 
 The table name is quoted as given, so it is case-exact, can't name a schema (it is found through `search_path`), and is at most 63 bytes (Postgres's limit, past which it would silently truncate); the channel of `PostgresNotifier` follows the same rules. An empty or longer name throws `IdempotencyKeysOptionError` from the constructor and `createTableSql()`, and `PostgresNotifier.listen()` rejects with it.
 
-A claim is one `INSERT ... ON CONFLICT` statement, so it is exclusive and durable. Every time is Postgres's `clock_timestamp()` (not `now()`, which is fixed for a transaction), so servers with drifting clocks agree on every lease, and a response that comes after its key expired isn't stored.
+A claim is one `INSERT ... ON CONFLICT` statement, so it is exclusive and durable. Every lease and expiry is measured by Postgres's `clock_timestamp()` (not `now()`, which is fixed for a transaction), so servers with drifting clocks agree on every lease, and a response that comes after its key expired isn't stored.
 
 #### `.deleteExpired()`
 
-Deletes every expired row. **Returns** `Promise<number>`, how many.
+Deletes every expired row. **Returns** `Promise<number>`, how many. It reads the whole table, so give a large one an index on `expires_at`.
 
 #### `createTableSql(table?)`
 
@@ -432,4 +440,6 @@ Every error extends `IdempotencyKeysError`.
 - **Responses are read whole** to be stored, so `handle()` buffers a streamed response before sending it.
 - **Headers are stored in the order the response lists them.** For `handle()` that is the order of `fetch`'s `Headers`: sorted by name, repeated values joined, and repeated `Set-Cookie` kept.
 - **Node.js upper-cases `query`.** Its `fetch` (undici 8 and later) normalizes the `QUERY` method in any case, as the [Fetch Standard](https://fetch.spec.whatwg.org/#concept-method-normalize) only does for `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST` and `PUT`, so on Node.js `handle()` hashes a `query` request as `QUERY`, where a Go server (and the spec) hashes `query`. Clients send it upper-case, as with every standard method.
+- **A `FormData` body is never the same twice.** `fetch` gives it a new random boundary for each request, so a retry made from the same `FormData` gets a `422`. The client has to serialize it once and send the same bytes each time, as the [docs](https://jacobley.github.io/leyman/packages/idempotency-keys/guides/identity#fingerprint) show.
+- **A failover loses what the database loses.** Postgres with asynchronous replication, or a DynamoDB global table written in two Regions, can run a key again. See [Stores](https://jacobley.github.io/leyman/packages/idempotency-keys/guides/stores).
 - **A proxied response must match its body.** A response from an upstream `fetch` carries the upstream's `Content-Encoding` with a body `fetch` already decoded; strip that header in `run`, or a replay sends a decoded body labelled as encoded. `handle()` doesn't strip it for you, since a handler may really send an encoded body.

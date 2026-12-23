@@ -8,7 +8,7 @@ description: Server-side support for the Idempotency-Key header, so clients can 
 
 Server-side support for the Idempotency-Key header, so clients can safely retry a POST. Works across instances on a shared store, with Postgres, DynamoDB and Valkey built in, in TypeScript and Go.
 
-A client whose connection drops while it sends a `POST` can't tell whether the server got the request, and a retry might do the work twice. The `Idempotency-Key` header, popularized by Stripe and now an [IETF draft](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-07), lets the client send the same unique key with every attempt, so the server can answer a retry with the response it already gave.
+A client whose connection drops while it sends a `POST` can't tell whether the server got the request, and a retry might do the work twice. The `Idempotency-Key` header, popularized by Stripe and now an [IETF draft](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-09), lets the client send the same unique key with every attempt, so the server can answer a retry with the response it already gave.
 
 idempotency-keys handles the header on the server. `handle()` runs the first request with a key and stores its response in a store every instance shares: Postgres, DynamoDB or Valkey, or one you write. Later requests with that key get the stored response instead of running the handler again, whichever instance they reach.
 
@@ -39,9 +39,9 @@ export const POST = async (request: Request): Promise<Response> =>
 - With Postgres, the key can be committed in the same transaction as the handler's writes, so not even a crash between the two makes a retry write twice. See [One transaction with your writes](/packages/idempotency-keys/guides/stores#one-transaction-with-your-writes).
 - You pass your own `pg` pool, AWS SDK client or ioredis connection, so the package has no client dependency. Postgres and DynamoDB keep keys durably, while Valkey can forget one after a failover. Any other database works through a store you write to a short contract. See [Stores](/packages/idempotency-keys/guides/stores).
 - Notifications through Postgres `LISTEN` or Valkey pub/sub wake a waiting request as soon as the running one ends, on any instance. Waiting requests poll the store either way, so a notifier only makes waiting faster. See [Notifiers](/packages/idempotency-keys/guides/notifiers).
-- The TypeScript and Go implementations follow one [specification](/packages/idempotency-keys/reference/specification), so servers in either language can share a store and its keys. Both implement version 1.1 of the specification. See [Go](/packages/idempotency-keys/guides/go).
+- The TypeScript and Go implementations follow one [specification](/packages/idempotency-keys/reference/specification), so servers in either language can share a store and its keys. Both implement version 1.2 of the specification. See [Go](/packages/idempotency-keys/guides/go).
 
-Status codes follow the IETF draft [The Idempotency-Key HTTP Header Field](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-07) (draft 07). For payments, or any write that must not run twice whatever happens to the store, use the Postgres or DynamoDB store rather than Valkey.
+Status codes follow the IETF draft [The Idempotency-Key HTTP Header Field](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-09) (draft 09). For payments, or any write that must not run twice whatever happens to the store, use the Postgres or DynamoDB store rather than Valkey.
 
 ## Compared to
 

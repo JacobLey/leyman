@@ -16,7 +16,7 @@ The specification is at version 1.2. Its version is `major.minor`, independent o
 | `409`  | A request with the key is still running, and waiting for it ran out.                                                 |
 | `422`  | The key was used on a different request.                                                                             |
 
-These are the status codes of the IETF draft [The Idempotency-Key HTTP Header Field](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-07) (draft 07). A replay has the first response's status, headers and body, plus `Idempotent-Replayed: true`. A request without a key runs as it would without the library.
+These are the status codes of the IETF draft [The Idempotency-Key HTTP Header Field](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-09) (draft 09). A replay has the first response's status, headers and body, plus `Idempotent-Replayed: true`. A request without a key runs as it would without the library.
 
 A key is 1 to 255 characters from `0x20` to `0x7E`. A quoted value is a Structured Field String, and the key is its content. Any other value is the key as it is.
 

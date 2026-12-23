@@ -70,7 +70,7 @@ func problem(status int, title, detail string) problemDocument {
 
 // WriteProblem is the default answer to each problem: an RFC 9457 problem document
 // (https://www.rfc-editor.org/rfc/rfc9457), with the status code the IETF draft gives
-// (https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-07).
+// (https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-09).
 func WriteProblem(writer http.ResponseWriter, _ *http.Request, kind ProblemKind) {
 	var document problemDocument
 

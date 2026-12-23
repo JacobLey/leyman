@@ -13,6 +13,7 @@ import type { IdempotencyKeys, StoredResponse } from 'idempotency-keys';
 
 declare const keys: IdempotencyKeys;
 declare const createNote: () => Promise<StoredResponse>;
+declare const report: (error: unknown) => void;
 declare const badRequest400: () => StoredResponse;
 declare const conflict409: () => StoredResponse;
 declare const unprocessable422: () => StoredResponse;
@@ -59,7 +60,12 @@ export const handleCreateNote = async (
     switch (result.outcome) {
         case 'run': {
             const response = await createNote();
-            await result.attempt.respond(response);
+            try {
+                await result.attempt.respond(response);
+            } catch (error) {
+                // The note was created, so the caller gets its response, which a retry couldn't give
+                report(error);
+            }
             return response;
         }
         case 'replay': {
@@ -110,6 +116,8 @@ With `outcome: 'run'`, the request holds the key. End it with one of:
 
 - `attempt.respond({ status, headers, body })`, which applies the respond policy and resolves to `'stored'`, `'released'` or `'lost'` (its lease ran out and another request took over, so nothing changed). It rejects with `IdempotencyKeysResponseError` for a response a replay couldn't send (a status that isn't a whole number from 200 to 599, or a body on a `204`, `205` or `304`), without touching the store, so the attempt still holds the key: respond again or release it.
 - `attempt.release()`, which frees the key whatever the response, and resolves to whether it did.
+
+When either rejects because the store is down, still send your response. The request ran, and its caller has no other way to learn how it went. The key is then left to its lease.
 
 An attempt that never ends (its server crashed, or the handler threw) holds the key until its lease runs out, then the next request with the key runs.
 

@@ -11,7 +11,7 @@ idempotency-keys ships three: `PostgresStore`, from `idempotency-keys/postgres`,
 |                           | `PostgresStore`                                            | `DynamoDbStore`                                                      | `ValkeyStore`                                             |
 | ------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------- |
 | A claim is                | A row written by one `INSERT ... ON CONFLICT` statement    | An item written by one conditional `PutItem`                         | A hash written by one Lua script                          |
-| After a crash or failover | The key is still there                                     | The key is still there                                               | A failover that loses writes, or a flush, forgets the key |
+| After a crash or failover | The key is still there, like any committed row             | The key is still there                                               | A failover that loses writes, or a flush, forgets the key |
 | Expired keys              | Stay until overwritten or `deleteExpired()`                | Deleted by DynamoDB's Time to Live, if turned on                     | Expire with their time to live                            |
 | Clock                     | `clock_timestamp()`                                        | Each server's own (`Date.now()`)                                     | `TIME`                                                    |
 | Largest response          | About 1 GB                                                 | 400 KB for the whole item                                            | 512 MB                                                    |
@@ -20,6 +20,8 @@ idempotency-keys ships three: `PostgresStore`, from `idempotency-keys/postgres`,
 ## Postgres
 
 Postgres is the strict store, and the one to use unless the writes are cheap to repeat. A claim is a committed row, so it is exclusive and survives a restart.
+
+It survives a failover as well as any other commit does. With asynchronous replication, promoting a standby loses the commits it hadn't received yet, and with `synchronous_commit = off` a crash loses the last few, keys among them. A retry of one of those requests runs again. The handler's own writes to that database were lost with the key, but anything it did elsewhere wasn't. If that matters, use [synchronous replication](https://www.postgresql.org/docs/current/warm-standby.html#SYNCHRONOUS-REPLICATION). The store has to be on the primary: a read-only replica rejects every claim.
 
 ```ts
 import pg from 'pg';
@@ -36,9 +38,13 @@ const keys = new IdempotencyKeys({
 
 The table comes from [`createTableSql()`](/packages/idempotency-keys/reference/api#createtablesql-table), in a migration. Its name is quoted as given, so it is case-exact and at most 63 bytes (past which Postgres would silently cut it down to another name). It can't name a schema, so a table in another schema is found through the client's `search_path`. The store never closes the client, so it can share the pool your handlers use.
 
-Every time is `clock_timestamp()`, the time of the statement, rather than `now()`, the time its transaction started, because a client inside a long transaction would otherwise write leases that had already run out.
+Every lease and expiry is measured by `clock_timestamp()`, the time of the statement, rather than `now()`, the time its transaction started, because a client inside a long transaction would otherwise write leases that had already run out.
 
-Postgres doesn't delete expired rows on its own. Call `deleteExpired()` from a scheduled job, or leave them to be overwritten by the next request with the key.
+Postgres doesn't delete expired rows on its own. Call `deleteExpired()` from a scheduled job, or leave them to be overwritten by the next request with the key. It reads the whole table, which is fine up to a few hundred thousand keys. For more, add an index in the same migration, and it reads only the expired ones:
+
+```sql
+CREATE INDEX idempotency_keys_expires_at ON idempotency_keys (expires_at);
+```
 
 ### One transaction with your writes
 
@@ -86,8 +92,8 @@ export const postOrder = async (request: Request, scope: string): Promise<Respon
 What changes when the request is one transaction:
 
 - **A crash frees the key at once.** Postgres rolls the transaction back when its connection drops, so a retry doesn't wait for the lease.
-- **A duplicate waits in Postgres.** The first request's row isn't committed yet, so a duplicate's claim waits on its lock, and `waitMs` never gets a say. `lock_timeout` bounds the wait instead, and the claim then fails with code `55P03`: answer that with a `409`. Each waiting duplicate holds a connection of the pool meanwhile. A notifier has no one to wake.
-- **`onError` has to fail the request.** Once a statement of the transaction fails, Postgres rolls back whatever is sent after it, `COMMIT` included, without an error. A response that couldn't be stored must not reach the caller, since the order it describes is gone.
+- **A duplicate waits in Postgres.** The first request's row isn't committed yet, so a duplicate's claim waits on its lock, and `waitMs` doesn't apply. `lock_timeout` bounds the wait instead, and the claim then fails with code `55P03`: answer that with a `409`. Each waiting duplicate holds a connection of the pool meanwhile. A notifier has no one to wake.
+- **`onError` has to fail the request.** Once a statement fails, Postgres refuses the rest of the transaction, and a `COMMIT` rolls it back without an error. A response that couldn't be stored must not reach the caller, since the order it describes is gone.
 - **The transaction is as long as the handler**, so keep slow work out of it, and leave the isolation level at the default, `READ COMMITTED`.
 
 This covers that one database and nothing else. A handler that also calls a payment provider or sends an email can still die between that call and the commit, and the retry makes the call again. Pass the key on, so the other side can tell: most payment APIs take an `Idempotency-Key` of their own, and a message can go through an outbox table written in the same transaction, as in the [outbox relay demo](/demos/outbox-relay/).
@@ -124,9 +130,10 @@ await waitUntilTableExists({ client: dynamodb, maxWaitTime: 60 }, { TableName: '
 await dynamodb.updateTimeToLive(updateTimeToLiveInput());
 ```
 
-Two things are different from the other stores:
+Three things are different from the other stores:
 
 - **The clock is the servers'.** DynamoDB has no clock a condition can read, so each server sends its own time with every write. A server whose clock runs ahead can take over a lease early, so `leaseMs` has to cover the slowest handler plus the worst drift between your servers, and a key can expire early by as much as that drift. With servers synced by NTP, drift is milliseconds, far below the default lease of a minute.
+- **A claim is exclusive in one Region.** A [global table](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/V2globaltables_HowItWorks.html) with the default, eventual consistency accepts writes in every Region and copies them later, so two Regions can both claim a key. Send every request for a key to one Region, or keep the keys in a table that isn't global.
 - **An item holds at most 400 KB**, the response included. Completing with a response that doesn't fit is an error: the request still sends its response to its caller, the key stays claimed, and once its lease runs out a retry runs again. Keep large bodies elsewhere (S3, say) and store a reference, or use Postgres.
 
 ## Valkey
