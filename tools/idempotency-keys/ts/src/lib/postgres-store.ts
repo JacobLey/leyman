@@ -61,10 +61,9 @@ export const createTableSql = (
 `;
 
 /**
- * The strict store: a claim is a row written in a transaction, so it is exclusive and durable. Every time is
- * `clock_timestamp()`, the statement's own, never `now()`, which a client inside a long transaction would see frozen
- * at its start. Postgres never
- * deletes expired rows on its own: run {@link PostgresStore.deleteExpired} from a scheduled job, or leave them to be
+ * The strict store: a claim is a row written in a transaction, so it is exclusive and durable. Every time a record is
+ * held or expires by is `clock_timestamp()`, the statement's own, never `now()`, which a client inside a long transaction
+ * would see frozen at its start. Postgres never deletes expired rows on its own: run {@link PostgresStore.deleteExpired} from a scheduled job, or leave them to be
  * overwritten by the next claim.
  */
 export class PostgresStore implements IdempotencyStore {
@@ -96,7 +95,7 @@ WHERE identity = $1 AND token = $2 AND expires_at > clock_timestamp()`;
         this.#renewSql = `UPDATE ${name}
 SET lease_expires_at = clock_timestamp() + $3 * interval '1 millisecond', expires_at = clock_timestamp() + $4 * interval '1 millisecond'
 WHERE identity = $1 AND token = $2 AND expires_at > clock_timestamp()`;
-        this.#expiredSql = `DELETE FROM ${name} WHERE expires_at <= clock_timestamp()`;
+        this.#expiredSql = `DELETE FROM ${name} WHERE expires_at <= now()`;
     }
 
     public async claim({
@@ -164,7 +163,8 @@ WHERE identity = $1 AND token = $2 AND expires_at > clock_timestamp()`;
     }
 
     /**
-     * Deletes every expired row, for a scheduled job.
+     * Deletes every expired row, for a scheduled job. It reads the whole table, unless the table has an index on
+     * `expires_at`.
      *
      * @returns How many rows it deleted
      */

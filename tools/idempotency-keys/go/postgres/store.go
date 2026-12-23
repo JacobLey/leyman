@@ -82,9 +82,9 @@ func CreateTableSQL(options StoreOptions) (string, error) {
 `, nil
 }
 
-// Store is the strict store: a claim is a row written in a transaction, so it is exclusive and durable. Every time is
-// clock_timestamp(), the statement's own, never now(), which a connection inside a long transaction would see frozen
-// at its start. Postgres never deletes expired rows on its own: run [Store.DeleteExpired] from a scheduled job, or
+// Store is the strict store: a claim is a row written in a transaction, so it is exclusive and durable. Every time a
+// record is held or expires by is clock_timestamp(), the statement's own, never now(), which a connection inside a long
+// transaction would see frozen at its start. Postgres never deletes expired rows on its own: run [Store.DeleteExpired] from a scheduled job, or
 // leave them to be overwritten by the next claim. The statements are the spec's, in its "Postgres" section.
 type Store struct {
 	db          Querier
@@ -129,7 +129,7 @@ WHERE identity = $1 AND token = $2 AND expires_at > clock_timestamp()`,
 		renewSQL: `UPDATE ` + table + `
 SET lease_expires_at = clock_timestamp() + $3 * interval '1 millisecond', expires_at = clock_timestamp() + $4 * interval '1 millisecond'
 WHERE identity = $1 AND token = $2 AND expires_at > clock_timestamp()`,
-		expiredSQL: `DELETE FROM ` + table + ` WHERE expires_at <= clock_timestamp()`,
+		expiredSQL: `DELETE FROM ` + table + ` WHERE expires_at <= now()`,
 	}, nil
 }
 

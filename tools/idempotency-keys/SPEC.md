@@ -232,7 +232,7 @@ row has `token` and `lease_expires_at`, and no response. A completed row has `st
 and `lease_expires_at` are null. A row whose `expires_at` has passed counts as no row. Postgres doesn't expire rows on
 its own: run each implementation's `deleteExpired` from a scheduled job, or leave them to be overwritten.
 
-Every time is Postgres's `clock_timestamp()`, the time of the statement, not `now()`, which is the time its
+Every time a record is claimed, read, completed, released or renewed by is Postgres's `clock_timestamp()`, the time of the statement, not `now()`, which is the time its
 transaction started (a client inside a long transaction would write leases already run out). A claim is one statement:
 
 ```sql
@@ -275,7 +275,10 @@ WHERE identity = $1 AND token = $2 AND expires_at > clock_timestamp()
 ```
 
 A request whose lease ran out, but that nobody took over, still completes, releases or renews: its token is still there.
-`deleteExpired` is `DELETE FROM idempotency_keys WHERE expires_at <= clock_timestamp()`.
+`deleteExpired` is `DELETE FROM idempotency_keys WHERE expires_at <= now()`. This one compares with `now()`, as nothing is
+timed from it, and Postgres can use an index on `expires_at` for it, which it can't for `clock_timestamp()`, whose value
+changes from row to row. The table has no such index: without one, `deleteExpired` reads the whole table, so a table of many keys may
+add one. No other statement needs it.
 
 ### Valkey (or Redis)
 
