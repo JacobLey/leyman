@@ -29,7 +29,9 @@ suite('createReport', () => {
     // Only genever is asserted: its results are what we can guarantee, and another tool's are the report's to show
     test('genever passes every probe', async function (this: Context) {
         this.timeout(120_000);
-        const { tools } = await createReport({ ...options, tools: [geneverTool] });
+        const { tools, benchmark } = await createReport({ ...options, tools: [geneverTool] });
+
+        expect(benchmark).to.deep.equal({ definitions: 5, runs: 1 });
         const { jsonSchema, openApi } = tools[0]!.results;
 
         const failed = (
@@ -47,22 +49,7 @@ suite('createReport', () => {
         expect(jsonSchema!.generateMs).to.be.a('number');
     });
 
-    test('runs every tool, with a result for each document it takes', async function (this: Context) {
-        this.timeout(120_000);
-        const { tools, commit, benchmark } = await createReport(options);
-
-        expect(commit).to.equal('abc');
-        expect(benchmark).to.deep.equal({ definitions: 5, runs: 1 });
-        expect(tools.map(({ name }) => name)).to.deep.equal(
-            [geneverTool, ...alternativeTools].map(({ name }) => name)
-        );
-        for (const { version, results } of tools) {
-            expect(version).to.match(/^\d+\.\d+\.\d+/v);
-            expect(results.jsonSchema ?? results.openApi).to.be.an('object');
-        }
-    });
-
-    test('the command writes a report', async function (this: Context) {
+    test('the command runs every tool, with a result for each document it takes', async function (this: Context) {
         this.timeout(120_000);
         const directory = await mkdtemp(Path.join(tmpdir(), 'genever-comparison-'));
         await promisify(execFile)(process.execPath, [Path.resolve('bin.mjs')], {
@@ -73,9 +60,18 @@ suite('createReport', () => {
 
         const report = JSON.parse(
             await readFile(Path.join(directory, 'report/genever.json'), 'utf8')
-        ) as { commit: string };
-        expect(report.commit).to.equal('from-ci');
+        ) as Awaited<ReturnType<typeof createReport>>;
         await rm(directory, { recursive: true });
+        const { tools, commit } = report;
+
+        expect(commit).to.equal('from-ci');
+        expect(tools.map(({ name }) => name)).to.deep.equal(
+            [geneverTool, ...alternativeTools].map(({ name }) => name)
+        );
+        for (const { version, results } of tools) {
+            expect(version).to.match(/^\d+\.\d+\.\d+/v);
+            expect(results.jsonSchema ?? results.openApi).to.be.an('object');
+        }
     });
 
     /* eslint-disable n/no-process-env -- What it reads */
