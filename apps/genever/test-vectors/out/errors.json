@@ -1087,6 +1087,70 @@
       },
       "pointer": "#/required"
     },
+    "required property a $ref beside it does not declare": {
+      "schema": {
+        "$ref": "#/$defs/Base",
+        "required": [
+          "b"
+        ],
+        "$defs": {
+          "Base": {
+            "type": "object",
+            "properties": {
+              "a": true
+            }
+          }
+        }
+      },
+      "pointer": "#/required"
+    },
+    "required property only a not declares": {
+      "schema": {
+        "type": "object",
+        "not": {
+          "properties": {
+            "b": {}
+          }
+        },
+        "required": [
+          "b"
+        ]
+      },
+      "pointer": "#/required"
+    },
+    "format of a type without formats": {
+      "schema": {
+        "type": "boolean",
+        "format": "int64"
+      },
+      "pointer": "#/format"
+    },
+    "nullable beside an enum without null": {
+      "options": {
+        "openApi30": true
+      },
+      "schema": {
+        "type": "string",
+        "nullable": true,
+        "enum": [
+          "a"
+        ]
+      },
+      "pointer": "#/nullable"
+    },
+    "enum of null that is not nullable": {
+      "options": {
+        "openApi30": true
+      },
+      "schema": {
+        "type": "string",
+        "enum": [
+          "a",
+          null
+        ]
+      },
+      "pointer": "#"
+    },
     "then without if": {
       "schema": {
         "type": "string",

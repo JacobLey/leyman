@@ -1,0 +1,43 @@
+{
+  "schema": {
+    "allOf": [
+      {
+        "$ref": "#/$defs/Base"
+      },
+      {
+        "required": [
+          "id"
+        ]
+      }
+    ],
+    "$defs": {
+      "Base": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "samples": [
+    {
+      "id": "a"
+    },
+    {
+      "id": "a",
+      "note": "b"
+    }
+  ],
+  "rejected": [
+    {
+      "value": {
+        "id": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "int32": {
+        "type": "integer",
+        "format": "int32"
+      },
+      "int64": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "float": {
+        "type": "number",
+        "format": "float"
+      },
+      "double": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "format": "double"
+      }
+    }
+  },
+  "samples": [
+    {},
+    {
+      "int32": 1,
+      "int64": 2,
+      "float": 0.5,
+      "double": 1e300
+    },
+    {
+      "double": null
+    }
+  ],
+  "rejected": [
+    {
+      "value": {
+        "int64": "2"
+      }
+    },
+    {
+      "value": {
+        "double": "1"
+      }
+    }
+  ]
+}

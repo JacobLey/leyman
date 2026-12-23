@@ -1,0 +1,33 @@
+{
+  "schema": {
+    "type": "object",
+    "additionalProperties": {
+      "type": "string"
+    },
+    "required": [
+      "a"
+    ]
+  },
+  "samples": [
+    {
+      "a": "a"
+    },
+    {
+      "a": "a",
+      "b": "b"
+    }
+  ],
+  "rejected": [
+    {
+      "value": {
+        "a": 1
+      }
+    },
+    {
+      "value": {
+        "a": "a",
+        "b": 1
+      }
+    }
+  ]
+}

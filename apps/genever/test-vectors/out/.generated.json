@@ -2,7 +2,7 @@
   "version": 1,
   "files": {
     "errors.json": {
-      "hash": "v1:d7ec8fd72968e1af0acb8484a78500ff"
+      "hash": "v1:5e46c00f5a948d0c11e019152df80f60"
     },
     "fixtures/allOf.json": {
       "hash": "v1:f61432f51eb474d0215c8bec544b1cf5"
@@ -193,6 +193,9 @@
     "samples/nullableRecursive.json": {
       "hash": "v1:0ce24e92b5287851c463d2145202056f"
     },
+    "samples/numberFormats.json": {
+      "hash": "v1:ae811abf4cea644f70a2717ae74d46a2"
+    },
     "samples/openBesideClosedBranches.json": {
       "hash": "v1:2add0e37b39ba39313580b75f6e4a021"
     },
@@ -216,6 +219,15 @@
     },
     "samples/refSiblingsDraft07.json": {
       "hash": "v1:098d6057b9fac2cb7c2106d50776a0a4"
+    },
+    "samples/requiredOfAdditionalProperties.json": {
+      "hash": "v1:8a5a4ce9cc4b1e66a5056a8572aee3f7"
+    },
+    "samples/requiredOfPattern.json": {
+      "hash": "v1:e694a5d82f0aecb7674604f49a9ddece"
+    },
+    "samples/requiredOfReference.json": {
+      "hash": "v1:ed28cda059a7c40f9715bf859f8a3471"
     },
     "samples/unevaluatedInMember.json": {
       "hash": "v1:ccb2237b5c3f7e60792ebfc76147bf0a"

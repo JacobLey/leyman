@@ -480,6 +480,56 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
             { value: { literal: { size: 2 } } },
         ],
     },
+    // OpenAPI's formats of numbers (https://spec.openapis.org/oas/v3.1.0#data-types)
+    numberFormats: {
+        schema: {
+            type: 'object',
+            properties: {
+                int32: { type: 'integer', format: 'int32' },
+                int64: { type: 'integer', format: 'int64' },
+                float: { type: 'number', format: 'float' },
+                double: { type: ['number', 'null'], format: 'double' },
+            },
+        },
+        samples: [{}, { int32: 1, int64: 2, float: 0.5, double: 1e300 }, { double: null }],
+        rejected: [{ value: { int64: '2' } }, { value: { double: '1' } }],
+    },
+    // A key is declared by any schema of the same value, which gives its type
+    requiredOfReference: {
+        schema: {
+            allOf: [{ $ref: '#/$defs/Base' }, { required: ['id'] }],
+            $defs: {
+                Base: {
+                    type: 'object',
+                    properties: { id: { type: 'string' }, note: { type: 'string' } },
+                },
+            },
+        },
+        samples: [{ id: 'a' }, { id: 'a', note: 'b' }],
+        rejected: [{ value: { id: 1 } }],
+    },
+    requiredOfAdditionalProperties: {
+        schema: {
+            type: 'object',
+            additionalProperties: { type: 'string' },
+            required: ['a'],
+        },
+        samples: [{ a: 'a' }, { a: 'a', b: 'b' }],
+        rejected: [{ value: { a: 1 } }, { value: { a: 'a', b: 1 } }],
+    },
+    requiredOfPattern: {
+        schema: {
+            type: 'object',
+            patternProperties: { '^x-': { type: 'string' } },
+            additionalProperties: { type: 'number' },
+            required: ['x-a', 'b'],
+        },
+        samples: [
+            { 'x-a': 'a', b: 1 },
+            { 'x-a': 'a', 'x-b': 'b', b: 1, c: 2 },
+        ],
+        rejected: [{ value: { 'x-a': 1, b: 1 } }, { value: { 'x-a': 'a', b: 'b' } }],
+    },
     // Each level could be either branch until its own `y`. Only a few levels, as a validator that tries each branch in turn
     // takes twice as long for every one
     branchesOfRecursion: {

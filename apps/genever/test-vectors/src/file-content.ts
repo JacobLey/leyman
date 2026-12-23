@@ -27,7 +27,11 @@ const seed = 42;
 const samplesOf = (schema: Schema<unknown>): unknown[] =>
     fc.sample(makeArbitrary(schema), { numRuns: sampleCount, seed });
 
-const ajv = new Ajv2020({ strict: false });
+const ajv = new Ajv2020({
+    strict: false,
+    // OpenAPI's, which only name how a number is stored
+    formats: { int32: true, int64: true, float: true, double: true },
+});
 // Draft-07 ignores the keywords beside a `$ref` (https://json-schema.org/draft-07/draft-handrews-json-schema-01#rfc.section.8.3),
 // which Ajv only does with `ignoreKeywordsWithRef`, and even then it still applies `type`. It logs each schema that has
 // them, so its logger is off.

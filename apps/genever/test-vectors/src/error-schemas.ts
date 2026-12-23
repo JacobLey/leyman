@@ -396,6 +396,33 @@ export const strictSchemas: Readonly<Record<string, ErrorCase>> = {
         schema: { type: 'object', properties: { a: true }, required: ['b'] },
         pointer: '#/required',
     },
+    'required property a $ref beside it does not declare': {
+        schema: {
+            $ref: '#/$defs/Base',
+            required: ['b'],
+            $defs: { Base: { type: 'object', properties: { a: true } } },
+        },
+        pointer: '#/required',
+    },
+    'required property only a not declares': {
+        schema: { type: 'object', not: { properties: { b: {} } }, required: ['b'] },
+        pointer: '#/required',
+    },
+    'format of a type without formats': {
+        schema: { type: 'boolean', format: 'int64' },
+        pointer: '#/format',
+    },
+    // An `enum` lists every value, null too (https://github.com/OAI/OpenAPI-Specification/blob/3.0.3/proposals/003_Clarify-Nullable.md)
+    'nullable beside an enum without null': {
+        options: { openApi30: true },
+        schema: { type: 'string', nullable: true, enum: ['a'] },
+        pointer: '#/nullable',
+    },
+    'enum of null that is not nullable': {
+        options: { openApi30: true },
+        schema: { type: 'string', enum: ['a', null] },
+        pointer: '#',
+    },
     'then without if': { schema: { type: 'string', then: { maxLength: 1 } }, pointer: '#/then' },
     'else without if': { schema: { type: 'string', else: { maxLength: 1 } }, pointer: '#/else' },
     'enum value of another type': { schema: { type: 'string', enum: ['a', 1] }, pointer: '#' },

@@ -1,0 +1,43 @@
+{
+  "schema": {
+    "type": "object",
+    "patternProperties": {
+      "^x-": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": {
+      "type": "number"
+    },
+    "required": [
+      "x-a",
+      "b"
+    ]
+  },
+  "samples": [
+    {
+      "x-a": "a",
+      "b": 1
+    },
+    {
+      "x-a": "a",
+      "x-b": "b",
+      "b": 1,
+      "c": 2
+    }
+  ],
+  "rejected": [
+    {
+      "value": {
+        "x-a": 1,
+        "b": 1
+      }
+    },
+    {
+      "value": {
+        "x-a": "a",
+        "b": "b"
+      }
+    }
+  ]
+}
