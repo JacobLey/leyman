@@ -630,6 +630,22 @@ suite('Processor', () => {
                 }).to.throw('Overlap in lifecycle hook and project.json target: overlap');
             });
 
+            test('Configuration of a stage in project.json, which writing would lose', () => {
+                expect(() => {
+                    Processor.processNxAndProjectJsons(
+                        deepFreeze({
+                            options: { stages: { build: {} }, bindings: {} },
+                            nxJson: {},
+                            projectJsons: [
+                                { name: 'web', targets: { build: { dependsOn: ['codegen'] } } },
+                            ],
+                        })
+                    );
+                }).to.throw(
+                    'Overlap in lifecycle hook and project.json target: build of web. Writing the lifecycle would replace it, so rename the target and bind it to a hook, or remove it'
+                );
+            });
+
             test('Stage depends on hook of another stage, as an object', () => {
                 expect(() => {
                     Processor.processNxAndProjectJsons(

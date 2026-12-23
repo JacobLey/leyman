@@ -43,34 +43,17 @@ export const planLifecycle = (options: ProcessorOptions): LifecyclePlan =>
     planGenericLifecycle(options, nxDependencyFormat);
 
 /**
- * Targets an earlier configuration wrote to `nx.json` that this one no longer generates.
+ * Targets this or an earlier configuration wrote to `nx.json`.
  *
- * @param params - required
- * @param params.lifecycleTargets - targets this configuration generates
- * @param params.nxJson - current `nx.json`
- * @returns names of the stale targets
+ * @param nxJson - current `nx.json`
+ * @returns names of the targets
  */
-const calculateStaleTargets = ({
-    lifecycleTargets,
-    nxJson,
-}: {
-    lifecycleTargets: LifecyclePlan['lifecycleTargets'];
-    nxJson: NxJson;
-}): Set<string> => {
-    const staleTargets = new Set<string>();
-
-    if (!nxJson.targetDefaults) {
-        return staleTargets;
-    }
-
-    for (const [targetName, target] of Object.entries(nxJson.targetDefaults)) {
-        if (!lifecycleTargets.has(targetName) && '__lifecycle' in (target.configurations ?? {})) {
-            staleTargets.add(targetName);
-        }
-    }
-
-    return staleTargets;
-};
+const findWrittenTargets = ({ targetDefaults = {} }: NxJson): Set<string> =>
+    new Set(
+        Object.entries(targetDefaults)
+            .filter(([, { configurations = {} }]) => '__lifecycle' in configurations)
+            .map(([targetName]) => targetName)
+    );
 
 const processNxJson = ({
     nxJson,
@@ -155,10 +138,12 @@ const processProjectJson = ({
     projectJson,
     plan,
     staleTargets,
+    writtenTargets,
 }: {
     projectJson: ProjectJson;
     plan: LifecyclePlan;
     staleTargets: ReadonlySet<string>;
+    writtenTargets: ReadonlySet<string>;
 }): ProjectJson => {
     const { lifecycleTargets } = plan;
     const originalTargets = projectJson.targets ?? {};
@@ -170,9 +155,17 @@ const processProjectJson = ({
 
     for (const [targetName, target] of Object.entries(targets)) {
         if (staleTargets.has(targetName) || lifecycleTargets.has(targetName)) {
-            // Lifecycle targets are never written with an executor, so one with an executor is the project's own target
-            if ('executor' in target || 'command' in target) {
-                throw new Error(`Overlap in lifecycle hook and project.json target: ${targetName}`);
+            // Lifecycle targets are never written with an executor, so one with an executor is the project's own target.
+            // So is one with anything in it, before the lifecycle is first written to nx.json
+            if (
+                'executor' in target ||
+                'command' in target ||
+                (!writtenTargets.has(targetName) && !isEmpty(target))
+            ) {
+                const project = projectJson.name === undefined ? '' : ` of ${projectJson.name}`;
+                throw new Error(
+                    `Overlap in lifecycle hook and project.json target: ${targetName}${project}. Writing the lifecycle would replace it, so rename the target and bind it to a hook, or remove it`
+                );
             }
             // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- Targets are JSON, written back to the file, so not a `Map`
             delete targets[targetName];
@@ -215,10 +208,9 @@ export const processNxAndProjectJsons = ({
     processedProjectJsons: ProjectJson[];
 } => {
     const plan = planLifecycle(options);
-    const staleTargets = calculateStaleTargets({
-        lifecycleTargets: plan.lifecycleTargets,
-        nxJson,
-    });
+    const writtenTargets = findWrittenTargets(nxJson);
+    // Those this configuration no longer generates
+    const staleTargets = writtenTargets.difference(plan.lifecycleTargets);
     validateStaleDependencies(
         {
             staleTargets,
@@ -231,7 +223,7 @@ export const processNxAndProjectJsons = ({
     const processedNxJson = processNxJson({ nxJson, plan, staleTargets });
 
     const processedProjectJsons = projectJsons.map(projectJson =>
-        processProjectJson({ projectJson, plan, staleTargets })
+        processProjectJson({ projectJson, plan, staleTargets, writtenTargets })
     );
 
     const response: ReturnType<typeof processNxAndProjectJsons> = {
