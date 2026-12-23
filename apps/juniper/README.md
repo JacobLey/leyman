@@ -818,6 +818,8 @@ const name = stringSchema().nullable().not(nullSchema());
 
 By contrast, `.not(stringSchema().nullable())` rejects every string as well as `null`, so nothing passes.
 
+Each `if` doubles the members of the inferred type, as a value either matches its condition or doesn't. For objects, TypeScript checks 8 of them on one schema in about a second, but takes about ten seconds for 12. To choose between many shapes, use `oneOf` with a `discriminator` instead: its union grows by one member per shape.
+
 ---
 
 ### `ArraySchema`
