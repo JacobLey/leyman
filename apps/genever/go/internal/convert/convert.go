@@ -48,8 +48,11 @@ type converter struct {
 	pending []pendingType
 	// sameValueCache holds the result of sameValueReferences, by the referenced schema's pointer.
 	sameValueCache map[string]map[string]bool
-	index          documentIndex
-	options        Options
+	// inlined holds the types of the schemas reference inlined, by their pointer and those of the schemas they are
+	// part of.
+	inlined map[string]*model.Type
+	index   documentIndex
+	options Options
 }
 
 // Convert converts a JSON Schema document. The root schema, every definition (`$defs`/`definitions`) at the root of
@@ -67,6 +70,7 @@ func Convert(root jsonv.Value, rootName string, options Options) ([]NamedType, e
 		named:          map[string]string{},
 		pending:        nil,
 		sameValueCache: map[string]map[string]bool{},
+		inlined:        map[string]*model.Type{},
 		index:          index,
 		options:        options,
 	}
@@ -100,6 +104,7 @@ func Document(document jsonv.Value, options Options) ([]NamedType, error) {
 		named:          map[string]string{},
 		pending:        nil,
 		sameValueCache: map[string]map[string]bool{},
+		inlined:        map[string]*model.Type{},
 		index:          documentIndex{}, //nolint:exhaustruct_v5 // Set once the components are found valid
 		options:        options,
 	}

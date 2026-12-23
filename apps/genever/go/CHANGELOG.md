@@ -20,6 +20,7 @@
 - Strict mode allows OpenAPI's number formats: `int32`, `int64`, `float` and `double`. They don't change the type.
 - `patternProperties` with a pattern of every key, such as `.*`, types every other key: `{ "patternProperties": { ".*": { "type": "string" } } }` is a map of `string`. It was a map of `json.RawMessage`, as if the pattern left other keys.
 - A nullable type narrowed beside a `$ref` to it, such as `{ "allOf": [{ "$ref": "#/$defs/MaybeName" }, { "minLength": 1 }] }`, is a pointer, such as `*string`, instead of a union with a variant that holds `Null`.
+- With `--no-strict`, definitions that refer to each other through `anyOf` no longer take exponentially long. Ten of them did not finish in a minute, and take less than a second.
 - Strict mode allows a `required` key that any schema of the same value declares: a `$ref`, a member of `allOf`, `anyOf` or `oneOf`, a pattern of `patternProperties`, or an `additionalProperties` schema. So `{ "allOf": [{ "$ref": "#/$defs/User" }, { "required": ["id"] }] }` passes, if `User` has an `id`. A keyword without a `type` beside it, as that `required`, has the type the `$ref` or `allOf` says.
 - A key required beside an `additionalProperties` schema, or a pattern matching it, has the type those give it. It was a `json.RawMessage`.
 - OpenAPI 3.0's `nullable: true` allows null in an `enum`, or in a schema of `allOf`, as `{ "type": "string", "nullable": true, "enum": ["a", null] }` does, which failed. An `enum` or `const` without null has none, as it lists every value, and is an error in strict mode.

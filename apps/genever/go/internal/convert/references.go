@@ -1,6 +1,7 @@
 package convert
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -129,13 +130,10 @@ func (c *converter) reference(ref jsonv.Value, refPointer string, inherited scop
 	}
 
 	reachable := c.sameValueReferences(referenced)
-	if slices.ContainsFunc(inherited.unguarded, func(pointer string) bool { return reachable[pointer] }) {
-		return c.convert(referenced.schema, referenced.pointer, scope{
-			properties: map[string]*model.Type{},
-			types:      nil,
-			unguarded:  append(slices.Clip(inherited.unguarded), referenced.pointer),
-			schemas:    nil,
-		})
+
+	reached := slices.DeleteFunc(slices.Clone(inherited.unguarded), func(pointer string) bool { return !reachable[pointer] })
+	if len(reached) > 0 {
+		return c.inline(referenced, reached)
 	}
 
 	// The root is always named, and is the one schema whose pointer has no parent to name it after
@@ -144,6 +142,33 @@ func (c *converter) reference(ref jsonv.Value, refPointer string, inherited scop
 	}
 
 	return model.Reference(c.register(referenced.pointer, referenceName(referenced.pointer), referenced.schema)), nil
+}
+
+// inline converts a schema that reaches back to those it is part of. Its type depends only on which of them it reaches,
+// by any path here, of which there may be many.
+func (c *converter) inline(referenced target, reached []string) (*model.Type, error) {
+	slices.Sort(reached)
+
+	unguarded := append(reached, referenced.pointer) //nolint:gocritic // A copy of the caller's
+	key := fmt.Sprintf("%q", unguarded)
+
+	if inlined, ok := c.inlined[key]; ok {
+		return inlined, nil
+	}
+
+	inlined, err := c.convert(referenced.schema, referenced.pointer, scope{
+		properties: map[string]*model.Type{},
+		types:      nil,
+		unguarded:  unguarded,
+		schemas:    nil,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	c.inlined[key] = inlined
+
+	return inlined, nil
 }
 
 // checkDiscriminator checks a `discriminator` names a property, and, in strict mode, that it can tell the schema's

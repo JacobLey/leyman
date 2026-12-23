@@ -2,7 +2,9 @@ package convert_test
 
 import (
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/JacobLey/leyman/apps/genever/go/internal/convert"
@@ -233,6 +235,38 @@ func TestReferenceCycles(t *testing.T) {
 			t.Errorf("got %v", err)
 		}
 	})
+}
+
+// By each path through the others, there would be 12! conversions.
+func TestManyReferenceCycles(t *testing.T) {
+	t.Parallel()
+
+	const count = 12
+
+	definitions := make([]string, count)
+
+	for index := range count {
+		members := []string{fmt.Sprintf(`{ "const": %d }`, index)}
+		for other := range count {
+			if other != index {
+				members = append(members, fmt.Sprintf(`{ "$ref": "#/$defs/S%d" }`, other))
+			}
+		}
+
+		definitions[index] = fmt.Sprintf(`"S%d": { "anyOf": [%s] }`, index, strings.Join(members, ", "))
+	}
+
+	types, err := convert.Convert(
+		mustParse(t, `{ "$defs": { `+strings.Join(definitions, ", ")+` } }`), rootName, lax())
+	if err != nil || len(types) != count+1 {
+		t.Fatalf("got %d types, %v", len(types), err)
+	}
+
+	for _, named := range types[1:] {
+		if len(named.Type.Members) != count {
+			t.Errorf("%s has %d members", named.Name, len(named.Type.Members))
+		}
+	}
 }
 
 func TestInvalidBaseURI(t *testing.T) {
