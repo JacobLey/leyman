@@ -1,4 +1,8 @@
 import type { Uint8ArrayBuffer } from './types.js';
+import { decode } from '#encode';
+
+const HEX_RADIX = 16;
+const HEX_PER_BYTE = 2;
 
 /**
  * Extend an Uint8Array to be _at least_ `bytes` long.
@@ -39,6 +43,19 @@ export const trimBytes = (arr: Uint8ArrayBuffer, bytes: number): Uint8ArrayBuffe
  */
 export const fixBytes = (arr: Uint8ArrayBuffer, bytes: number): Uint8ArrayBuffer =>
     padBytes(trimBytes(arr, bytes), bytes);
+
+/**
+ * A number as big-endian bytes, such as a coordinate of a point.
+ *
+ * @param value - number that fits in `bytes`, not negative
+ * @param bytes - length to give it, with 0s before it as necessary
+ * @returns bytes of that length
+ */
+export const bigIntToBytes = (value: bigint, bytes: number): Uint8ArrayBuffer =>
+    decode({
+        text: value.toString(HEX_RADIX).padStart(bytes * HEX_PER_BYTE, '0'),
+        encoding: 'hex',
+    });
 
 /**
  * Bytes `node:crypto` made, as iso-crypto returns them: a plain `Uint8Array`, where `node:crypto` gives a `Buffer`, on

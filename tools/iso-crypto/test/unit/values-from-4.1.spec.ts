@@ -109,6 +109,20 @@ const fixtures: readonly Fixture[] = [
             '690659b3b8592530c8cd6ca3608426d06048fee3f64735b19e9f9b3fd529dac9',
         ],
     },
+    {
+        name: 'hex of odd length',
+        refused: { text: 'abc', encoding: 'hex' },
+        secret: { text: 'abc', encoding: 'unsafe-loose-hex' },
+        keyHash: undefined,
+        encrypted: '523809476ab21a015743773b31db2c59735822fd861cefe30c3190ce8fb0b99a0a4b',
+        iv: '74e63a97cbb39d2d2848ace4',
+        results: [
+            '0abc',
+            '1870348e36542f82a2bb6b134f9bda817cbc1f946dda37a0cce5b5221b9f0304',
+            'c6711a04b42e2adb9a8551549eedf8a4aad3491aa1706342e4073a53423a25ba',
+            '0681aef7db9622fd72e872f287e5d417c599af58104a2cfb60d47ec6b47c8064',
+        ],
+    },
 ];
 
 /**

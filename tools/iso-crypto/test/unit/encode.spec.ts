@@ -22,7 +22,9 @@ suite('Exported types', () => {
         expectTypeOf(encode).parameter(1).toEqualTypeOf<OutputEncoding | undefined>();
         expectTypeOf(encodeObject).parameter(1).toEqualTypeOf<OutputEncoding | undefined>();
         // Loose base64 is only read
-        expectTypeOf<InputEncoding>().toEqualTypeOf<'unsafe-loose-base64' | OutputEncoding>();
+        expectTypeOf<InputEncoding>().toEqualTypeOf<
+            'unsafe-loose-base64' | 'unsafe-loose-hex' | OutputEncoding
+        >();
         expectTypeOf(decodeObject).parameter(1).toEqualTypeOf<InputEncoding | undefined>();
         expectTypeOf<
             Extract<InputText, { text: string }>['encoding']
@@ -110,6 +112,16 @@ suite('EncodeObject', () => {
             leftover: new Uint8Array([171, 193]),
         });
         expect(() => decodeObject(loose, 'base64')).to.throw(IsoCryptoInputError);
+    });
+
+    test('unsafe-loose-hex reads what hex refuses', () => {
+        const loose = { even: '0abc', odd: 'abc' };
+        expect(decodeObject(loose, 'unsafe-loose-hex')).to.deep.equal({
+            even: new Uint8Array([10, 188]),
+            odd: new Uint8Array([10, 188]),
+        });
+        expect(() => decodeObject(loose, 'hex')).to.throw(IsoCryptoInputError);
+        expect(() => encodeObject({}, 'unsafe-loose-hex' as never)).to.throw(IsoCryptoInputError);
     });
 
     test('A __proto__ key is a property like any other', () => {

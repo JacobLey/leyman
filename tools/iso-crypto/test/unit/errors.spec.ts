@@ -279,6 +279,10 @@ const looseBase64 =
     'Text is not valid base64 or base64url: it has the wrong padding, or bits left over after its last byte that are ' +
     "not zero. To read it as iso-crypto 4 did, pass { text, encoding: 'unsafe-loose-base64' }";
 
+const looseHex =
+    'Hex text has an odd number of characters, so part of it is missing. To read it as iso-crypto 4 did, with a 0 ' +
+    "before it, pass { text, encoding: 'unsafe-loose-hex' }";
+
 const emptySecret =
     'The secret must not be empty. To use an empty one as iso-crypto 4 did, pass the option unsafeEmptySecret: true.';
 const shortKey =
@@ -365,6 +369,21 @@ const failures: readonly Failure[] = [
         message: 'Text is not valid base64 or base64url',
         run: async build => build.hash.hash({ text: 'a', encoding: 'unsafe-loose-base64' }),
         outcomes: both(platform(DOMException, { name: 'InvalidCharacterError' })),
+    },
+    {
+        name: 'Hex of odd length',
+        error: IsoCryptoInputError,
+        message: looseHex,
+        run: async build =>
+            build.hmac.hmac({ data: 'data', secret: { text: 'abc', encoding: 'hex' } }),
+        outcomes: both(own(TypeError, { message: looseHex })),
+    },
+    {
+        name: 'Loose hex to encode with',
+        error: IsoCryptoInputError,
+        message: invalidEncoding,
+        run: build => build.common.encode('data', 'unsafe-loose-hex' as never),
+        outcomes: invalidOption,
     },
     {
         name: 'Loose base64 to encode with',

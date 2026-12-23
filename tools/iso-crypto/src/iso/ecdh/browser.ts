@@ -8,14 +8,13 @@ import {
     isPublicKeyOnCurve,
     publicKeyError,
 } from '#internal/iso/ecc/validation.js';
-import { fixBytes, padBytes } from '#internal/iso/lib/bytes-length.js';
+import { bigIntToBytes, fixBytes } from '#internal/iso/lib/bytes-length.js';
 import { IsoCryptoInputError, ownError } from '#internal/iso/lib/errors.js';
 import { curves, derivePublicKey, NOT_ON_CURVE } from '#internal/iso/lib/math.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 import { subtleCrypto } from '#internal/iso/lib/subtle.js';
 
 const BITS_PER_BYTE = 8;
-const HEX_SIZE = 16;
 const UNCOMPRESSED_KEY_PREFIX = 4;
 
 /**
@@ -69,9 +68,6 @@ const publicPoint = (privateKey: Uint8ArrayBuffer, curve: Curve): Point => {
     }
     return derivePublicKey(key, curveSpec);
 };
-
-const bigIntToBytes = (x: bigint, bytes: number): Uint8ArrayBuffer =>
-    padBytes(decode({ text: x.toString(HEX_SIZE), encoding: 'hex' }), bytes);
 
 /**
  * Import a public key into Web Crypto.

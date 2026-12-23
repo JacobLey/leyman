@@ -286,6 +286,30 @@ suite('Every input as text that is not strictly valid', () => {
                 }
             });
 
+            test(`${buildName} ${item.name} refuses hex of odd length, and names the encoding to pass`, async () => {
+                for (const input of Object.keys(item.inputs)) {
+                    const { name, message } = await outcome(build, item, {
+                        [input]: { text: 'abc', encoding: 'hex' },
+                    });
+                    expect(name, input).to.equal('IsoCryptoInputError');
+                    expect(message, input).to.include("'unsafe-loose-hex'");
+                }
+            });
+
+            test(`${buildName} ${item.name} reads hex of odd length with unsafe-loose-hex`, async () => {
+                for (const input of Object.keys(item.inputs)) {
+                    const expected = await outcome(build, item, {
+                        [input]: new Uint8Array([0x0a, 0xbc]),
+                    });
+                    expect(
+                        await outcome(build, item, {
+                            [input]: { text: 'abc', encoding: 'unsafe-loose-hex' },
+                        }),
+                        input
+                    ).to.deep.equal(expected);
+                }
+            });
+
             test(`${buildName} ${item.name} reads loose base64 with unsafe-loose-base64`, async () => {
                 const expected = await outcome(build, item, {});
                 for (const [input, bytes] of Object.entries(item.inputs)) {

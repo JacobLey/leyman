@@ -1,6 +1,6 @@
 import type { InputText, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
 import { decode, encode } from '#encode';
-import { padBytes } from '#internal/iso/lib/bytes-length.js';
+import { bigIntToBytes } from '#internal/iso/lib/bytes-length.js';
 import { curves, deriveYCoordinate } from '#internal/iso/lib/math.js';
 import { checkCurve } from '#internal/iso/lib/options.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
@@ -11,7 +11,6 @@ import { publicKeyForm } from './validation.js';
  * @import { IsoCryptoInputError } from '#internal/iso/lib/errors.js'
  */
 
-const HEX_SIZE = 16;
 const DECOMPRESSED_KEY_PREFIX = 4;
 const EVEN_KEY_PREFIX = 2;
 const ODD_KEY_PREFIX = 3;
@@ -69,6 +68,5 @@ export const decompressEccPublicKey = (
     const x = decoded.slice(1);
     const isOdd = decoded[0] === ODD_KEY_PREFIX;
     const y = deriveYCoordinate(BigInt(`0x${encode(x, 'hex')}`), isOdd, curves[curve]);
-    const decodedY = decode({ text: y.toString(HEX_SIZE), encoding: 'hex' });
-    return new Uint8Array([DECOMPRESSED_KEY_PREFIX, ...x, ...padBytes(decodedY, bytes)]);
+    return new Uint8Array([DECOMPRESSED_KEY_PREFIX, ...x, ...bigIntToBytes(y, bytes)]);
 };

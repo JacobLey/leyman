@@ -219,6 +219,13 @@ const failures: readonly Failure[] = [
         run: async iso => iso.hash({ text: 'q8F', encoding: 'base64url' }),
     },
     {
+        name: 'Hex of odd length',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => iso.hash({ text: 'abc', encoding: 'hex' }),
+    },
+    {
         name: 'Loose base64 to encode with',
         error: 'IsoCryptoInputError',
         cause: null,
@@ -896,6 +903,7 @@ const useText = async (iso: typeof NodeIsoCrypto): Promise<string[]> => {
             iso.encode(cutText),
             iso.encode(await iso.hash(cutText), 'hex'),
             iso.encode({ text: 'q8F===', encoding: 'unsafe-loose-base64' }, 'hex'),
+            iso.encode({ text: 'abc', encoding: 'unsafe-loose-hex' }, 'hex'),
         ];
     }
 };
@@ -1313,6 +1321,7 @@ suite('iso-crypto in the browser', () => {
                     'Party \u{FFFD}',
                     '4fa95352ead0e2929ee39007fd4a09f4355a7945bf701026c5e1eddb01f72fb6',
                     'abc1',
+                    '0abc',
                 ]);
             });
 

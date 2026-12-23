@@ -52,7 +52,8 @@ type Decoded<T extends PropertiesOf<T, Uint8ArrayBuffer>> = Replace<string, T>;
  * @param [encoding] - encoding of strings, defaults to UTF-8
  * @returns same interface as input, with Uint8Array
  * @throws {IsoCryptoInputError} for an `obj` that isn't an object, an encoding other than `base64`, `base64url`, `hex`,
- * `utf8`, `unsafe-lossy-utf8` or `unsafe-loose-base64`, even when the object is empty, or a value `decode` refuses
+ * `utf8`, `unsafe-lossy-utf8`, `unsafe-loose-base64` or `unsafe-loose-hex`, even when the object is empty, or a value
+ * `decode` refuses
  */
 export const decodeObject = <T extends PropertiesOf<T, string>>(
     obj: T,

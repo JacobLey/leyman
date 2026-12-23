@@ -308,10 +308,6 @@ suite('Encode', () => {
                     output: [171, 193, 35],
                 },
                 {
-                    input: '123',
-                    output: [1, 35],
-                },
-                {
                     input: '0123',
                     output: [1, 35],
                 },
@@ -336,12 +332,45 @@ suite('Encode', () => {
                 ]).to.deep.equal(output);
             }
 
-            for (const input of ['abcg', '0x12', 'ab cd', 'zz']) {
+            for (const input of ['abcg', '0x12', 'ab cd', 'zz', 'g', 'abc\n']) {
+                for (const encoding of ['hex', 'unsafe-loose-hex'] as const) {
+                    expect(() => Encode.decode({ text: input, encoding })).to.throw(
+                        IsoCrypto.IsoCryptoInputError,
+                        'Hex text contains characters other than 0-9 and a-f'
+                    );
+                }
+            }
+        });
+
+        test('Hex of odd length throws, and unsafe-loose-hex reads it with a 0 before it', () => {
+            for (const { input, output } of [
+                { input: '1', output: [1] },
+                { input: 'F', output: [15] },
+                { input: 'abc', output: [10, 188] },
+                { input: 'aBcDe', output: [10, 188, 222] },
+                { input: '00012', output: [0, 0, 18] },
+            ]) {
                 expect(() => Encode.decode({ text: input, encoding: 'hex' })).to.throw(
                     IsoCrypto.IsoCryptoInputError,
-                    'Hex text contains characters other than 0-9 and a-f'
+                    "Hex text has an odd number of characters, so part of it is missing. To read it as iso-crypto 4 did, with a 0 before it, pass { text, encoding: 'unsafe-loose-hex' }"
                 );
+                expect([
+                    ...Encode.decode({ text: input, encoding: 'unsafe-loose-hex' }),
+                ]).to.deep.equal(output);
             }
+        });
+
+        test('Hex of even length reads the same with hex and unsafe-loose-hex', () => {
+            fc.assert(
+                fc.property(fc.uint8Array(), bytes => {
+                    const text = Encode.encode(bytes, 'hex');
+                    for (const cased of [text, text.toUpperCase()]) {
+                        for (const encoding of ['hex', 'unsafe-loose-hex'] as const) {
+                            expect(Encode.decode({ text: cased, encoding })).to.deep.equal(bytes);
+                        }
+                    }
+                })
+            );
         });
 
         test('base64 with whitespace anywhere', () => {

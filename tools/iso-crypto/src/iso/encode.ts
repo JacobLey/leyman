@@ -192,13 +192,13 @@ const toHex = (buf: Uint8ArrayBuffer): string => {
     return decoder.decode(codes);
 };
 /**
- * Decodes hex text to bytes.
+ * Decodes hex text of any length to bytes. An odd length implies a leading 0, as in `(10).toString(16)`.
  *
  * @param str - hex text
  * @returns decoded bytes
  * @throws {IsoCryptoInputError} for text with any other character
  */
-const fromHex = (str: string): Uint8ArrayBuffer => {
+const fromLooseHex = (str: string): Uint8ArrayBuffer => {
     // Looks for a character that isn't hex, rather than match them all, which overflows V8's stack for long text
     if (/[^\da-f]/iv.test(str)) {
         throw ownError(
@@ -207,12 +207,29 @@ const fromHex = (str: string): Uint8ArrayBuffer => {
             message => new TypeError(message)
         );
     }
-    // Odd lengths imply a leading 0, e.g. from `bigint.toString(16)`
     const offset = str.length % HEX_PER_BYTE;
     const bytes = new Uint8Array((str.length + offset) / HEX_PER_BYTE);
     for (let i = 0; i < str.length; i++) {
         const index = (i + offset) >> 1;
         bytes[index] = (bytes[index]! << BITS_PER_HEX) | hexValues[str.codePointAt(i)!]!;
+    }
+    return bytes;
+};
+
+/**
+ * Decodes hex text to bytes, two characters to a byte, so no two texts in one case give the same bytes.
+ *
+ * @param str - hex text
+ * @returns decoded bytes
+ * @throws {IsoCryptoInputError} for text with any other character, or an odd number of them
+ */
+const fromHex = (str: string): Uint8ArrayBuffer => {
+    const bytes = fromLooseHex(str);
+    if (str.length % HEX_PER_BYTE !== 0) {
+        throw invalidText(
+            'Hex text has an odd number of characters, so part of it is missing. To read it as iso-crypto 4 did, with ' +
+                "a 0 before it, pass { text, encoding: 'unsafe-loose-hex' }"
+        );
     }
     return bytes;
 };
@@ -230,6 +247,9 @@ const decodeRead = ({ encoding, text }: ReadInputText): Uint8ArrayBuffer => {
     if (encoding === 'hex') {
         return fromHex(text);
     }
+    if (encoding === 'unsafe-loose-hex') {
+        return fromLooseHex(text);
+    }
     return encoding === 'unsafe-loose-base64' ? fromLooseBase64(text) : fromBase64(text);
 };
 
@@ -241,7 +261,7 @@ const decodeRead = ({ encoding, text }: ReadInputText): Uint8ArrayBuffer => {
  * @param input - text to decode
  * @returns decoded
  * @throws {IsoCryptoInputError} for input that isn't `InputText`, UTF-8 text with a lone surrogate, hex text with
- * characters other than 0-9 and a-f (in either case), or text that isn't valid base64 or base64url
+ * characters other than 0-9 and a-f (in either case) or an odd number of them, or text that isn't valid base64 or base64url
  */
 export const decode = (input: InputText): Uint8ArrayBuffer => decodeRead(readInputText(input));
 

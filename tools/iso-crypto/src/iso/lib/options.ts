@@ -114,6 +114,7 @@ const outputEncodingSet = new Set<unknown>(outputEncodings);
 const inputEncodingSet = new Set<unknown>([
     ...outputEncodings,
     'unsafe-loose-base64',
+    'unsafe-loose-hex',
 ] satisfies InputEncoding[]);
 
 /**

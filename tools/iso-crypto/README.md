@@ -405,7 +405,7 @@ Text has to be valid in its encoding, and every function refuses it with an `Iso
 
 For `base64` and `base64url`, it is text with the wrong amount of padding (no padding at all is fine), or whose last character has bits set beyond the last whole byte. Those bits aren't part of the data, so ignoring them would make several texts the same bytes. ASCII whitespace is ignored, and either name accepts the characters of both alphabets.
 
-Two more encodings read what these refuse, as iso-crypto 4 did, for data that depends on it: `unsafe-lossy-utf8` and `unsafe-loose-base64` (see [Upgrading to 5.0](#upgrading-to-50)).
+Three more encodings read what these refuse, as iso-crypto 4 did, for data that depends on it: `unsafe-lossy-utf8`, `unsafe-loose-base64` and `unsafe-loose-hex` (see [Upgrading to 5.0](#upgrading-to-50)).
 
 A `Uint8Array` input must be typed `Uint8Array<ArrayBuffer>`. That is what `new Uint8Array(n)`, `decode` and every iso-crypto output give you, and what `subarray()` of them gives, so outputs pass straight back in. A value typed as a plain `Uint8Array` (`Uint8Array<ArrayBufferLike>`) is a type error, because it could be backed by a `SharedArrayBuffer`, which Web Crypto refuses. `node:crypto` accepts one, so both builds check every input and throw an `IsoCryptoInputError` for bytes a `SharedArrayBuffer` backs, from any realm, before Node.js or Web Crypto sees them. So annotate variables as `Uint8Array<ArrayBuffer>`, as the examples do, or leave the type to be inferred.
 
@@ -489,6 +489,7 @@ Everything iso-crypto 4 encrypted, hashed, signed or encoded can still be read. 
 | [Outputs are plain `Uint8Array`s](#outputs-are-plain-uint8arrays)                            | On Node.js, `result.toString('hex')`, which gives `1,2,3`                                                   | Import from `iso-crypto/unsafe-buffer-outputs` |
 | [Text and bytes have to be valid UTF-8](#text-and-bytes-have-to-be-valid-utf-8)              | Text cut inside an emoji, and `encode` of a hash without an encoding                                        | The encoding `unsafe-lossy-utf8`               |
 | [Base64 has to be padded right, or not at all](#base64-has-to-be-padded-right-or-not-at-all) | Base64 from another system that pads it wrongly, or that was cut short                                      | The encoding `unsafe-loose-base64`             |
+| [Hex needs an even number of characters](#hex-needs-an-even-number-of-characters)            | Hex that was cut short, and `number.toString(16)`                                                           | The encoding `unsafe-loose-hex`                |
 | [An empty secret is refused](#an-empty-secret-is-refused)                                    | `secret: process.env.KEY ?? ''` where `KEY` isn't set                                                       | The option `unsafeEmptySecret: true`           |
 | [AES-CBC and AES-CTR need a key that fits](#aes-cbc-and-aes-ctr-need-a-key-that-fits)        | Keys passed with `hash: 'raw'` that aren't the key's size, and SHA1 with a larger key, both with CBC or CTR | The option `unsafeFitKey: true`                |
 
@@ -572,6 +573,20 @@ import { encode } from 'iso-crypto';
 
 const stored = 'q8F===';
 const strict = encode({ text: stored, encoding: 'unsafe-loose-base64' }, 'base64'); // 'q8E='
+```
+
+### Hex needs an even number of characters
+
+A byte is two hex characters, but `hex` used to accept any number of them, and read `abc` as `0abc`. Text of an odd length has nearly always lost a character, and every byte then comes out wrong. Such text now throws an `IsoCryptoInputError`. Upper and lower case are both still accepted.
+
+`encode` always writes two characters per byte, so its output is not affected. `number.toString(16)` isn't padded, so it can have an odd length: about 1 time in 16 for a private key of p256. Pad it, as in `key.toString(16).padStart(64, '0')`.
+
+The encoding `'unsafe-loose-hex'` reads such text as before, with a `0` in front, for any input of any function. `encode` doesn't take it:
+
+```ts
+import { decode } from 'iso-crypto';
+
+decode({ text: 'abc', encoding: 'unsafe-loose-hex' }); // The bytes 0a and bc
 ```
 
 ### An empty secret is refused
@@ -712,7 +727,7 @@ Produces a promise of Uint8Array of length `size` filled with random bytes.
 
 Decodes any input as Uint8Array, given the provided encoding (see `InputText`). Bytes are copied.
 
-Throws an `IsoCryptoInputError` for text with a lone surrogate, hex text with characters other than `0-9` and `a-f` (in either case), or text that isn't valid base64 or base64url, badly padded text among it. Odd-length hex implies a leading `0`. ASCII whitespace in base64 and base64url is ignored, so lines wrapped by MIME or PEM decode as they are.
+Throws an `IsoCryptoInputError` for text with a lone surrogate, hex text with an odd length or characters other than `0-9` and `a-f` (in either case), or text that isn't valid base64 or base64url, badly padded text among it. ASCII whitespace in base64 and base64url is ignored, so lines wrapped by MIME or PEM decode as they are.
 
 ### encode(input: InputText, outputEncoding?: 'hex' | 'base64' | 'base64url' | 'utf8')
 
@@ -926,7 +941,7 @@ Type used to represent allowed text/data input.
 
 `string | Uint8Array<ArrayBuffer> | { text: string; encoding: 'hex' | 'base64' | 'base64url' | 'utf8' } | { text: Uint8Array<ArrayBuffer>; encoding: 'raw' }`.
 
-Text can also have the encoding `unsafe-lossy-utf8` or `unsafe-loose-base64` (see [Upgrading to 5.0](#upgrading-to-50)). `InputEncoding` is every encoding text can have, and `OutputEncoding` every one `encode` writes. `Encoding` is the four that aren't unsafe.
+Text can also have the encoding `unsafe-lossy-utf8`, `unsafe-loose-base64` or `unsafe-loose-hex` (see [Upgrading to 5.0](#upgrading-to-50)). `InputEncoding` is every encoding text can have, and `OutputEncoding` every one `encode` writes. `Encoding` is the four that aren't unsafe.
 
 `Uint8ArrayBuffer` is the `Uint8Array<ArrayBuffer>` member.
 
