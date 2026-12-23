@@ -15,6 +15,7 @@ suite('targetConfigurations', () => {
             'leyman-swc-compile ./src ./dist node_modules/@leyman/configs/swcrc.jsonc',
             // eslint-disable-next-line no-template-curly-in-string -- The shell's syntax
             '${TSC:-tsc}',
+            'leyman-check-dist',
         ]);
         expect(commands(targets['coverage-report'])).to.deep.equal([
             'leyman-coverage-report node_modules/@leyman/configs/c8rc.json',

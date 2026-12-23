@@ -54,6 +54,7 @@ export const namedInputs = (options: ResolvedOptions): Record<NamedInputName, In
     // What a package has at its root for others to load
     const rootFiles = [
         '{projectRoot}/executors.json',
+        '{projectRoot}/generators.json',
         '{projectRoot}/*.{js,cjs,mjs}',
         '{projectRoot}/*.d.{ts,cts,mts}',
         // A schema a package exports for dependents to load, e.g. with `import.meta.resolve`
@@ -115,6 +116,7 @@ const runCommands = (
 
 const scriptFiles = {
     'biome-format': 'biome-format.sh',
+    'check-dist': 'check-dist.sh',
     'clean-dist': 'clean-dist.sh',
     'coverage-report': 'coverage-report.sh',
     'portable-coverage': 'portable-coverage.mjs',
@@ -237,6 +239,7 @@ export const targetConfigurations = (
                     script('clean-dist'),
                     `${script('swc-compile')} ./src ./dist ${quote(configs.swc)}`,
                     tsc,
+                    script('check-dist'),
                 ],
                 { parallel: false }
             ),
@@ -277,6 +280,7 @@ export const targetConfigurations = (
             inputs: [
                 nodeVersion,
                 'ts-source',
+                { externalDependencies: ['c8'] },
                 { dependentTasksOutputFiles: '.coverage/project/**/*.json', transitive: true },
             ],
             outputs: ['{workspaceRoot}/.coverage/project/{projectName}/report'],

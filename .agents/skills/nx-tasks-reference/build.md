@@ -68,6 +68,8 @@ Keep `tsconfig.json` `references` in sync with the package's inter-package depen
 
 Clears `./dist` ([`clean-dist.sh`](../../../leyman/nx-plugin/scripts/clean-dist.sh)), then compiles TypeScript using SWC (fast transpilation) and `tsc` (declaration file generation + type checking). SWC runs through [`swc-compile.sh`](../../../leyman/nx-plugin/scripts/swc-compile.sh), which only adds its `.mts` and `.cts` passes for a package that has those files. Clearing `dist` inside the target means it only happens on a cache miss.
 
+Last, [`check-dist.sh`](../../../leyman/nx-plugin/scripts/check-dist.sh) fails the target unless `dist` has one script and one declaration for each source, so Nx never caches a build that another one emptied meanwhile.
+
 The clear keeps `tsconfig.tsbuildinfo` and the declarations while the declarations match the current sources, so `tsc` only redoes what changed. Never delete a declaration and keep the build info: `tsc` trusts the build info, doesn't write the file again, and still passes.
 
 Output goes to `./dist`.

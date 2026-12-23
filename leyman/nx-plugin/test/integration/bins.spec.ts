@@ -13,6 +13,7 @@ const scripts = Path.join(import.meta.dirname, '../../scripts');
 
 const bins = {
     'leyman-biome-format': 'biome-format.sh',
+    'leyman-check-dist': 'check-dist.sh',
     'leyman-clean-dist': 'clean-dist.sh',
     'leyman-coverage-report': 'coverage-report.sh',
     'leyman-portable-coverage': 'portable-coverage.mjs',
@@ -101,6 +102,64 @@ suite('bins', () => {
     test('leyman-swc-compile needs exactly its three arguments', async () => {
         const result = await run(bins['leyman-swc-compile'], ['./src', './dist'], Os.tmpdir());
         expect(result).to.include({ code: 2 });
+    });
+
+    suite('leyman-check-dist', () => {
+        const file = bins['leyman-check-dist'];
+        const withBuild = withDir.beforeEach(async ({ dir }) => {
+            for (const path of [
+                'src/index.ts',
+                'src/types.d.ts',
+                'src/lib/view.tsx',
+                'src/lib/common.cts',
+                'src/lib/module.mts',
+                'dist/index.d.ts',
+                'dist/lib/view.js',
+                'dist/lib/view.d.ts',
+                'dist/lib/common.cjs',
+                'dist/lib/common.d.cts',
+                'dist/lib/module.mjs',
+                'dist/lib/module.d.mts',
+                'dist/tsconfig.tsbuildinfo',
+            ]) {
+                await mkdir(Path.join(dir, Path.dirname(path)), { recursive: true });
+                await writeFile(Path.join(dir, path), '');
+            }
+            return { dir };
+        });
+
+        withBuild.test('passes a finished build', async ({ dir }) => {
+            expect(await run(file, [], dir)).to.deep.equal({ code: 0, stdout: '', stderr: '' });
+        });
+
+        withBuild.test('names what is missing or left over, and what to do', async ({ dir }) => {
+            await rm(Path.join(dir, 'dist/index.d.ts'));
+            await rm(Path.join(dir, 'dist/lib/common.cjs'));
+            await writeFile(Path.join(dir, 'dist/lib/module.js'), '');
+
+            const result = await run(file, [], dir, { NX_TASK_TARGET_PROJECT: 'my-lib' });
+
+            expect(result).to.include({ code: 1, stdout: '' });
+            expect(result.stderr.split('\n')).to.deep.equal([
+                'dist/ is not a finished build of src/:',
+                '  missing: dist/lib/common.cjs',
+                '  without a source: dist/lib/module.js',
+                '  missing: dist/index.d.ts',
+                '',
+                'Most likely another build ran here at the same time. Once no other is running, rebuild without the cache:',
+                '  nx run my-lib:build --skip-nx-cache',
+                '',
+            ]);
+        });
+
+        withBuild.test('fails when dist is gone', async ({ dir }) => {
+            await rm(Path.join(dir, 'dist'), { recursive: true });
+
+            const result = await run(file, [], dir);
+
+            expect(result).to.include({ code: 1 });
+            expect(result.stderr).to.include('  missing: dist/index.js\n');
+        });
     });
 
     suite('leyman-portable-coverage', () => {

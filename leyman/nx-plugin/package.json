@@ -39,6 +39,7 @@
   },
   "bin": {
     "leyman-biome-format": "./scripts/biome-format.sh",
+    "leyman-check-dist": "./scripts/check-dist.sh",
     "leyman-clean-dist": "./scripts/clean-dist.sh",
     "leyman-coverage-report": "./scripts/coverage-report.sh",
     "leyman-portable-coverage": "./scripts/portable-coverage.mjs",

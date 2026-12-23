@@ -87,19 +87,19 @@ When a package becomes a dependency of another in the workspace, it gets `sync-i
 
 ## Targets
 
-| Target                   | Inferred when                                                   | Runs                                                                                                              |
-| ------------------------ | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `biome`                  | Always                                                          | `biome format --write .`, or only checks in CI. `-c check` only checks.                                           |
-| `eslint`                 | `eslint.config.js`                                              | `eslint` on the project. `-c fix` fixes.                                                                          |
-| `check-package`          | `package.json` isn't `private`                                  | `check-package`, on the package as it would be published.                                                         |
-| `update-ts-references`   | `tsconfig.json`                                                 | Nx's TypeScript sync generator, which keeps `references` in step with dependencies.                               |
-| `tsc`                    | `tsconfig.json` and `src/`                                      | Clears `dist/`, compiles `src/` with SWC, then `tsc` for types and declarations.                                  |
-| `tsc-test`               | `test/tsconfig.json`                                            | Compiles `test/` into `dist-test/` with SWC, then type-checks it with `tsc -p ./test`.                            |
-| `mocha-unit-test`        | `test/unit/`, and `mocha` in `devDependencies`                  | Mocha on `dist-test/unit/**/*.spec.*js`, under c8, storing the coverage independent of the workspace path.        |
-| `mocha-integration-test` | `test/integration/`, and `mocha` in `devDependencies`           | Mocha on `dist-test/integration/**/*.spec.*js`, under c8, storing coverage like `mocha-unit-test`.                |
-| `vitest-unit-test`       | `test/unit/`, and `vitest` but not `mocha` in `devDependencies` | Vitest on the compiled tests, under c8, storing coverage like `mocha-unit-test`.                                  |
-| `coverage-report`        | `tsc` and a test target are                                     | Checks the coverage the test targets wrote, together, against the c8 config's thresholds.                         |
-| `sync-injected`          | Another project's `package.json` depends on this one            | Mirrors the package into the copies pnpm injected into its dependents (`injectWorkspacePackages`), after a build. |
+| Target                   | Inferred when                                                   | Runs                                                                                                                            |
+| ------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `biome`                  | Always                                                          | `biome format --write .`, or only checks in CI. `-c check` only checks.                                                         |
+| `eslint`                 | `eslint.config.js`                                              | `eslint` on the project. `-c fix` fixes.                                                                                        |
+| `check-package`          | `package.json` isn't `private`                                  | `check-package`, on the package as it would be published.                                                                       |
+| `update-ts-references`   | `tsconfig.json`                                                 | Nx's TypeScript sync generator, which keeps `references` in step with dependencies.                                             |
+| `tsc`                    | `tsconfig.json` and `src/`                                      | Clears `dist/`, compiles `src/` with SWC, then `tsc` for types and declarations. Fails if `dist/` isn't a finished build after. |
+| `tsc-test`               | `test/tsconfig.json`                                            | Compiles `test/` into `dist-test/` with SWC, then type-checks it with `tsc -p ./test`.                                          |
+| `mocha-unit-test`        | `test/unit/`, and `mocha` in `devDependencies`                  | Mocha on `dist-test/unit/**/*.spec.*js`, under c8, storing the coverage independent of the workspace path.                      |
+| `mocha-integration-test` | `test/integration/`, and `mocha` in `devDependencies`           | Mocha on `dist-test/integration/**/*.spec.*js`, under c8, storing coverage like `mocha-unit-test`.                              |
+| `vitest-unit-test`       | `test/unit/`, and `vitest` but not `mocha` in `devDependencies` | Vitest on the compiled tests, under c8, storing coverage like `mocha-unit-test`.                                                |
+| `coverage-report`        | `tsc` and a test target are                                     | Checks the coverage the test targets wrote, together, against the c8 config's thresholds.                                       |
+| `sync-injected`          | Another project's `package.json` depends on this one            | Mirrors the package into the copies pnpm injected into its dependents (`injectWorkspacePackages`), after a build.               |
 
 The test targets pass their `args` option, and any arguments after `--`, to the test runner: `nx run <project>:mocha-unit-test -- --grep <pattern>` runs only the matching tests.
 
@@ -116,6 +116,7 @@ Mocha runs with [`@leyman/configs`' `mocharc.js`](https://www.npmjs.com/package/
 | Bin                        | Usage                                                                                                                                                                                                                     |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `leyman-clean-dist`        | Clears `dist/`, keeping `tsc`'s build info and declarations while they are exactly those of the current sources, so `tsc` stays fast.                                                                                     |
+| `leyman-check-dist`        | Fails unless `dist/` holds one script and one declaration for each source, as a finished build does.                                                                                                                      |
 | `leyman-swc-compile`       | `leyman-swc-compile <source> <output> <swcrc>`: compiles with SWC, to the ES year of the package's support floor.                                                                                                         |
 | `leyman-coverage-report`   | `leyman-coverage-report <c8rc> [c8 options...]`                                                                                                                                                                           |
 | `leyman-portable-coverage` | `leyman-portable-coverage store <dir>`, or `restore <dir>`: in the V8 coverage files in `<dir>`, replaces `$NX_WORKSPACE_ROOT` with a fixed placeholder, or back. `store` deletes the files c8 could report nothing from. |

@@ -43,6 +43,7 @@
     "package-files": [
       "{projectRoot}/package.json",
       "{projectRoot}/executors.json",
+      "{projectRoot}/generators.json",
       "{projectRoot}/*.{js,cjs,mjs}",
       "{projectRoot}/*.d.{ts,cts,mts}",
       "{projectRoot}/*.sql",
@@ -58,6 +59,7 @@
     ],
     "dependency-files": [
       "{projectRoot}/executors.json",
+      "{projectRoot}/generators.json",
       "{projectRoot}/*.{js,cjs,mjs}",
       "{projectRoot}/*.d.{ts,cts,mts}",
       "{projectRoot}/*.sql",
@@ -852,7 +854,8 @@
         "commands": [
           "${NX_WORKSPACE_ROOT}/leyman/nx-plugin/scripts/clean-dist.sh",
           "${NX_WORKSPACE_ROOT}/leyman/nx-plugin/scripts/swc-compile.sh ./src ./dist node_modules/@leyman/configs/swcrc.jsonc",
-          "${TSC:-tsc}"
+          "${TSC:-tsc}",
+          "${NX_WORKSPACE_ROOT}/leyman/nx-plugin/scripts/check-dist.sh"
         ],
         "parallel": false,
         "color": true,
@@ -1208,6 +1211,11 @@
           "runtime": "node --version"
         },
         "ts-source",
+        {
+          "externalDependencies": [
+            "c8"
+          ]
+        },
         {
           "dependentTasksOutputFiles": ".coverage/project/**/*.json",
           "transitive": true

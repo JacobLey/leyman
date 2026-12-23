@@ -152,6 +152,7 @@ suite('Nx workspace', () => {
                 'leyman-swc-compile ./src ./dist node_modules/@leyman/configs/swcrc.jsonc',
                 // eslint-disable-next-line no-template-curly-in-string -- The shell's syntax
                 '${TSC:-tsc}',
+                'leyman-check-dist',
             ]);
             expect(a.namedInputs).to.have.property('ts-source');
             expect(Object.keys(b.targets)).to.include('biome').and.not.include('tsc');
