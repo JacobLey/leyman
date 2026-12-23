@@ -4,7 +4,7 @@ description: A Vite dev server behind one machine-wide Caddy, so every worktree 
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:47776aab739103dd269cc53ed312691c Generated from demos/local-ingress/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/local-ingress/README.md instead, and the description only here. -->
+<!-- @generated-signature v1:47c8ef3267c38c759e0561674a47fe95 Generated from demos/local-ingress/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/local-ingress/README.md instead, and the description only here. -->
 
 # Local ingress
 
@@ -35,6 +35,8 @@ serve   # scripts/commands/serve: nx run @leyman/demo-local-ingress:dev --tui=fa
 ```
 
 Then open `https://<worktree>.leyman.localhost` (`scripts/worktree up` prints it). The page reads "You are loading **&lt;worktree&gt;** in **leyman**", and editing `src/page.ts` reloads it. The devcontainer starts the ingress itself. The first time on a machine, trust the CA from `http://ingress.localhost`, which is the one page served over plain HTTP, with the root certificate and the steps for each OS and browser. Firefox keeps its own trust store, so it needs a step of its own.
+
+A trusted root can vouch for any site, not only `*.localhost`, and its key sits in a Docker volume that anything with Docker access can read. So trust it on a development machine of your own only, and read [what that means](https://github.com/JacobLey/leyman/blob/main/tools/local-ingress/README.md#trusting-the-ca) first.
 
 `dev` builds the package first, because `vite.config.js` imports the config from `dist/`, where it's compiled from `src/vite-config.ts` and tested.
 

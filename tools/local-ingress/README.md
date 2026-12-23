@@ -53,6 +53,8 @@ certutil -addstore -f ROOT local-ingress-root.crt
 
 Firefox uses its own store: import the certificate under Settings → Certificates → Authorities, or set `security.enterprise_roots.enabled` to `true` in `about:config` to trust the system's. An exception left by clicking through a warning earlier stays until you delete it (Certificates → Servers).
 
+**Trusting this root lets it vouch for any site, not only `*.localhost`.** Anyone who has its private key can impersonate your bank to this machine's browsers, as with [mkcert's](https://github.com/FiloSottile/mkcert#readme) root. The key is in the `local-ingress-data` volume, unencrypted, so anything that can use Docker on this machine can read it: a user in the `docker` group, or a container with the Docker socket. The ingress has that socket itself, to read labels, and its `:ro` only keeps the socket file from being replaced: every call of Docker's API still works through it, so a compromised ingress could control Docker. Trust it on a development machine of your own, never share the volume or its key, and [untrust it](#removing-it) when you stop using the ingress.
+
 Trust is per machine, once. The root lasts 10 years and survives every upgrade. Only [removing it](#removing-it) with its volume creates a new one.
 
 ## Joining from a container
