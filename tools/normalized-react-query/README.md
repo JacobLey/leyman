@@ -91,7 +91,7 @@ const listUsersInfinite = infinite<void, User[], number>({
 );
 
 const useExample = () => {
-    // All three refer to the same cache entry — no collision, no double-fetch.
+    // The first two refer to the same cache entry, so the user is only fetched once
     const first = useNormalizedQuery(fetchUser, { id: 123 });
     const second = useNormalizedQuery(fetchUser, { id: 123 }); // served from cache
     const third = useNormalizedQuery(fetchUser, { id: 456 }); // separate entry
@@ -122,10 +122,10 @@ Creates a type-safe, singleton reference to a non-paginated query. The key and q
 
 **Parameters**
 
-| Parameter        | Type                                                                                               | Default | Description                                                                                                                             |
-| ---------------- | -------------------------------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `params.key`     | `TQueryKey \| ((params: TParams) => TQueryKey)`                                                    | —       | Required. A static key or function computing the key from params.                                                                       |
-| `params.queryFn` | `(options: QueryFunctionContextWithParams<TParams, ...>, queryClient?) => Promise<TData> \| TData` | —       | Required. The cached query function. Receives the params as `options.params`, plus standard TanStack context (`signal`, `queryKey`, …). |
+| Parameter        | Type                                                                                 | Default | Description                                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `params.key`     | `TQueryKey \| ((params: TParams) => TQueryKey)`                                      | —       | Required. A static key or function computing the key from params.                                                                       |
+| `params.queryFn` | `(options: QueryFunctionContextWithParams<TParams, ...>) => Promise<TData> \| TData` | —       | Required. The cached query function. Receives the params as `options.params`, plus standard TanStack context (`signal`, `queryKey`, …). |
 
 Type parameters are inferred from `key` and `queryFn` (annotate the key function's argument, e.g. `({ id }: { id: number })`), or given explicitly as `resource<TParams, TData>(...)`. Given explicitly, the key isn't inferred and is typed `readonly unknown[]` unless passed as a third type argument.
 
@@ -246,13 +246,13 @@ Creates a type-safe, singleton reference to an infinite (paginated) query, backe
 
 **Parameters**
 
-| Parameter                     | Type                                                                                                           | Default     | Description                                                                                |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------ |
-| `params.key`                  | `TQueryKey \| ((params: TParams) => TQueryKey)`                                                                | —           | Required. A static key or function computing the key from params.                          |
-| `params.queryFn`              | `(options: QueryFunctionContextWithParams<TParams, TPageParam, ...>, queryClient?) => Promise<TData> \| TData` | —           | Required. Called once per page load.                                                       |
-| `params.getInitialPageParam`  | `TPageParam \| ((params: TParams) => TPageParam)`                                                              | —           | Required. The page param used to fetch the first page.                                     |
-| `params.getNextPageParam`     | `(params: { lastPage, allPages, lastPageParam, allPageParams }) => TPageParam \| null \| undefined`            | —           | Required. Returns the next page param, or `null`/`undefined` when there are no more pages. |
-| `params.getPreviousPageParam` | `(params: { firstPage, allPages, firstPageParam, allPageParams }) => TPageParam \| null \| undefined`          | `undefined` | Optional. Enables backwards pagination.                                                    |
+| Parameter                     | Type                                                                                                  | Default     | Description                                                                                |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------ |
+| `params.key`                  | `TQueryKey \| ((params: TParams) => TQueryKey)`                                                       | —           | Required. A static key or function computing the key from params.                          |
+| `params.queryFn`              | `(options: QueryFunctionContextWithParams<TParams, TPageParam, ...>) => Promise<TData> \| TData`      | —           | Required. Called once per page load.                                                       |
+| `params.getInitialPageParam`  | `TPageParam \| ((params: TParams) => TPageParam)`                                                     | —           | Required. The page param used to fetch the first page.                                     |
+| `params.getNextPageParam`     | `(params: { lastPage, allPages, lastPageParam, allPageParams }) => TPageParam \| null \| undefined`   | —           | Required. Returns the next page param, or `null`/`undefined` when there are no more pages. |
+| `params.getPreviousPageParam` | `(params: { firstPage, allPages, firstPageParam, allPageParams }) => TPageParam \| null \| undefined` | `undefined` | Optional. Enables backwards pagination.                                                    |
 
 Type parameters are inferred, or given explicitly as `infinite<TParams, TData, TPageParam>(...)`, in that order.
 

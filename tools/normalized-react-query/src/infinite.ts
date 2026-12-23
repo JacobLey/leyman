@@ -98,8 +98,7 @@ class Infinite<
           }) => TPageParam | null | undefined)
         | null;
     readonly #queryFn: (
-        options: QueryFunctionContextWithParams<TParams, TPageParam, TQueryKey>,
-        queryClient?: QueryClient
+        options: QueryFunctionContextWithParams<TParams, TPageParam, TQueryKey>
     ) => Promise<TData> | TData;
     readonly #selectors:
         | readonly [
@@ -138,8 +137,7 @@ class Infinite<
                           | null
                           | undefined;
                       queryFn: (
-                          options: QueryFunctionContextWithParams<TParams, TPageParam, TQueryKey>,
-                          queryClient?: QueryClient
+                          options: QueryFunctionContextWithParams<TParams, TPageParam, TQueryKey>
                       ) => Promise<TData> | TData;
                   },
               ]
@@ -175,10 +173,7 @@ class Infinite<
      */
     public getQueryFn(
         params: TParams
-    ): (
-        options: QueryFunctionContext<TQueryKey, TPageParam>,
-        queryClient?: QueryClient
-    ) => Promise<TData> {
+    ): (options: QueryFunctionContext<TQueryKey, TPageParam>) => Promise<TData> {
         return async options => this.#queryFn(withParams(options, params));
     }
 
@@ -262,10 +257,7 @@ class Infinite<
         queryKey: TQueryKey;
         queryFn:
             | SkipToken
-            | ((
-                  options: QueryFunctionContext<TQueryKey, TPageParam>,
-                  queryClient?: QueryClient
-              ) => Promise<TData>);
+            | ((options: QueryFunctionContext<TQueryKey, TPageParam>) => Promise<TData>);
         select: (data: InfiniteData<TData, TPageParam>) => TData2;
         initialPageParam: TPageParam;
         getNextPageParam: GetNextPageParamFunction<TPageParam, TData>;
@@ -315,10 +307,7 @@ class Infinite<
         } = {}
     ): {
         queryKey: TQueryKey;
-        queryFn: (
-            options: QueryFunctionContext<TQueryKey, TPageParam>,
-            queryClient?: QueryClient
-        ) => Promise<TData>;
+        queryFn: (options: QueryFunctionContext<TQueryKey, TPageParam>) => Promise<TData>;
         select: (data: InfiniteData<TData, TPageParam>) => TData2;
         initialPageParam: TPageParam;
         getNextPageParam: GetNextPageParamFunction<TPageParam, TData>;
@@ -896,8 +885,7 @@ export const infinite = <
         | null
         | undefined;
     queryFn: (
-        options: QueryFunctionContextWithParams<TParams, TPageParam, TQueryKey>,
-        queryClient?: QueryClient
+        options: QueryFunctionContextWithParams<TParams, TPageParam, TQueryKey>
     ) => Promise<TData> | TData;
 }): Infinite<TParams, TPageParam, TData, TData, TQueryKey> => new Infinite(params);
 

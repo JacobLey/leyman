@@ -12,10 +12,10 @@ Resources and infinite queries are meant to be created once, at module scope, an
 
 Defines a query that isn't paginated.
 
-| Param     | Type                                                 | Description                                                                              |
-| --------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `key`     | `TQueryKey \| ((params: TParams) => TQueryKey)`      | Required. A fixed key, or one computed from the params.                                  |
-| `queryFn` | `(context, queryClient?) => TData \| Promise<TData>` | Required. Loads the data. `context` is TanStack's query function context, plus `params`. |
+| Param     | Type                                            | Description                                                                              |
+| --------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `key`     | `TQueryKey \| ((params: TParams) => TQueryKey)` | Required. A fixed key, or one computed from the params.                                  |
+| `queryFn` | `(context) => TData \| Promise<TData>`          | Required. Loads the data. `context` is TanStack's query function context, plus `params`. |
 
 **Returns** `Resource<TParams, TData>`.
 
@@ -57,7 +57,7 @@ Defines a paginated query, backed by TanStack's infinite queries.
 | Param                  | Type                                                                                          | Description                                                                    |
 | ---------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `key`                  | `TQueryKey \| ((params: TParams) => TQueryKey)`                                               | Required. A fixed key, or one computed from the params.                        |
-| `queryFn`              | `(context, queryClient?) => TData \| Promise<TData>`                                          | Required. Loads one page. `context` also has `params` and `pageParam`.         |
+| `queryFn`              | `(context) => TData \| Promise<TData>`                                                        | Required. Loads one page. `context` also has `params` and `pageParam`.         |
 | `getInitialPageParam`  | `TPageParam \| ((params: TParams) => TPageParam)`                                             | Required. The first page's param.                                              |
 | `getNextPageParam`     | `({ lastPage, allPages, lastPageParam, allPageParams }) => TPageParam \| null \| undefined`   | Required. The next page's param, or `null`/`undefined` when there are no more. |
 | `getPreviousPageParam` | `({ firstPage, allPages, firstPageParam, allPageParams }) => TPageParam \| null \| undefined` | Optional. Pages backwards.                                                     |

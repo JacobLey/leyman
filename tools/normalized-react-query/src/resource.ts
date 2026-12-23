@@ -67,8 +67,7 @@ class Resource<
     };
 
     readonly #queryFn: (
-        options: QueryFunctionContextWithParams<TParams, never, TQueryKey>,
-        queryClient?: QueryClient
+        options: QueryFunctionContextWithParams<TParams, never, TQueryKey>
     ) => Promise<TData> | TData;
     readonly #selectors:
         | readonly [...((x: unknown) => unknown)[], (x: any) => TPropagatedData]
@@ -85,8 +84,7 @@ class Resource<
                   {
                       key: TQueryKey | ((params: TParams) => TQueryKey);
                       queryFn: (
-                          options: QueryFunctionContextWithParams<TParams, never, TQueryKey>,
-                          queryClient?: QueryClient
+                          options: QueryFunctionContextWithParams<TParams, never, TQueryKey>
                       ) => Promise<TData> | TData;
                   },
               ]
@@ -111,7 +109,7 @@ class Resource<
      */
     public getQueryFn(
         params: TParams
-    ): (options: QueryFunctionContext<TQueryKey>, queryClient?: QueryClient) => Promise<TData> {
+    ): (options: QueryFunctionContext<TQueryKey>) => Promise<TData> {
         return async options => this.#queryFn(withParams(options, params));
     }
 
@@ -138,12 +136,7 @@ class Resource<
         } = {}
     ): {
         queryKey: TQueryKey;
-        queryFn:
-            | SkipToken
-            | ((
-                  options: QueryFunctionContext<TQueryKey>,
-                  queryClient?: QueryClient
-              ) => Promise<TData>);
+        queryFn: SkipToken | ((options: QueryFunctionContext<TQueryKey>) => Promise<TData>);
         select: (data: TData) => TData2;
     } {
         if (params === skipToken) {
@@ -185,10 +178,7 @@ class Resource<
         } = {}
     ): {
         queryKey: TQueryKey;
-        queryFn: (
-            options: QueryFunctionContext<TQueryKey>,
-            queryClient?: QueryClient
-        ) => Promise<TData>;
+        queryFn: (options: QueryFunctionContext<TQueryKey>) => Promise<TData>;
         select: (data: TData) => TData2;
     } {
         return {
@@ -682,8 +672,7 @@ export const resource = <
      * The core cached function that will load data. Will have access to `params`, as well as everything else provided by TanstackQuery.
      */
     queryFn: (
-        options: QueryFunctionContextWithParams<TParams, never, TQueryKey>,
-        queryClient?: QueryClient
+        options: QueryFunctionContextWithParams<TParams, never, TQueryKey>
     ) => Promise<TData> | TData;
 }): Resource<TParams, TData, TData, TQueryKey> => new Resource(params);
 
