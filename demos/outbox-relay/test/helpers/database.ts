@@ -57,16 +57,16 @@ export const expireLeases = async (pool: Pool): Promise<void> => {
 export const outboxRows = async (
     pool: Pool
 ): Promise<
-    { id: string; attempts: number; sent: boolean; failed: boolean; lastError: string | null }[]
+    { id: string; failures: number; sent: boolean; failed: boolean; lastError: string | null }[]
 > => {
     const { rows } = await pool.query<{
         id: string;
-        attempts: number;
+        failures: number;
         sent: boolean;
         failed: boolean;
         lastError: string | null;
     }>(
-        `SELECT id, attempts, sent_at IS NOT NULL AS sent, failed_at IS NOT NULL AS failed, last_error AS "lastError"
+        `SELECT id, failures, sent_at IS NOT NULL AS sent, failed_at IS NOT NULL AS failed, last_error AS "lastError"
         FROM outbox ORDER BY id`
     );
     return rows;

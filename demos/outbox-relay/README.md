@@ -30,6 +30,10 @@ import { placeOrder, startRelay } from '@leyman/demo-outbox-relay';
 import pg from 'pg';
 
 const pool = new pg.Pool({ connectionString: databaseUrl });
+// Without a handler, an idle connection that drops ends the process
+pool.on('error', error => {
+    console.error('An idle Postgres connection failed', error);
+});
 
 // In the request: the order and its OrderPlaced event commit together
 const orderId: string = await placeOrder(pool, { customer: 'ada', totalCents: 1200 });
@@ -43,7 +47,7 @@ const relay = await startRelay({
     eventBridge: new EventBridge(),
     busName: 'orders',
     onError: error => {
-        console.error('Outbox relay failed, retrying when the lease expires', error);
+        console.error('Outbox relay failed, and goes on', error);
     },
 });
 
@@ -70,33 +74,35 @@ A statement-level trigger on `outbox` calls `pg_notify('outbox', '')`, so a writ
 
 On each ring the relay drains: it claims and sends batches until one comes back with fewer than 10 rows. A ring that arrives mid-drain makes it drain once more afterwards, so a row committed during a drain isn't left for the next poll.
 
-Rings get lost (the listener reconnects, a relay starts after the commit), and leases expire with nobody ringing, so the relay also polls every `pollMs` (5 seconds by default), and drains once when it starts. If the listener dies, polling keeps delivering, just later. `NOTIFY` takes a global lock at commit, so at very high write rates, drop the trigger and poll only.
+Rings get lost (the listener reconnects, a relay starts after the commit), and leases expire with nobody ringing, so the relay also polls every `pollMs` (5 seconds by default), and drains once when it starts. If the listener's connection drops, the relay reports it to `onError` and polling keeps delivering, just later. The relay doesn't reconnect it. `NOTIFY` takes a global lock at commit, so at very high write rates, drop the trigger and poll only.
 
 ## Claiming with a lease
 
 ```sql
-UPDATE outbox SET available_at = now() + $lease, attempts = attempts + 1
-WHERE id IN (SELECT id FROM outbox
-             WHERE sent_at IS NULL AND failed_at IS NULL AND available_at <= now()
-             ORDER BY id LIMIT 10 FOR UPDATE SKIP LOCKED)
-RETURNING id, source, detail_type, detail, attempts;
+UPDATE outbox SET available_at = now() + $lease
+WHERE id = ANY(ARRAY(SELECT id FROM outbox
+                     WHERE sent_at IS NULL AND failed_at IS NULL AND available_at <= now()
+                     ORDER BY id LIMIT 10 FOR UPDATE SKIP LOCKED))
+RETURNING id, source, detail_type, detail, failures;
 ```
 
-The claim is a statement of its own, committed in milliseconds. The common alternative holds `SELECT … FOR UPDATE` open while calling EventBridge, which keeps a transaction (and its snapshot, which holds back vacuum) open through a network call and the SDK's retries. Here `SKIP LOCKED` only keeps two claims running at the same moment apart, and the lease (`available_at`, 30 seconds by default) keeps a claimed row from being claimed again while it's sent. A relay that crashes mid-send leaves its rows to come back when the lease runs out. Any number of relays can run, and each row is claimed by one at a time.
+The claim is a statement of its own, committed in milliseconds. The common alternative holds `SELECT … FOR UPDATE` open while calling EventBridge, which keeps a transaction (and its snapshot, which holds back vacuum) open through a network call and the SDK's retries. Here `SKIP LOCKED` only keeps two claims running at the same moment apart, and the lease (`available_at`, 30 seconds by default) keeps a claimed row from being claimed again while it's sent. A relay that crashes mid-send leaves its rows to come back when the lease runs out. Any number of relays can run, and each row is claimed by one at a time. The SDK has no timeout by default, so `PutEvents` is aborted after three quarters of the lease: a call that hangs neither stops the relay nor is still sending when another relay claims its rows.
+
+Closing the relay waits for the batch it's sending and no more, so a deploy isn't held up by a backlog. The next relay takes the rest.
 
 The lease costs no guarantee. A held lock can't prevent duplicates either: the send can succeed and the update marking it sent fail.
 
-Rows are marked rather than deleted, since parked rows need their columns anyway, and the partial index `outbox_pending` keeps the claim's scan to pending rows. Deleting sent rows after a few days is a cron job, not built here.
+Rows are marked rather than deleted, since parked rows need their columns anyway, and the partial index `outbox_pending` keeps the claim's scan to pending rows. It's on `id`, the order the claim takes rows in: with an index on `available_at` first, Postgres preferred to walk the primary key, past every sent row. Deleting sent rows after a few days is a cron job, not built here.
 
 ## What gets retried
 
 `PutEvents` takes up to 10 entries and reports each one's outcome by position. A partial failure is normal: the call succeeds and some entries carry an `ErrorCode`.
 
 - No code: the row is marked `sent_at`.
-- `ThrottlingException` or `InternalFailure`, the only codes AWS calls [retryable](https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutEventsResultEntry.html): the row waits (1 second, doubling up to 5 minutes) and goes again, up to `maxAttempts` (10).
+- `ThrottlingException` or `InternalFailure`, the only codes AWS calls [retryable](https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutEventsResultEntry.html): the row waits (up to a second, doubling up to 5 minutes, half of it random so that rows throttled together spread out) and goes again, until it has failed `maxFailures` times (10).
 - Anything else (`MalformedDetail`, `InvalidArgument`, `NotAuthorizedForSourceException`): the same entry fails the same way again, so the row is parked in `failed_at` with the code in `last_error`, for someone to fix and requeue (`UPDATE outbox SET failed_at = NULL …`).
 
-When the whole call fails (the network, a request EventBridge refuses as a whole, or a response without one result per entry), `relayOnce` rejects and records nothing, and the rows come back when their lease expires. EventBridge refuses a request over [1 MiB in total](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-putevent-size.html) as a whole, and since a whole-request failure records nothing, a batch that can't fit would come back and fail on every lease. So `schema.sql` caps each row so that any 10 fit: the detail at 100 000 bytes, the source at 256 and the detail type at 128 characters (the most [EventBridge takes](https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutEventsRequestEntry.html)), since an entry's size counts them too. The caps are `CHECK` constraints, so adding them to an existing outbox fails while a row is over them: send or delete those rows first.
+When the whole call fails (the network, a request EventBridge refuses as a whole, or a response without one result per entry), `relayOnce` rejects and records nothing, and the rows come back when their lease expires. That isn't counted in `failures`: an outage says nothing about the events, and would otherwise park every one waiting, for someone to requeue by hand. EventBridge refuses a request over [1 MiB in total](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-putevent-size.html) as a whole, and since a whole-request failure records nothing, a batch that can't fit would come back and fail on every lease. So `schema.sql` caps each row so that any 10 fit: the detail at 100 000 bytes, the source at 256 and the detail type at 128 characters (the most [EventBridge takes](https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutEventsRequestEntry.html)), since an entry's size counts them too. The caps are `CHECK` constraints, so adding them to an existing outbox fails while a row is over them: send or delete those rows first.
 
 ## At least once
 
@@ -127,5 +133,5 @@ The tests run against a Postgres database of its own per test, from [pg-dolly](.
 
 - Nothing waits on time. A lease or retry delay is ended by setting `available_at` in the past in SQL, the doorbell test sets a poll of an hour, and the test for a ring mid-drain holds the first `PutEvents` until it has seen the ring.
 - What the emulator can produce is real: `MalformedDetail` for a detail that isn't an object, `NotAuthorizedForSourceException` for a source starting `aws.`, the silent drop without a queue policy, FIFO delivery, and the refusal of a request over 1 MiB as a whole.
-- What it can't is faked, in [`test/helpers/fake-event-bridge.ts`](./test/helpers/fake-event-bridge.ts), each wrapping the real client: a throttled entry (it has no fault injection, and every entry failure it can be made to report isn't retryable), a response lost after the events were sent, and a response missing a result (which EventBridge never sends).
+- What it can't is faked, in [`test/helpers/fake-event-bridge.ts`](./test/helpers/fake-event-bridge.ts), each wrapping the real client: EventBridge being down or never answering, a throttled entry (it has no fault injection, and every entry failure it can be made to report isn't retryable), a response lost after the events were sent, and a response missing a result (which EventBridge never sends).
 - Every SDK client is built in [`test/helpers/aws.ts`](./test/helpers/aws.ts) from the emulator's endpoint, keys and certificate, never from the environment.

@@ -21,15 +21,19 @@ CREATE TABLE outbox (
     detail_type text NOT NULL CHECK (char_length(detail_type) <= 128),
     detail jsonb NOT NULL CHECK (octet_length(detail::text) <= 100000),
     created_at timestamptz NOT NULL DEFAULT now(),
-    attempts integer NOT NULL DEFAULT 0,
+    -- Times EventBridge refused the event with a code worth retrying. A call that fails as a whole isn't counted: it
+    -- says nothing about the event, and an outage would use up the retries of every row waiting.
+    failures integer NOT NULL DEFAULT 0,
     available_at timestamptz NOT NULL DEFAULT now(),
     sent_at timestamptz,
     failed_at timestamptz,
     last_error text
 );
 
--- Only pending rows are scanned, so sent rows cost the claim nothing until they're purged
-CREATE INDEX outbox_pending ON outbox (available_at, id) WHERE sent_at IS NULL AND failed_at IS NULL;
+-- Holds only pending rows, in the order the claim takes them, so sent rows cost it nothing until they're purged. It has
+-- to be on `id`: with an index that isn't in the claim's order, Postgres prefers to walk the primary key, past every
+-- sent row.
+CREATE INDEX outbox_pending ON outbox (id) WHERE sent_at IS NULL AND failed_at IS NULL;
 
 -- The doorbell. Statement-level, so a writer can't forget it and a bulk insert rings once. Postgres delivers a
 -- notification only when its transaction commits: https://www.postgresql.org/docs/current/sql-notify.html

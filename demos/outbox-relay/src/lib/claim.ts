@@ -12,9 +12,9 @@ export interface ClaimedRow {
      */
     readonly detail: unknown;
     /**
-     * Claims so far, this one included.
+     * Times EventBridge refused it so far.
      */
-    readonly attempts: number;
+    readonly failures: number;
 }
 
 /**
@@ -22,6 +22,9 @@ export interface ClaimedRow {
  * while they're sent: `SKIP LOCKED` only keeps concurrent claimers apart for the moment the claim takes, and the
  * lease (`available_at`) keeps the rows from being claimed again until it runs out. A relay that dies mid-send
  * leaves its rows to come back when the lease expires.
+ *
+ * The rows are picked in an `ARRAY(…)`, which Postgres evaluates once. It may run the subquery of an `IN (…)` once per
+ * row it updates, each time locking `limit` more.
  *
  * Rows are taken in id order but nothing is promised about delivery order: identities commit out of order, and
  * retries reorder anyway.
@@ -35,14 +38,14 @@ export const claim = async (
     { limit, leaseMs }: { readonly limit: number; readonly leaseMs: number }
 ): Promise<ClaimedRow[]> => {
     const { rows } = await pool.query<ClaimedRow>(
-        `UPDATE outbox SET available_at = now() + $2 * interval '1 millisecond', attempts = attempts + 1
-        WHERE id IN (
+        `UPDATE outbox SET available_at = now() + $2 * interval '1 millisecond'
+        WHERE id = ANY(ARRAY(
             SELECT id FROM outbox
             WHERE sent_at IS NULL AND failed_at IS NULL AND available_at <= now()
             ORDER BY id LIMIT $1
             FOR UPDATE SKIP LOCKED
-        )
-        RETURNING id, source, detail_type AS "detailType", detail, attempts`,
+        ))
+        RETURNING id, source, detail_type AS "detailType", detail, failures`,
         [limit, leaseMs]
     );
     return rows;
@@ -77,7 +80,7 @@ export interface Failure {
  */
 export const park = async (pool: Pool, failures: readonly Failure[]): Promise<void> => {
     await pool.query(
-        `UPDATE outbox SET failed_at = now(), last_error = failure.code
+        `UPDATE outbox SET failed_at = now(), failures = failures + 1, last_error = failure.code
         FROM unnest($1::bigint[], $2::text[]) AS failure (id, code)
         WHERE outbox.id = failure.id AND outbox.sent_at IS NULL`,
         [failures.map(({ id }) => id), failures.map(({ code }) => code)]
@@ -95,7 +98,8 @@ export const retryLater = async (
     retries: readonly (Failure & { readonly delayMs: number })[]
 ): Promise<void> => {
     await pool.query(
-        `UPDATE outbox SET available_at = now() + retry.delay_ms * interval '1 millisecond', last_error = retry.code
+        `UPDATE outbox SET available_at = now() + retry.delay_ms * interval '1 millisecond',
+            failures = failures + 1, last_error = retry.code
         FROM unnest($1::bigint[], $2::text[], $3::float8[]) AS retry (id, code, delay_ms)
         WHERE outbox.id = retry.id AND outbox.sent_at IS NULL`,
         [

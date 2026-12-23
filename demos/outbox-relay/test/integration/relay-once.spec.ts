@@ -1,11 +1,13 @@
 import type { Pool } from 'pg';
-import { placeOrder, relayOnce } from '@leyman/demo-outbox-relay';
+import { claim, placeOrder, relayOnce } from '@leyman/demo-outbox-relay';
 import { expect } from '@leyman/expect';
 import { suite } from 'mocha-chain';
 import { aws, createBus, queueDepth, receiveEvents, subscribeQueue } from '#test/helpers/aws.js';
 import { expireLeases, outboxRows, withDatabase } from '#test/helpers/database.js';
 import {
     dropLastResult,
+    failAll,
+    hang,
     sendThenFail,
     throttleAll,
     throttleFirst,
@@ -48,7 +50,7 @@ suite('relayOnce', () => {
                 outboxId: '1',
             });
             expect(await outboxRows(pool)).to.deep.equal([
-                { id: '1', attempts: 1, sent: true, failed: false, lastError: null },
+                { id: '1', failures: 0, sent: true, failed: false, lastError: null },
             ]);
         }
     );
@@ -108,15 +110,15 @@ suite('relayOnce', () => {
 
             expect(result).to.deep.equal({ sent: ['1'], retried: [], parked: ['2', '3'] });
             expect(await outboxRows(pool)).to.deep.equal([
-                { id: '1', attempts: 1, sent: true, failed: false, lastError: null },
+                { id: '1', failures: 0, sent: true, failed: false, lastError: null },
                 {
                     id: '2',
-                    attempts: 1,
+                    failures: 1,
                     sent: false,
                     failed: true,
                     lastError: 'NotAuthorizedForSourceException',
                 },
-                { id: '3', attempts: 1, sent: false, failed: true, lastError: 'MalformedDetail' },
+                { id: '3', failures: 1, sent: false, failed: true, lastError: 'MalformedDetail' },
             ]);
             const [event] = await receiveEvents(queueUrl, 1);
             expect(event!.detail.outboxId).to.equal('1');
@@ -193,8 +195,8 @@ suite('relayOnce', () => {
             ).to.be.rejectedWith('PutEvents returned 1 results for 2 entries: recording nothing');
 
             expect(await outboxRows(pool)).to.deep.equal([
-                { id: '1', attempts: 1, sent: false, failed: false, lastError: null },
-                { id: '2', attempts: 1, sent: false, failed: false, lastError: null },
+                { id: '1', failures: 0, sent: false, failed: false, lastError: null },
+                { id: '2', failures: 0, sent: false, failed: false, lastError: null },
             ]);
         }
     );
@@ -237,20 +239,85 @@ suite('relayOnce', () => {
         }
     );
 
-    withBus.test('Parks a retryable failure after maxAttempts', async ({ pool, busName }) => {
+    withBus.test('Parks a retryable failure after maxFailures', async ({ pool, busName }) => {
         await insertEvents(pool, 1);
 
         const result = await relayOnce({
             pool,
             busName,
             eventBridge: throttleAll(),
-            maxAttempts: 1,
+            maxFailures: 1,
         });
 
         expect(result).to.deep.equal({ sent: [], retried: [], parked: ['1'] });
         expect(await outboxRows(pool)).to.deep.equal([
-            { id: '1', attempts: 1, sent: false, failed: true, lastError: 'ThrottlingException' },
+            { id: '1', failures: 1, sent: false, failed: true, lastError: 'ThrottlingException' },
         ]);
+    });
+
+    withBus.test(
+        'Sends every row once EventBridge is back, however long it was down',
+        async ({ pool, busName, queueUrl }) => {
+            await insertEvents(pool, 2);
+
+            for (let i = 0; i < 12; i += 1) {
+                await expect(
+                    relayOnce({ pool, busName, eventBridge: failAll() })
+                ).to.be.rejectedWith('Service unavailable');
+                await expireLeases(pool);
+            }
+            // Recovering, it throttles at first, which is the first failure of either row
+            const recovering = await relayOnce({ pool, busName, eventBridge: throttleAll() });
+            await expireLeases(pool);
+            const back = await relayOnce({ pool, busName, eventBridge: aws().eventBridge });
+
+            expect(recovering).to.deep.equal({ sent: [], retried: ['1', '2'], parked: [] });
+            expect(back).to.deep.equal({ sent: ['1', '2'], retried: [], parked: [] });
+            expect(await receiveEvents(queueUrl, 2)).to.have.length(2);
+        }
+    );
+
+    withBus.test(
+        'Gives up on a call that hangs before its lease ends',
+        async ({ pool, busName }) => {
+            await insertEvents(pool, 1);
+
+            const relaying = relayOnce({ pool, busName, eventBridge: hang(), leaseMs: 30 });
+
+            await expect(relaying).to.be.rejectedWith('due to timeout');
+        }
+    );
+
+    withBus.test(
+        'Sends the rows of a relay that died before sending them',
+        async ({ pool, busName, queueUrl }) => {
+            await insertEvents(pool, 1);
+            // All that's left of a process that died there: its claim
+            await claim(pool, { limit: 10, leaseMs: 60_000 });
+
+            const whileLeased = await relayOnce({ pool, busName, eventBridge: aws().eventBridge });
+            await expireLeases(pool);
+            const after = await relayOnce({ pool, busName, eventBridge: aws().eventBridge });
+
+            expect([whileLeased.sent, after.sent]).to.deep.equal([[], ['1']]);
+            expect(await receiveEvents(queueUrl, 1)).to.have.length(1);
+        }
+    );
+
+    withBus.test('Claims without reading the rows already sent', async ({ pool }) => {
+        await pool.query(
+            `INSERT INTO outbox (source, detail_type, detail, sent_at)
+            SELECT 'shop.orders', 'OrderPlaced', '{}', now() FROM generate_series(1, 20000)`
+        );
+        await insertEvents(pool, 100);
+        await pool.query('ANALYZE outbox');
+        const explaining = {
+            query: async (text: string, values: unknown[]) => pool.query(`EXPLAIN ${text}`, values),
+        } as unknown as Pool;
+
+        const plan = JSON.stringify(await claim(explaining, { limit: 10, leaseMs: 60_000 }));
+
+        expect(plan).to.include('using outbox_pending');
     });
 
     suite('Sends a row again when the relay dies after sending', () => {
@@ -313,8 +380,6 @@ suite('relayOnce', () => {
 
             const ids = Array.from({ length: 25 }, (_, i) => String(i + 1));
             expect(sent.toSorted((a, b) => Number(a) - Number(b))).to.deep.equal(ids);
-            const rows = await outboxRows(pool);
-            expect(rows.map(({ attempts }) => attempts)).to.deep.equal(ids.map(() => 1));
             const events = await receiveEvents(queueUrl, 25);
             const outboxIds = events.map(({ detail }) => detail.outboxId);
             expect(outboxIds.toSorted((a, b) => Number(a) - Number(b))).to.deep.equal(ids);

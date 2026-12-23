@@ -14,8 +14,9 @@ const defaultPollMs = 5000;
  */
 export interface StartRelayOptions extends RelayOptions {
     /**
-     * A connected client of its own, which the relay `LISTEN`s on. The caller owns it: it handles its errors and ends
-     * it after closing the relay. If it dies, polling still delivers.
+     * A connected client of its own, which the relay `LISTEN`s on. The caller ends it, after closing the relay. If its
+     * connection fails, that goes to `onError` rather than crashing the process, and polling still delivers. The relay
+     * doesn't reconnect: start another with a new client to have the doorbell back.
      */
     readonly listener: Client;
     /**
@@ -25,8 +26,8 @@ export interface StartRelayOptions extends RelayOptions {
      */
     readonly pollMs?: number;
     /**
-     * Called with each drain that fails, e.g. on a network error. Its rows come back when their lease expires.
-     * Required, so a relay that keeps failing is never silent.
+     * Called with each drain that fails, e.g. on a network error, whose rows come back when their lease expires, and
+     * when the listener's connection fails. Required, so a relay that keeps failing is never silent.
      */
     readonly onError: (error: unknown) => void;
 }
@@ -36,7 +37,7 @@ export interface StartRelayOptions extends RelayOptions {
  */
 export interface Relay extends AsyncDisposable {
     /**
-     * Stops waking, and waits for a drain in progress to finish.
+     * Stops waking, and waits for the batch being sent, if any, to be recorded. Other rows wait for the next relay.
      */
     readonly close: () => Promise<void>;
 }
@@ -60,17 +61,21 @@ export const startRelay = async ({
     let running: Promise<void> | null = null;
     // Set by every wake, and cleared by the drain it starts: one that arrives mid-drain makes the loop drain again
     let hasPendingWake = false;
+    const closing = new AbortController();
 
     const drain = async (): Promise<void> => {
         let result: RelayResult;
         do {
             result = await relayOnce(relayOptions);
-        } while (result.sent.length + result.retried.length + result.parked.length === maxBatch);
+        } while (
+            !closing.signal.aborted &&
+            result.sent.length + result.retried.length + result.parked.length === maxBatch
+        );
     };
     const wake = (): void => {
         hasPendingWake = true;
         running ??= (async () => {
-            while (hasPendingWake) {
+            while (hasPendingWake && !closing.signal.aborted) {
                 hasPendingWake = false;
                 try {
                     await drain();
@@ -87,12 +92,15 @@ export const startRelay = async ({
             wake();
         }
     };
+    // Never removed: until the caller ends the client, its connection can still fail
+    listener.on('error', onError);
     listener.on('notification', onNotification);
     await listener.query(`LISTEN ${channel}`);
     const timer = setInterval(wake, pollMs);
     wake();
 
     const close = async (): Promise<void> => {
+        closing.abort();
         clearInterval(timer);
         listener.off('notification', onNotification);
         await running;

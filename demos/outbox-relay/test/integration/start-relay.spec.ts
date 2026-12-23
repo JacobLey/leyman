@@ -4,7 +4,7 @@ import { placeOrder, startRelay } from '@leyman/demo-outbox-relay';
 import { expect } from '@leyman/expect';
 import { suite } from 'mocha-chain';
 import { aws, createBus, receiveEvents, subscribeQueue } from '#test/helpers/aws.js';
-import { expireLeases, withDatabase } from '#test/helpers/database.js';
+import { expireLeases, outboxRows, withDatabase } from '#test/helpers/database.js';
 import { failOnce, holdFirst } from '#test/helpers/fake-event-bridge.js';
 
 // Long enough that no test sees a poll unless it asks for one
@@ -102,6 +102,61 @@ suite('startRelay', () => {
                 const events = await receiveEvents(queueUrl, 2);
                 expect(events.map(({ detail }) => detail.outboxId)).to.deep.equal(['1', '2']);
             });
+        }
+    );
+
+    withBus.test(
+        'Reports a lost listening connection, and keeps relaying by polling',
+        async ({ pool, listener, busName, queueUrl }) => {
+            const reported = Promise.withResolvers<unknown>();
+
+            await whileRelaying(
+                {
+                    pool,
+                    listener,
+                    busName,
+                    eventBridge: aws().eventBridge,
+                    onError: reported.resolve,
+                    pollMs: 10,
+                },
+                async () => {
+                    const { rows } = await listener.query<{ pid: number }>(
+                        'SELECT pg_backend_pid() AS pid'
+                    );
+                    await pool.query('SELECT pg_terminate_backend($1)', [rows[0]!.pid]);
+                    expect(await reported.promise).to.be.an.instanceOf(Error);
+                    await placeOrder(pool, { customer: 'ada', totalCents: 1200 });
+
+                    expect(await receiveEvents(queueUrl, 1)).to.have.length(1);
+                }
+            );
+        }
+    );
+
+    withBus.test(
+        'Closes after the batch it is sending, leaving the rest for the next relay',
+        async ({ pool, listener, busName }) => {
+            await pool.query(
+                `INSERT INTO outbox (source, detail_type, detail)
+                SELECT 'shop.orders', 'OrderPlaced', '{}' FROM generate_series(1, 25)`
+            );
+            const held = holdFirst(aws().eventBridge);
+            const relay = await startRelay({
+                pool,
+                listener,
+                busName,
+                eventBridge: held.client,
+                onError: unexpected,
+                pollMs: neverMs,
+            });
+
+            await held.started;
+            const closing = relay.close();
+            held.release();
+            await closing;
+
+            const rows = await outboxRows(pool);
+            expect(rows.filter(({ sent }) => sent)).to.have.length(10);
         }
     );
 
