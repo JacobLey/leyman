@@ -7,6 +7,20 @@
     "update-ts-references": {},
     "tsc": {},
     "tsc-test": {},
+    "mocha-unit-test": {},
+    "mocha-integration-test": {},
+    "stryker-test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [],
+      "options": {
+        "commands": [
+          "NODE_OPTIONS=--enable-source-maps mocha --config node_modules/@leyman/configs/mocharc.js 'dist-test/stryker/**/*.spec.js'"
+        ],
+        "color": true,
+        "cwd": "{projectRoot}"
+      }
+    },
     "sync-injected": {},
     "install:_": {},
     "install": {},

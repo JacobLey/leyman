@@ -7,9 +7,15 @@
         "leyman/eslint-config"
       ]
     },
+    "mocha-unit-test": {
+      "include": [
+        "leyman/mutation"
+      ]
+    },
     "mocha-integration-test": {
       "include": [
-        "leyman/eslint-config"
+        "leyman/eslint-config",
+        "leyman/mutation"
       ]
     }
   },

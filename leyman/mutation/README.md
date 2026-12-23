@@ -92,3 +92,7 @@ A score could fail a build below some threshold, but equivalent mutants make any
 - Code that only runs in a process the tests spawn (a CLI's command handlers, an Nx executor run through `nx`) shows as no coverage: the mutants are switched on in the worker, not the child. Such a package's score is low however well its CLI tests check it. Compare the score over covered code, and test the logic under the CLI in-process where it's worth it.
 - StrykerJS makes no mutants inside an `as` expression: a function written as `(async () => { ... }) as Launch` gets none at all. Declare the function, then cast it, so its body is mutated.
 - A mutant reached in a suite's `before` hook is charged to the test that ran just before that hook, so with per-test coverage it is only checked by that test, which usually doesn't look at it, and survives wrongly. Build what a suite's tests check inside those tests, or in a `beforeEach`.
+
+## Its own tests
+
+`nx run @leyman/mutation:test` covers the config and the command line up to where StrykerJS starts. `nx run @leyman/mutation:stryker-test` runs StrykerJS on a small fixture package and checks the report. It is in no stage of the lifecycle, for the same reasons as `mutation-test`, so run it after changing this package or updating StrykerJS. Since only that run reaches the last lines of the command, the package has no `coverage-report`.
