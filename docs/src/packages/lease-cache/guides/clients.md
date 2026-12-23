@@ -99,12 +99,12 @@ await once(connection, 'ready');
 
 ## When Valkey is down
 
-A read rejects when Valkey fails, or with [`onUnavailable`](/packages/lease-cache/reference/api#new-leasecache-options) loads the value without caching it. Either way, the cache only knows that Valkey failed once its client says so, and by default most clients wait for Valkey to come back first. Until they give up, the read hangs.
+A read rejects with [`LeaseCacheUnavailableError`](/packages/lease-cache/reference/api#errors) when Valkey fails, or with [`onUnavailable`](/packages/lease-cache/reference/api#new-leasecache-options) loads the value without caching it. Either way, the cache only knows that Valkey failed once its client says so, and by default most clients wait for Valkey to come back first. Until they give up, the read hangs.
 
-| Client | By default, while Valkey is down | Option |
-| ------ | -------------------------------- | ------ |
-| ioredis, iovalkey | A command waits for 20 reconnections: over a minute with ioredis 6, 10 seconds with iovalkey. If Valkey accepts it but never answers, it waits forever. | `commandTimeout` |
-| node-redis | A command waits 5 seconds to be sent. If Valkey accepts it but never answers, it waits forever. | `commandOptions.timeout`, and `socket.socketTimeout` with `pingInterval` |
-| Valkey GLIDE | A command fails after 250 ms. | `requestTimeout` |
+| Client            | By default, while Valkey is down                                                                                                                        | Option                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| ioredis, iovalkey | A command waits for 20 reconnections: over a minute with ioredis 6, 10 seconds with iovalkey. If Valkey accepts it but never answers, it waits forever. | `commandTimeout`                                                         |
+| node-redis        | A command waits 5 seconds to be sent. If Valkey accepts it but never answers, it waits forever.                                                         | `commandOptions.timeout`, and `socket.socketTimeout` with `pingInterval` |
+| Valkey GLIDE      | A command fails after 250 ms.                                                                                                                           | `requestTimeout`                                                         |
 
 Pick a limit well above how long Valkey takes to answer, and below how long a caller can wait. To skip a node for a while after it fails, rather than wait out the limit on every read, put a circuit breaker in front, as the [read-through cache demo](/demos/read-through-cache/) does.

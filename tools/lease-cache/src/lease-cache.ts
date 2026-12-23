@@ -3,6 +3,7 @@ export {
     LeaseCacheError,
     LeaseCacheKeyError,
     LeaseCachePrefixError,
+    LeaseCacheUnavailableError,
     LeaseCacheValueError,
 } from './lib/errors.js';
 export {

@@ -60,3 +60,19 @@ export class LeaseCacheValueError extends LeaseCacheError {
         this.key = key;
     }
 }
+
+/**
+ * Valkey, or its client, failed to run a command. The client's own error is the `cause`.
+ */
+export class LeaseCacheUnavailableError extends LeaseCacheError {
+    public readonly key: string;
+    /**
+     * @param key - Identifies the value the command was for
+     * @param cause - What the client rejected with
+     */
+    public constructor(key: string, cause: unknown) {
+        super(`Valkey failed for key ${JSON.stringify(key)}`, { cause });
+        this.name = 'LeaseCacheUnavailableError';
+        this.key = key;
+    }
+}

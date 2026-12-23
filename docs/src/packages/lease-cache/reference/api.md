@@ -6,17 +6,17 @@ description: LeaseCache, its options, get, read and invalidate, its errors, and 
 
 ## `new LeaseCache(options)`
 
-| Option          | Type                                            | Default   | Description                                                                                                                                                                                                                                        |
-| --------------- | ----------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `connection`    | [`LeaseCacheConnection`](#leasecacheconnection) | —         | Runs the cache's scripts. See [Clients](/packages/lease-cache/guides/clients). Never closed by the cache.                                                                                                                                          |
-| `prefix`        | `string`                                        | —         | Prefix of every key, so several caches can share a server. Must not contain `{`, or the constructor throws `LeaseCachePrefixError`.                                                                                                                |
-| `ttlMs`         | `number`                                        | —         | How long a loaded value is cached, in milliseconds, unless [`get`](#cache-get-key-load-options) is given its own.                                                                                                                                  |
-| `leaseMs`       | `number`                                        | —         | How long a reader may load before another can take over. Longer than a load usually takes: a load that outlives its lease still returns, but caches nothing.                                                                                       |
-| `pollMs`        | `number`                                        | —         | How often a reader waiting on another's load checks again.                                                                                                                                                                                         |
-| `waitMs`        | `number`                                        | —         | How long a reader waits on another's load before loading itself. It then caches nothing, as it holds no lease. Bounds how long a stuck load can stall everyone else.                                                                               |
-| `staleMs`       | `number`                                        | `0` (off) | After `invalidate()`, how long the old value is kept as stale. A reader that would wait on another's load returns it instead. See [Serving stale values](/packages/lease-cache/guides/invalidation#serving-stale-values-while-the-next-load-runs). |
-| `onWait`        | `(key: string) => void`                         | —         | Called once for each read that finds another reader loading the key, and waits on it. For example, to count the loads that leases saved.                                                                                                           |
-| `onUnavailable` | `(error: unknown, key: string) => void`         | —         | Called when Valkey fails. Given, a read loads the value without caching it rather than reject, so reads keep working while Valkey is down. The client has to give up first: see [When Valkey is down](/packages/lease-cache/guides/clients#when-valkey-is-down).                                                             |
+| Option          | Type                                                       | Default   | Description                                                                                                                                                                                                                                                      |
+| --------------- | ---------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `connection`    | [`LeaseCacheConnection`](#leasecacheconnection)            | —         | Runs the cache's scripts. See [Clients](/packages/lease-cache/guides/clients). Never closed by the cache.                                                                                                                                                        |
+| `prefix`        | `string`                                                   | —         | Prefix of every key, so several caches can share a server. Must not contain `{`, or the constructor throws `LeaseCachePrefixError`.                                                                                                                              |
+| `ttlMs`         | `number`                                                   | —         | How long a loaded value is cached, in milliseconds, unless [`get`](#cache-get-key-load-options) is given its own.                                                                                                                                                |
+| `leaseMs`       | `number`                                                   | —         | How long a reader may load before another can take over. Longer than a load usually takes: a load that outlives its lease still returns, but caches nothing.                                                                                                     |
+| `pollMs`        | `number`                                                   | —         | How often a reader waiting on another's load checks again.                                                                                                                                                                                                       |
+| `waitMs`        | `number`                                                   | —         | How long a reader waits on another's load before loading itself. It then caches nothing, as it holds no lease. Bounds how long a stuck load can stall everyone else.                                                                                             |
+| `staleMs`       | `number`                                                   | `0` (off) | After `invalidate()`, how long the old value is kept as stale. A reader that would wait on another's load returns it instead. See [Serving stale values](/packages/lease-cache/guides/invalidation#serving-stale-values-while-the-next-load-runs).               |
+| `onWait`        | `(key: string) => void`                                    | —         | Called once for each read that finds another reader loading the key, and waits on it. For example, to count the loads that leases saved.                                                                                                                         |
+| `onUnavailable` | `(error: LeaseCacheUnavailableError, key: string) => void` | —         | Called when Valkey fails. Given, a read loads the value without caching it rather than reject, so reads keep working while Valkey is down. The client has to give up first: see [When Valkey is down](/packages/lease-cache/guides/clients#when-valkey-is-down). |
 
 Durations are rounded up to whole milliseconds, as Valkey takes. Each must be a finite number above 0, except `waitMs` and `staleMs`, which may be 0: otherwise the constructor throws [`LeaseCacheDurationError`](#errors).
 
@@ -54,20 +54,22 @@ const user = await cache.get(`user:${id}`, async () => db.users.find(id), {
 
 **Rejects** with what `load` threw. The lease is freed first, so a waiting reader takes it right away. Also rejects, freeing the lease and caching nothing, with [`LeaseCacheDurationError`](#errors) when a computed `ttlMs` isn't above 0, and [`LeaseCacheValueError`](#errors) when `load` returns something JSON can't store, such as `undefined`.
 
+Without `onUnavailable`, a read also rejects with [`LeaseCacheUnavailableError`](#errors) when Valkey fails.
+
 ## `cache.read(key, load, options?)`
 
 As [`get`](#cache-get-key-load-options), but also says where the value came from, and how much longer Valkey caches it. For a cache in front of this one (a memory tier), which must not keep a value longer than this one does, or keep one this one didn't cache: a value that isn't cached may already be outdated.
 
 **Returns** `Promise<ReadResult<T>>`: `{ value, source, ttlMs }`.
 
-| `source`        | The value                                                                                                                    | `ttlMs`               |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `'hit'`         | Was cached already.                                                                                                          | The time it has left. |
-| `'filled'`      | Was loaded with the lease, and cached.                                                                                       | The value's `ttlMs`.  |
-| `'lost'`        | Was loaded, but the lease was lost first (invalidated, or run out), so it wasn't cached.                                     | `0`                   |
-| `'stale'`       | Was kept by an invalidation (`staleMs`), and returned rather than waiting.                                                   | `0`                   |
-| `'timeout'`     | Was loaded without a lease, after waiting `waitMs`.                                                                          | `0`                   |
-| `'unavailable'` | Was loaded without the cache, as Valkey failed. Only with `onUnavailable`: without it, the read rejects with Valkey's error. | `0`                   |
+| `source`        | The value                                                                                                                                  | `ttlMs`               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
+| `'hit'`         | Was cached already.                                                                                                                        | The time it has left. |
+| `'filled'`      | Was loaded with the lease, and cached.                                                                                                     | The value's `ttlMs`.  |
+| `'lost'`        | Was loaded, but the lease was lost first (invalidated, or run out), so it wasn't cached.                                                   | `0`                   |
+| `'stale'`       | Was kept by an invalidation (`staleMs`), and returned rather than waiting.                                                                 | `0`                   |
+| `'timeout'`     | Was loaded without a lease, after waiting `waitMs`.                                                                                        | `0`                   |
+| `'unavailable'` | Was loaded without the cache, as Valkey failed. Only with `onUnavailable`: without it, the read rejects with `LeaseCacheUnavailableError`. | `0`                   |
 
 ```ts
 import type { LeaseCache } from 'lease-cache';
@@ -86,7 +88,7 @@ if (ttlMs > 0) {
 
 Deletes the value and its lease, so the next read loads it. A load already in progress returns to its caller, but caches nothing. Call it after the source of truth changes. With `staleMs`, the old value is first kept as stale.
 
-Rejects when Valkey fails, even with `onUnavailable`: an invalidation that didn't happen leaves the old value cached once Valkey is back. Rejects with `LeaseCacheKeyError` for a key `get` would reject.
+Rejects with [`LeaseCacheUnavailableError`](#errors) when Valkey fails, even with `onUnavailable`: an invalidation that didn't happen leaves the old value cached once Valkey is back. Rejects with `LeaseCacheKeyError` for a key `get` would reject.
 
 **Returns** `Promise<void>`.
 
@@ -94,12 +96,13 @@ Rejects when Valkey fails, even with `onUnavailable`: an invalidation that didn'
 
 Every error `lease-cache` throws extends `LeaseCacheError`. What `load` throws is passed on as it is.
 
-| Error                     | When                                                                                                  |
-| ------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `LeaseCacheDurationError` | A duration isn't a finite number above 0 (`waitMs` and `staleMs` may be 0). Has `option` and `value`. |
-| `LeaseCacheKeyError`      | A key is empty or starts with `}`, so its hash tag would be empty. Has `key`.                         |
-| `LeaseCachePrefixError`   | The prefix contains `{`, which would change the keys' hash tag. Has `prefix`.                         |
-| `LeaseCacheValueError`    | `load` returned something JSON can't store, e.g. `undefined`. Has `key`.                              |
+| Error                        | When                                                                                                  |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `LeaseCacheDurationError`    | A duration isn't a finite number above 0 (`waitMs` and `staleMs` may be 0). Has `option` and `value`. |
+| `LeaseCacheKeyError`         | A key is empty or starts with `}`, so its hash tag would be empty. Has `key`.                         |
+| `LeaseCachePrefixError`      | The prefix contains `{`, which would change the keys' hash tag. Has `prefix`.                         |
+| `LeaseCacheUnavailableError` | Valkey failed, or its client gave up on it. Has `key`, and the client's error as `cause`.             |
+| `LeaseCacheValueError`       | `load` returned something JSON can't store, e.g. `undefined`. Has `key`.                              |
 
 ## `Json`
 

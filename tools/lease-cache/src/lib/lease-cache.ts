@@ -4,6 +4,7 @@ import {
     LeaseCacheDurationError,
     LeaseCacheKeyError,
     LeaseCachePrefixError,
+    LeaseCacheUnavailableError,
     LeaseCacheValueError,
 } from './errors.js';
 import { fillScript, invalidateScript, readOrLeaseScript, releaseScript } from './scripts.js';
@@ -93,11 +94,11 @@ export interface LeaseCacheOptions {
     /**
      * Called when Valkey fails (it is down, or a command times out). Given, a read then loads the value without
      * caching it (`source: 'unavailable'`), so reads keep working while Valkey is down. Without it, the read
-     * rejects with Valkey's error.
+     * rejects with that error. The client's own error is its `cause`.
      *
      * `invalidate()` always rejects when Valkey fails: the old value would still be there once Valkey is back.
      */
-    readonly onUnavailable?: (error: unknown, key: string) => void;
+    readonly onUnavailable?: (error: LeaseCacheUnavailableError, key: string) => void;
 }
 
 export interface GetOptions<T> {
@@ -214,6 +215,7 @@ export class LeaseCache {
      * @throws {LeaseCacheDurationError} When `ttlMs` isn't a finite number above 0
      * @throws {LeaseCacheValueError} When `load` returns something JSON can't store
      * @throws {LeaseCacheKeyError} When the key is empty, or starts with `}`
+     * @throws {LeaseCacheUnavailableError} When Valkey fails, without `onUnavailable`
      */
     public get<T extends Json>(
         key: string,
@@ -257,6 +259,7 @@ export class LeaseCache {
      * @rejects {LeaseCacheDurationError} When `ttlMs` isn't a finite number above 0
      * @rejects {LeaseCacheValueError} When `load` returns something JSON can't store
      * @rejects {LeaseCacheKeyError} When the key is empty, or starts with `}`
+     * @rejects {LeaseCacheUnavailableError} When Valkey fails, without `onUnavailable`
      */
     public read<T extends Json>(
         key: string,
@@ -297,7 +300,7 @@ export class LeaseCache {
                 | readonly ['lease']
                 | readonly ['wait', string | null];
 
-            const read = await this.#evalForRead(readOrLeaseScript, keys, token, leaseMs);
+            const read = await this.#eval(readOrLeaseScript, key, keys, token, leaseMs);
             if (!read.isOk) {
                 return this.#unavailable(read.error, key, load);
             }
@@ -326,8 +329,9 @@ export class LeaseCache {
                 }
                 // When the lease was lost, this caches nothing. What was loaded is still returned: it is as fresh
                 // as when this read started.
-                const filled = await this.#evalForRead(
+                const filled = await this.#eval(
                     fillScript,
+                    key,
                     keys,
                     token,
                     serialized,
@@ -366,10 +370,19 @@ export class LeaseCache {
      * Rejects when Valkey fails, even with `onUnavailable`: the value would still be cached once Valkey is back.
      *
      * @param key - Value to delete
-     * @throws {LeaseCacheKeyError} When the key is empty, or starts with `}`
+     * @rejects {LeaseCacheKeyError} When the key is empty, or starts with `}`
+     * @rejects {LeaseCacheUnavailableError} When Valkey fails
      */
     public async invalidate(key: string): Promise<void> {
-        await this.#eval(invalidateScript, this.#keys(key), this.#options.staleMs);
+        const invalidated = await this.#eval(
+            invalidateScript,
+            key,
+            this.#keys(key),
+            this.#options.staleMs
+        );
+        if (!invalidated.isOk) {
+            throw invalidated.error;
+        }
     }
 
     /**
@@ -405,34 +418,41 @@ export class LeaseCache {
         keys: readonly [string, string, string],
         token: string
     ): Promise<void> {
-        try {
-            await this.#eval(releaseScript, keys, token);
-        } catch (error) {
-            this.#options.onUnavailable?.(error, key);
+        const released = await this.#eval(releaseScript, key, keys, token);
+        if (!released.isOk) {
+            this.#options.onUnavailable?.(released.error, key);
         }
     }
 
     /**
-     * Runs a script for a read. Valkey's errors are returned rather than thrown, as only they mean Valkey failed:
-     * what the loader, `ttlMs` or `onWait` throws is passed on as it is.
+     * Runs a script. Valkey failing is returned rather than thrown, so a read can't mistake what the loader, `ttlMs`
+     * or `onWait` throws for it.
      *
      * @param script - Lua script
+     * @param key - Identifies the value
      * @param keys - Value, lease and stale value keys
      * @param args - Script arguments
-     * @returns What the script returned, or Valkey's error
+     * @returns What the script returned, or how Valkey failed
      */
-    async #evalForRead(
+    async #eval(
         script: string,
+        key: string,
         keys: readonly [string, string, string],
         ...args: (number | string)[]
     ): Promise<
-        | { readonly isOk: false; readonly error: unknown }
+        | { readonly isOk: false; readonly error: LeaseCacheUnavailableError }
         | { readonly isOk: true; readonly result: unknown }
     > {
         try {
-            return { isOk: true, result: await this.#eval(script, keys, ...args) };
+            const result = await this.#options.connection.eval(
+                script,
+                keys.length,
+                ...keys,
+                ...args
+            );
+            return { isOk: true, result };
         } catch (error) {
-            return { isOk: false, error };
+            return { isOk: false, error: new LeaseCacheUnavailableError(key, error) };
         }
     }
 
@@ -440,14 +460,14 @@ export class LeaseCache {
      * Handles Valkey failing during a read: rejects with its error, or with `onUnavailable` reports it and loads
      * the value without caching it.
      *
-     * @param error - Valkey's error
+     * @param error - Holds Valkey's error
      * @param key - Identifies the value, for `onUnavailable`
      * @param load - Loads the value
      * @returns Loaded value, not cached
-     * @rejects {unknown} Valkey's error, without `onUnavailable`
+     * @rejects {LeaseCacheUnavailableError} Without `onUnavailable`
      */
     async #unavailable<T>(
-        error: unknown,
+        error: LeaseCacheUnavailableError,
         key: string,
         load: () => Promise<T>
     ): Promise<ReadResult<T>> {
@@ -457,13 +477,5 @@ export class LeaseCache {
         }
         onUnavailable(error, key);
         return { value: await load(), source: 'unavailable', ttlMs: 0 };
-    }
-
-    async #eval(
-        script: string,
-        keys: readonly [string, string, string],
-        ...args: (number | string)[]
-    ): Promise<unknown> {
-        return this.#options.connection.eval(script, keys.length, ...keys, ...args);
     }
 }

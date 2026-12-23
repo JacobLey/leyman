@@ -12,6 +12,7 @@ import {
     LeaseCacheError,
     LeaseCacheKeyError,
     LeaseCachePrefixError,
+    LeaseCacheUnavailableError,
     LeaseCacheValueError,
 } from 'lease-cache';
 import { before, suite, test } from 'mocha-chain';
@@ -148,10 +149,13 @@ suite('LeaseCache', () => {
             waitMs: 1000,
         };
 
-        test("Rejects with Valkey's error by default", async () => {
+        test('Rejects by default', async () => {
             const cache = new LeaseCache({ ...options, connection: failing() });
 
-            await expect(cache.get('key', async () => 'value')).to.be.rejectedWith(down);
+            const error: unknown = await expect(
+                cache.get('key', async () => 'value')
+            ).to.be.rejectedWith(LeaseCacheUnavailableError);
+            expect(error).to.include({ key: 'key', cause: down });
         });
 
         test('Loads without caching, with onUnavailable', async () => {
@@ -169,7 +173,11 @@ suite('LeaseCache', () => {
                 source: 'unavailable',
                 ttlMs: 0,
             });
-            expect(reported).to.deep.equal([[down, 'key']]);
+            expect(reported).to.have.lengthOf(1);
+            const [[error, key]] = reported as [[unknown, string]];
+            expect(error).to.be.an.instanceOf(LeaseCacheUnavailableError);
+            expect(error).to.include({ cause: down });
+            expect(key).to.equal('key');
         });
 
         test('Keeps what was loaded when Valkey fails after the load', async () => {
@@ -217,7 +225,8 @@ suite('LeaseCache', () => {
                     throw new Error('Database is down');
                 })
             ).to.be.rejected;
-            expect(reported).to.deep.equal([down]);
+            expect(reported).to.have.lengthOf(1);
+            expect(reported[0]).to.be.an.instanceOf(LeaseCacheUnavailableError);
         });
 
         test("Rejects with what ttlMs threw, as Valkey didn't fail", async () => {
@@ -268,7 +277,7 @@ suite('LeaseCache', () => {
                 onUnavailable: () => {},
             });
 
-            await expect(cache.invalidate('key')).to.be.rejectedWith(down);
+            await expect(cache.invalidate('key')).to.be.rejectedWith(LeaseCacheUnavailableError);
         });
     });
 
