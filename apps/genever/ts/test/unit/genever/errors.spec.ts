@@ -690,6 +690,16 @@ suite('errors', () => {
                 '"maxLength" only applies to type "string", not "number" (at #/maxLength)',
             'required property not declared':
                 'Required property "b" is not in "properties" (at #/required)',
+            'required property a $ref beside it does not declare':
+                'Required property "b" is not in "properties" (at #/required)',
+            'required property only a not declares':
+                'Required property "b" is not in "properties" (at #/required)',
+            'format of a type without formats':
+                '"format" only applies to type "string" or "number", not "boolean" (at #/format)',
+            'nullable beside an enum without null':
+                '"nullable" has no effect, as the enum or const does not include null (at #/nullable)',
+            'enum of null that is not nullable':
+                "null is never valid, as it is not of the schema's type (at #)",
             'then without if': '"then" has no effect without "if" (at #/then)',
             'else without if': '"else" has no effect without "if" (at #/else)',
             'enum value of another type':
