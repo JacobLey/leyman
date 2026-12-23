@@ -49,9 +49,15 @@
   ],
   "exports": {
     ".": "./dist/index.js",
+    "./unsafe-buffer-outputs": "./dist/unsafe-buffer-outputs/index.js",
     "./unsafe-legacy-errors": "./dist/unsafe-legacy-errors/index.js"
   },
   "imports": {
+    "#buffer-outputs": {
+      "types": "./dist/iso/buffer-outputs/types.d.ts",
+      "browser": "./dist/iso/buffer-outputs/browser.js",
+      "default": "./dist/iso/buffer-outputs/node.js"
+    },
     "#ecc": {
       "types": "./dist/iso/ecc/types.d.ts",
       "browser": "./dist/iso/ecc/browser.js",

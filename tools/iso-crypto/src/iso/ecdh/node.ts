@@ -6,6 +6,7 @@ import {
     publicKeyError,
     publicKeyForm,
 } from '#internal/iso/ecc/validation.js';
+import { ownBytes } from '#internal/iso/lib/bytes-length.js';
 import { IsoCryptoInputError, platformError } from '#internal/iso/lib/errors.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 
@@ -29,7 +30,7 @@ export const ecdhParty: (typeof Ecdh)['ecdhParty'] = (privateKey, curve) => {
         throw platformError(IsoCryptoInputError, invalidPrivateKeyMessage(curve), error);
     }
     return {
-        getPublicKey: format => ecdh.getPublicKey(null, format),
+        getPublicKey: format => ownBytes(ecdh.getPublicKey(null, format)),
         computeSecret: async publicKey => {
             const decodedPublicKey = decode(publicKey);
             // `node:crypto` takes a key in hybrid form

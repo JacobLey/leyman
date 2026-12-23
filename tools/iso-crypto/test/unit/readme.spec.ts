@@ -171,6 +171,6 @@ suite('README examples', () => {
         expect(count('Sealed Messages')).to.equal(1);
         expect(count('Signatures')).to.equal(1);
         expect(count('HMAC')).to.equal(1);
-        expect(readme.match(outputPattern)).to.have.length(2);
+        expect(readme.match(outputPattern)).to.have.length(3);
     });
 });

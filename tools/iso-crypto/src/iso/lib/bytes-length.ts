@@ -41,6 +41,20 @@ export const fixBytes = (arr: Uint8ArrayBuffer, bytes: number): Uint8ArrayBuffer
     padBytes(trimBytes(arr, bytes), bytes);
 
 /**
+ * Bytes `node:crypto` made, as iso-crypto returns them: a plain `Uint8Array`, where `node:crypto` gives a `Buffer`, on
+ * memory of its own, where a `Buffer` can be a view of a pool that others share.
+ *
+ * @see {@link https://nodejs.org/api/buffer.html#static-method-bufferallocunsafesize} (`Buffer`'s pool)
+ *
+ * @param bytes - bytes nothing else uses
+ * @returns the bytes, only copied when their memory holds anything else
+ */
+export const ownBytes = (bytes: Uint8ArrayBuffer): Uint8ArrayBuffer =>
+    bytes.byteLength === bytes.buffer.byteLength
+        ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+        : new Uint8Array(bytes);
+
+/**
  * Join byte arrays into one.
  *
  * @param parts - byte arrays, in order

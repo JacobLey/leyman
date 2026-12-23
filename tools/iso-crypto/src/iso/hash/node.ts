@@ -2,6 +2,7 @@ import type { HashAlgorithm } from '#internal/iso/lib/types.js';
 import type * as HashMethods from './types.js';
 import { createHash } from 'node:crypto';
 import { decode } from '#encode';
+import { ownBytes } from '#internal/iso/lib/bytes-length.js';
 import { readHash } from '#internal/iso/lib/options.js';
 import { Algorithms, defaultHash } from '#internal/iso/lib/types.js';
 
@@ -14,5 +15,5 @@ export const hash: (typeof HashMethods)['hash'] = async (input, hashOption = def
 
     return algorithm === Algorithms.RAW
         ? decoded
-        : createHash(hashAlgorithm(algorithm)).update(decoded).digest();
+        : ownBytes(createHash(hashAlgorithm(algorithm)).update(decoded).digest());
 };

@@ -5,6 +5,7 @@ import type * as Ed25519 from './types.js';
 import { Buffer } from 'node:buffer';
 import { createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
 import { decode, encode } from '#encode';
+import { ownBytes } from '#internal/iso/lib/bytes-length.js';
 import { checkParams } from '#internal/iso/lib/options.js';
 import { randomBytes } from '#internal/iso/random/node.js';
 import { KEY_BYTES, readKey, toPkcs8 } from './key.js';
@@ -27,7 +28,7 @@ export const generateEd25519PublicKey: (typeof Ed25519)['generateEd25519PublicKe
 export const signEd25519: (typeof Ed25519)['signEd25519'] = async params => {
     const { data, privateKey } = checkParams(params, "signEd25519's params");
     // No digest, as Ed25519 has a hash of its own
-    return sign(null, decode(data), importPrivateKey(privateKey));
+    return ownBytes(sign(null, decode(data), importPrivateKey(privateKey)));
 };
 
 export const verifyEd25519: (typeof Ed25519)['verifyEd25519'] = async params =>

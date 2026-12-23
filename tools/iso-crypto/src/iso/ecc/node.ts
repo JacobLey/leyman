@@ -5,7 +5,7 @@ import { decodeCopy } from '#encode';
 import { decrypt, encrypt } from '#encrypt';
 import { curveNames, ecdhParty } from '#internal/iso/ecdh/node.js';
 import { decodeAdditionalData } from '#internal/iso/lib/additional-data.js';
-import { padBytes } from '#internal/iso/lib/bytes-length.js';
+import { ownBytes, padBytes } from '#internal/iso/lib/bytes-length.js';
 import {
     checkCurve,
     checkOptions,
@@ -23,7 +23,7 @@ export const generateEccPrivateKey: (typeof Ecc)['generateEccPrivateKey'] = asyn
     const ecdh = createECDH(curveNames[curve]);
     const { bytes } = eccMeta(curve);
     ecdh.generateKeys();
-    return padBytes(ecdh.getPrivateKey(), bytes);
+    return ownBytes(padBytes(ecdh.getPrivateKey(), bytes));
 };
 export const generateEccPublicKey: (typeof Ecc)['generateEccPublicKey'] = (
     privateKey,

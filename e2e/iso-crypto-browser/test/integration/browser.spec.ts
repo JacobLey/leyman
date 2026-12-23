@@ -8,13 +8,17 @@ import { chromium, firefox, webkit } from 'playwright';
 import { build } from 'vite';
 import { expect } from '@leyman/expect';
 import * as NodeIsoCrypto from 'iso-crypto';
+import * as NodeBufferOutputs from 'iso-crypto/unsafe-buffer-outputs';
 import * as NodeLegacy from 'iso-crypto/unsafe-legacy-errors';
 import { before, suite } from 'mocha-chain';
 
 /**
- * The iso-crypto API, and the same API throwing iso-crypto 3's errors.
+ * The iso-crypto API, and the same API from its two `unsafe` entry points.
  */
-type IsoCrypto = typeof NodeIsoCrypto & { unsafeLegacyErrors: typeof NodeLegacy };
+type IsoCrypto = typeof NodeIsoCrypto & {
+    unsafeBufferOutputs: typeof NodeBufferOutputs;
+    unsafeLegacyErrors: typeof NodeLegacy;
+};
 
 declare global {
     /**
@@ -910,6 +914,55 @@ const decryptFrom4 = async (iso: typeof NodeIsoCrypto): Promise<string[]> => {
 };
 
 /**
+ * Outputs that aren't a plain `Uint8Array` on memory of their own. Sent to the page as source, so it uses nothing but
+ * its argument.
+ *
+ * @param iso - an entry point of iso-crypto
+ * @returns where each such output is in the list below, so none when all are plain
+ */
+const otherOutputs = async (iso: typeof NodeIsoCrypto): Promise<number[]> => {
+    const memory = new Uint8Array([1, 2, 3, 4]);
+    // Not all of its memory
+    const data = memory.subarray(1, 3);
+    const secret = new Uint8Array(32);
+    const privateKey = new Uint8Array([7]);
+    const publicKey = iso.generateEccPublicKey(privateKey);
+    const sealed = await iso.seal({ data, publicKey });
+    const outputs = [
+        iso.decode(data),
+        iso.decode({ text: data, encoding: 'raw' }),
+        iso.decode('text \u{20AC}'),
+        iso.decode({ text: 'abcd', encoding: 'hex' }),
+        iso.decode({ text: 'q8E=', encoding: 'base64' }),
+        ...Object.values(await iso.encrypt({ data, secret })),
+        ...Object.values(await iso.eccEncrypt({ data, privateKey, publicKey })),
+        await iso.hash(data, 'raw'),
+        await iso.hash(data),
+        await iso.hmac({ data, secret }),
+        await iso.randomBytes(16),
+        await iso.deriveKey({ secret, salt: '' }, { algorithm: 'HKDF' }),
+        await iso.deriveKey({ secret, salt: '' }, { iterations: 1 }),
+        await iso.generateEccPrivateKey(),
+        publicKey,
+        iso.compressEccPublicKey(publicKey),
+        iso.decompressEccPublicKey(publicKey),
+        iso.compressEccPublicKey(iso.decompressEccPublicKey(publicKey)),
+        sealed,
+        await iso.open({ sealed, privateKey }),
+        await iso.generateEd25519PrivateKey(),
+        await iso.generateEd25519PublicKey(secret),
+        await iso.signEd25519({ data, privateKey: secret }),
+    ];
+    return outputs
+        .filter(
+            bytes =>
+                Object.getPrototypeOf(bytes) !== Uint8Array.prototype ||
+                bytes.byteLength !== bytes.buffer.byteLength
+        )
+        .map(bytes => outputs.indexOf(bytes));
+};
+
+/**
  * Sealed messages that don't open: one changed past its ephemeral key, which the platform refuses, and others
  * iso-crypto refuses itself. Sent to the page as source, like `failures`.
  */
@@ -1014,7 +1067,11 @@ const speccheck = [
     },
 ] as const;
 
-const nodeIsoCrypto: IsoCrypto = { ...NodeIsoCrypto, unsafeLegacyErrors: NodeLegacy };
+const nodeIsoCrypto: IsoCrypto = {
+    ...NodeIsoCrypto,
+    unsafeBufferOutputs: NodeBufferOutputs,
+    unsafeLegacyErrors: NodeLegacy,
+};
 
 suite('iso-crypto in the browser', () => {
     const withBundle = before(async function (this: Context) {
@@ -1205,6 +1262,28 @@ suite('iso-crypto in the browser', () => {
 
                     expect(inBrowser).to.deep.equal(['This is my message', 'This is my message']);
                     expect(await decryptFrom4(NodeIsoCrypto)).to.deep.equal(inBrowser);
+                }
+            );
+
+            withPage.test(
+                'Every output is a plain Uint8Array on memory of its own, from every entry point',
+                async ({ page }) => {
+                    for (const iso of [
+                        'isoCrypto',
+                        'isoCrypto.unsafeBufferOutputs',
+                        'isoCrypto.unsafeLegacyErrors',
+                    ]) {
+                        expect(
+                            await page.evaluate<number[]>(
+                                `(${otherOutputs.toString()})(globalThis.${iso})`
+                            ),
+                            iso
+                        ).to.deep.equal([]);
+                    }
+
+                    // As on Node.js, but for the entry point that gives `Buffer`s there
+                    expect(await otherOutputs(NodeIsoCrypto)).to.deep.equal([]);
+                    expect(await otherOutputs(NodeBufferOutputs)).not.to.deep.equal([]);
                 }
             );
 

@@ -2,6 +2,7 @@ import type { HashAlgorithm, InputText, Uint8ArrayBuffer } from '#internal/iso/l
 import type * as Hmac from './types.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { decode } from '#encode';
+import { ownBytes } from '#internal/iso/lib/bytes-length.js';
 import { decodeHmacSecret } from '#internal/iso/lib/hmac-secret.js';
 import { checkOptions, checkParams, readHashAlgorithm } from '#internal/iso/lib/options.js';
 import { defaultHash } from '#internal/iso/lib/types.js';
@@ -18,7 +19,7 @@ export const hmac: (typeof Hmac)['hmac'] = async (params, options = {}) => {
     const { data, secret } = checkParams(params, "hmac's params");
     checkOptions(options, "hmac's options");
     const { hash = defaultHash } = options;
-    return sign(data, secret, hash);
+    return ownBytes(sign(data, secret, hash));
 };
 
 export const verifyHmac: (typeof Hmac)['verifyHmac'] = async (params, options = {}) => {

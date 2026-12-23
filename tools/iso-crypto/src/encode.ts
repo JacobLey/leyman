@@ -1,5 +1,11 @@
-import type { Encoding, InputEncoding, OutputEncoding, Uint8ArrayBuffer } from './iso/lib/types.js';
-import { decode, encode } from '#encode';
+import type {
+    Encoding,
+    InputEncoding,
+    InputText,
+    OutputEncoding,
+    Uint8ArrayBuffer,
+} from './iso/lib/types.js';
+import { decodeCopy, encode } from '#encode';
 import { checkInputEncoding, checkOutputEncoding, checkParams } from './iso/lib/options.js';
 import { defaultEncoding } from './iso/lib/types.js';
 
@@ -7,7 +13,19 @@ import { defaultEncoding } from './iso/lib/types.js';
  * @import { IsoCryptoInputError } from './iso/lib/errors.js'
  */
 
-export { decode, encode, type Encoding, type InputEncoding, type OutputEncoding };
+export { encode, type Encoding, type InputEncoding, type OutputEncoding };
+
+/**
+ * Decodes the incoming text to a Uint8Array.
+ *
+ * Encoding of text is inferred as UTF-8 if not otherwise specified.
+ *
+ * @param input - text to decode, or bytes to copy
+ * @returns decoded, on memory of its own
+ * @throws {IsoCryptoInputError} for input that isn't `InputText`, UTF-8 text with a lone surrogate, hex text with
+ * characters other than 0-9 and a-f (in either case), or text that isn't valid base64 or base64url
+ */
+export const decode = (input: InputText): Uint8ArrayBuffer => decodeCopy(input);
 
 /**
  * An object whose every property is `Value`.

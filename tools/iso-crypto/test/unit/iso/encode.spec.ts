@@ -407,7 +407,7 @@ suite('Encode', () => {
         test('raw', () => {
             for (const arr of [[1, 2, 3, 4], [97, 98, 99, 49, 50, 51], [0, 0, 0], []]) {
                 const buf = Uint8Array.from(arr);
-                // A new view of the same memory
+                // A new view of the same memory, which the exported `decode` copies
                 for (const decoded of [
                     Encode.decode(buf),
                     Encode.decode({ text: buf, encoding: 'raw' }),

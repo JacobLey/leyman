@@ -393,7 +393,7 @@ To sign a message you seal, sign the data together with the receiver's public ke
 
 iso-crypto is an ESM module. That means it _must_ be `import`ed. To load from a CJS module, use dynamic import `const { eccEncrypt } = await import('iso-crypto');`.
 
-Most cryptographic methods return instances of [`Uint8Array`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array), instead of strings. Those can encoded as text via the `encode` method. In NodeJS the response is often actually a [`Buffer`](https://nodejs.org/api/buffer.html) which extends `Uint8Array`.
+Most cryptographic methods return instances of [`Uint8Array`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array), instead of strings. Encode them as text with `encode`, as in `encode(result, 'hex')`. They are plain `Uint8Array`s on Node.js as well, rather than a [`Buffer`](https://nodejs.org/api/buffer.html), so `result.toString('hex')` ignores its argument and gives `1,2,3`. Each is on memory of its own: nothing else is in `result.buffer`, and writing to a result never changes what you passed in. So wiping a key means wiping every copy you hold.
 
 Any method that takes input "text" (`InputText`, see [Types](#types)) allows 3 formats:
 
@@ -410,7 +410,7 @@ Two more encodings read what these refuse, as iso-crypto 4 did, for data that de
 
 A `Uint8Array` input must be typed `Uint8Array<ArrayBuffer>`. That is what `new Uint8Array(n)`, `decode` and every iso-crypto output give you, and what `subarray()` of them gives, so outputs pass straight back in. A value typed as a plain `Uint8Array` (`Uint8Array<ArrayBufferLike>`) is a type error, because it could be backed by a `SharedArrayBuffer`, which Web Crypto refuses. `node:crypto` accepts one, so both builds check every input and throw an `IsoCryptoInputError` for bytes a `SharedArrayBuffer` backs, from any realm, before Node.js or Web Crypto sees them. So annotate variables as `Uint8Array<ArrayBuffer>`, as the examples do, or leave the type to be inferred.
 
-Bytes backed by a resizable `ArrayBuffer` (`new ArrayBuffer(n, { maxByteLength })`) throw an `IsoCryptoInputError` too, as Web Crypto refuses them where `node:crypto` accepts them, and so do bytes backed by a detached `ArrayBuffer`, whose memory was transferred away (by `postMessage`, `structuredClone` or `transfer()`), as they have no bytes left to read. Copy resizable bytes to a new `Uint8Array` to pass them in. Every check reads a `Uint8Array` by its internal slots, as Node.js and Web Crypto do, so a `buffer`, `byteLength` or `Symbol.toStringTag` the array, its buffer or its subclass defines is ignored. A function that returns bytes it was given, such as `decode` or `hash` with `raw`, returns a new `Uint8Array` on the same memory, rather than the object passed in.
+Bytes backed by a resizable `ArrayBuffer` (`new ArrayBuffer(n, { maxByteLength })`) throw an `IsoCryptoInputError` too, as Web Crypto refuses them where `node:crypto` accepts them, and so do bytes backed by a detached `ArrayBuffer`, whose memory was transferred away (by `postMessage`, `structuredClone` or `transfer()`), as they have no bytes left to read. Copy resizable bytes to a new `Uint8Array` to pass them in. Every check reads a `Uint8Array` by its internal slots, as Node.js and Web Crypto do, so a `buffer`, `byteLength` or `Symbol.toStringTag` the array, its buffer or its subclass defines is ignored.
 
 Every function reads its inputs before it returns, asynchronous ones included, and copies the bytes it still needs after that, as Web Crypto does. So a key can be wiped (`key.fill(0)`), or a buffer reused, as soon as the function has been called, without waiting for its promise.
 
@@ -487,10 +487,40 @@ const decrypted = await decrypt({ encrypted, iv, secret }).catch((error: unknown
 
 Everything iso-crypto 4 encrypted, hashed, signed or encoded can still be read. The changes that are easiest to miss come first:
 
-| What changed                                                                                 | Who notices                                                            | The way back                       |
-| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------- |
-| [Text and bytes have to be valid UTF-8](#text-and-bytes-have-to-be-valid-utf-8)              | Text cut inside an emoji, and `encode` of a hash without an encoding   | The encoding `unsafe-lossy-utf8`   |
-| [Base64 has to be padded right, or not at all](#base64-has-to-be-padded-right-or-not-at-all) | Base64 from another system that pads it wrongly, or that was cut short | The encoding `unsafe-loose-base64` |
+| What changed                                                                                 | Who notices                                                            | The way back                                   |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
+| [Outputs are plain `Uint8Array`s](#outputs-are-plain-uint8arrays)                            | On Node.js, `result.toString('hex')`, which gives `1,2,3`              | Import from `iso-crypto/unsafe-buffer-outputs` |
+| [Text and bytes have to be valid UTF-8](#text-and-bytes-have-to-be-valid-utf-8)              | Text cut inside an emoji, and `encode` of a hash without an encoding   | The encoding `unsafe-lossy-utf8`               |
+| [Base64 has to be padded right, or not at all](#base64-has-to-be-padded-right-or-not-at-all) | Base64 from another system that pads it wrongly, or that was cut short | The encoding `unsafe-loose-base64`             |
+
+### Outputs are plain `Uint8Array`s
+
+On Node.js, many outputs were a `Buffer`, though the types said `Uint8Array`: those of `hash`, `hmac`, `randomBytes`, `generateEccPrivateKey`, `generateEccPublicKey`, `generateEd25519PrivateKey` and `signEd25519`, the `iv` of `encrypt` and `eccEncrypt`, and the `publicKey` of `eccEncrypt`. Code that treated one as a `Buffer` broke in the browser, where it never was. Now every output is a plain `Uint8Array` on both.
+
+**Look for `toString('hex')` first, because it doesn't throw.** It gives `1,2,3` in place of `010203`, and `toString('base64')` the same, which your code may go on to store or compare. TypeScript reports these calls, so look in JavaScript, and wherever there is a cast or an `any`. These change without an error as well:
+
+- `String(result)` and `${result}` give `1,2,3` too, where a `Buffer` gave its bytes as UTF-8
+- `JSON.stringify(result)` gives `{"0":1,"1":2}`, where a `Buffer` gave `{"type":"Buffer","data":[1,2]}`
+- `result.slice()` is a copy, where a `Buffer`'s was a view of the same memory
+
+`encode` gives the text on both platforms:
+
+```ts
+import { encode, hash } from 'iso-crypto';
+
+const hashed = await hash('This is my text');
+encode(hashed, 'hex'); // 04405de6b2dcefcd85a03503cefad765a88c8083c5fede2eb7e4354e5643e2df
+```
+
+Every output is also on memory of its own. `decode` of bytes, `hash` with `'raw'`, and `compressEccPublicKey` or `decompressEccPublicKey` of a key already in that form returned the memory they were given, so writing to one changed the other. If you wiped a key by wiping such a result, wipe both now.
+
+To keep the `Buffer`s while you migrate, import from `iso-crypto/unsafe-buffer-outputs`:
+
+```ts
+import { hash } from 'iso-crypto/unsafe-buffer-outputs';
+```
+
+It returns a `Buffer` on Node.js for each output that was one in iso-crypto 4, and is the same as `iso-crypto` in the browser. That is why it is `unsafe`: code that relies on it only works on Node.js. For one result, `Buffer.from(result.buffer)` makes a `Buffer` on the same memory.
 
 ### Text and bytes have to be valid UTF-8
 
@@ -563,7 +593,7 @@ const strict = encode({ text: stored, encoding: 'unsafe-loose-base64' }, 'base64
   | GCM content shorter than its tag                                       | `DOMException` `OperationError`                                                                   | `IsoCryptoDecryptionError` |
   | CBC content that isn't whole blocks, or has invalid padding            | Node.js `Error` (`ERR_OSSL_*`), Web Crypto `OperationError`                                       | `IsoCryptoDecryptionError` |
 
-  To keep iso-crypto 3's errors while you migrate, import from `iso-crypto/unsafe-legacy-errors` instead of `iso-crypto`. It has the same exports, and its functions throw iso-crypto 3's errors. Where its two builds differed, they throw what Node.js threw, so a `RangeError` for input iso-crypto 3 accepted in the browser. An option outside its type, which iso-crypto 3 didn't check, throws a `TypeError`, and so do the text and bytes that [iso-crypto 5 refuses](#upgrading-to-50). Functions iso-crypto 3 didn't have (`seal`, `open` and those for Ed25519) throw an `IsoCryptoError` from there too:
+  To keep iso-crypto 3's errors while you migrate, import from `iso-crypto/unsafe-legacy-errors` instead of `iso-crypto`. It has the same exports, and its functions throw iso-crypto 3's errors. Where its two builds differed, they throw what Node.js threw, so a `RangeError` for input iso-crypto 3 accepted in the browser. An option outside its type, which iso-crypto 3 didn't check, throws a `TypeError`, and so do the text and bytes that [iso-crypto 5 refuses](#upgrading-to-50). Functions iso-crypto 3 didn't have (`seal`, `open` and those for Ed25519) throw an `IsoCryptoError` from there too. Its outputs are plain `Uint8Array`s:
 
   ```ts
   import { decrypt, encrypt } from 'iso-crypto/unsafe-legacy-errors';
@@ -660,7 +690,7 @@ Produces a promise of Uint8Array of length `size` filled with random bytes.
 
 ### decode(input: InputText)
 
-Decodes any input as Uint8Array, given the provided encoding (see `InputText`).
+Decodes any input as Uint8Array, given the provided encoding (see `InputText`). Bytes are copied.
 
 Throws an `IsoCryptoInputError` for text with a lone surrogate, hex text with characters other than `0-9` and `a-f` (in either case), or text that isn't valid base64 or base64url, badly padded text among it. Odd-length hex implies a leading `0`. ASCII whitespace in base64 and base64url is ignored, so lines wrapped by MIME or PEM decode as they are.
 
@@ -705,7 +735,7 @@ Potentially useful for serializing decoded text (JSON does not like raw Uint8Arr
 
 ### hash(input: InputText, algorithm?: Hash)
 
-Asynchronously hashes the input, and returns the output buffer. Defaults to `SHA256` algorithm. With `'raw'` the input is returned unchanged (as bytes).
+Asynchronously hashes the input, and returns the output buffer. Defaults to `SHA256` algorithm. With `'raw'` the output is a copy of the input, as bytes.
 
 `algorithm` is `{ algorithm: 'SHA1' }` or `{ algorithm: 'SHA2', size: 256 | 384 | 512 }`.
 
@@ -791,7 +821,7 @@ Throws an `IsoCryptoInputError` for a private key outside the curve's range, fro
 
 Calculates the corresponding compressed public key for the provided public key.
 
-NOOP if public key is already compressed (idempotent).
+Returns a copy if the public key is already compressed (idempotent).
 
 Generally available for convenience. All public keys outputted by ecc methods are compressed by default, and accept both forms as input. Throws an `IsoCryptoInputError` for a key that isn't a compressed or uncompressed key for the curve, such as one in hybrid form (see [Implementation](#implementation)). It doesn't check that the key is a point on the curve.
 
@@ -799,7 +829,7 @@ Generally available for convenience. All public keys outputted by ecc methods ar
 
 Calculate the corresponding uncompressed public key for the provided public key.
 
-NOOP if public key is already uncompressed (idempotent).
+Returns a copy if the public key is already uncompressed (idempotent).
 
 Throws an `IsoCryptoInputError` if a compressed key isn't a point on the curve, or for a key that isn't a compressed or uncompressed key for the curve, such as one in hybrid form. In the browser, `eccEncrypt` and `eccDecrypt` decompress the `publicKey` they're given, so they reject such keys the same way.
 

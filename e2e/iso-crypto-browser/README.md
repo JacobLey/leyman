@@ -9,6 +9,7 @@ The tests check, in every browser, that:
 - random bytes, hashing, encryption, key derivation, ECDH, sealed messages and signatures each call Web Crypto
 - signatures of the browser build verify on Node.js, and the reverse, and both refuse the same questionable ones
 - what the browser build hashes, derives, encrypts or seals matches, or is readable by, the Node.js build, and the reverse
+- every output is a plain `Uint8Array` on memory of its own, from every entry point
 
 It is not published, and has no source of its own: only tests.
 

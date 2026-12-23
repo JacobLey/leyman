@@ -88,7 +88,7 @@ suite('Hash', () => {
         const rawTest = async ({ hash }: HashContext) => {
             const buf = IsoCrypto.decode({ text: 'abcd', encoding: 'hex' });
             const hashed = await hash.hash(buf, 'raw');
-            // A new view of the same memory
+            // A new view of the same memory, which the exported `hash` copies
             expect(hashed).not.to.eq(buf);
             expect(hashed).to.deep.equal(buf);
             expect(hashed.buffer).to.eq(buf.buffer);
