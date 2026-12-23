@@ -86,6 +86,35 @@ export const hasProperty = (value: object, key: PropertyKey): boolean => {
 };
 
 /**
+ * Reads a property the object has itself, returning `undefined` for one it inherits or that can't be read.
+ *
+ * @param value - object to read from
+ * @param key - property to read
+ * @returns the property's value, or `undefined`
+ */
+export const safeGetOwn = (value: object, key: PropertyKey): unknown => {
+    try {
+        return Object.hasOwn(value, key) ? Reflect.get(value, key) : undefined;
+    } catch {
+        return undefined;
+    }
+};
+
+/**
+ * The tag `Object.prototype.toString` gives a value, such as `[object Date]`. Another realm's objects have the same.
+ *
+ * @param value - any value
+ * @returns its tag, or `undefined` when reading it threw
+ */
+export const safeTag = (value: unknown): string | undefined => {
+    try {
+        return Object.prototype.toString.call(value);
+    } catch {
+        return undefined;
+    }
+};
+
+/**
  * Lists own enumerable string keys, returning none when a Proxy `ownKeys` trap throws.
  *
  * @param value - object to list

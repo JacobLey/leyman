@@ -65,6 +65,21 @@ console.log(formatError(error));
 
 V8 starts a stack with the `Name: message` line, but Firefox and Safari don't. When a stack doesn't start with it, `formatError` adds it, so every entry is labeled the same way. A class that sets `name` in its constructor can also have a stack from before that, which starts with `Error:`. `formatError` prints it with the error's own name.
 
+When an error has a `code` of its own, a string or a number, it follows the stack. Node.js puts what went wrong there, and the message doesn't always say it:
+
+```ts
+import { formatError } from 'unknown-error';
+// ---cut---
+const refused = Object.assign(new Error('connect 127.0.0.1:5432'), { code: 'ECONNREFUSED' });
+
+console.log(formatError(refused));
+// Error: connect 127.0.0.1:5432
+//     at ...
+//     code: "ECONNREFUSED"
+```
+
+Other properties aren't printed, since any of them could hold something private.
+
 ## Circular chains
 
 A value already visited is skipped, so a circular chain ends:

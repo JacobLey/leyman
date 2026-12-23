@@ -10,6 +10,7 @@ import {
     removeIsError,
     restoreCaptureStackTrace,
     restoreIsError,
+    StubErrorEvent,
 } from './helpers.js';
 
 suite('to-error', () => {
@@ -214,6 +215,45 @@ suite('to-error', () => {
             });
         });
 
+        suite('ErrorEvents', () => {
+            test('Give the Error they were dispatched for', () => {
+                const error = new TypeError('boom');
+                expect(toError(new StubErrorEvent('Uncaught TypeError: boom', error))).to.equal(
+                    error
+                );
+            });
+
+            test('Give what was thrown, converted, when it is not an Error', () => {
+                expect(toError(new StubErrorEvent('Uncaught boom', 'boom')))
+                    .to.be.instanceOf(NonError)
+                    .and.to.include({ message: 'boom', thrown: 'boom' });
+                expect(
+                    toError(new StubErrorEvent('Uncaught [object Object]', { message: 'inner' }))
+                        .message
+                ).to.equal('inner');
+            });
+
+            test('Are rebuilt from their message without an error', () => {
+                for (const missing of [null, undefined]) {
+                    const error = toError(new StubErrorEvent('Script error.', missing));
+                    expect(error).to.be.instanceOf(Error).and.not.to.be.instanceOf(NonError);
+                    expect(error.message).to.equal('Script error.');
+                }
+            });
+
+            test('Are read only once deep', () => {
+                const event = new StubErrorEvent('outer', new StubErrorEvent('inner', 'thrown'));
+                expect(toError(event).message).to.equal('inner');
+            });
+
+            test('Other objects keep their error property', () => {
+                expect(toError({ error: 'inner', message: 'outer' })).to.include({
+                    error: 'inner',
+                    message: 'outer',
+                });
+            });
+        });
+
         suite("When Error.prototype can't be written", () => {
             beforeEach(() => {
                 // What freezing the prototype does to `name`, but can be undone
@@ -273,6 +313,11 @@ suite('to-error', () => {
     suite('getErrorMessage', () => {
         test('Reads the message of an Error', () => {
             expect(getErrorMessage(new Error('boom'))).to.equal('boom');
+        });
+
+        test('Reads the message of the Error an ErrorEvent was dispatched for', () => {
+            const event = new StubErrorEvent('Uncaught Error: boom', new Error('boom'));
+            expect(getErrorMessage(event)).to.equal('boom');
         });
 
         test('Describes values that are not Errors', () => {

@@ -82,11 +82,12 @@ Every function takes `unknown`, so pass the `catch` variable straight in. None o
 
 Converts any caught value to an Error.
 
-| `value`                                    | Result                                                                                                                         |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| An Error, including one from another realm | The same Error, unmodified                                                                                                     |
-| An object with a string `message`          | A new `Error` with the object's `message`, `name`, `stack` and `cause`, and its other own properties (like `code`) copied over |
-| Anything else                              | A new [`NonError`](#nonerror) describing it                                                                                    |
+| `value`                                              | Result                                                                                                                            |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| An Error, including one from another realm           | The same Error, unmodified                                                                                                        |
+| An `ErrorEvent`, as a window's `error` listener gets | The Error it was dispatched for, or its `error` converted by the rows below. Without an `error`, it is rebuilt from its `message` |
+| An object with a string `message`                    | A new `Error` with the object's `message`, `name`, `stack` and `cause`, and its other own properties (like `code`) copied over    |
+| Anything else                                        | A new [`NonError`](#nonerror) describing it                                                                                       |
 
 **Returns** `Error`.
 
@@ -214,14 +215,16 @@ import { formatError } from 'unknown-error';
 -->
 
 ```ts
-console.log(formatError(new Error('request failed', { cause: new Error('ECONNREFUSED') })));
+const refused = Object.assign(new Error('connect 127.0.0.1:5432'), { code: 'ECONNREFUSED' });
+console.log(formatError(new Error('request failed', { cause: refused })));
 // Error: request failed
 //     at ...
-//     Caused by: Error: ECONNREFUSED
+//     Caused by: Error: connect 127.0.0.1:5432
 //         at ...
+//         code: "ECONNREFUSED"
 ```
 
-Causes are labeled `Caused by:`, and `AggregateError` entries `-`. Each error is printed as its `stack`, with a `Name: message` line added first when the stack doesn't start with one (as in Firefox and Safari). A stack captured before the error got its name, as V8 may do for a class that sets `name` in its constructor, is printed with the error's name. Where the walk was cut short, a `… more causes omitted` or `… more errors omitted` line says so.
+Causes are labeled `Caused by:`, and `AggregateError` entries `-`. Each error is printed as its `stack`, with a `Name: message` line added first when the stack doesn't start with one (as in Firefox and Safari). A stack captured before the error got its name, as V8 may do for a class that sets `name` in its constructor, is printed with the error's name. A string or number `code` that the error has itself, such as those Node.js sets, follows its stack. Where the walk was cut short, a `… more causes omitted` or `… more errors omitted` line says so.
 
 Indentation stops growing at level 32 (the default `maxDepth`): deeper levels are indented the same as level 32, so with `maxDepth: Infinity` the output grows in proportion to the depth rather than its square.
 

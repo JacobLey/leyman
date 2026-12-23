@@ -1,4 +1,4 @@
-import { hasProperty, isError, isObject, safeGet, safeKeys, safeStringify } from '#safe';
+import { hasProperty, isError, isObject, safeGet, safeKeys, safeStringify, safeTag } from '#safe';
 
 /**
  * Longest message a `NonError` keeps, so a huge thrown object doesn't flood logs.
@@ -112,9 +112,25 @@ const fromErrorLike = (value: object, message: string, entry: StackEntry): Error
 };
 
 /**
- * `toError`, with a new Error's stack starting at the call to `entry`.
+ * What was thrown, for a value that may be the event reporting it.
  *
- * @param value - a caught value
+ * A browser reports what a script didn't catch to the `error` listeners of the window or worker, as an `ErrorEvent` with
+ * what was thrown as its `error`. It is `null` when the script is another site's, or the browser doesn't pass it on.
+ *
+ * @see https://html.spec.whatwg.org/multipage/webappapis.html#the-errorevent-interface
+ *
+ * @param value - a caught value, or an `ErrorEvent`
+ * @returns the event's `error`, or `value` itself when it isn't an event or has none
+ */
+export const unwrapErrorEvent = (value: unknown): unknown =>
+    isObject(value) && !isError(value) && safeTag(value) === '[object ErrorEvent]'
+        ? (safeGet(value, 'error') ?? value)
+        : value;
+
+/**
+ * Converts a value `unwrapErrorEvent` returned to an Error, with a new Error's stack starting at the call to `entry`.
+ *
+ * @param value - what was thrown
  * @param entry - the public function the caller called
  * @returns `value` when it is already an Error, otherwise a new Error describing it
  */
@@ -137,6 +153,8 @@ export const convertError = (value: unknown, entry: StackEntry): Error => {
  * Converts any caught value to an Error. Never throws.
  *
  * - Errors, including those from another realm (`vm`, iframes), are returned as-is.
+ * - An `ErrorEvent`, as a window's `error` listener gets, gives the Error it was dispatched for, or its `error` converted
+ *   as below.
  * - Objects with a string `message` are rebuilt as an Error, keeping their name, stack, cause and
  *   other properties such as `code`. The cause is kept as it is, not converted.
  * - Anything else is wrapped in a {@link NonError}.
@@ -146,7 +164,7 @@ export const convertError = (value: unknown, entry: StackEntry): Error => {
  * @param value - a caught value
  * @returns `value` when it is already an Error, otherwise a new Error describing it
  */
-export const toError = (value: unknown): Error => convertError(value, toError);
+export const toError = (value: unknown): Error => convertError(unwrapErrorEvent(value), toError);
 
 const UNREADABLE_MESSAGE = '[unreadable message]';
 
@@ -158,18 +176,19 @@ const UNREADABLE_MESSAGE = '[unreadable message]';
  * throws
  */
 export const getErrorMessage = (value: unknown): string => {
+    const thrown = unwrapErrorEvent(value);
     // `toError` turns an error-shaped object whose `message` getter throws into a NonError describing
     // the whole object, so check the value's own `message` first, for the same result as an Error's.
     // `has` first, so a Proxy that throws from every trap is still described rather than unreadable.
-    if (isObject(value) && !isError(value) && hasProperty(value, 'message')) {
+    if (isObject(thrown) && !isError(thrown) && hasProperty(thrown, 'message')) {
         try {
-            Reflect.get(value, 'message');
+            Reflect.get(thrown, 'message');
         } catch {
             return UNREADABLE_MESSAGE;
         }
     }
     try {
-        const { message } = convertError(value, getErrorMessage);
+        const { message } = convertError(thrown, getErrorMessage);
         return safeStringify(message);
     } catch {
         return UNREADABLE_MESSAGE;

@@ -3,9 +3,16 @@ import type { ErrorNode } from 'unknown-error';
 import { runInNewContext } from 'node:vm';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
-import { suite, test } from 'mocha-chain';
+import { afterEach, beforeEach, suite, test } from 'mocha-chain';
 import { formatError, NonError, walkErrors } from 'unknown-error';
-import { packageFrames, revokedArray, withStack } from './helpers.js';
+import {
+    packageFrames,
+    removeIsError,
+    restoreIsError,
+    revokedArray,
+    StubErrorEvent,
+    withStack,
+} from './helpers.js';
 
 /**
  * Walks a value, keeping only what each test asserts on.
@@ -110,6 +117,15 @@ suite('walk', () => {
         test('Survives an errors property that throws when inspected', () => {
             const error = Object.assign(new Error('top'), { errors: revokedArray() });
             expect(summarize(error)).to.deep.equal(['root:0:top']);
+        });
+
+        test('Visits an ErrorEvent and its Error once', () => {
+            const error = new Error('boom');
+            const event = new StubErrorEvent('Uncaught Error: boom', error);
+            expect(summarize(new AggregateError([error, event, event], 'all'))).to.deep.equal([
+                'root:0:all',
+                'aggregate:1:boom',
+            ]);
         });
 
         test('Ends circular cause chains', () => {
@@ -318,6 +334,68 @@ suite('walk', () => {
         test('Prints a stack with more lines than a function call takes arguments', () => {
             const stack = `Error: m${'\n'.repeat(200_000)}`;
             expect(formatError(withStack(new Error('m'), stack))).to.equal(stack);
+        });
+
+        test('Prints the code of each error that has one', () => {
+            const cause = Object.assign(frameless('inner'), { code: 404 });
+            const error = withStack(
+                Object.assign(new Error('outer', { cause }), { code: 'E_"QUOTED"' }),
+                'Error: outer\n    at frame'
+            );
+            expect(formatError(error)).to.equal(
+                [
+                    'Error: outer',
+                    '    at frame',
+                    String.raw`    code: "E_\"QUOTED\""`,
+                    '    Caused by: Error: inner',
+                    '        code: 404',
+                ].join('\n')
+            );
+        });
+
+        test('Prints the code of an error-like object', () => {
+            const value = { code: 'E_CODE', message: 'm', stack: 'Error: m' };
+            expect(formatError(value)).to.equal('Error: m\n    code: "E_CODE"');
+        });
+
+        test('Leaves out a code that is inherited, unreadable or neither a string nor a number', () => {
+            // As a DOMException has a legacy `code` on its prototype
+            const inherited = Object.setPrototypeOf(
+                frameless('m'),
+                Object.create(Error.prototype, { code: { value: 20 } }) as object
+            ) as Error;
+            const unreadable = Object.defineProperty(frameless('m'), 'code', {
+                get: () => {
+                    throw new Error('getter');
+                },
+            });
+            for (const error of [
+                inherited,
+                unreadable,
+                Object.assign(frameless('m'), { code: undefined }),
+                Object.assign(frameless('m'), { code: { nested: 1 } }),
+            ]) {
+                expect(formatError(error)).to.equal('Error: m');
+            }
+        });
+
+        suite('Without Error.isError', () => {
+            beforeEach(() => {
+                removeIsError();
+            });
+
+            afterEach(() => {
+                restoreIsError();
+            });
+
+            test('Survives a Proxy around an Error that throws when its keys are inspected', () => {
+                const error = new Proxy(frameless('m'), {
+                    getOwnPropertyDescriptor: () => {
+                        throw new Error('hostile');
+                    },
+                });
+                expect(formatError(error)).to.equal('Error: m');
+            });
         });
 
         test('Notes where errors were left out', () => {

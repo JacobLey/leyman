@@ -10,11 +10,12 @@ Every function takes `unknown`, so the `catch` variable can be passed straight i
 
 Converts any caught value to an Error.
 
-| `value`                                    | Result                                                                                                           |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| An Error, including one from another realm | The same Error, unmodified                                                                                       |
-| An object with a string `message`          | A new `Error` with the object's `message`, `name`, `stack` and `cause`, and its other own properties copied over |
-| Anything else                              | A new [`NonError`](#nonerror) describing it                                                                      |
+| `value`                                              | Result                                                                                                                            |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| An Error, including one from another realm           | The same Error, unmodified                                                                                                        |
+| An `ErrorEvent`, as a window's `error` listener gets | The Error it was dispatched for, or its `error` converted by the rows below. Without an `error`, it is rebuilt from its `message` |
+| An object with a string `message`                    | A new `Error` with the object's `message`, `name`, `stack` and `cause`, and its other own properties copied over                  |
+| Anything else                                        | A new [`NonError`](#nonerror) describing it                                                                                       |
 
 **Returns** `Error`. An error-like object's `cause` is kept as it is, not converted. See [Converting caught values](/packages/unknown-error/guides/converting).
 
@@ -85,7 +86,7 @@ Formats an error with every cause and `AggregateError` entry, each indented unde
 | `value`   | `unknown`                     | —       | A caught value. |
 | `options` | [`WalkOptions`](#walkoptions) | `{}`    |                 |
 
-**Returns** `string`. Each error is printed as its `stack`, with a `Name: message` line added first when the stack doesn't start with one. A stack captured before the error got its name is printed with the error's name. Where the walk was cut short, a `… more causes omitted` or `… more errors omitted` line says so. Indentation stops growing at level 32, so the output grows in proportion to the depth.
+**Returns** `string`. Each error is printed as its `stack`, with a `Name: message` line added first when the stack doesn't start with one. A stack captured before the error got its name is printed with the error's name. A string or number `code` that the error has itself follows its stack, as `code: "ECONNREFUSED"`. Where the walk was cut short, a `… more causes omitted` or `… more errors omitted` line says so. Indentation stops growing at level 32, so the output grows in proportion to the depth.
 
 ## Types
 

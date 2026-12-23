@@ -4,7 +4,7 @@ description: What toError returns for Errors, error-like objects and every other
 
 # Converting caught values
 
-`toError` sorts what it's given into three kinds.
+`toError` sorts what it's given into four kinds.
 
 ## Errors
 
@@ -32,6 +32,21 @@ toError(foreign) === foreign; // true
 `Error.isError` is in Node.js 24, Chrome 134, Firefox 138, Safari 18.4 and later. In Node.js 22 and older browsers, Errors are recognized by `instanceof Error` or their `[object Error]` tag. That works across realms too, but also lets through a Proxy around an Error and an object with a forged `Symbol.toStringTag`. Both checks run inside a `try`, so a Proxy that throws can't escape.
 
 In Safari and in Node.js before 24.3, `Error.isError` returns `false` for a `DOMException`. There, a `DOMException` is rebuilt as a plain Error with the same name and message, rather than returned as-is.
+
+## ErrorEvents
+
+A browser reports an error that nothing caught to the `error` listeners of the window or worker, as an [`ErrorEvent`](https://developer.mozilla.org/en-US/docs/Web/API/ErrorEvent). Its `message` only describes the error (`Uncaught TypeError: x is undefined`), and the event has no stack. What was thrown is its `error`, so `toError` gives that:
+
+```ts
+import { formatError, toError } from 'unknown-error';
+// ---cut---
+globalThis.addEventListener('error', event => {
+    toError(event) === event.error; // true when an Error was thrown
+    console.error(formatError(event));
+});
+```
+
+A thrown value that isn't an Error is converted as below. When the script came from another site, the browser leaves `error` as `null`, and all there is to rebuild an Error from is the event's message, `Script error.`
 
 ## Error-like objects
 

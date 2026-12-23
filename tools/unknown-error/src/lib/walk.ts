@@ -1,6 +1,6 @@
 import type { StackEntry } from '#to-error';
-import { hasProperty, isObject, safeGet, safeStringify } from '#safe';
-import { convertError, getErrorMessage } from '#to-error';
+import { hasProperty, isObject, safeGet, safeGetOwn, safeStringify } from '#safe';
+import { convertError, getErrorMessage, unwrapErrorEvent } from '#to-error';
 
 /**
  * How an error relates to the one above it in the tree.
@@ -139,13 +139,14 @@ const walk = function* (
     let errorsLeft = MAX_AGGREGATE_ERRORS;
 
     for (let next = pending.pop(); next; next = pending.pop()) {
-        if (isObject(next.value)) {
-            if (seen.has(next.value)) {
+        const thrown = unwrapErrorEvent(next.value);
+        if (isObject(thrown)) {
+            if (seen.has(thrown)) {
                 continue;
             }
-            seen.add(next.value);
+            seen.add(thrown);
         }
-        const error = convertError(next.value, entry);
+        const error = convertError(thrown, entry);
         const isDeepest = next.depth >= maxDepth;
         // The deepest level only needs to know whether there are any
         const { children, errorCount, hasMore } = childrenOf(
@@ -233,7 +234,7 @@ const describe = (error: Error): string => {
  * {@link MAX_INDENT_DEPTH}. Never throws.
  *
  * Each error is printed as its stack, with causes labeled `Caused by:` and `AggregateError` entries
- * labeled `-`.
+ * labeled `-`. An error's own `code`, such as Node.js's `ECONNREFUSED`, follows its stack.
  *
  * @param value - a caught value
  * @param options - {@link WalkOptions}
@@ -246,13 +247,21 @@ export const formatError = (value: unknown, options: WalkOptions = {}): string =
         const indent = ' '.repeat(INDENT_WIDTH * Math.min(depth, MAX_INDENT_DEPTH));
         const text = describe(error).split('\n').join(`\n${indent}`);
         lines.push(`${indent}${labels[relation]}${text}`);
-        if (truncated) {
-            const omitted =
-                depth >= maxDepth
-                    ? `causes omitted (maxDepth: ${depth})`
-                    : `errors omitted (a walk visits ${MAX_AGGREGATE_ERRORS})`;
-            lines.push(`${indent}    … more ${omitted}`);
+        // A `DOMException` inherits a number that only repeats its name, so not that
+        const code = safeGetOwn(error, 'code');
+        if (typeof code === 'string' || typeof code === 'number') {
+            lines.push(
+                `${indent}    code: ${typeof code === 'string' ? JSON.stringify(code) : code}`
+            );
         }
+        if (!truncated) {
+            continue;
+        }
+        const omitted =
+            depth >= maxDepth
+                ? `causes omitted (maxDepth: ${depth})`
+                : `errors omitted (a walk visits ${MAX_AGGREGATE_ERRORS})`;
+        lines.push(`${indent}    … more ${omitted}`);
     }
     return lines.join('\n');
 };

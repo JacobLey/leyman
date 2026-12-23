@@ -44,6 +44,33 @@ export const revokedArray = (): unknown[] => {
 };
 
 /**
+ * What a browser passes an `error` listener of the window or a worker. Not every Node.js version has `ErrorEvent`, so
+ * this has what one has: getters on its prototype, and its tag.
+ */
+export class StubErrorEvent {
+    public readonly [Symbol.toStringTag] = 'ErrorEvent';
+    readonly #message: string;
+    readonly #error: unknown;
+
+    /**
+     * @param message - how the browser describes what was thrown
+     * @param error - what was thrown, or `null` when the script is another site's
+     */
+    public constructor(message: string, error: unknown) {
+        this.#message = message;
+        this.#error = error;
+    }
+
+    public get message(): string {
+        return this.#message;
+    }
+
+    public get error(): unknown {
+        return this.#error;
+    }
+}
+
+/**
  * Replaces an error's stack, so tests don't depend on real stack frames.
  *
  * @param error - error to change
