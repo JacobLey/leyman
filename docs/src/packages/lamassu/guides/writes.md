@@ -159,6 +159,71 @@ Every check runs, so `forbidden` lists everything wrong at once, with each rule'
 
 `authorizeMany` decides one op over many keys or new rows, with a required `mode`. `'all-or-nothing'` approves every row or none: not found when any key has no row the writer can target, else forbidden with every denied check. `'permitted-only'` approves the rows allowed, possibly none, and counts the rest in `deniedCount`. A query of any shape can pick which rows to write ("every draft older than a month"), as long as it hands their keys to `authorizeMany`, which decides each one.
 
+### Showing what a user may edit
+
+A page draws its edit button before there is an edit to decide. An empty patch doesn't ask the question: it changes no column, so no group's rules run, and it is `approved` for a user whose every real edit is `forbidden`. Give the permission a view of its own instead, which holds the key and shares its rules with the group, and ask for it as `optional`:
+
+```ts
+import type { Gate, TypesOfPolicy } from 'lamassu';
+import { buildPolicy, defineSchema, unchecked } from 'lamassu';
+
+const schema = defineSchema({
+    subject: 'string',
+    resources: {
+        document: {
+            key: 'id',
+            columns: { id: 'string', title: 'string', createdBy: 'string', isPublic: 'boolean' },
+            immutable: ['createdBy'],
+            views: { envelope: ['id', 'title'], editable: ['id'] },
+        },
+    },
+});
+
+const policy = buildPolicy(schema, {
+    document: $ => {
+        const author = $.rule('author', $.eq($.col('createdBy'), $.subject()));
+        const isPublic = $.rule('public', $.is($.col('isPublic')));
+        return {
+            views: {
+                envelope: { allow: [author, isPublic] },
+                editable: { allow: [author] },
+            },
+            writes: {
+                target: 'envelope',
+                references: {},
+                groups: { content: { columns: ['title', 'isPublic'], rules: { allow: [author] } } },
+                create: { rules: { allow: [author] }, after: { keepsVisible: 'envelope' } },
+                // Which columns each of them may change is up to the groups
+                update: { allow: [author, isPublic] },
+                delete: { allow: [author] },
+                ops: { edit: { groups: ['content'], after: { keepsVisible: 'envelope' } } },
+            },
+        };
+    },
+});
+
+declare const gate: Gate<TypesOfPolicy<typeof policy>>;
+declare const documents: { id: string; title: string; createdBy: string; isPublic: boolean }[];
+// ---cut---
+const { visible } = await gate.filter('document', unchecked(documents), {
+    views: ['envelope'],
+    optional: ['editable'],
+});
+for (const { title, views } of visible) {
+    console.log(title, views.editable.granted ? '[Edit]' : '');
+}
+```
+
+The button is a hint. The write is still decided when it is made, on the row as it is by then and on the new value, which a rule that reads `$.after` needs.
+
+### Values the database makes
+
+A create is approved as a whole row, and the applier must write that row, so the database can't fill in a column afterwards. Make the values first, or leave them out of the policy:
+
+- An id is made before the create: a UUID, or the next value of the table's sequence.
+- A time, such as `createdAt`, is the `now` the gate was made with, rather than the column's `DEFAULT now()`.
+- A column the database keeps up to date itself, such as an `updated_at` set by a trigger, isn't declared in the policy. The gate ignores columns it doesn't know, in the rows an applier returns too. A view can't return such a column, so read it apart.
+
 ## Applying it
 
 `gate.apply(approval, applier)` calls your applier once, with every row approved, in order:

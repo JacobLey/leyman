@@ -53,7 +53,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 npm i lamassu
 ```
 
-ESM only, with no dependencies.
+ESM only, for Node.js 22.12 or later, with no dependencies.
 
 The package ships a skill for coding agents, `skills/lamassu/SKILL.md`: which gate call takes rows from where, what a loader, fetcher and applier must get right, and how tests hold a data layer to the policy. pnpm (12.11 or later) links it into your agent's skills once you approve it: `pnpm approve`, or `lamassu: { skills: true }` under `permissions` in `pnpm-workspace.yaml`.
 
