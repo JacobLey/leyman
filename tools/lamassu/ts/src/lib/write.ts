@@ -189,11 +189,14 @@ export interface WriteEngine {
      * Marks the gate spent, rejecting when it already is; then as `ready`.
      */
     readonly spend: () => Promise<void>;
+    /**
+     * Copies and checks some columns of a row; without `fail`, a wrong one is a `LamassuRowError`.
+     */
     readonly prepare: (
         resource: CompiledResource,
         row: unknown,
         columns: ReadonlySet<string>,
-        fail: (column: string, message: string) => Error
+        fail?: (column: string, message: string) => Error
     ) => Prepared;
     /**
      * Loads rows by key, checking every column against its type.
@@ -839,14 +842,9 @@ export const createWrites = (
         return prepared;
     };
 
-    // The row an update leaves: every value is checked already, so this can't fail
+    // The row an update leaves: the row loaded and the patch, both copies of the gate's whose values it has checked
     const merged = (resource: CompiledResource, before: Prepared, patch: Row): Prepared =>
-        engine.prepare(
-            resource,
-            { ...before.snapshot, ...patch },
-            allColumns(resource),
-            (column, message) => new InvalidValueError(message, { column })
-        );
+        engine.prepare(resource, { ...before.snapshot, ...patch }, allColumns(resource));
 
     /**
      * Checks a request to `authorize` (one row) or `authorizeMany` (`rows` or `keys`, and a `mode`).
