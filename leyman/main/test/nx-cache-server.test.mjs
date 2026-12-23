@@ -63,6 +63,7 @@ const answer =
 const uploadWarning = /^Writing .* upstream failed/v;
 
 const options = {
+    // Skipped where the server isn't there to test
     // fork-manifest:when dagger
     skip: isInDaggerSource(workspaceRoot) && 'The source Dagger tests leaves out .devcontainer',
     // fork-manifest:end
