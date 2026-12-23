@@ -11,7 +11,7 @@ A fresh Postgres database for every test, cloned from a template built once from
 
 Tests that use Postgres should each start from the same state: the schema, and nothing a developer's database happens to hold or a previous test left behind. The usual shortcuts each give something up. Rolling back a transaction after each test means nothing is ever committed, so a test can't check a `LISTEN`, a lock or what a second connection sees. Clearing one shared database between tests means they can't run in parallel.
 
-`pg-dolly` gives each test a Postgres database of its own. It builds a template from your schema's SQL once, and each test gets a copy of it (`CREATE DATABASE … TEMPLATE`), which takes a few milliseconds. The template is kept between runs under a hash of the SQL, so it's only built again when the schema changes.
+`pg-dolly` gives each test a Postgres database of its own. It builds a template from your schema's SQL once, and each test gets a copy of it (`CREATE DATABASE … TEMPLATE`), which takes [about 20 ms](#speed) for a schema of 100 tables. The template is kept between runs under a hash of the SQL, so it's only built again when the schema changes.
 
 It can share a server with your dev databases and with other test runs, since it only drops databases it created, and parallel runs each get their own. A failed test's database is kept so you can look at it. Everything else is dropped, including whatever a crashed run left behind.
 
