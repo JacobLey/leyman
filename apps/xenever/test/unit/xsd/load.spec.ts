@@ -302,8 +302,32 @@ suite('loadXsd files', () => {
             await expectSchemaError(
                 loadFiles({ [mainPath]: '<xs:schema' }),
                 XeneverInvalidSchemaError,
-                /^The schema is not well-formed XML: Not well-formed XML: Unclosed start tag for element `xs:schema` \(at \/ in /v,
+                /^Not well-formed XML: Unclosed start tag for element `xs:schema` \(at \/ in /v,
                 { filePath: mainPath, line: 1 }
+            );
+        });
+
+        test('Are decoded by the encoding they declare', async () => {
+            const read: string[] = [];
+            const text = `<?xml version="1.0" encoding="ISO-8859-1"?>${schema('<xs:element name="civilité" type="xs:string"/>')}`;
+            const { elements } = await loadFiles(
+                { [mainPath]: Buffer.from(text, 'latin1') },
+                {
+                    onRead: (_, source) => {
+                        read.push(source);
+                    },
+                }
+            );
+            expect(elements.map(({ name }) => name)).to.deep.equal(['civilité']);
+            expect(read).to.deep.equal([text]);
+        });
+
+        test('Must be of the encoding they declare', async () => {
+            await expectSchemaError(
+                loadFiles({ [mainPath]: Buffer.from(schema('<!-- é -->'), 'latin1') }),
+                XeneverInvalidSchemaError,
+                /^The document is not valid utf-8 \(at \/ in /v,
+                { filePath: mainPath, line: 1, column: 1 }
             );
         });
 

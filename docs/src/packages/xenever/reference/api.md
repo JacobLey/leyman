@@ -25,7 +25,7 @@ Parses an XML document, checks it against `element` as its root, and returns the
 - [`XeneverValidationError`](#errors) when the document doesn't match the schema.
 - [`XeneverInvalidSchemaError`](#errors) when the schema value breaks the XML Schema rules, such as a `maxOccurs` below its `minOccurs` or a keyref that refers to no key.
 - [`XeneverUnsupportedError`](#errors) when the schema value uses something xenever doesn't support, such as a Unicode block escape in a `pattern`.
-- A `TypeError` when `xml` isn't a string. Bytes, such as the `Buffer` that `readFile` returns without an encoding, need decoding first.
+- A `TypeError` when `xml` isn't a string. Bytes, such as the `Buffer` that `readFile` returns without an encoding, need [`decodeXml`](#decodexml-bytes) first.
 
 The schema is checked the first time a root is parsed, before the document is read, and only once per root.
 
@@ -44,6 +44,7 @@ import * as xsd from 'xenever/xsd';
     XeneverUnsupportedError: 0,
     XeneverValidationError: 0,
     XeneverXmlError: 0,
+    decodeXml: 0,
     parse: 0,
     x: 0,
 }) satisfies Record<keyof typeof xenever, 0>;
@@ -124,6 +125,30 @@ import { x } from 'xenever';
 const quantity = x.element('quantity', x.int());
 
 const result = quantity['~standard'].validate('<quantity>two</quantity>');
+```
+
+## `decodeXml(bytes)`
+
+Decodes the bytes of a document to the text `parse` takes.
+
+| Parameter | Type         | Description                       |
+| --------- | ------------ | --------------------------------- |
+| `bytes`   | `Uint8Array` | The document, such as a `Buffer`. |
+
+An XML document says what encoding it is in. `decodeXml` goes by its byte order mark, else by the encoding its XML declaration names, else reads it as UTF-8. Any encoding `TextDecoder` knows is supported. `TextDecoder` reads ISO-8859-1 as windows-1252, as browsers do, which differ only in characters ISO-8859-1 has for control codes.
+
+**Returns** the text, with its byte order mark if it has one, which `parse` skips.
+
+**Throws** [`XeneverXmlError`](#errors) when the bytes aren't of the encoding, the encoding isn't supported, UTF-16 has no byte order mark, or the byte order mark is of another encoding than the declared one.
+
+```ts
+declare const order: x.Element;
+import { x } from 'xenever';
+// ---cut---
+import { readFile } from 'node:fs/promises';
+import { decodeXml, parse } from 'xenever';
+
+const value = parse(decodeXml(await readFile('order.xml')), order);
 ```
 
 ## Builders
@@ -315,14 +340,14 @@ These build XSD's `xs:key`, `xs:unique` and `xs:keyref`, for an element's `ident
 
 Reads an XSD, with every file it includes and imports, into the same schema values the builders make. Each global element is ready for `parse`, and each named type is one object wherever it is used.
 
-| Option                     | Type                                   | Default         | Description                                                                                                                                                                 |
-| -------------------------- | -------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `readFile`                 | `(path: string) => Promise<string>`    | the file system | Reads a file as text, given its absolute path.                                                                                                                              |
-| `onRead`                   | `(path: string, text: string) => void` | —               | Called once with each file read, in the order they are read, for example to hash the inputs.                                                                                |
-| `catalog`                  | `Record<string, string>`               | —               | Local paths of schemas, by the `schemaLocation` of an include or import as written, or by the namespace of an import. Relative paths resolve against the current directory. |
-| `bigint`                   | `boolean`                              | `false`         | Read `xs:integer`, `xs:long` and the other big integer types as `bigint`.                                                                                                   |
-| `ordered`                  | `readonly string[]`                    | —               | Complex types, or global elements with an anonymous complex type, whose children keep their order, in Clark notation: `{namespace}local`, or `local` in no namespace.       |
-| `unsafeIgnoreDerivedTypes` | `boolean`                              | `false`         | Give no element of a complex type other than `xs:anyType` any `types`, so values have no `type`, as in xenever 0.2.0.                                                       |
+| Option                     | Type                                              | Default         | Description                                                                                                                                                                 |
+| -------------------------- | ------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `readFile`                 | `(path: string) => Promise<Uint8Array \| string>` | the file system | Reads a file, given its absolute path: its bytes, decoded as [`decodeXml`](#decodexml-bytes) does, or its text.                                                             |
+| `onRead`                   | `(path: string, text: string) => void`            | —               | Called once with the text of each file read, in the order they are read, for example to hash the inputs.                                                                    |
+| `catalog`                  | `Record<string, string>`                          | —               | Local paths of schemas, by the `schemaLocation` of an include or import as written, or by the namespace of an import. Relative paths resolve against the current directory. |
+| `bigint`                   | `boolean`                                         | `false`         | Read `xs:integer`, `xs:long` and the other big integer types as `bigint`.                                                                                                   |
+| `ordered`                  | `readonly string[]`                               | —               | Complex types, or global elements with an anonymous complex type, whose children keep their order, in Clark notation: `{namespace}local`, or `local` in no namespace.       |
+| `unsafeIgnoreDerivedTypes` | `boolean`                                         | `false`         | Give no element of a complex type other than `xs:anyType` any `types`, so values have no `type`, as in xenever 0.2.0.                                                       |
 
 `path` is relative to the current directory. Files are only read from local paths, and nothing is fetched, so a `schemaLocation` that is a URL needs a `catalog` entry.
 
@@ -412,7 +437,7 @@ The `x` namespace exports the types of the schema value and of what `parse` retu
 | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `x.Infer<T>`                                                                                                     | The value `parse` returns for an element declaration, or the value of a complex or simple type.                                                                                       |
 | `x.ElementOf<Key, Value>`                                                                                        | An element declaration with the key and value it has in `children`, to annotate an `x.lazy` getter.                                                                                   |
-| `x.ComplexOf<Key, Value>`                                                                                        | A complex type with the `type` key and value it has where an element's `types` lists it, to annotate a `types` getter. `Key` is `never` for a type without a name.                                                                |
+| `x.ComplexOf<Key, Value>`                                                                                        | A complex type with the `type` key and value it has where an element's `types` lists it, to annotate a `types` getter. `Key` is `never` for a type without a name.                    |
 | `x.ElementSchema<Key, Value>`                                                                                    | `x.ElementOf<Key, Value>` that also implements Standard Schema with `Value` as its output. Generated files annotate each global element with it.                                      |
 | `x.ElementBuilt`, `x.BigInteger`, `x.List`, `x.Union`                                                            | What `x.element`, the big integer builders, `x.list` and `x.union` return. TypeScript names them in the declarations of a package that exports a schema.                              |
 | `x.Element`, `x.Attribute`, `x.ComplexType`, `x.SimpleType`, `x.AtomicType`, `x.Type`                            | Declarations and types.                                                                                                                                                               |
@@ -433,7 +458,7 @@ Every error extends `XeneverError`, so one `instanceof` catches any of them.
 
 | Error                       | Extends                | Thrown when                                                                                                                                                                                           |
 | --------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `XeneverXmlError`           | `XeneverDocumentError` | The document isn't namespace-well-formed XML, such as a missing end tag or an undeclared prefix, or has a DTD. The tokenizer's error, if there is one, is the `cause`.                                |
+| `XeneverXmlError`           | `XeneverDocumentError` | The document isn't namespace-well-formed XML, such as a missing end tag or an undeclared prefix, has a DTD, or isn't of the encoding it says. The error behind it, if there is one, is the `cause`.   |
 | `XeneverValidationError`    | `XeneverDocumentError` | The document is well-formed but doesn't match the schema, such as an unknown element, a missing attribute, a value of the wrong type, a duplicate `xs:ID` or a broken key.                            |
 | `XeneverInvalidSchemaError` | `XeneverSchemaError`   | The schema value, or an XSD, breaks the XML Schema rules.                                                                                                                                             |
 | `XeneverUnsupportedError`   | `XeneverSchemaError`   | The schema is valid but uses a construct xenever doesn't support, such as `xs:redefine` or a Unicode block escape in a pattern.                                                                       |

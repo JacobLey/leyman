@@ -83,6 +83,20 @@ const value = parse(
 
 `value` is typed from the schema: `children.note` is an optional `string`, and `children.item` an array, even though the document has one item. `x.Infer<typeof order>` is the same type.
 
+`parse` takes text. The bytes of a file or a response may be in any encoding, which the document says itself, so `decodeXml` reads them as XML has it: by the byte order mark, or the encoding the XML declaration names, or as UTF-8. Bytes that aren't of that encoding throw `XeneverXmlError`:
+
+<!-- twoslash
+import { x } from 'xenever';
+declare const order: x.Element;
+declare const readFile: (path: string) => Promise<Uint8Array>;
+-->
+```ts
+import { decodeXml, parse } from 'xenever';
+
+// With `readFile` from `node:fs/promises`, called without an encoding
+const value = parse(decodeXml(await readFile('order.xml')), order);
+```
+
 ## Values
 
 The schema decides the shape of a value, whatever the document holds:
@@ -245,7 +259,7 @@ As in XSD, a constraint is known by its name and namespace. `x.keyref` keeps onl
 
 Every error extends `XeneverError`:
 
-- `XeneverXmlError`: the document isn't well-formed XML, has a DTD, or uses an undeclared prefix.
+- `XeneverXmlError`: the document isn't well-formed XML, has a DTD, uses an undeclared prefix, or is not of the encoding it says.
 - `XeneverValidationError`: the document doesn't match the schema.
 - `XeneverInvalidSchemaError`: the schema value or XSD breaks the XML Schema rules.
 - `XeneverUnsupportedError`: the XSD or schema value uses a construct xenever doesn't support (see [Limits](#limits)).
@@ -281,8 +295,8 @@ Files are only ever read from local paths, through `readFile`, which defaults to
 
 The options:
 
-- `readFile`: reads a file.
-- `onRead`: is called with each file read, for example to hash the inputs.
+- `readFile`: reads a file, as bytes, which are decoded as `decodeXml` does, or as text.
+- `onRead`: is called with the text of each file read, for example to hash the inputs.
 - `catalog`: maps a location or namespace to a local path.
 - `bigint`: makes `xs:integer`, `xs:long` and the other big integer types `bigint`.
 - `ordered`: lists the complex types, or elements with an anonymous type, whose children keep their order. Names use Clark notation, `{namespace}local`. A name that matches no such type throws `XeneverOptionError`.

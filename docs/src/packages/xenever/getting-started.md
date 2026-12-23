@@ -103,6 +103,8 @@ const [first] = value.children.item;
 
 A complex type's value is `{ attributes, children }`, and attributes and children are keyed by local name. `item` is an array because `maxOccurs` allows more than one, and `note` is an optional key, missing here. `x.int()` reads as a `number`, and `x.decimal()` as a string, so no digit is lost. `x.Infer<typeof order>` is the type of the value. An element of a complex type that has types derived from it, which a document may choose with `xsi:type`, also has a `type`, the name of the one it was read as (see the [README](https://github.com/JacobLey/leyman/blob/main/apps/xenever/README.md#types-the-document-chooses)).
 
+`parse` takes text. For the bytes of a file or a response, `decodeXml` reads them in the encoding the document says it is in: `parse(decodeXml(bytes), order)`.
+
 Elements of a type marked `ordered: true`, or `mixed: true`, are a list in document order instead, with text as `#text` entries:
 
 ```ts twoslash
@@ -173,7 +175,7 @@ export interface Order {
     attributes: { id: string };
     children: { item: string[] };
 }
-export const Order = x.complex({
+export const Order: x.ComplexOf<'Order', Order> = x.complex({
     name: 'Order',
     attributes: [x.attribute('id', x.token(), { use: 'required' })],
     content: x.sequence([x.element('item', x.string(), { maxOccurs: 'unbounded' })]),

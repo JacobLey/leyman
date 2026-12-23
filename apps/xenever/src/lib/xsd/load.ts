@@ -4,7 +4,7 @@
 import type { XmlElementNode } from '#internal/lib/xml/nodes.js';
 import type { SymbolTables, XsdSchemaSet } from './build.js';
 import type { Located, SchemaDocument } from './located.js';
-import { readFile as readFileText } from 'node:fs/promises';
+import { readFile as readFileBytes } from 'node:fs/promises';
 import Path from 'node:path';
 import {
     reasonOf,
@@ -17,6 +17,7 @@ import { rethrowUnless } from '#internal/lib/rethrow-unless.js';
 import { InvalidValueError } from '#internal/lib/simple/builtins.js';
 import { compileSimple } from '#internal/lib/simple/compile-simple.js';
 import { ncNamePattern } from '#internal/lib/simple/names.js';
+import { decodeXml } from '#internal/lib/xml/decode.js';
 import { xmlNamespace } from '#internal/lib/xml/nodes.js';
 import { readXml } from '#internal/lib/xml/read-xml.js';
 import { SchemaBuilder } from './build.js';
@@ -40,12 +41,12 @@ import {
  */
 export interface LoadXsdOptions {
     /**
-     * Reads a file as text. Defaults to reading it from the file system as UTF-8.
+     * Reads a file. Defaults to reading it from the file system.
      *
      * @param path - absolute path of the file
-     * @returns its text
+     * @returns its bytes, decoded as `decodeXml` does, or its text
      */
-    readonly readFile?: (path: string) => Promise<string>;
+    readonly readFile?: (path: string) => Promise<string | Uint8Array>;
     /**
      * Called with each file read, once, in the order they are read: e.g. to record hashes of the inputs.
      *
@@ -192,6 +193,29 @@ const checkAttributes = (doc: SchemaDocument): void => {
 };
 
 /**
+ * Reads the XML of a file, so that an error about it is one about the schema.
+ *
+ * @param filePath - absolute path
+ * @param read - reads the XML
+ * @returns what it returns
+ * @throws {XeneverInvalidSchemaError} when it throws a {@link XeneverXmlError}
+ */
+const inSchema = <T>(filePath: string, read: () => T): T => {
+    try {
+        return read();
+    } catch (error) {
+        rethrowUnless(error, XeneverXmlError);
+        throw new XeneverInvalidSchemaError(reasonOf(error), {
+            filePath,
+            line: error.line,
+            column: error.column,
+            path: error.path,
+            cause: error,
+        });
+    }
+};
+
+/**
  * Parses a file as an XSD: its `xs:schema` element and attributes.
  *
  * @param filePath - absolute path
@@ -203,22 +227,7 @@ const readDocument = (
     filePath: string,
     text: string
 ): { readonly doc: SchemaDocument; readonly directives: readonly Located[] } => {
-    let root: XmlElementNode;
-    try {
-        root = readXml(text);
-    } catch (error) {
-        rethrowUnless(error, XeneverXmlError);
-        throw new XeneverInvalidSchemaError(
-            `The schema is not well-formed XML: ${reasonOf(error)}`,
-            {
-                filePath,
-                line: error.line,
-                column: error.column,
-                path: error.path,
-                cause: error,
-            }
-        );
-    }
+    const root = inSchema(filePath, () => readXml(text));
     const components: Located[] = [];
     const doc: SchemaDocument = {
         filePath,
@@ -348,7 +357,9 @@ class Loader {
             checkNamespace(loaded, reference);
             return;
         }
-        const text = await this.#read(filePath, reference);
+        const source = await this.#read(filePath, reference);
+        const text =
+            typeof source === 'string' ? source : inSchema(filePath, () => decodeXml(source));
         this.#options.onRead?.(filePath, text);
         const { doc, directives } = readDocument(filePath, text);
         checkNamespace(doc, reference);
@@ -362,15 +373,15 @@ class Loader {
     }
 
     /**
-     * Reads a file's text.
+     * Reads a file.
      *
      * @param filePath - absolute path
      * @param reference - what refers to it
-     * @returns its text
+     * @returns its bytes or its text
      * @rejects {XeneverLoadError} when it can't be read
      */
-    async #read(filePath: string, reference: Reference | null): Promise<string> {
-        const { readFile = async (path: string) => readFileText(path, 'utf8') } = this.#options;
+    async #read(filePath: string, reference: Reference | null): Promise<string | Uint8Array> {
+        const { readFile = readFileBytes } = this.#options;
         try {
             return await readFile(filePath);
         } catch (error) {

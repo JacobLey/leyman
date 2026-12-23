@@ -26,12 +26,12 @@ export const schema = (body: string, attributes = ''): string =>
 /**
  * Loads XSDs from memory, starting with `mainPath`.
  *
- * @param files - texts by absolute path
+ * @param files - texts or bytes by absolute path
  * @param options - more options
  * @returns the schema set
  */
 export const loadFiles = async (
-    files: Readonly<Record<string, string>>,
+    files: Readonly<Record<string, string | Uint8Array>>,
     options: Omit<LoadXsdOptions, 'readFile'> = {}
 ): Promise<XsdSchemaSet> =>
     loadXsd(mainPath, {

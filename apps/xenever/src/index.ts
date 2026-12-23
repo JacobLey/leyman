@@ -16,4 +16,5 @@ export {
     XeneverXmlError,
 } from './lib/errors.js';
 export { parse } from './lib/parse.js';
+export { decodeXml } from './lib/xml/decode.js';
 export * as x from './lib/x.js';
