@@ -2,6 +2,7 @@ import type { Redis } from 'ioredis';
 import type { LeaseCacheConnection } from 'lease-cache';
 import { randomUUID } from 'node:crypto';
 import { mock } from 'node:test';
+import { Random } from '@leyman/seeded-random';
 import { LeaseCache } from 'lease-cache';
 
 /**
@@ -269,12 +270,8 @@ export const someOrders = async function* (
     scenario: Scenario,
     runs: number
 ): AsyncGenerator<Run> {
-    // Park-Miller: enough to vary the order
-    let seed = 1;
+    const random = new Random(1);
     for (let i = 0; i < runs; i++) {
-        yield await explore(valkey, scenario, choices => {
-            seed = (seed * 48_271) % 2_147_483_647;
-            return seed % choices;
-        });
+        yield await explore(valkey, scenario, choices => random.below(choices));
     }
 };

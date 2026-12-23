@@ -5828,6 +5828,9 @@ importers:
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
+      '@leyman/seeded-random':
+        specifier: workspace:^
+        version: file:leyman/seeded-random
       '@swc/cli':
         specifier: 'catalog:'
         version: 0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@8.1.1)
