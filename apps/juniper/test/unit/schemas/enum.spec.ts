@@ -1,7 +1,7 @@
 import type { SchemaType } from 'juniper';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
-import { enumSchema, objectSchema } from 'juniper';
+import { EnumSchema, enumSchema, objectSchema } from 'juniper';
 import { before, suite, test } from 'mocha-chain';
 import { compile } from '#test/ajv.js';
 
@@ -25,6 +25,22 @@ suite('EnumSchema', () => {
             expect(validator([false])).to.equal(true);
             expect(validator(1)).to.equal(true);
             expect(validator('b')).to.equal(false);
+        });
+
+        test('Values written in place keep their literal types', () => {
+            const schema = EnumSchema.create({ enum: ['a', 1] })
+                .enum(true)
+                .enums([null, { b: [2] }]);
+            const variable: readonly string[] = ['a'];
+            const wide = enumSchema({ enum: variable });
+
+            expectTypeOf<SchemaType<typeof schema>>().toEqualTypeOf<
+                1 | 'a' | true | { readonly b: readonly [2] } | null
+            >();
+            expect(schema.toJSON()).to.deep.equal({ enum: ['a', 1, true, null, { b: [2] }] });
+            expectTypeOf(new EnumSchema({ enum: ['a'] })).toEqualTypeOf<EnumSchema<'a'>>();
+            expectTypeOf<SchemaType<typeof wide>>().toEqualTypeOf<string>();
+            expect(wide.toJSON()).to.deep.equal({ const: 'a' });
         });
 
         test('No values', () => {

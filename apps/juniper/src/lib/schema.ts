@@ -387,7 +387,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
      * and `$defs` are sorted by name, so committed output only changes when the schema does.
      *
      * @example
-     * const schema = StringSchema.create().enums(['a', 'b'] as const).toJSON();
+     * const schema = EnumSchema.create().enums(['a', 'b']).toJSON();
      * type MyString = SchemaType<typeof schema>; // 'a' | 'b'
      *
      * @param [options] - optional

@@ -14,14 +14,15 @@ interface EnumGenerics<T> extends SchemaGenerics<T> {
 /**
  * Schema for defining enum types.
  *
- * Pass values `as const`. Without it the literals widen (`['a', 'b']` is typed `string`, not `'a' | 'b'`).
+ * Values written in place keep their literal types: `['a', 'b']` is typed `'a' | 'b'`. A variable must be declared `as
+ * const`, or its type is already widened to `string[]`.
  *
  * @example
- * const schema = EnumSchema.create({ enum: [1, 2] as const }).enum(3 as const);
+ * const schema = EnumSchema.create({ enum: [1, 2] }).enum(3);
  *
  * @template T
  */
-export class EnumSchema<T = never> extends AbstractSchema<EnumGenerics<T>> {
+export class EnumSchema<const T = never> extends AbstractSchema<EnumGenerics<T>> {
     readonly #enum: readonly T[];
 
     /**
@@ -66,7 +67,7 @@ export class EnumSchema<T = never> extends AbstractSchema<EnumGenerics<T>> {
      * Create a new instance of EnumSchema.
      *
      * @param [options] - optional
-     * @param [options.enum] - initial enum values, `as const` to keep their literal types.
+     * @param [options.enum] - initial enum values
      * @param [options.title] - Add title to schema
      * @param [options.description] - Add description to schema
      * @param [options.deprecated] - flag schema as deprecated
@@ -74,7 +75,10 @@ export class EnumSchema<T = never> extends AbstractSchema<EnumGenerics<T>> {
      * @param [options.writeOnly] - value should be hidden
      * @returns new enum schema
      */
-    public static override create<T = never>(this: void, options?: EnumParams<T>): EnumSchema<T> {
+    public static override create<const T = never>(
+        this: void,
+        options?: EnumParams<T>
+    ): EnumSchema<T> {
         return new EnumSchema(options);
     }
 
@@ -87,7 +91,7 @@ export class EnumSchema<T = never> extends AbstractSchema<EnumGenerics<T>> {
      * @param val - enum literal
      * @returns cloned schema
      */
-    public enum<EVal>(this: this, val: EVal): EnumSchema<EVal | T> {
+    public enum<const EVal>(this: this, val: EVal): EnumSchema<EVal | T> {
         return this.enums([val]);
     }
 
@@ -100,7 +104,7 @@ export class EnumSchema<T = never> extends AbstractSchema<EnumGenerics<T>> {
      * @param enums - enum literal array
      * @returns cloned schema
      */
-    public enums<EVal>(this: this, enums: readonly EVal[]): EnumSchema<EVal | T> {
+    public enums<const EVal>(this: this, enums: readonly EVal[]): EnumSchema<EVal | T> {
         return this.clone({
             enum: [...this.#enum, ...enums] as T[],
         });

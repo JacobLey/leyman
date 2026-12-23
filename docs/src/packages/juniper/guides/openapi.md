@@ -167,11 +167,11 @@ Pass `discriminator` to an object schema's `oneOf`, to name the property that te
 import { booleanSchema, enumSchema, numberSchema, objectSchema, type SchemaType } from 'juniper';
 
 const cat = objectSchema({
-    properties: { kind: enumSchema({ enum: ['cat'] as const }), lives: numberSchema() },
+    properties: { kind: enumSchema({ enum: ['cat'] }), lives: numberSchema() },
     required: ['kind'],
 });
 const dog = objectSchema({
-    properties: { kind: enumSchema({ enum: ['dog'] as const }), goodBoy: booleanSchema() },
+    properties: { kind: enumSchema({ enum: ['dog'] }), goodBoy: booleanSchema() },
     required: ['kind'],
 });
 
@@ -189,7 +189,7 @@ Every branch must require the property, as a string enum of one value that no ot
 import { enumSchema, objectSchema } from 'juniper';
 
 const cat = objectSchema({
-    properties: { kind: enumSchema({ enum: ['cat'] as const }) },
+    properties: { kind: enumSchema({ enum: ['cat'] }) },
     required: ['kind'],
 });
 // ---cut---

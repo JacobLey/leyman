@@ -176,7 +176,7 @@ The above code fails TypeScript validation. It does not necessarily fail at runt
 
 TypeScript's errors for these don't say what to change:
 
-- **Enum values need `as const`.** `enumSchema({ enum: ['a', 'b'] })` is typed `string`, not `'a' | 'b'`. Write `enumSchema({ enum: ['a', 'b'] as const })`.
+- **Enum values need literal types.** `enumSchema({ enum: ['a', 'b'] })` is typed `'a' | 'b'`, but `const values = ['a', 'b']; enumSchema({ enum: values })` is typed `string`. Write the values in place, or declare the variable `as const`.
 - **`required` needs literal keys.** `const keys = ['id']; objectSchema({ properties, required: keys })` fails with `Type 'string[]' is not assignable to type 'readonly "id"[]'`. Write `required: ['id']` in place, or declare the variable `as const`.
 - **`Schema<T>` cannot be nested.** `Schema<T>` is for accepting a schema and rendering it (`toJSON`, `components`, `serializeSpec`, `anyOf`). Inside `properties`, `arraySchema(...)` or other builders, `const item: Schema<Item> = ...; objectSchema({ properties: { item } })` fails with `Type 'Schema<Item>' is missing the following properties from type 'AbstractSchema<...>'`, and `arraySchema(item)` with `No overload matches this call`. Annotate a schema you'll build on as `NestableSchema<Item>`, or keep its inferred type.
 - **`SchemaType` is the validated shape, not your class.** Dates are strings (`stringSchema({ format: 'date-time' })` is `string`), and with `exactOptionalPropertyTypes` an optional property cannot be `undefined`.
@@ -1029,11 +1029,11 @@ import { booleanSchema, enumSchema, numberSchema, objectSchema } from 'juniper';
 -->
 ```ts
 const cat = objectSchema({
-    properties: { kind: enumSchema({ enum: ['cat'] as const }), lives: numberSchema() },
+    properties: { kind: enumSchema({ enum: ['cat'] }), lives: numberSchema() },
     required: ['kind'],
 });
 const dog = objectSchema({
-    properties: { kind: enumSchema({ enum: ['dog'] as const }), goodBoy: booleanSchema() },
+    properties: { kind: enumSchema({ enum: ['dog'] }), goodBoy: booleanSchema() },
     required: ['kind'],
 });
 
