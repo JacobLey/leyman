@@ -49,7 +49,6 @@ Node.js and browsers both have cryptography built in, but with different APIs. N
 - [Errors](#errors)
 - [Upgrading to 5.0](#upgrading-to-50)
 - [Upgrading to 4.0](#upgrading-to-40)
-- [Upgrading to 3.0](#upgrading-to-30)
 - [Implementation Details](#implementation-details)
   - [Hashing](#hashing)
   - [Symmetric Encryption](#symmetric-encryption-2)
@@ -441,7 +440,7 @@ Any method that performs symmetric encryption can take the encryption algorithm 
 
 Similarly the default ECC algorithm is `prime256v1` (`{ curve: 'p256' }`).
 
-Many algorithms require keys of a fixed size. The general approach is to hash the input, then adjust the bytes to fit: buffers that are too large are stripped from their beginning to match the desired size. With CBC and CTR, buffers that are too small have `0` prepended, as they always have. GCM rejects them instead (a raw key must be exactly the key size, and a hash at least that long), since padding silently weakens the key.
+Many algorithms require keys of a fixed size. The general approach is to hash the input, then adjust the bytes to fit: a hash longer than the key is stripped from its beginning. A hash shorter than the key is refused, and so is a raw key of any other size, since padding silently weakens the key.
 
 It is important to note that encryption _IS NOT_ the same as compression. In fact encryption methods will generally be slightly larger than the original input.
 
@@ -455,10 +454,8 @@ Many methods in this module deal with "private" or "secret" values. Proper handl
 
 Every failure throws, or rejects with, one of two classes. Node.js and every browser throw the same class with the same message:
 
-| Class                      | Thrown for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IsoCryptoInputError`      | Input iso-crypto can't use: an option outside its type (a hash, encryption, curve, encoding or key derivation algorithm it doesn't support, or a `randomBytes` size that isn't a number), params or options that aren't an object (such as `null` or an array), input that isn't `InputText` (bytes backed by a `SharedArrayBuffer`, or a resizable or detached `ArrayBuffer`, among it), invalid hex or base64, text or bytes that aren't valid UTF-8, an IV of the wrong size, additional data outside GCM, a key size, iteration count or byte count out of range, a hash shorter than a GCM key, AES-192 or Ed25519 where the platform lacks it, a raw or Ed25519 key of the wrong size, an empty HMAC secret, a private key outside the curve's range, a public key that isn't a point on the curve, a public key that isn't a compressed or uncompressed key for the curve (one in hybrid form among them), or any input in a browser page that isn't a secure context |
-| `IsoCryptoDecryptionError` | Content that doesn't decrypt: GCM content, IV, secret or additional data that differ from what was encrypted, GCM content shorter than its tag, CBC content that isn't whole blocks or has invalid padding, or bytes that aren't a message sealed for the private key and `info` that `open` is given, whichever part of them is wrong                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+- `IsoCryptoInputError`: input iso-crypto can't use: an option outside its type (a hash, encryption, curve, encoding or key derivation algorithm it doesn't support, or a `randomBytes` size that isn't a number), params or options that aren't an object (such as `null` or an array), input that isn't `InputText` (bytes backed by a `SharedArrayBuffer`, or a resizable or detached `ArrayBuffer`, among it), invalid hex or base64, text or bytes that aren't valid UTF-8, an IV of the wrong size, additional data outside GCM, a key size, iteration count or byte count out of range, a hash shorter than the key, AES-192 or Ed25519 where the platform lacks it, a raw or Ed25519 key of the wrong size, an empty HMAC secret, a private key outside the curve's range, a public key that isn't a point on the curve, a public key that isn't a compressed or uncompressed key for the curve (one in hybrid form among them), or any input in a browser page that isn't a secure context.
+- `IsoCryptoDecryptionError`: content that doesn't decrypt: GCM content, IV, secret or additional data that differ from what was encrypted, GCM content shorter than its tag, CBC content that isn't whole blocks or has invalid padding, or bytes that aren't a message sealed for the private key and `info` that `open` is given, whichever part of them is wrong.
 
 Both extend `IsoCryptoError`, which extends `Error`, so `instanceof IsoCryptoError` catches either. Messages say what was wrong without repeating the input, so they never contain a key or secret.
 
@@ -487,11 +484,12 @@ const decrypted = await decrypt({ encrypted, iv, secret }).catch((error: unknown
 
 Everything iso-crypto 4 encrypted, hashed, signed or encoded can still be read. The changes that are easiest to miss come first:
 
-| What changed                                                                                 | Who notices                                                            | The way back                                   |
-| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------- |
-| [Outputs are plain `Uint8Array`s](#outputs-are-plain-uint8arrays)                            | On Node.js, `result.toString('hex')`, which gives `1,2,3`              | Import from `iso-crypto/unsafe-buffer-outputs` |
-| [Text and bytes have to be valid UTF-8](#text-and-bytes-have-to-be-valid-utf-8)              | Text cut inside an emoji, and `encode` of a hash without an encoding   | The encoding `unsafe-lossy-utf8`               |
-| [Base64 has to be padded right, or not at all](#base64-has-to-be-padded-right-or-not-at-all) | Base64 from another system that pads it wrongly, or that was cut short | The encoding `unsafe-loose-base64`             |
+| What changed                                                                                 | Who notices                                                                                                 | The way back                                   |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| [Outputs are plain `Uint8Array`s](#outputs-are-plain-uint8arrays)                            | On Node.js, `result.toString('hex')`, which gives `1,2,3`                                                   | Import from `iso-crypto/unsafe-buffer-outputs` |
+| [Text and bytes have to be valid UTF-8](#text-and-bytes-have-to-be-valid-utf-8)              | Text cut inside an emoji, and `encode` of a hash without an encoding                                        | The encoding `unsafe-lossy-utf8`               |
+| [Base64 has to be padded right, or not at all](#base64-has-to-be-padded-right-or-not-at-all) | Base64 from another system that pads it wrongly, or that was cut short                                      | The encoding `unsafe-loose-base64`             |
+| [AES-CBC and AES-CTR need a key that fits](#aes-cbc-and-aes-ctr-need-a-key-that-fits)        | Keys passed with `hash: 'raw'` that aren't the key's size, and SHA1 with a larger key, both with CBC or CTR | The option `unsafeFitKey: true`                |
 
 ### Outputs are plain `Uint8Array`s
 
@@ -575,6 +573,28 @@ const stored = 'q8F===';
 const strict = encode({ text: stored, encoding: 'unsafe-loose-base64' }, 'base64'); // 'q8E='
 ```
 
+### AES-CBC and AES-CTR need a key that fits
+
+AES-256 takes a key of 32 bytes. With CBC and CTR, `encrypt` used to take a raw key of any size and make it fit: a key of 1 byte became 31 zeros and that byte, which anyone can guess, and a key that was too long lost its first bytes without a word. A SHA1 hash, of 20 bytes, was filled up with zeros too. GCM always refused such keys. Now CBC and CTR do as well, with an `IsoCryptoInputError`.
+
+Nothing changes with the default encryption, which is GCM, or with a hash at least as long as the key, as the default SHA256 always is. `eccEncrypt` and `eccDecrypt` make their own key and need no option.
+
+To read data already encrypted with such a key, pass `unsafeFitKey: true`, then encrypt it again with a key that fits, from `deriveKey` for example. GCM refuses the option.
+
+<!-- twoslash
+declare const encrypted: Uint8Array<ArrayBuffer>;
+declare const iv: Uint8Array<ArrayBuffer>;
+declare const secret: Uint8Array<ArrayBuffer>;
+-->
+```ts
+import { decrypt } from 'iso-crypto';
+
+await decrypt(
+    { encrypted, iv, secret },
+    { encryption: { cipher: 'AES', size: 256, mode: 'CTR' }, hash: 'raw', unsafeFitKey: true }
+);
+```
+
 ## Upgrading to 4.0
 
 - **Errors are iso-crypto's own classes** (see [Errors](#errors)). They used to be whatever Node.js or Web Crypto threw, which differed between the two, so code that checks an error's class or message needs updating. The platform's error, where there was one, is now the `cause`:
@@ -601,24 +621,7 @@ const strict = encode({ text: stored, encoding: 'unsafe-loose-base64' }, 'base64
 
   It changes only the modules that import it, not another package's use of iso-crypto. It is `unsafe` because those errors differ between Node.js and browsers, so code that relies on them behaves differently on each. It is meant for migrating, not for new code.
 
-## Upgrading to 3.0
-
-- **The default encryption is AES-256-GCM**, instead of AES-256-CTR. GCM detects tampering, so `decrypt` rejects altered content or the wrong secret. Data encrypted with the old default, by `encrypt` or `eccEncrypt` without an `encryption` option, no longer decrypts with the default: it rejects rather than returning garbage. Pass `unsafeLegacyEncryption`, the old default, to `decrypt` or `eccDecrypt` to read it:
-
-  <!-- twoslash
-  declare const encrypted: Uint8Array<ArrayBuffer>;
-  declare const iv: Uint8Array<ArrayBuffer>;
-  declare const secret: string;
-  -->
-  ```ts
-  import { decrypt, unsafeLegacyEncryption } from 'iso-crypto';
-
-  await decrypt({ encrypted, iv, secret }, { encryption: unsafeLegacyEncryption });
-  ```
-
-  Data encrypted with an explicit `encryption` option is unaffected. Consider re-encrypting old data with the new default.
-- **`decode` rejects invalid hex.** Hex text with characters other than `0-9` and `a-f` throws, where those characters used to decode as `0`. Valid hex decodes as before.
-- **192-bit AES keys are deprecated**, as Chromium-based browsers do not support them. They still work for CBC and CTR where supported.
+The [changelog](https://github.com/JacobLey/leyman/blob/main/tools/iso-crypto/CHANGELOG.md#300) has the notes for 3.0, which changed the default encryption.
 
 ## Implementation Details
 
@@ -634,7 +637,7 @@ Symmetric encryption algorithms take a message (a.k.a. `data`) and a "key" (a.k.
 
 The same key (this is what makes it "symmetric") can then be used decrypt the output and retrieve the original message.
 
-The key length is specified by the algorithm (e.g. `aes-256-ctr` requires 32 bytes), which may not necessarily match the actual length of the secret provided. Similarly the provided secret may not have "uniform distribution" of bytes (e.g. `Password123` only has bytes between `30`-`7A`). To mediate, the secret is hashed, and has bytes removed from (or, for CBC and CTR, prepended to) the beginning of the buffer to match. A single hash is not enough for passwords: derive the key with `deriveKey` and pass it with `{ hash: 'raw' }`.
+The key length is specified by the algorithm (e.g. `aes-256-ctr` requires 32 bytes), which may not necessarily match the actual length of the secret provided. Similarly the provided secret may not have "uniform distribution" of bytes (e.g. `Password123` only has bytes between `30`-`7A`). To mediate, the secret is hashed, and the hash has bytes removed from its beginning to match. A single hash is not enough for passwords: derive the key with `deriveKey` and pass it with `{ hash: 'raw' }`.
 
 These algorithms also require an effectively random "Initialization Vector" (a.k.a. `iv`). This buffer is not necessarily private, but it must not be known ahead of time, and should never be reused. Encryption methods in `iso-crypto` will generate this `iv` internally from a random number generator (see `randomBytes`) and exposed in the output alongside the encrypted data.
 
@@ -668,7 +671,7 @@ This module focuses on the point mathematics required by ECC (relying on native 
 
 With GCM, the AES key is derived from the shared secret with HKDF-SHA256 (no salt, with `iso-crypto ECDH <curve> AES-<size>-GCM` as the `info`). The shared secret is a curve coordinate rather than uniformly random bytes, and the `info` keeps one key pair from producing the same key for two algorithms.
 
-With CBC and CTR, the shared secret is used as the key directly (trimmed to the key size), as it always has been, so existing data stays readable. No `hash` option applies to ECC encryption.
+With CBC and CTR, the shared secret is used as the key directly (trimmed to the key size), as it always has been, so existing data stays readable without an option. No `hash` option applies to ECC encryption.
 
 The AES key depends only on the two key pairs, so it is the same for every message between two parties, and in both directions. That has three consequences:
 
@@ -746,6 +749,8 @@ Asynchronously encrypts the input using the provided algorithms (defaults to `ae
 Returns both the `encrypted` data as a Uint8Array, as well as the internally generated `iv`.
 
 Both of these properties will need to be provided to the `decrypt` method in order to decrypt the original data.
+
+The key has to fit: with `hash: 'raw'` the secret must be exactly as long as the key (32 bytes for AES-256), and a hash must be at least that long, so SHA1 only does for AES-128. Anything else rejects with an `IsoCryptoInputError`. For CBC and CTR, the option `unsafeFitKey: true` fits the key instead, as [iso-crypto 4 did](#aes-cbc-and-aes-ctr-need-a-key-that-fits).
 
 ### decrypt(params: { encrypted: InputText; iv: InputText; secret: InputText }, options?: { hash?: Hash; encryption?: Encryption })
 

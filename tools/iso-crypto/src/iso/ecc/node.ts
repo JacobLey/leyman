@@ -14,7 +14,7 @@ import {
 } from '#internal/iso/lib/options.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 import { Algorithms, defaultCurve, defaultEncryption } from '#internal/iso/lib/types.js';
-import { eccKey } from './key.js';
+import { eccKey, isSecretKey } from './key.js';
 
 export const generateEccPrivateKey: (typeof Ecc)['generateEccPrivateKey'] = async (
     curve = defaultCurve
@@ -52,7 +52,12 @@ export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (params, options = {
             data: decodedData,
             secret: await eccKey(secret, curve, encryption),
         },
-        { encryption, additionalData: aad, hash: Algorithms.RAW }
+        {
+            encryption,
+            additionalData: aad,
+            hash: Algorithms.RAW,
+            unsafeFitKey: isSecretKey(encryption),
+        }
     );
 
     return {
@@ -81,6 +86,11 @@ export const eccDecrypt: (typeof Ecc)['eccDecrypt'] = async (params, options = {
             iv: decodedIv,
             secret: await eccKey(secret, curve, encryption),
         },
-        { encryption, additionalData: aad, hash: Algorithms.RAW }
+        {
+            encryption,
+            additionalData: aad,
+            hash: Algorithms.RAW,
+            unsafeFitKey: isSecretKey(encryption),
+        }
     );
 };

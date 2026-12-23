@@ -1,9 +1,11 @@
-import type { InputText } from 'iso-crypto';
+import type { Curve, Encryption, Hash, InputText } from 'iso-crypto';
 import { expect } from '@leyman/expect';
 import { decode, encode, IsoCryptoInputError } from 'iso-crypto';
 import { suite, test } from 'mocha-chain';
 import * as BrowserDerive from '#internal/iso/derive/browser.js';
 import * as NodeDerive from '#internal/iso/derive/node.js';
+import * as BrowserEcc from '#internal/iso/ecc/browser.js';
+import * as NodeEcc from '#internal/iso/ecc/node.js';
 import * as BrowserEncrypt from '#internal/iso/encrypt/browser.js';
 import * as NodeEncrypt from '#internal/iso/encrypt/node.js';
 import * as BrowserHash from '#internal/iso/hash/browser.js';
@@ -12,8 +14,8 @@ import * as BrowserHmac from '#internal/iso/hmac/browser.js';
 import * as NodeHmac from '#internal/iso/hmac/node.js';
 
 const builds = {
-    Browser: { ...BrowserDerive, ...BrowserEncrypt, ...BrowserHash, ...BrowserHmac },
-    Node: { ...NodeDerive, ...NodeEncrypt, ...NodeHash, ...NodeHmac },
+    Browser: { ...BrowserDerive, ...BrowserEcc, ...BrowserEncrypt, ...BrowserHash, ...BrowserHmac },
+    Node: { ...NodeDerive, ...NodeEcc, ...NodeEncrypt, ...NodeHash, ...NodeHmac },
 };
 
 const data = 'This is my message';
@@ -109,6 +111,126 @@ const fixtures: readonly Fixture[] = [
     },
 ];
 
+/**
+ * What iso-crypto 4.1.0 encrypted `data` to with a secret that now takes an option, in hex.
+ */
+interface OptionFixture {
+    readonly name: string;
+    readonly secret: InputText;
+    readonly options: { readonly encryption?: Encryption; readonly hash?: Hash };
+    /**
+     * What to add to the options to use the secret as 4.1.0 did.
+     */
+    readonly optIn: Readonly<Record<string, true>>;
+    readonly encrypted: string;
+    readonly iv: string;
+}
+
+const optionFixtures: readonly OptionFixture[] = [
+    {
+        name: 'AES-256-CBC and a raw key of 1 byte',
+        secret: new Uint8Array([7]),
+        options: { encryption: { cipher: 'AES', size: 256, mode: 'CBC' }, hash: 'raw' },
+        optIn: { unsafeFitKey: true },
+        encrypted: 'b62c01a151e4c796857840459984c2970285590f72a49a4bb1f829b92ec1d68d',
+        iv: 'fc557490ccdaf7fdd921cd124dbc29a2',
+    },
+    {
+        name: 'AES-256-CBC and a raw key of 40 bytes',
+        secret: Uint8Array.from({ length: 40 }, (_, i) => i),
+        options: { encryption: { cipher: 'AES', size: 256, mode: 'CBC' }, hash: 'raw' },
+        optIn: { unsafeFitKey: true },
+        encrypted: 'bd0703e24cd2787829b92c1f8241eef8819fe2eb7eb11b28c19ef26aa7ceec73',
+        iv: '0e945dead2bb473a1a7491de836415d8',
+    },
+    {
+        name: 'AES-256-CBC and a SHA1 hash',
+        secret: 'secret',
+        options: {
+            encryption: { cipher: 'AES', size: 256, mode: 'CBC' },
+            hash: { algorithm: 'SHA1' },
+        },
+        optIn: { unsafeFitKey: true },
+        encrypted: 'af449ed4f23cf69605100c726892db87e8871c9b481a60f2bbf9b5a774d87cfd',
+        iv: 'e0c25b6ccc517aef59b258eb747e68ec',
+    },
+    {
+        name: 'AES-256-CTR and a raw key of 1 byte',
+        secret: new Uint8Array([7]),
+        options: { encryption: { cipher: 'AES', size: 256, mode: 'CTR' }, hash: 'raw' },
+        optIn: { unsafeFitKey: true },
+        encrypted: '60b7fd642ed646d94f59557d28d3c2efc151',
+        iv: '6377bc6780a79428a0d46aecd566c8db',
+    },
+    {
+        name: 'AES-256-CTR and a raw key of 40 bytes',
+        secret: Uint8Array.from({ length: 40 }, (_, i) => i),
+        options: { encryption: { cipher: 'AES', size: 256, mode: 'CTR' }, hash: 'raw' },
+        optIn: { unsafeFitKey: true },
+        encrypted: '78dc59afe4c928941ca9805905d7b7d02e72',
+        iv: '26d1aa41fb334a435dbe475a9178b42c',
+    },
+    {
+        name: 'AES-256-CTR and a SHA1 hash',
+        secret: 'secret',
+        options: {
+            encryption: { cipher: 'AES', size: 256, mode: 'CTR' },
+            hash: { algorithm: 'SHA1' },
+        },
+        optIn: { unsafeFitKey: true },
+        encrypted: '0979bb7aa351b2e9a27ed928daecc137dc47',
+        iv: 'd909c938b61f5ac7873f8e86117f5233',
+    },
+];
+
+/**
+ * What iso-crypto 4.1.0 encrypted `data` to for the public key of 8, with the private key 7, in hex. CBC and CTR use
+ * the shared secret as the key, which is longer than it for most of these.
+ */
+const eccFixtures: readonly {
+    readonly curve: Curve;
+    readonly encryption: Encryption;
+    readonly encrypted: string;
+    readonly iv: string;
+}[] = [
+    {
+        curve: 'p256',
+        encryption: { cipher: 'AES', size: 256, mode: 'CBC' },
+        encrypted: 'f5ac756f06be10c174791e98b68ad96216af6799cedc6ee60a29d471a22f3271',
+        iv: '47fdfc943af52944e915b022941c72a6',
+    },
+    {
+        curve: 'p256',
+        encryption: { cipher: 'AES', size: 128, mode: 'CTR' },
+        encrypted: 'a59f2b398a3301c6cc681501ea368ba73c48',
+        iv: 'e17080673d5ee5c40c0210de1905fd35',
+    },
+    {
+        curve: 'p384',
+        encryption: { cipher: 'AES', size: 256, mode: 'CBC' },
+        encrypted: 'e4b720caa9ffac84c02dd78b7973a50df1a1cac215bf12b82ef63309788cdf73',
+        iv: 'aadb3a9718a9b2af1188eea83f1cdc6d',
+    },
+    {
+        curve: 'p384',
+        encryption: { cipher: 'AES', size: 128, mode: 'CTR' },
+        encrypted: 'f613b694f4ffb3cc330a2b3142cc23bcb76b',
+        iv: 'c041e58b2ea8380452ea3c4b52a54f2a',
+    },
+    {
+        curve: 'p521',
+        encryption: { cipher: 'AES', size: 256, mode: 'CBC' },
+        encrypted: '90516b7c935fd3b2a30093aaf2b8a9fae633e61f07d1e203eb5d243e34e27af4',
+        iv: '3c998fac6938ff026385b6d189f87362',
+    },
+    {
+        curve: 'p521',
+        encryption: { cipher: 'AES', size: 128, mode: 'CTR' },
+        encrypted: '40a8468a8e93e9eac02afa5f86dd359a5407',
+        iv: 'a199a25942b7c0fb9531bbdfbd24ace3',
+    },
+];
+
 const hex = (text: string) => ({ text, encoding: 'hex' }) as const;
 
 suite('Values from iso-crypto 4.1.0', () => {
@@ -154,6 +276,48 @@ suite('Values from iso-crypto 4.1.0', () => {
                     );
                 });
             }
+        }
+    }
+
+    for (const [buildName, build] of Object.entries(builds)) {
+        for (const { name, secret, options, optIn, encrypted, iv } of optionFixtures) {
+            const params = { encrypted: hex(encrypted), iv: hex(iv), secret };
+
+            test(`${buildName} decrypts ${name} with ${Object.keys(optIn).join(' and ')}`, async () => {
+                const decrypted = await build.decrypt(params, { ...options, ...optIn });
+                expect(encode(decrypted)).to.equal(data);
+            });
+
+            test(`${buildName} refuses ${name}, and names each option to pass`, async () => {
+                // Each on its own is still refused, for want of the other
+                for (const missing of Object.keys(optIn)) {
+                    const others = { ...options, ...optIn, [missing]: undefined };
+                    const message = `${missing}: true`;
+                    await expect(build.decrypt(params, others)).to.be.rejectedWith(
+                        IsoCryptoInputError,
+                        message
+                    );
+                    await expect(build.encrypt({ data, secret }, others)).to.be.rejectedWith(
+                        IsoCryptoInputError,
+                        message
+                    );
+                }
+            });
+        }
+
+        for (const { curve, encryption, encrypted, iv } of eccFixtures) {
+            test(`${buildName} eccDecrypt reads AES-${encryption.size}-${encryption.mode} of ${curve} without an option`, async () => {
+                const decrypted = await build.eccDecrypt(
+                    {
+                        encrypted: hex(encrypted),
+                        iv: hex(iv),
+                        privateKey: new Uint8Array([8]),
+                        publicKey: build.generateEccPublicKey(new Uint8Array([7]), curve),
+                    },
+                    { curve, encryption }
+                );
+                expect(encode(decrypted)).to.equal(data);
+            });
         }
     }
 

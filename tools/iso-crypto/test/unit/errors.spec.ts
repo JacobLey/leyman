@@ -279,6 +279,15 @@ const looseBase64 =
     'Text is not valid base64 or base64url: it has the wrong padding, or bits left over after its last byte that are ' +
     "not zero. To read it as iso-crypto 4 did, pass { text, encoding: 'unsafe-loose-base64' }";
 
+const shortKey =
+    'AES-256-CTR needs a 32 byte key, got 1. Derive one with `deriveKey`, or hash the secret. To fit the key as ' +
+    'iso-crypto 4 did, pass the option unsafeFitKey: true.';
+const shortHash =
+    'AES-256-CBC needs a 32 byte key, but the hash is only 20 bytes. Use a longer hash. To fit the key as iso-crypto ' +
+    '4 did, pass the option unsafeFitKey: true.';
+const fitWithGcm =
+    'unsafeFitKey is only for AES-CBC and AES-CTR: AES-GCM always needs a key of its own size';
+
 /**
  * Every kind of failure, and what each build throws for it.
  */
@@ -367,6 +376,46 @@ const failures: readonly Failure[] = [
         error: IsoCryptoInputError,
         message: invalidEncoding,
         run: build => build.common.encodeObject({}, 'unsafe-loose-base64' as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'A raw key too short for CTR',
+        error: IsoCryptoInputError,
+        message: shortKey,
+        run: async build =>
+            build.encrypt.encrypt(
+                { data: 'data', secret: new Uint8Array([1]) },
+                { encryption: ctr, hash: 'raw' }
+            ),
+        outcomes: both(own(RangeError, { message: shortKey })),
+    },
+    {
+        name: 'A hash too short for CBC',
+        error: IsoCryptoInputError,
+        message: shortHash,
+        run: async build =>
+            build.encrypt.decrypt(
+                { encrypted: new Uint8Array(16), iv: new Uint8Array(16), secret },
+                { encryption: cbc, hash: { algorithm: 'SHA1' } }
+            ),
+        outcomes: both(own(RangeError, { message: shortHash })),
+    },
+    {
+        name: 'unsafeFitKey with GCM',
+        error: IsoCryptoInputError,
+        message: fitWithGcm,
+        run: async build => build.encrypt.encrypt({ data: 'data', secret }, { unsafeFitKey: true }),
+        outcomes: both(own(TypeError, { message: fitWithGcm })),
+    },
+    {
+        name: 'unsafeFitKey that is not a boolean',
+        error: IsoCryptoInputError,
+        message: 'unsafeFitKey must be a boolean or undefined',
+        run: async build =>
+            build.encrypt.encrypt(
+                { data: 'data', secret },
+                { encryption: ctr, unsafeFitKey: 'false' as never }
+            ),
         outcomes: invalidOption,
     },
     {

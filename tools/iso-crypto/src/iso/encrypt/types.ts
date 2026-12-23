@@ -14,7 +14,8 @@ import type { Encryption, Hash, InputText, Uint8ArrayBuffer } from '#internal/is
  * @param [options.encryption] - encryption algorithm to use, defaults to `aes-256-gcm`
  * @param [options.additionalData] - GCM only, data to authenticate but not encrypt
  * @param [options.hash] - Hash algorithm to use to fit secret to the required key size.
- * Defaults to SHA256. Set to `'raw'` to avoid hashing.
+ * Defaults to SHA256. Set to `'raw'` to avoid hashing, for a key of exactly the algorithm's size.
+ * @param [options.unsafeFitKey] - CBC and CTR only, fit a key of the wrong size as iso-crypto 4 did
  * @returns encrypted text and accompanying initialization vector.
  * For `GCM`, the encrypted text ends with the 16 byte authentication tag.
  */
@@ -44,6 +45,13 @@ export declare const encrypt: (
          * Defaults to SHA256. Set to `'raw'` to avoid hashing.
          */
         hash?: Hash | undefined;
+        /**
+         * CBC and CTR only (throws for GCM): fit a raw key of the wrong size, or a hash shorter than the key, as
+         * iso-crypto 4 did, by adding zeros to its start or dropping its first bytes. Without it, either throws.
+         *
+         * For data already encrypted with such a key. Zeros added to a short key make it easy to guess.
+         */
+        unsafeFitKey?: boolean | undefined;
     }
 ) => Promise<{
     encrypted: Uint8ArrayBuffer;
@@ -64,7 +72,8 @@ export declare const encrypt: (
  * Pass `unsafeLegacyEncryption` for data encrypted with the default before iso-crypto 3 (`aes-256-ctr`).
  * @param [options.additionalData] - GCM only, data to authenticate but not encrypt
  * @param [options.hash] - hash algorithm to use to fit secret to the required key size.
- * Defaults to SHA256. Set to `'raw'` to avoid hashing.
+ * Defaults to SHA256. Set to `'raw'` to avoid hashing, for a key of exactly the algorithm's size.
+ * @param [options.unsafeFitKey] - CBC and CTR only, fit a key of the wrong size as iso-crypto 4 did
  * @returns decrypted content
  * @rejects {IsoCryptoDecryptionError} when the content fails to decrypt: for `GCM`, the encrypted content, IV, secret
  * or additional data differ from what was encrypted, and for `CBC`, the content isn't whole blocks or its padding is
@@ -102,5 +111,12 @@ export declare const decrypt: (
          * Defaults to SHA256. Set to `'raw'` to avoid hashing.
          */
         hash?: Hash | undefined;
+        /**
+         * CBC and CTR only (throws for GCM): fit a raw key of the wrong size, or a hash shorter than the key, as
+         * iso-crypto 4 did, by adding zeros to its start or dropping its first bytes. Without it, either throws.
+         *
+         * For data already encrypted with such a key. Zeros added to a short key make it easy to guess.
+         */
+        unsafeFitKey?: boolean | undefined;
     }
 ) => Promise<Uint8ArrayBuffer>;

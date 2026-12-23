@@ -80,6 +80,21 @@ export const checkOptions = (options: unknown, name: string): void => {
 };
 
 /**
+ * Read an option that turns something on.
+ *
+ * @param flag - option the caller passed
+ * @param name - the option, as the message names it
+ * @returns whether it is on, which it isn't when left out
+ * @throws {IsoCryptoInputError} unless it is a boolean or `undefined`, so a value such as `'false'` isn't read as on
+ */
+export const isFlagOn = (flag: unknown, name: string): boolean => {
+    if (flag !== undefined && typeof flag !== 'boolean') {
+        throw invalidOption(`${name} must be a boolean or undefined`);
+    }
+    return flag === true;
+};
+
+/**
  * A number as a message shows it, or the type of anything else, as not every value converts to a string.
  *
  * @param value - value the caller passed

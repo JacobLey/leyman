@@ -28,12 +28,16 @@ const given: Readonly<Record<string, string>> = {
             data: 'data',
             secret: { text: password, encoding: 'unsafe-lossy-utf8' },
         });`,
-    'Upgrading to 3.0': `
+    'AES-CBC and AES-CTR need a key that fits': `
         import { encrypt } from 'iso-crypto';
-        const secret = 'secret';
+        const secret = new Uint8Array([7]);
         const { encrypted, iv } = await encrypt(
             { data: 'data', secret },
-            { encryption: unsafeLegacyEncryption }
+            {
+                encryption: { cipher: 'AES', size: 256, mode: 'CTR' },
+                hash: 'raw',
+                unsafeFitKey: true,
+            }
         );`,
     'Additional authenticated data': `
         const data = 'data';

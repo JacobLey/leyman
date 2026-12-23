@@ -4,7 +4,7 @@ import { hash } from '#hash';
 import { aesDecrypt, aesEncrypt } from '#internal/iso/aes/node.js';
 import { decodeAdditionalData } from '#internal/iso/lib/additional-data.js';
 import { decryptionError } from '#internal/iso/lib/decrypt-errors.js';
-import { fitKey } from '#internal/iso/lib/fit-key.js';
+import { fitKey, isKeyFitted } from '#internal/iso/lib/fit-key.js';
 import { checkOptions, checkParams, readEncryption, readHash } from '#internal/iso/lib/options.js';
 import { encryptionMeta } from '#internal/iso/lib/size-meta.js';
 import { defaultEncryption, defaultHash } from '#internal/iso/lib/types.js';
@@ -17,10 +17,12 @@ export const encrypt: (typeof Encrypt)['encrypt'] = async (params, options = {})
         encryption: encryptionOption = defaultEncryption,
         hash: hashOption = defaultHash,
         additionalData,
+        unsafeFitKey,
     } = options;
     const encryption = readEncryption(encryptionOption);
     const hashAlgorithm = readHash(hashOption);
     const sizes = encryptionMeta(encryption);
+    const shouldFitKey = isKeyFitted(unsafeFitKey, encryption);
     const aad = decodeAdditionalData(encryption, additionalData);
     const decodedSecret = decodeCopy(secret);
     const decodedData = decodeCopy(data);
@@ -34,7 +36,7 @@ export const encrypt: (typeof Encrypt)['encrypt'] = async (params, options = {})
         {
             iv,
             content: decodedData,
-            key: fitKey(secretHash, encryption, hashAlgorithm),
+            key: fitKey(secretHash, encryption, hashAlgorithm, shouldFitKey),
             additionalData: aad,
         },
         encryption
@@ -48,9 +50,11 @@ export const decrypt: (typeof Encrypt)['decrypt'] = async (params, options = {})
         encryption: encryptionOption = defaultEncryption,
         hash: hashOption = defaultHash,
         additionalData,
+        unsafeFitKey,
     } = options;
     const encryption = readEncryption(encryptionOption);
     const hashAlgorithm = readHash(hashOption);
+    const shouldFitKey = isKeyFitted(unsafeFitKey, encryption);
     const aad = decodeAdditionalData(encryption, additionalData);
     const decodedSecret = decodeCopy(secret);
     const decodedIv = decodeCopy(iv);
@@ -61,7 +65,7 @@ export const decrypt: (typeof Encrypt)['decrypt'] = async (params, options = {})
     return aesDecrypt(
         {
             content,
-            key: fitKey(hashedSecret, encryption, hashAlgorithm),
+            key: fitKey(hashedSecret, encryption, hashAlgorithm, shouldFitKey),
             iv: decodedIv,
             additionalData: aad,
         },

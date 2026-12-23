@@ -139,6 +139,12 @@
 ### Major Changes
 
 - 3cfb04d: The default encryption for `encrypt`, `decrypt`, `eccEncrypt` and `eccDecrypt` is AES-256-GCM, which detects tampering, instead of AES-256-CTR. Data encrypted with the old default no longer decrypts with the default (it rejects rather than returning garbage). Pass the new `unsafeLegacyEncryption` export, the old default, as the `encryption` option to read it. Data encrypted with an explicit `encryption` option is unaffected.
+  
+  ```ts
+  import { decrypt, unsafeLegacyEncryption } from 'iso-crypto';
+  
+  await decrypt({ encrypted, iv, secret }, { encryption: unsafeLegacyEncryption });
+  ```
 - 0223af7: `decode` throws a `TypeError` for hex text with characters other than `0-9` and `a-f`, which were silently decoded as `0`. Valid hex, in either case and of odd length, decodes as before.
 
 ### Minor Changes

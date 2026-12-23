@@ -131,7 +131,7 @@ const bytes = fc
     .chain(length => fc.uint8Array({ minLength: length, maxLength: length }));
 
 /**
- * The key `encrypt` makes of a secret: its last bytes, or 0s before it when it is short.
+ * The key `encrypt` makes of a secret: its last bytes, or, with `unsafeFitKey`, 0s before it when it is short.
  *
  * @param secret - the hash of what was passed as the secret
  * @param encryption - algorithm whose key size to fit
@@ -419,13 +419,18 @@ suite('Oracle', () => {
                         async (data, secret, encryption, { option, node }, ivByte) => {
                             const hashed = createHash(node).update(secret).digest();
                             const key = fitKey(hashed, encryption);
-                            const settings = { encryption, hash: option };
-                            if (encryption.mode === 'GCM' && hashed.length < key.length) {
-                                // GCM refuses to pad a short hash
+                            const isShort = hashed.length < key.length;
+                            const settings = { encryption, hash: option, unsafeFitKey: isShort };
+                            if (isShort) {
                                 await expect(
-                                    build.encrypt.encrypt({ data, secret }, settings)
+                                    build.encrypt.encrypt(
+                                        { data, secret },
+                                        { ...settings, unsafeFitKey: false }
+                                    )
                                 ).to.be.rejectedWith(IsoCryptoInputError);
-                                return;
+                                if (encryption.mode === 'GCM') {
+                                    return;
+                                }
                             }
 
                             const encrypted = await build.encrypt.encrypt(

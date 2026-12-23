@@ -326,6 +326,17 @@ const failures: readonly Failure[] = [
             iso.encrypt({ data: 'data', secret: new Uint8Array(16) }, { hash: 'raw' }),
     },
     {
+        name: 'A raw CTR key of the wrong size',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'RangeError',
+        run: async iso =>
+            iso.encrypt(
+                { data: 'data', secret: new Uint8Array(16) },
+                { encryption: { cipher: 'AES', size: 256, mode: 'CTR' }, hash: 'raw' }
+            ),
+    },
+    {
         name: 'An empty HMAC secret',
         error: 'IsoCryptoInputError',
         cause: null,
@@ -909,6 +920,33 @@ const decryptFrom4 = async (iso: typeof NodeIsoCrypto): Promise<string[]> => {
             },
             { hash: 'raw' }
         ),
+        iso.decrypt(
+            {
+                encrypted: {
+                    text: 'af449ed4f23cf69605100c726892db87e8871c9b481a60f2bbf9b5a774d87cfd',
+                    encoding: 'hex',
+                },
+                iv: { text: 'e0c25b6ccc517aef59b258eb747e68ec', encoding: 'hex' },
+                secret: 'secret',
+            },
+            {
+                encryption: { cipher: 'AES', size: 256, mode: 'CBC' },
+                hash: { algorithm: 'SHA1' },
+                unsafeFitKey: true,
+            }
+        ),
+        iso.decrypt(
+            {
+                encrypted: { text: '60b7fd642ed646d94f59557d28d3c2efc151', encoding: 'hex' },
+                iv: { text: '6377bc6780a79428a0d46aecd566c8db', encoding: 'hex' },
+                secret: new Uint8Array([7]),
+            },
+            {
+                encryption: { cipher: 'AES', size: 256, mode: 'CTR' },
+                hash: 'raw',
+                unsafeFitKey: true,
+            }
+        ),
     ]);
     return decrypted.map(bytes => iso.encode(bytes));
 };
@@ -1254,13 +1292,14 @@ suite('iso-crypto in the browser', () => {
             });
 
             withPage.test(
-                'Decrypts what 4.1.0 encrypted with secrets only the unsafe encodings read',
+                'Decrypts what 4.1.0 encrypted with secrets that now need an unsafe encoding or option',
                 async ({ page }) => {
                     const inBrowser = await page.evaluate<string[]>(
                         `(${decryptFrom4.toString()})(globalThis.isoCrypto)`
                     );
 
-                    expect(inBrowser).to.deep.equal(['This is my message', 'This is my message']);
+                    expect(inBrowser).to.have.length(4);
+                    expect(new Set(inBrowser)).to.deep.equal(new Set(['This is my message']));
                     expect(await decryptFrom4(NodeIsoCrypto)).to.deep.equal(inBrowser);
                 }
             );

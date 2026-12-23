@@ -100,7 +100,7 @@ suite('Encrypt', () => {
     };
 
     const decryptTest = async ({ source }: SourceEncrypt) => {
-        for (const { encryption, hash, iv, secret, encrypted, output } of [
+        for (const { encryption, hash, iv, secret, encrypted, output, ...rest } of [
             {
                 output: 'Leonardo Da Vinci, The Mona Lisa',
                 secret: 'O, Draconian devil! Oh, lame saint!',
@@ -113,7 +113,9 @@ suite('Encrypt', () => {
                 output: 'Madonna on the Rocks',
                 secret: 'So Dark the Con of Man',
                 encryption: { cipher: 'AES', size: 256, mode: 'CBC' },
+                // Shorter than the key
                 hash: { algorithm: 'SHA1', size: 160 },
+                unsafeFitKey: true,
                 encrypted: '2bc1108106011c5fbe0015dfc6737c14e3b33038856b07a1f0490eb64e8fbbae',
                 iv: '5fe63b2f7cca6145497d00cc368cca2b',
             },
@@ -137,6 +139,7 @@ suite('Encrypt', () => {
                     'in front of the house of Pass and Stow.',
                 encryption: { cipher: 'AES', size: 192, mode: 'CBC' },
                 hash: 'raw',
+                unsafeFitKey: true,
                 encrypted: 'cca33059a64e376493d855321b352616466d23c726fff6be7cd9cd6dec4a9dd2',
                 iv: '2be4b60e9b83352a31ca278a4eae5e42',
             },
@@ -155,7 +158,7 @@ suite('Encrypt', () => {
                     iv: { text: iv, encoding: 'hex' },
                     secret,
                 },
-                { encryption, hash }
+                { encryption, hash, ...rest }
             );
             expect(IsoCrypto.encode(decrypted)).to.equal(output);
         }
@@ -293,7 +296,7 @@ suite('Encrypt', () => {
             return IsoCrypto.encode(await source.decrypt({ ...encrypted, secret }, options));
         };
 
-        // GCM needs a raw key of exactly the key size
+        // A raw key has to be exactly the key size
         expect(
             await roundTrip(
                 Uint8Array.from({ length: 32 }, () => 1),
@@ -334,13 +337,42 @@ suite('Encrypt', () => {
             })
         ).to.equal(data);
 
-        // CBC and CTR still pad, so existing data stays readable
+        // CBC and CTR follow the same rule, and take a key of any size with `unsafeFitKey`
         for (const mode of ['CBC', 'CTR'] as const) {
+            const encryption = { cipher: 'AES', size: 256, mode } as const;
+            const rightKey = Uint8Array.from({ length: 32 }, () => 1);
+            expect(await roundTrip(rightKey, { encryption, hash: 'raw' })).to.equal(data);
+            for (const secret of [new Uint8Array([1]), shortKey, longKey]) {
+                const message =
+                    `AES-256-${mode} needs a 32 byte key, got ${secret.length}. Derive one with \`deriveKey\`, or ` +
+                    'hash the secret. To fit the key as iso-crypto 4 did, pass the option unsafeFitKey: true.';
+                for (const unsafeFitKey of [undefined, false]) {
+                    const options = { encryption, unsafeFitKey, hash: 'raw' } as const;
+                    await expect(source.encrypt({ data, secret }, options)).to.be.rejectedWith(
+                        IsoCrypto.IsoCryptoInputError,
+                        message
+                    );
+                    await expect(
+                        source.decrypt(
+                            { encrypted: new Uint8Array(32), iv: new Uint8Array(16), secret },
+                            options
+                        )
+                    ).to.be.rejectedWith(IsoCrypto.IsoCryptoInputError, message);
+                }
+                expect(
+                    await roundTrip(secret, { encryption, hash: 'raw', unsafeFitKey: true })
+                ).to.equal(data);
+            }
+
+            const sha1 = { encryption, hash: { algorithm: 'SHA1' } } as const;
+            await expect(source.encrypt({ data, secret: 'x' }, sha1)).to.be.rejectedWith(
+                IsoCrypto.IsoCryptoInputError,
+                `AES-256-${mode} needs a 32 byte key, but the hash is only 20 bytes. Use a longer hash. ` +
+                    'To fit the key as iso-crypto 4 did, pass the option unsafeFitKey: true.'
+            );
+            expect(await roundTrip('x', { ...sha1, unsafeFitKey: true })).to.equal(data);
             expect(
-                await roundTrip('short', {
-                    encryption: { cipher: 'AES', size: 256, mode },
-                    hash: 'raw',
-                })
+                await roundTrip('x', { ...sha1, encryption: { cipher: 'AES', size: 128, mode } })
             ).to.equal(data);
         }
     };
