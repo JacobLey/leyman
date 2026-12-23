@@ -480,7 +480,8 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
             { value: { literal: { size: 2 } } },
         ],
     },
-    // Each level could be either branch until the innermost value
+    // Each level could be either branch until its own `y`. Only a few levels, as a validator that tries each branch in turn
+    // takes twice as long for every one
     branchesOfRecursion: {
         schema: {
             $ref: '#/$defs/Tree',
@@ -504,7 +505,7 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
         samples: [
             { y: 1 },
             // eslint-disable-next-line unicorn/no-array-reduce -- Nests a value in each other
-            Array.from({ length: 40 }).reduce<object>(
+            Array.from({ length: 8 }).reduce<object>(
                 (x, _, index) => ({ x, y: index % 3 ? index : 'a' }),
                 { y: 1 }
             ),
