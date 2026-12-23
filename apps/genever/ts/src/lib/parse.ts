@@ -442,4 +442,5 @@ export const parseYaml = (text: string): unknown => yamlToJson(parseYamlDocument
  * @throws {GeneverInvalidSchemaError} if a YAML value has no JSON equivalent
  */
 export const parseText = (text: string, isYamlText: boolean): unknown =>
-    isYamlText ? parseYaml(text) : JSON.parse(text);
+    // A byte order mark isn't JSON, but some editors write one: https://datatracker.ietf.org/doc/html/rfc8259#section-8.1
+    isYamlText ? parseYaml(text) : JSON.parse(text.replace(/^\u{FEFF}/v, ''));

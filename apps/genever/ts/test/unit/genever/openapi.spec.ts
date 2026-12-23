@@ -296,8 +296,39 @@ suite('OpenAPI documents', () => {
         expect(() => genever({ openapi: '2.0' })).to.throw(GeneverUnsupportedError);
     });
 
-    test('version must be a string', () => {
-        expect(() => genever({ openapi: 3 })).to.throw(GeneverUnsupportedError);
+    test('version must be a string of three numbers', () => {
+        // Unquoted in YAML, 3.1 is a number
+        for (const [openapi, found] of [
+            [3.1, '3.1'],
+            ['3.1', '"3.1"'],
+            ['3', '"3"'],
+            [null, 'null'],
+        ] as const) {
+            expect(() => genever({ openapi })).to.throw(
+                GeneverInvalidSchemaError,
+                `openapi must be a version in quotes, such as "3.1.0", found ${found} (at #/openapi)`
+            );
+        }
+    });
+
+    test('Swagger 2.0 is not supported', () => {
+        for (const swagger of ['2.0', 2]) {
+            for (const isStrict of [true, false]) {
+                expect(() =>
+                    genever(
+                        { swagger, definitions: { A: { type: 'string' } } },
+                        { strict: isStrict }
+                    )
+                ).to.throw(
+                    GeneverUnsupportedError,
+                    'Swagger 2.0 documents are not supported: convert it to OpenAPI 3.0 or 3.1 (at #/swagger)'
+                );
+            }
+        }
+        expectGenerated(
+            { type: 'object', properties: { swagger: { const: '2.0' } } },
+            { Schema: '{ swagger?: "2.0" }' }
+        );
     });
 
     test('OpenAPI keywords outside a document', () => {

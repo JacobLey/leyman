@@ -1,7 +1,7 @@
 import type { geneverFile } from './genever-file.js';
 import type { Bundle } from './lib/load.js';
 import { Converter, readTypedMinItems } from './lib/convert.js';
-import { openApiDialect } from './lib/openapi.js';
+import { inputDialect } from './lib/openapi.js';
 import { printDoc, printType } from './lib/print.js';
 import { defaultBaseUri } from './lib/resources.js';
 
@@ -133,7 +133,7 @@ export const generate = (
     { aliases, files, input: schema }: Bundle,
     options: GeneverOptions
 ): GeneratedSource => {
-    const documentDialect = openApiDialect(schema);
+    const documentDialect = inputDialect(schema);
     const converter = new Converter(schema, {
         aliases,
         files,

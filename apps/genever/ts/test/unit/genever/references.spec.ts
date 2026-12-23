@@ -429,6 +429,33 @@ suite('references', () => {
             expectGenerated({ $defs: { '1st': { type: 'number' } } }, { T1st: 'number' });
         });
 
+        test('only have characters TypeScript allows', () => {
+            expectGenerated(
+                {
+                    $defs: {
+                        // A number, but not a digit
+                        'area²': { type: 'string' },
+                        '½ price': { type: 'number' },
+                        // A combining mark, which can't be first
+                        'cafe\u{301}': { type: 'boolean' },
+                        '\u{301}a': { type: 'null' },
+                        Ⅷ: { const: 8 },
+                        $a: { const: 1 },
+                        '٣d': { const: 3 },
+                    },
+                },
+                {
+                    Area: 'string',
+                    Price: 'number',
+                    'Cafe\u{301}': 'boolean',
+                    'T\u{301}a': 'null',
+                    Ⅷ: '8',
+                    $a: '1',
+                    T٣d: '3',
+                }
+            );
+        });
+
         test('do not shadow types used by generated code', () => {
             expectGenerated(
                 { $defs: { record: { type: 'object' } } },

@@ -16,7 +16,7 @@ import {
     readIfExists,
     recordInputs,
 } from './lib/manifest-inputs.js';
-import { openApiDialect } from './lib/openapi.js';
+import { inputDialect } from './lib/openapi.js';
 import { isYaml, parseText } from './lib/parse.js';
 
 /**
@@ -104,7 +104,7 @@ export const generateFile = async (
     const inputText = await readFile(inputPath, 'utf8');
     const sources = new Map([[baseUri, inputText]]);
     const schema = parseText(inputText, isYaml(baseUri));
-    const documentDialect = openApiDialect(schema);
+    const documentDialect = inputDialect(schema);
     const bundled = await loadReferences(schema, {
         baseUri,
         fetchTimeout,

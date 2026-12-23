@@ -92,6 +92,19 @@ suite('geneverFile', () => {
         expect(result.output).to.equal(ctx.resolve('user.json.ts'));
     });
 
+    withTmpDir.test('reads a file that starts with a byte order mark', async ctx => {
+        for (const [name, text] of [
+            ['json.json', '\u{FEFF}{ "type": "string", "allOf": [{ "$ref": "ref.json" }] }'],
+            ['ref.json', '\u{FEFF}{ "type": "string" }'],
+            ['yaml.yaml', '\u{FEFF}type: string'],
+        ] as const) {
+            await writeFile(ctx.resolve(name), text);
+        }
+        for (const input of ['json.json', 'yaml.yaml']) {
+            await geneverFile(ctx.resolve(input));
+        }
+    });
+
     withTmpDir.test('writes nothing with dryRun', async ctx => {
         await ctx.writeJson('user.json', userSchema);
 
