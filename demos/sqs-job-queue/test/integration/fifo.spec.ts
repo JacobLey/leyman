@@ -11,7 +11,7 @@ import {
 import { expect } from '@leyman/expect';
 import { suite } from 'mocha-chain';
 import { createStore, uniqueName, withAws } from '#test/helpers/aws.js';
-import { peek, pollJobs } from '#test/helpers/queue.js';
+import { peek, pollJobs, unexpected } from '#test/helpers/queue.js';
 
 /**
  * Worker options for a queue, with short polls and retries delivered at once.
@@ -27,9 +27,9 @@ const options = (context: AwsContext, queueUrl: string, handle: JobHandler): Wor
     sqs: context.sqs,
     store: createStore(context),
     visibilityTimeoutMs: 30_000,
-    leaseMs: 60_000,
     retryDelayMs: () => 0,
     waitTimeMs: 0,
+    onError: unexpected,
 });
 
 const groupA = [
@@ -63,7 +63,7 @@ suite('FIFO queue', () => {
                 ran.push(id);
             },
             visibilityTimeoutMs: 30_000,
-            leaseMs: 60_000,
+            onError: unexpected,
             retryDelayMs: () => 0,
             waitTimeMs: 0,
         });

@@ -48,6 +48,12 @@ export interface JobQueue {
 }
 
 const millisecondsPerSecond = 1000;
+/**
+ * 14 days, the longest SQS keeps a message. A job moved to a standard dead-letter queue keeps the age it had, so with
+ * SQS's default of 4 days one that failed for a while could be gone before anyone looked
+ * (https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html).
+ */
+const deadLetterRetentionSeconds = 1_209_600;
 
 /**
  * Whether a queue is FIFO, which SQS requires its name to say.
@@ -67,7 +73,8 @@ export const toSeconds = (ms: number): number => Math.ceil(ms / millisecondsPerS
 
 /**
  * Creates a queue with a dead-letter queue, which takes a job after `maxReceiveCount` deliveries. A FIFO queue's
- * dead-letter queue is FIFO too, as SQS requires. Creating a queue that exists with the same attributes returns it.
+ * dead-letter queue is FIFO too, as SQS requires, and it keeps jobs for 14 days. Creating a queue that exists with the
+ * same attributes returns it.
  *
  * @param sqs - Client
  * @param options - Name, kind, visibility timeout and deliveries
@@ -94,7 +101,9 @@ export const createJobQueue = async (
         return [url!, created!.QueueArn!];
     };
 
-    const [deadLetterUrl, deadLetterArn] = await create(`${name}-dead-letter${suffix}`, {});
+    const [deadLetterUrl, deadLetterArn] = await create(`${name}-dead-letter${suffix}`, {
+        MessageRetentionPeriod: String(deadLetterRetentionSeconds),
+    });
     const [queueUrl, queueArn] = await create(`${name}${suffix}`, {
         VisibilityTimeout: String(toSeconds(visibilityTimeoutMs)),
         RedrivePolicy: JSON.stringify({ deadLetterTargetArn: deadLetterArn, maxReceiveCount }),

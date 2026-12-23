@@ -60,7 +60,7 @@ export class JobLeaseLostError extends JobQueueError {
 }
 
 /**
- * A worker option that can't work: a `leaseMs` that a heartbeat can't renew in time, or a store without
+ * A worker option that can't work: a `ttlMs` that forgets a job while it runs, or a store without
  * idempotency-keys' optional `renew`.
  */
 export class WorkerOptionError extends JobQueueError {

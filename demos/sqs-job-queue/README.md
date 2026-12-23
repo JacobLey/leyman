@@ -42,9 +42,11 @@ const worker = createWorker({
     queueUrl: queue.queueUrl,
     store: new DynamoDbStore({ connection: new DynamoDB() }),
     handle: async (job, jobSignal) => sendEmail(job.payload, jobSignal),
+    // Extended every 10 seconds, however long a job runs
     visibilityTimeoutMs: 30_000,
-    // Renewed every 10 seconds, so a few heartbeats' worth, however long a job runs
-    leaseMs: 60_000,
+    onError: (error, result) => {
+        console.error(result?.jobId ?? 'receive', error);
+    },
 });
 
 await worker.run(signal);
@@ -52,18 +54,22 @@ await worker.run(signal);
 
 ## How it works
 
-- `createJobQueue()` creates a queue with a dead-letter queue (`maxReceiveCount`), FIFO or standard. A FIFO queue's dead-letter queue is FIFO too, as SQS requires.
-- `sendJobs()` sends in batches of 10. A batch answers `200` even when some messages fail, so each entry in `Failed` is read: a sender fault fails at once, anything else is sent again up to `maxAttempts`, and what still failed is thrown together as a `SendJobsError`. On FIFO, the job id is the deduplication id.
-- `createWorker()` receives with long polling, and claims each job's id through idempotency-keys' `begin()` (scope the queue, a fixed operation, the fingerprint the SHA-256 of the body). A job that ran is deleted without running again; one still running is left to come back. A failed job is released and made visible again after `retryDelayMs`. While a job runs, a heartbeat every third of `visibilityTimeoutMs` extends its visibility and renews its idempotency lease (`attempt.renew()`). A heartbeat that fails at either, or finds the lease taken over (`JobLeaseLostError`), aborts the handler's signal. On FIFO, the heartbeat extends the rest of the job's group too, a group stops at its first job that didn't finish, and other groups go on.
+- `createJobQueue()` creates a queue with a dead-letter queue (`maxReceiveCount`), FIFO or standard. A FIFO queue's dead-letter queue is FIFO too, as SQS requires, and dead letters are kept for 14 days, the longest SQS allows.
+- `sendJobs()` sends in batches of up to 10 jobs and 1 MiB, SQS's limits. A batch answers `200` even when some messages fail, so each entry in `Failed` is read: a sender fault fails at once, anything else is sent again after `retryDelayMs`, up to `maxAttempts`, and what still failed is thrown together as a `SendJobsError`. On FIFO, the job id is the deduplication id.
+- `createWorker()` receives with long polling, and claims each job's id through idempotency-keys' `begin()` (scope the queue, a fixed operation, the fingerprint the SHA-256 of the body). A job that ran is deleted without running again; one still running is left to come back, after at least `visibilityTimeoutMs`. A failed job is released and made visible again after `retryDelayMs`. While a job runs, a heartbeat every third of `visibilityTimeoutMs` extends its visibility and renews its idempotency lease (`attempt.renew()`). A heartbeat that fails at either, or finds the lease taken over (`JobLeaseLostError`), aborts the handler's signal. On FIFO, the heartbeat extends the rest of the job's group too, a group stops at its first job that didn't finish, and other groups go on.
 - `redriveDeadLetters()` starts a message move task and waits for it to end.
 
-`poll()` receives once and returns what became of each message (`done`, `duplicate`, `busy`, `failed`, `reused`, `invalid`, `lost` or `deferred`), which is what the tests drive. `run()` polls until its signal aborts, then lets the jobs it has finish.
+`poll()` receives once and returns what became of each message (`done`, `duplicate`, `busy`, `failed`, `reused`, `invalid`, `lost` or `deferred`), which is what the tests drive. A call to SQS or the store that fails while handling one message becomes that message's `error`, and the others go on. `run()` polls until its signal aborts, then lets the jobs it has finish. It hands every failure to `onError` and carries on, waiting `receiveRetryDelayMs` after a receive that failed.
+
+`poll()` returns once the slowest of up to 10 jobs ends, so the finished ones wait for it before the worker receives again. That keeps the demo short. When some of your jobs take far longer than others, run several workers with a small `maxMessages`, or keep them on queues of their own.
 
 ## What was learned
 
 - SQS delivers at least once, so jobs are keyed by an id the producer assigns, never `MessageId`: a producer's retry sends a new message, and on AWS, a redrive gives each message a new `MessageId` too.
 - FIFO deduplication lasts 5 minutes, and only for one queue; the idempotency key lasts `ttlMs` (24 hours by default), which covers standard queues and late retries.
-- The heartbeat renews the idempotency lease as well as SQS visibility, so `leaseMs` only covers the time between heartbeats, plus a slow call and clock drift between workers, not the longest job. A worker that crashes stops renewing, so its job is taken over a lease later rather than a longest job later. `createWorker()` throws a `WorkerOptionError` for a `leaseMs` no longer than one heartbeat's interval, or a store without `renew`.
+- The heartbeat renews the idempotency lease as well as SQS visibility, so the lease only covers the time between heartbeats, plus a slow call and clock drift between workers, not the longest job. A worker that crashes stops renewing, so its job is taken over a visibility timeout later rather than a longest job later.
+- The lease has to run out before the message shows again. If it lasts longer, a crashed worker's job comes back to be found `busy`, several times over with a short retry delay, and each of those deliveries counts towards `maxReceiveCount`: the job reaches the dead-letter queue without having been retried once. So the lease isn't an option of its own. It is two thirds of `visibilityTimeoutMs`, which is two heartbeats, and a `busy` message waits at least the whole timeout.
+- A job that ran is deleted even when the store then fails to record it. Left there, it would certainly run again; deleted, it only runs again if the producer sent it twice. It counts as `lost`.
 - A renewal that finds the job's token gone means another delivery took the job over, after a heartbeat ran so late that the lease ran out, so the worker stops the job. One that fails stops it too: the lease may run out before the next heartbeat.
 - The worker waits for a job's heartbeat calls before it reports the job, so its SQS client needs a request timeout (the SDK has none by default): a call that never answers would otherwise hold up the job and its group.
 - A heartbeat that fails stops the job, since another worker may have it by then. But the worker doesn't count on a heartbeat noticing that it lost the message: the emulator accepts an expired receipt handle (below), and AWS only documents that the latest handle is the one to use. The lease is what keeps two runs apart.
@@ -72,7 +78,7 @@ await worker.run(signal);
 - A heartbeat still running when the handler ends is waited for, so its extension can't land after the visibility the job's outcome sets, which would hide a failed job for the whole visibility timeout rather than its retry delay.
 - A job can run to its end and still find, as it records that it ran, that its lease ran out and another delivery took it over. Its message is deleted (if this delivery still holds it), as the job ran, but the outcome is `lost` rather than `done`, since that delivery may be running the job too, and on FIFO the rest of its group is deferred, as that delivery has the group.
 - A job id reused with another body (`reused`) and a body that isn't a job (`invalid`) can never succeed, so they are left to reach the dead-letter queue rather than deleted, where someone can look at them.
-- The emulator can't fail a message on its side or fail a move task, and a lease can't be taken over without waiting it out, so those paths (a renewal or a response that finds the job taken over), and a renewal that fails, are tested through thin fakes, labelled as such.
+- The emulator can't fail a message on its side or fail a move task, and a lease can't be taken over without waiting it out, so those paths (a renewal or a response that finds the job taken over), and a renewal that fails, are tested through thin fakes, labeled as such.
 
 ## Where the emulator differs from AWS
 

@@ -9,7 +9,7 @@ import {
 import { expect } from '@leyman/expect';
 import { suite } from 'mocha-chain';
 import { createStore, uniqueName, withAws } from '#test/helpers/aws.js';
-import { peek, pollOutcomes } from '#test/helpers/queue.js';
+import { peek, pollOutcomes, unexpected } from '#test/helpers/queue.js';
 
 /**
  * The client, with `ListMessageMoveTasks` answered by a fake: the emulator can't make a move task fail.
@@ -51,6 +51,14 @@ suite('Dead letters', () => {
         }),
     }));
 
+    withQueue.test('Keeps dead letters for 14 days', async ({ sqs, queue }) => {
+        const { Attributes: attributes } = await sqs.getQueueAttributes({
+            QueueUrl: queue.deadLetterUrl,
+            AttributeNames: ['MessageRetentionPeriod'],
+        });
+        expect(attributes).to.deep.equal({ MessageRetentionPeriod: String(14 * 24 * 60 * 60) });
+    });
+
     withQueue.test(
         'Moves a job that keeps failing to the dead-letter queue, and back once fixed',
         async context => {
@@ -69,7 +77,7 @@ suite('Dead letters', () => {
                     ran.push(id);
                 },
                 visibilityTimeoutMs: 30_000,
-                leaseMs: 60_000,
+                onError: unexpected,
                 retryDelayMs: () => 0,
                 waitTimeMs: 0,
             });

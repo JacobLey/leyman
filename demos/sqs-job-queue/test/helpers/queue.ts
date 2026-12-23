@@ -78,6 +78,16 @@ export const watchDeletes = (
 };
 
 /**
+ * A worker's `onError` for a test where nothing should fail. Only `run()` calls it.
+ *
+ * @param error - What failed
+ * @throws {unknown} The error, which fails the test
+ */
+export const unexpected = (error: unknown): never => {
+    throw error;
+};
+
+/**
  * Polls once, keeping only what a test can assert exactly: message ids are random.
  *
  * @param worker - Worker to poll

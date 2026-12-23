@@ -41,6 +41,46 @@ suite('sendJobs', () => {
         expect(received.toSorted((a, b) => a.localeCompare(b))).to.deep.equal(ids);
     });
 
+    withQueue.test('Sends big jobs in batches of at most 1 MiB', async ({ sqs, queue }) => {
+        const batches: number[] = [];
+        // Two bytes a character, so a size counted in characters would be half of what SQS counts. Three fit in 1 MiB
+        const big = (id: string): Job => ({ id, type: 'email', payload: 'é'.repeat(150_000) });
+        await sendJobs(
+            {
+                sendMessageBatch: async input => {
+                    batches.push(input.Entries!.length);
+                    return sqs.sendMessageBatch(input);
+                },
+            },
+            { queueUrl: queue.queueUrl },
+            ['a', 'b', 'c', 'd', 'e'].map(id => big(id))
+        );
+
+        expect(batches).to.deep.equal([3, 2]);
+        expect(await drain(sqs, queue.queueUrl)).to.have.length(5);
+    });
+
+    withQueue.test('Fails a job over 1 MiB, after sending the rest', async ({ sqs, queue }) => {
+        // A body of exactly 1 MiB is the most SQS takes
+        const empty = JSON.stringify({ id: 'fits', type: 'email', payload: '' });
+        const fits: Job = {
+            id: 'fits',
+            type: 'email',
+            payload: 'x'.repeat(1_048_576 - empty.length),
+        };
+        await expect(
+            sendJobs(sqs, queue, [
+                fits,
+                { id: 'huge', type: 'email', payload: 'x'.repeat(1_048_576) },
+                job('small'),
+            ])
+        )
+            .to.be.rejectedWith(SendJobsError)
+            .and.eventually.have.property('failed')
+            .that.deep.equals([{ jobId: 'huge', code: 'MessageTooLong', senderFault: true }]);
+        expect(await drain(sqs, queue.queueUrl)).to.have.length(2);
+    });
+
     withQueue.test('Fails a job SQS refuses, after sending the rest', async ({ sqs, queue }) => {
         // SQS allows only some Unicode characters in a body, and refuses others (here U+FFFF, which JSON leaves as
         // is) as the sender's fault:
@@ -75,9 +115,21 @@ suite('sendJobs', () => {
                     };
                 },
             };
-            await sendJobs(flaky, queue, [job('a'), job('b')]);
+            const waits: number[] = [];
+            await sendJobs(
+                flaky,
+                {
+                    ...queue,
+                    retryDelayMs: attempts => {
+                        waits.push(attempts);
+                        return 0;
+                    },
+                },
+                [job('a'), job('b')]
+            );
 
             expect(calls).to.equal(2);
+            expect(waits).to.deep.equal([1]);
             expect(await drain(sqs, queue.queueUrl)).to.have.length(2);
         }
     );
@@ -100,7 +152,11 @@ suite('sendJobs', () => {
             },
         };
 
-        await expect(sendJobs(failing, { queueUrl: queue.queueUrl, maxAttempts: 2 }, [job('a')]))
+        await expect(
+            sendJobs(failing, { queueUrl: queue.queueUrl, maxAttempts: 2, retryDelayMs: () => 0 }, [
+                job('a'),
+            ])
+        )
             .to.be.rejectedWith(SendJobsError)
             .and.eventually.have.property('failed')
             .that.deep.equals([{ jobId: 'a', code: 'InternalError', senderFault: false }]);

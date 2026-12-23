@@ -20,7 +20,7 @@ import {
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { createStore, uniqueName, withAws } from '#test/helpers/aws.js';
-import { peek, pollJobs, pollOutcomes, watchDeletes } from '#test/helpers/queue.js';
+import { peek, pollJobs, pollOutcomes, unexpected, watchDeletes } from '#test/helpers/queue.js';
 
 const job: Job = { id: 'job-1', type: 'email', payload: { to: 'a@example.com' } };
 
@@ -79,9 +79,9 @@ const options = (context: AwsContext, queueUrl: string, handle: JobHandler): Wor
     sqs: context.sqs,
     store: createStore(context),
     visibilityTimeoutMs: 30_000,
-    leaseMs: 60_000,
     retryDelayMs: () => 0,
     waitTimeMs: 0,
+    onError: unexpected,
 });
 
 /**
@@ -132,17 +132,16 @@ suite('Worker', () => {
         }),
     }));
 
-    withQueue.test("Refuses a leaseMs that a heartbeat can't renew in time", async context => {
+    withQueue.test('Refuses a ttlMs that forgets a job while it runs', async context => {
         const { queue } = context;
         expect(() =>
             createWorker({
                 ...options(context, queue.queueUrl, recorder().handle),
-                // The heartbeat runs every 10 seconds
-                leaseMs: 10_000,
+                ttlMs: 30_000,
             })
         )
             .to.throw(WorkerOptionError)
-            .with.property('option', 'leaseMs');
+            .with.property('option', 'ttlMs');
     });
 
     withQueue.test('Refuses a store without renew', async context => {
@@ -267,7 +266,13 @@ suite('Worker', () => {
             ...options(context, queue.queueUrl, first.handle),
             maxMessages: 1,
         });
-        const workerB = createWorker(options(context, queue.queueUrl, second.handle));
+        const workerB = createWorker({
+            ...options(context, queue.queueUrl, second.handle),
+            // Shows the message again at once, rather than wait out a visibility timeout
+            sqs: wrap(sqs, async input =>
+                sqs.changeMessageVisibility({ ...input, VisibilityTimeout: 0 })
+            ),
+        });
 
         await sendJobs(sqs, queue, [job]);
         const polledA = pollOutcomes(workerA);
@@ -445,12 +450,11 @@ suite('Worker', () => {
                         renewedAt[renewals.length - 1]!.resolve();
                         return isRenewed;
                     }),
-                    leaseMs: 15_000,
                 });
                 await sendJobs(sqs, queue, [job]);
                 const polled = pollOutcomes(worker);
                 await started.promise;
-                // Three heartbeats, so the job runs twice as long as its lease
+                // Three heartbeats of 10 seconds each, so the job runs past its lease of 20
                 for (const renewed of renewedAt) {
                     await clock.tickAsync(10_000);
                     await renewed.promise;
@@ -539,7 +543,298 @@ suite('Worker', () => {
         });
     });
 
+    suite('When a call fails', () => {
+        const failure = new Error('Unreachable');
+        const fail = async (): Promise<never> => {
+            throw failure;
+        };
+
+        withQueue.test(
+            'Fails only the job whose call failed, and runs the others',
+            async context => {
+                const { sqs, queue } = context;
+                const store = createStore(context);
+                const { handle, calls } = recorder();
+                let isClaimed = false;
+                const watched = watchDeletes(sqs);
+                const worker = createWorker({
+                    ...options(context, queue.queueUrl, handle),
+                    sqs: watched.sqs,
+                    store: {
+                        ...withRenew(store, async params => store.renew!(params)),
+                        // A fake: the first claim fails, as it would if the store were unreachable for a moment
+                        claim: async params => {
+                            if (!isClaimed) {
+                                isClaimed = true;
+                                throw failure;
+                            }
+                            return store.claim(params);
+                        },
+                    },
+                });
+                await sendJobs(
+                    sqs,
+                    queue,
+                    ['a', 'b', 'c'].map(id => ({ ...job, id }))
+                );
+
+                const results = await worker.poll();
+                expect(results.map(({ outcome }) => outcome)).to.have.members([
+                    'done',
+                    'done',
+                    'failed',
+                ]);
+                expect(results.find(({ outcome }) => outcome === 'failed')!.error).to.equal(
+                    failure
+                );
+                // It never ran, and comes again to
+                expect(calls).to.have.length(2);
+                expect(await pollOutcomes(worker)).to.deep.equal(['done']);
+                expect(calls).to.have.length(3);
+                expect(watched.undeleted()).to.deep.equal([]);
+            }
+        );
+
+        withQueue.test(
+            "Reports a job's failure along with the failure to release it",
+            async context => {
+                const { sqs, queue } = context;
+                const jobFailure = new Error('SMTP is down');
+                const store = createStore(context);
+                const worker = createWorker({
+                    ...options(context, queue.queueUrl, async () => {
+                        throw jobFailure;
+                    }),
+                    store: {
+                        ...withRenew(store, async params => store.renew!(params)),
+                        release: fail,
+                    },
+                });
+                await sendJobs(sqs, queue, [job]);
+
+                const [result] = await worker.poll();
+                expect(result).to.include({ jobId: 'job-1', outcome: 'failed' });
+                expect(result!.error)
+                    .to.be.an.instanceOf(AggregateError)
+                    .with.property('errors')
+                    .that.deep.equals([jobFailure, failure]);
+            }
+        );
+
+        withQueue.test(
+            "Reports a job's failure along with the failure to bring it back",
+            async context => {
+                const { sqs, queue } = context;
+                const jobFailure = new Error('SMTP is down');
+                const worker = createWorker({
+                    ...options(context, queue.queueUrl, async () => {
+                        throw jobFailure;
+                    }),
+                    sqs: wrap(sqs, fail),
+                });
+                await sendJobs(sqs, queue, [job]);
+
+                const [result] = await worker.poll();
+                expect(result).to.include({ jobId: 'job-1', outcome: 'failed' });
+                expect(result!.error)
+                    .to.be.an.instanceOf(AggregateError)
+                    .with.property('errors')
+                    .that.deep.equals([jobFailure, failure]);
+            }
+        );
+
+        withQueue.test(
+            'Deletes a job that ran but could not be recorded, as lost',
+            async context => {
+                const { sqs, queue } = context;
+                const { handle, calls } = recorder();
+                const store = createStore(context);
+                const watched = watchDeletes(sqs);
+                const worker = createWorker({
+                    ...options(context, queue.queueUrl, handle),
+                    sqs: watched.sqs,
+                    store: {
+                        ...withRenew(store, async params => store.renew!(params)),
+                        complete: fail,
+                    },
+                });
+                await sendJobs(sqs, queue, [job]);
+
+                const [result] = await worker.poll();
+                expect(result).to.include({ outcome: 'lost', error: failure });
+                expect(calls).to.have.length(1);
+                // Left there, it would run again
+                expect(watched.undeleted()).to.deep.equal([]);
+            }
+        );
+
+        withAws.test(
+            'Skips a job that ran but could not be deleted when it comes again',
+            async context => {
+                const { sqs } = context;
+                // Its messages show again at once, as after a visibility timeout
+                const queue = await createJobQueue(sqs, {
+                    name: uniqueName(),
+                    visibilityTimeoutMs: 0,
+                    maxReceiveCount: 5,
+                });
+                const { handle, calls } = recorder();
+                const base = options(context, queue.queueUrl, handle);
+                const cutOff = createWorker({
+                    ...base,
+                    sqs: {
+                        receiveMessage: async input => sqs.receiveMessage(input),
+                        changeMessageVisibility: async input => sqs.changeMessageVisibility(input),
+                        deleteMessage: fail,
+                    },
+                });
+                await sendJobs(sqs, queue, [job]);
+
+                const [result] = await cutOff.poll();
+                expect(result).to.include({ outcome: 'done', error: failure });
+                expect(await pollOutcomes(createWorker(base))).to.deep.equal(['duplicate']);
+                expect(calls).to.have.length(1);
+            }
+        );
+    });
+
+    suite('When a worker dies', () => {
+        // The store's clock is this process's, so a test moves it. SQS's isn't, so the queue shows a message again at
+        // once, and the clock says when that is. Heartbeats never fire, as a dead worker's don't
+        const withClock = withAws.beforeEach(async ({ sqs }) => ({
+            clock: sinon.useFakeTimers({
+                now: Date.now(),
+                toFake: ['Date', 'setInterval', 'clearInterval'],
+            }),
+            queue: await createJobQueue(sqs, {
+                name: uniqueName(),
+                visibilityTimeoutMs: 0,
+                maxReceiveCount: 2,
+            }),
+        }));
+        withClock.afterEach(({ clock }) => {
+            clock.restore();
+        });
+
+        /**
+         * Starts a job on a worker that dies while it runs: its handler never ends.
+         *
+         * @param context - The run's clients and table
+         * @param queueUrl - URL of the queue to work on
+         */
+        const dieRunning = async (context: AwsContext, queueUrl: string): Promise<void> => {
+            const started = pDefer();
+            const dying = createWorker(
+                options(context, queueUrl, async () => {
+                    started.resolve();
+                    await new Promise(() => {});
+                })
+            );
+            void dying.poll();
+            await started.promise;
+        };
+
+        withClock.test('Runs its job on the next delivery', async context => {
+            const { sqs, queue, clock } = context;
+            const { handle, calls } = recorder();
+            await sendJobs(sqs, queue, [job]);
+            await dieRunning(context, queue.queueUrl);
+            // SQS shows the message again a visibility timeout after the last heartbeat
+            clock.setSystemTime(Date.now() + 30_000);
+
+            const worker = createWorker(options(context, queue.queueUrl, handle));
+            expect(await pollOutcomes(worker)).to.deep.equal(['done']);
+            // The second delivery of 2: one more, spent on finding it busy, would have gone to the dead-letter queue
+            expect(calls.map(({ receiveCount }) => receiveCount)).to.deep.equal([2]);
+        });
+
+        withClock.test(
+            'Hides a duplicate of its job until its lease has run out',
+            async context => {
+                const { sqs, queue } = context;
+                const { handle, calls } = recorder();
+                await sendJobs(sqs, queue, [job]);
+                await dieRunning(context, queue.queueUrl);
+
+                const hidden: number[] = [];
+                const worker = createWorker({
+                    ...options(context, queue.queueUrl, handle),
+                    sqs: wrap(sqs, async input => {
+                        hidden.push(input.VisibilityTimeout!);
+                        return sqs.changeMessageVisibility(input);
+                    }),
+                });
+                expect(await pollOutcomes(worker)).to.deep.equal(['busy']);
+                // A visibility timeout, past the 20 seconds of its lease, though retryDelayMs says to come back at once
+                expect(hidden).to.deep.equal([30]);
+                expect(calls).to.deep.equal([]);
+            }
+        );
+    });
+
     suite('run', () => {
+        withQueue.test('Reports each failure and carries on', async context => {
+            const { sqs, queue } = context;
+            const controller = new AbortController();
+            const down = new Error('SQS is down');
+            const jobFailure = new Error('SMTP is down');
+            const errors: unknown[] = [];
+            const delays: number[] = [];
+            let receives = 0;
+            const { handle, calls } = recorder(async (_received, _signal, call) => {
+                if (call === 1) {
+                    throw jobFailure;
+                }
+                controller.abort();
+            });
+            const worker = createWorker({
+                ...options(context, queue.queueUrl, handle),
+                // A fake: the first two receives fail, as they would while SQS is unreachable
+                sqs: {
+                    ...wrap(sqs, async input => sqs.changeMessageVisibility(input)),
+                    receiveMessage: async (input, requestOptions) => {
+                        receives++;
+                        if (receives <= 2) {
+                            throw down;
+                        }
+                        return sqs.receiveMessage(input, requestOptions);
+                    },
+                },
+                receiveRetryDelayMs: failures => {
+                    delays.push(failures);
+                    return 0;
+                },
+                onError: (error, result) => {
+                    errors.push([error, result?.jobId ?? null]);
+                },
+            });
+            await sendJobs(sqs, queue, [job]);
+            await worker.run(controller.signal);
+
+            expect(errors).to.deep.equal([
+                [down, null],
+                [down, null],
+                [jobFailure, 'job-1'],
+            ]);
+            expect(delays).to.deep.equal([1, 2]);
+            expect(calls).to.have.length(2);
+        });
+
+        withQueue.test('Stops while it waits to receive again', async context => {
+            const { queue } = context;
+            const controller = new AbortController();
+            const worker = createWorker({
+                ...options(context, `${queue.queueUrl}-missing`, recorder().handle),
+                onError: () => {
+                    // Once run() is waiting
+                    setImmediate(() => {
+                        controller.abort();
+                    });
+                },
+            });
+            await expect(worker.run(controller.signal)).to.eventually.equal(undefined);
+        });
+
         withQueue.test('Lets running jobs finish when stopped', async context => {
             const { sqs, queue } = context;
             const controller = new AbortController();

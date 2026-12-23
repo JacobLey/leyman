@@ -6,7 +6,8 @@ import type {
     ReceiveMessageCommandOutput,
 } from '@aws-sdk/client-sqs';
 import type { IdempotencyAttempt, IdempotencyStore } from 'idempotency-keys';
-import type { ReceivedJob } from './job.js';
+import type { Job, ReceivedJob } from './job.js';
+import { setTimeout as delay } from 'node:timers/promises';
 import { IdempotencyKeys } from 'idempotency-keys';
 import { JobLeaseLostError, WorkerOptionError } from './errors.js';
 import { decodeJob, fingerprintBody } from './job.js';
@@ -45,19 +46,14 @@ export interface WorkerOptions {
     readonly store: IdempotencyStore;
     readonly handle: JobHandler;
     /**
-     * How long a job stays hidden from other workers after each heartbeat, rounded up to whole seconds. The heartbeat
-     * runs every third of it, so a slow call to SQS doesn't let the job show, and renews the job's lease too.
+     * How long a job stays hidden from other workers after each heartbeat, rounded up to whole seconds, and so how
+     * long a job waits when its worker crashes. The heartbeat runs every third of it, so a slow call to SQS doesn't
+     * let the job show. It also renews the job's lease, which lasts two thirds: a heartbeat may come a third late (a
+     * slow call, or clocks that differ), and a job whose worker crashed is free by the time SQS delivers it again.
      */
     readonly visibilityTimeoutMs: number;
     /**
-     * How long a job's claim lasts without a heartbeat renewing it, after which another delivery may take the job
-     * over (a worker that crashed stops renewing). Each heartbeat renews it, so it only has to cover the time between
-     * heartbeats (a third of `visibilityTimeoutMs`), plus a slow call to the store and the clock drift between
-     * workers: a few heartbeats' worth is plenty. Must be more than one heartbeat's interval.
-     */
-    readonly leaseMs: number;
-    /**
-     * How long a job's id is remembered, to skip it when it comes again.
+     * How long a job's id is remembered, to skip it when it comes again. More than `visibilityTimeoutMs`.
      *
      * @default 86_400_000 (24 hours)
      */
@@ -80,6 +76,17 @@ export interface WorkerOptions {
      * @default 10
      */
     readonly maxMessages?: number;
+    /**
+     * How long `run()` waits before it receives again after a receive failed, given how many failed in a row.
+     *
+     * @default Doubling from 1 second, up to 30 seconds
+     */
+    readonly receiveRetryDelayMs?: (failures: number) => number;
+    /**
+     * Called by `run()` with each failure, which it carries on after: a receive that failed (`result` is `null`), or
+     * the `error` of a job's `result`.
+     */
+    readonly onError: (error: unknown, result: JobResult | null) => void;
 }
 
 /**
@@ -87,12 +94,13 @@ export interface WorkerOptions {
  *
  * - `done`: the job ran, and the message was deleted
  * - `duplicate`: the job had already run, so the message was deleted without running it
- * - `busy`: another delivery of the job is running, so it waits to come again
- * - `failed`: the handler rejected (with `error`), so it waits to come again
+ * - `busy`: another delivery of the job is running, so it waits to come again, for at least `visibilityTimeoutMs`
+ * - `failed`: the handler rejected, or the job couldn't be claimed (with `error`), so it waits to come again
  * - `reused`: the job's id already ran with another body, so it waits, and ends up in the dead-letter queue
  * - `invalid`: the body isn't a job, so it waits, and ends up in the dead-letter queue
  * - `lost`: the job ran, and the message was deleted if this delivery still held it, but its lease had run out and
- *   another delivery took the job over, so the job may run twice. On a FIFO queue, the rest of its group is deferred, as that delivery has the group
+ *   another delivery took the job over, or the store couldn't record that it ran (with `error`), so the job may run
+ *   twice. On a FIFO queue, the rest of its group is deferred, as that delivery has the group
  * - `deferred`: on a FIFO queue, a job before it in its group didn't finish, so it's left for after that one
  */
 export type JobOutcome =
@@ -112,19 +120,29 @@ export interface JobResult {
      */
     readonly jobId: string | null;
     readonly outcome: JobOutcome;
+    /**
+     * What the handler rejected with, or a call to SQS or the store that failed while handling the message. When making
+     * a failed job ready to come again fails too, an `AggregateError` of both. A `done` job has one when its message
+     * couldn't be deleted: it comes again, as a `duplicate`.
+     */
     readonly error?: unknown;
 }
 
 export interface Worker {
     /**
-     * Receives once, and handles what came, waiting for every job to end.
+     * Receives once, and handles what came, waiting for every job to end. A failure while handling a message is that
+     * message's result, and the others go on.
+     *
+     * It returns once the slowest job ends, so up to 9 finished ones wait for it before the worker receives again. For
+     * jobs of very different lengths, run several workers with a small `maxMessages`.
      *
      * @param signal - Stops a receive that's waiting for messages
      * @returns What became of each message, in the order received
+     * @rejects {unknown} The client's error, when the receive fails
      */
     poll: (signal?: AbortSignal) => Promise<JobResult[]>;
     /**
-     * Polls until `signal` aborts, then lets the jobs it has finish.
+     * Polls until `signal` aborts, then lets the jobs it has finish. A failure goes to `onError` and never stops it.
      *
      * @param signal - Stops the worker
      */
@@ -132,9 +150,19 @@ export interface Worker {
 }
 
 const defaultTtlMs = 86_400_000;
+/**
+ * The outcomes of a job that ran, by this delivery or another, so its message is deleted.
+ */
+const finished: ReadonlySet<JobOutcome> = new Set(['done', 'duplicate', 'lost']);
+
+const bothErrors = (first: unknown, second: unknown): AggregateError =>
+    new AggregateError([first, second], 'Handling a job failed twice over');
+
 const maxDefaultRetryDelayMs = 900_000;
 const firstRetryDelayMs = 1000;
 const heartbeatsPerTimeout = 3;
+const heartbeatsPerLease = 2;
+const maxReceiveRetryDelayMs = 30_000;
 const defaultWaitTimeMs = 20_000;
 const defaultMaxMessages = 10;
 const okStatus = 200;
@@ -153,19 +181,44 @@ export const defaultRetryDelayMs = (receiveCount: number): number =>
     Math.min(firstRetryDelayMs * 2 ** (receiveCount - 1), maxDefaultRetryDelayMs);
 
 /**
+ * Doubles from 1 second per failed receive, up to 30 seconds.
+ *
+ * @param failures - Receives that failed in a row
+ * @returns Delay in milliseconds
+ */
+const defaultReceiveRetryDelayMs = (failures: number): number =>
+    Math.min(defaultRetryDelayMs(failures), maxReceiveRetryDelayMs);
+
+/**
+ * Waits, unless `signal` aborts first.
+ *
+ * @param ms - How long to wait
+ * @param signal - Ends the wait early
+ */
+const pause = async (ms: number, signal: AbortSignal): Promise<void> => {
+    try {
+        await delay(ms, undefined, { signal });
+    } catch {
+        // Only aborting rejects, and the caller checks its signal
+    }
+};
+
+/**
  * A worker for one queue. SQS delivers each message at least once, so each job's id is claimed through
  * idempotency-keys before it runs: a duplicate delivery of a job that ran is deleted, and one of a job that's running
  * waits.
  *
  * While a job runs, a heartbeat extends its visibility, so a long job isn't delivered again, and renews its lease, so
  * a duplicate delivery can't take it over. A heartbeat that fails at either, or finds the lease lost, stops the job,
- * since another worker may have it. A job that rejects is released, and comes back after `retryDelayMs`, until the
- * queue moves it to its dead-letter queue. On a FIFO queue, jobs of one group run in order, and other groups aren't
- * held up: the heartbeat of a group's running job keeps the jobs after it hidden too, as they were received with it.
+ * since another worker may have it. When a worker crashes, its heartbeats stop, and the lease runs out before the
+ * message shows again, so the next delivery runs the job. A job that rejects is released, and comes back after
+ * `retryDelayMs`, until the queue moves it to its dead-letter queue. On a FIFO queue, jobs of one group run in order,
+ * and other groups aren't held up: the heartbeat of a group's running job keeps the jobs after it hidden too, as they
+ * were received with it.
  *
  * @param options - Queue, store, handler and timings
  * @returns `poll()` to receive once, and `run()` to receive until stopped
- * @throws {WorkerOptionError} When `leaseMs` isn't more than the heartbeat's interval, or the store has no `renew`
+ * @throws {WorkerOptionError} When `ttlMs` isn't more than `visibilityTimeoutMs`, or the store has no `renew`
  */
 export const createWorker = ({
     sqs,
@@ -173,17 +226,17 @@ export const createWorker = ({
     store,
     handle,
     visibilityTimeoutMs,
-    leaseMs,
     ttlMs = defaultTtlMs,
     retryDelayMs = defaultRetryDelayMs,
     waitTimeMs = defaultWaitTimeMs,
     maxMessages = defaultMaxMessages,
+    receiveRetryDelayMs = defaultReceiveRetryDelayMs,
+    onError,
 }: WorkerOptions): Worker => {
-    const heartbeatMs = visibilityTimeoutMs / heartbeatsPerTimeout;
-    if (leaseMs <= heartbeatMs) {
+    if (ttlMs <= visibilityTimeoutMs) {
         throw new WorkerOptionError(
-            'leaseMs',
-            `${leaseMs} must be more than the heartbeat's interval (${heartbeatMs}), or a lease runs out before it is renewed`
+            'ttlMs',
+            `${ttlMs} must be more than visibilityTimeoutMs (${visibilityTimeoutMs}), or a job's id is forgotten while it runs`
         );
     }
     if (!store.renew) {
@@ -192,8 +245,15 @@ export const createWorker = ({
             'it has no renew, so a heartbeat could not renew a lease'
         );
     }
+    const heartbeatMs = visibilityTimeoutMs / heartbeatsPerTimeout;
     // `waitMs: 0`: a delivery of a running job isn't held, it comes back later
-    const keys = new IdempotencyKeys({ store, leaseMs, ttlMs, waitMs: 0 });
+    const keys = new IdempotencyKeys({
+        store,
+        ttlMs,
+        leaseMs: Math.ceil(heartbeatMs * heartbeatsPerLease),
+        waitMs: 0,
+    });
+    type Handled = Pick<JobResult, 'error' | 'outcome'>;
     const scope = queueUrl.slice(queueUrl.lastIndexOf('/') + 1);
 
     const setVisibility = async (message: Message, ms: number): Promise<void> => {
@@ -269,57 +329,95 @@ export const createWorker = ({
     };
 
     /**
-     * Handles one message.
+     * Claims a job, and runs it if this delivery is the one to.
      *
-     * @param message - Message to handle
+     * @param message - What SQS delivered the job in
      * @param followers - The messages after it in its group, which its heartbeat keeps hidden too
-     * @returns What became of it
+     * @param job - What the message holds
+     * @param receiveCount - Times SQS has delivered it
+     * @returns What became of the job, and what failed
      */
-    const process = async (message: Message, followers: readonly Message[]): Promise<JobResult> => {
-        const messageId = message.MessageId!;
-        const receiveCount = Number(message.Attributes!.ApproximateReceiveCount);
-        const retry = async (
-            outcome: JobOutcome,
-            jobId: string | null,
-            error?: unknown
-        ): Promise<JobResult> => {
-            await setVisibility(message, retryDelayMs(receiveCount));
-            return error === undefined
-                ? { messageId, jobId, outcome }
-                : { messageId, jobId, outcome, error };
-        };
-
-        const body = message.Body!;
-        const job = decodeJob(body);
-        if (!job) {
-            return retry('invalid', null);
-        }
+    const claimAndRun = async (
+        message: Message,
+        followers: readonly Message[],
+        job: Omit<Job, 'group'>,
+        receiveCount: number
+    ): Promise<Handled> => {
         const result = await keys.begin({
             scope,
             operation: 'run',
             key: job.id,
-            fingerprint: fingerprintBody(body),
+            fingerprint: fingerprintBody(message.Body!),
         });
         if (result.outcome === 'conflict') {
-            return retry('busy', job.id);
+            return { outcome: 'busy' };
         }
         if (result.outcome === 'mismatch') {
-            return retry('reused', job.id);
+            return { outcome: 'reused' };
         }
-        let outcome: JobOutcome = 'duplicate';
-        if (result.outcome === 'run') {
+        if (result.outcome === 'replay') {
+            return { outcome: 'duplicate' };
+        }
+        try {
+            await runJob(message, followers, { ...job, receiveCount }, result.attempt);
+        } catch (error) {
+            const [released] = await Promise.allSettled([result.attempt.release()]);
+            return {
+                outcome: 'failed',
+                // Not released, it's left to its lease, which runs out before the message shows again
+                error: released.status === 'rejected' ? bothErrors(error, released.reason) : error,
+            };
+        }
+        // The job ran, so its message is deleted whatever comes of recording it: left there, it would run again
+        try {
+            const recorded = await result.attempt.respond(ranResponse);
+            return { outcome: recorded === 'lost' ? 'lost' : 'done' };
+        } catch (error) {
+            return { outcome: 'lost', error };
+        }
+    };
+
+    /**
+     * Handles one message.
+     *
+     * @param message - Message to handle
+     * @param followers - The messages after it in its group, which its heartbeat keeps hidden too
+     * @returns What became of it. A call that fails is its `error`, so one message never fails the others
+     */
+    const process = async (message: Message, followers: readonly Message[]): Promise<JobResult> => {
+        const receiveCount = Number(message.Attributes!.ApproximateReceiveCount);
+        const job = decodeJob(message.Body!);
+        let handled: Handled;
+        if (job) {
             try {
-                await runJob(message, followers, { ...job, receiveCount }, result.attempt);
+                handled = await claimAndRun(message, followers, job, receiveCount);
             } catch (error) {
-                await result.attempt.release();
-                return retry('failed', job.id, error);
+                // Not claimed, as the store failed, so it didn't run
+                handled = { outcome: 'failed', error };
             }
-            // The job ran either way, so its message is deleted, but another delivery that took the key over may be
-            // running it too
-            outcome = (await result.attempt.respond(ranResponse)) === 'lost' ? 'lost' : 'done';
+        } else {
+            handled = { outcome: 'invalid' };
         }
-        await sqs.deleteMessage({ QueueUrl: queueUrl, ReceiptHandle: message.ReceiptHandle });
-        return { messageId, outcome, jobId: job.id };
+        const result = { messageId: message.MessageId!, jobId: job?.id ?? null, ...handled };
+        try {
+            await (finished.has(result.outcome)
+                ? sqs.deleteMessage({ QueueUrl: queueUrl, ReceiptHandle: message.ReceiptHandle })
+                : setVisibility(
+                      message,
+                      result.outcome === 'busy'
+                          ? // Its worker may have crashed: back before that lease runs out, it would only be busy again,
+                            // and each delivery counts towards the dead-letter queue
+                            Math.max(retryDelayMs(receiveCount), visibilityTimeoutMs)
+                          : retryDelayMs(receiveCount)
+                  ));
+        } catch (error) {
+            // It shows again once its visibility runs out
+            return {
+                ...result,
+                error: 'error' in handled ? bothErrors(handled.error, error) : error,
+            };
+        }
+        return result;
     };
 
     /**
@@ -388,8 +486,22 @@ export const createWorker = ({
     return {
         poll,
         run: async signal => {
+            let failures = 0;
             while (!signal.aborted) {
-                await poll(signal);
+                let results: JobResult[] = [];
+                try {
+                    results = await poll(signal);
+                    failures = 0;
+                } catch (error) {
+                    failures++;
+                    onError(error, null);
+                    await pause(receiveRetryDelayMs(failures), signal);
+                }
+                for (const result of results) {
+                    if ('error' in result) {
+                        onError(result.error, result);
+                    }
+                }
             }
         },
     };
