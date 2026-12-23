@@ -135,6 +135,9 @@ overrides:
   # @stryker-mutator/core 10 depends on typed-rest-client ~2.3.0 (for its dashboard reporter), which pins qs exactly at
   # 6.15.1, below the DoS fixes in 6.16.1. typed-rest-client 3 allows ^6.16.1. Remove once StrykerJS depends on it.
   typed-rest-client>qs: ^6.17.1
+  # @openfga/sdk (lamassu's comparison report) pins axios exactly at 1.21.1, below the fix for a base URL bypass in
+  # 1.22.0 (GHSA-26pv-57r2-4g6r). Remove once it allows 1.22.
+  '@openfga/sdk>axios': ^1.22.0
   # fork-manifest:end
   # eslint, nx, mocha, test-exclude, typescript-estree, sonarjs and @swc/cli allow minimatch 10 (or 9) at most, below
   # the pattern amplification fix in 11.0.1, and @nx/devkit pins 11.0.8, below the fix in 11.0.10
