@@ -107,6 +107,32 @@ export const withoutKeyHashing = <T extends object>(options: T): T => {
 export const hashQueryKey = (queryClient: QueryClient, queryKey: readonly unknown[]): string =>
     queryClient.defaultQueryOptions({ queryKey }).queryHash;
 
+// Queries that failed, and that a hook's link has loaded once more since
+const retriedByHooks = new WeakSet<Query<any, any, any, any>>();
+
+/**
+ * Whether a link made by a hook loads its query.
+ *
+ * A hook's `select` may run on any render, so a query that keeps failing would be requested as often. Once it failed,
+ * hooks try it one more time, and then leave it to whatever reads or queries it. That second try matters to a
+ * component that suspends: it throws the error of a query that already failed, without trying it itself.
+ *
+ * @param queryClient - instance of TanstackQuery QueryClient
+ * @param queryHash - TanStack's hash of the query's key
+ * @returns whether to load it, which uses up the second try
+ */
+export const isLoadedByHook = (queryClient: QueryClient, queryHash: string): boolean => {
+    const query = queryClient.getQueryCache().get(queryHash);
+    if (query?.state.status !== 'error' || query.state.data !== undefined) {
+        return true;
+    }
+    if (retriedByHooks.has(query)) {
+        return false;
+    }
+    retriedByHooks.add(query);
+    return true;
+};
+
 /**
  * Client for a hook that is given a link, or nothing (disabled).
  *

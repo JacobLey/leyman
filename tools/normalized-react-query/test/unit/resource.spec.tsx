@@ -170,6 +170,108 @@ suite('resource', () => {
             });
         });
 
+        suite('Failed link', () => {
+            /**
+             * A parent that links to a query that always fails.
+             *
+             * @returns both, and how often the failing one was requested
+             */
+            const createFailing = () => {
+                const counter = { requests: 0 };
+                const failing = resource<void, never>({
+                    key: ['failing'],
+                    queryFn: () => {
+                        counter.requests++;
+                        throw new Error('<failed>');
+                    },
+                });
+                const parent = resource({ key: ['parent'], queryFn: () => 'parent' }).propagate(
+                    name => ({ name, failing: failing.link(undefined) })
+                );
+                return { counter, failing, parent };
+            };
+
+            context.test('Is requested at most twice by renders', async ({ client }) => {
+                const { counter, failing, parent } = createFailing();
+                parent.setQueryData(client, undefined, 'parent');
+                const { rerender } = renderHook(
+                    // A new `select` every time, which TanStack runs again on every render
+                    () => useNormalizedQuery(parent, undefined, { select: ({ name }) => name }),
+                    { wrapper: createWrapper(client) }
+                );
+                await waitFor(() => {
+                    expect(failing.getQueryState(client, undefined)?.status).to.equal('error');
+                });
+
+                for (let i = 0; i < 5; i++) {
+                    rerender();
+                    await delayImmediate();
+                }
+
+                expect(counter.requests).to.equal(2);
+            });
+
+            context.test('Recovers for a component that suspends', async ({ client }) => {
+                let hasFailed = false;
+                const flaky = resource({
+                    key: ['flaky'],
+                    queryFn: async () => {
+                        if (!hasFailed) {
+                            hasFailed = true;
+                            throw new Error('<failed once>');
+                        }
+                        return 'recovered';
+                    },
+                });
+                const parent = resource({ key: ['parent'], queryFn: () => 'parent' }).propagate(
+                    () => flaky.link(undefined)
+                );
+                await parent.query(client, undefined);
+                await waitFor(() => {
+                    expect(flaky.getQueryState(client, undefined)?.status).to.equal('error');
+                });
+
+                const { result } = renderHook(
+                    () => {
+                        const { data: link } = useNormalizedSuspenseQuery(parent, undefined);
+                        return useNormalizedPrefetchedSuspenseQuery(link, { retry: false }).data;
+                    },
+                    { wrapper: createWrapper(client) }
+                );
+
+                await waitFor(() => {
+                    expect(result.current).to.equal('recovered');
+                });
+            });
+
+            context.test('Is requested by a component that reads it', async ({ client }) => {
+                const { counter, failing, parent } = createFailing();
+                const { failing: link } = await parent.query(client, undefined);
+                await waitFor(() => {
+                    expect(failing.getQueryState(client, undefined)?.status).to.equal('error');
+                });
+
+                renderHook(() => useNormalizedPrefetchedQuery(link, { retry: false }), {
+                    wrapper: createWrapper(client),
+                });
+
+                expect(counter.requests).to.equal(2);
+            });
+
+            context.test('Is requested by the next query of the parent', async ({ client }) => {
+                const { counter, failing, parent } = createFailing();
+                await parent.query(client, undefined);
+                await waitFor(() => {
+                    expect(failing.getQueryState(client, undefined)?.status).to.equal('error');
+                });
+
+                await parent.query(client, undefined);
+                await delayImmediate();
+
+                expect(counter.requests).to.equal(2);
+            });
+        });
+
         context.test('Typed as Linked', () => {
             const toLinked = (
                 link: ReturnType<typeof authors.link>

@@ -36,6 +36,7 @@ import {
 import { getLinked, getLinksActive, withLinksActive } from './lib/linked.js';
 import {
     hashQueryKey,
+    isLoadedByHook,
     noopSelector,
     Queryable,
     skippedPageParams,
@@ -547,38 +548,11 @@ class Infinite<
         if (!linksActive) {
             throw new Error('Cannot call `link()` outside of `propagate`');
         }
-        const { client, walk, prefetches } = linksActive;
-        const {
-            isolateErrors,
-            revalidateIfStale = linksActive.revalidateIfStale,
-            ...rest
-        } = options;
-        const isIsolated = linksActive.isIsolated || isolateErrors === true;
+        const { client } = linksActive;
         const queryHash = hashQueryKey(client, this.getKey(params));
-
-        if (revalidateIfStale && walk.take('revalidate', this, queryHash)) {
-            this.#revalidate(client, params, rest, queryHash);
+        if (!linksActive.isHook || isLoadedByHook(client, queryHash)) {
+            this.#loadLink(params, options, linksActive, queryHash);
         }
-        const isPropagated =
-            // Without links of its own
-            this.#selectors.length === 0 ||
-            !walk.take(isIsolated ? 'propagate-isolated' : 'propagate', this, queryHash);
-        // Cached data is never stale, so it is returned as-is
-        const load = this.#load(client, params, { ...rest, staleTime: 'static' }, queryHash);
-        let promise: Promise<unknown> = isPropagated
-            ? load
-            : this.#propagateLoaded(load, {
-                  client,
-                  walk,
-                  revalidateIfStale,
-                  isIsolated,
-                  prefetches: prefetches && [],
-              });
-        if (isIsolated) {
-            // eslint-disable-next-line unicorn/prefer-await -- Stored for the links to await later, so a failure must not reject them. Without anyone waiting, the error is seen in the linked query instead
-            promise = promise.catch(() => {});
-        }
-        prefetches?.push(promise);
         return getLinked<TParams, TQueryKey, InfiniteData<TData, TPageParam>, this>(
             this,
             params,
@@ -620,6 +594,54 @@ class Infinite<
     }
 
     /**
+     * Load a linked query, and what it links to in turn unless the walk was there already.
+     *
+     * @param params - user provided params to identify query
+     * @param options - what the caller of `link()` asked for
+     * @param linksActive - context the link was made in
+     * @param queryHash - hash of the query's key
+     */
+    #loadLink(
+        params: TParams,
+        options: LinkOptions<InfiniteEnsureOptions<TData, TQueryKey, TPageParam>>,
+        linksActive: LinksActive,
+        queryHash: string
+    ): void {
+        const { client, walk, prefetches, isHook } = linksActive;
+        const {
+            isolateErrors,
+            revalidateIfStale = linksActive.revalidateIfStale,
+            ...rest
+        } = options;
+        const isIsolated = linksActive.isIsolated || isolateErrors === true;
+
+        if (revalidateIfStale && walk.take('revalidate', this, queryHash)) {
+            this.#revalidate(client, params, rest, queryHash);
+        }
+        const isPropagated =
+            // Without links of its own
+            this.#selectors.length === 0 ||
+            !walk.take(isIsolated ? 'propagate-isolated' : 'propagate', this, queryHash);
+        // Cached data is never stale, so it is returned as-is
+        const load = this.#load(client, params, { ...rest, staleTime: 'static' }, queryHash);
+        let promise: Promise<unknown> = isPropagated
+            ? load
+            : this.#propagateLoaded(load, {
+                  client,
+                  walk,
+                  revalidateIfStale,
+                  isIsolated,
+                  isHook,
+                  prefetches: prefetches && [],
+              });
+        if (isIsolated) {
+            // eslint-disable-next-line unicorn/prefer-await -- Stored for the links to await later, so a failure must not reject them. Without anyone waiting, the error is seen in the linked query instead
+            promise = promise.catch(() => {});
+        }
+        prefetches?.push(promise);
+    }
+
+    /**
      * Load through `queryClient.infiniteQuery`, then propagate.
      *
      * @param queryClient - instance of TanstackQuery QueryClient
@@ -655,6 +677,7 @@ class Infinite<
                 // Only collected when awaited, so links that aren't can't reject unhandled
                 prefetches: awaitLinks ? [] : null,
                 isIsolated: !awaitLinks,
+                isHook: false,
             },
             select
         );
@@ -826,6 +849,7 @@ class Infinite<
                 prefetches: null,
                 revalidateIfStale: false,
                 isIsolated: true,
+                isHook: true,
             }),
             select
         );

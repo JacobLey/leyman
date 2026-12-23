@@ -185,4 +185,6 @@ export interface LinksActive {
     readonly revalidateIfStale: boolean;
     // A link's failure is kept from whoever started the walk: nobody waits for it, or a link above sets `isolateErrors`
     readonly isIsolated: boolean;
+    // Made by a hook, whose `select` may run on any render
+    readonly isHook: boolean;
 }
