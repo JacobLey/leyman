@@ -13,7 +13,10 @@
       "inputs": [
         "...",
         "aws-emulator"
-      ]
+      ],
+      "options": {
+        "race": true
+      }
     },
     "install:_": {},
     "install": {},

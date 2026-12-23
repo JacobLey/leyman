@@ -18,7 +18,10 @@
         "aws-emulator",
         "postgres",
         "valkey"
-      ]
+      ],
+      "options": {
+        "race": true
+      }
     },
     "install:_": {},
     "install": {},
