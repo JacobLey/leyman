@@ -213,6 +213,9 @@
     },
     {
       "path": "./e2e/lamassu-comparison"
+    },
+    {
+      "path": "./leyman/seeded-random"
     }
   ]
 }
