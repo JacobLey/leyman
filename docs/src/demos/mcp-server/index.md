@@ -4,7 +4,7 @@ description: An MCP server that makes a REST API easy for AI agents to use, with
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:28426c84ce978801323dc668c99d132b Generated from demos/agents/mcp/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/agents/mcp/README.md instead, and the description only here. -->
+<!-- @generated-signature v1:222b854a733b9841ae8c310af0ffdd24 Generated from demos/agents/mcp/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/agents/mcp/README.md instead, and the description only here. -->
 
 # MCP server
 
@@ -145,7 +145,7 @@ Failures are caused for real rather than mocked. The tests stop the API, lose th
 - `requireBearerAuth` turns any verifier error that isn't an `OAuthError` into a `500` without reporting it. An issuer that's down would then be invisible to the operators, so the verifier is wrapped to report those errors.
 - The SDK's Hono helper (`createMcpHonoApp`) reads the body before any route runs, so authentication can't come first. A plain Hono app, with the SDK's own `Host` and `Origin` checks (`hostHeaderValidationResponse`, `originValidationResponse`), keeps the order right.
 - The SDK's client speaks the 2025-era protocol unless told otherwise (`versionNegotiation`), and against a server that serves both, nothing says so. The tests pin `2026-07-28`, and one suite asks for `legacy`.
-- In Node.js, a `Request` made from another one can lose its abort signal. The link between the two is weak, so once the first is garbage collected, aborting it no longer reaches what is being sent. Requests here pass through several middlewares that each make their own, so an attempt's timeout and an agent's cancellation are handed to `fetch` itself instead.
+- In Node.js, a `Request` made from another one can lose its abort signal: once the first is garbage collected, aborting it no longer reaches what is being sent. [`compose`](/demos/fetch-middleware/#composemiddlewares-send) keeps the requests it passes on, so an agent's cancellation gets through, and an attempt's timeout is handed to `fetch` itself.
 - jose rejects a bad token and an unreachable issuer the same way. Only its token errors (expired, a bad signature, wrong claims, no matching key) mean the token is wrong, and anything else is the server's problem rather than the caller's.
 - The SDK's client warns unless its OAuth provider keeps discovery state (`saveDiscoveryState`), which the client uses to check that the authorization came back from the server it went to.
 - The SDK's handler passes each request's `authInfo` to its factory, so a fresh `McpServer` per request can hold an API client for that request's user, instead of one client shared by everyone.
