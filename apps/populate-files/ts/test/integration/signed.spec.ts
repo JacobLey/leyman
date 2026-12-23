@@ -113,6 +113,38 @@ suite('Signed files', () => {
         expect(thrown).to.have.property('cause').that.is.an.instanceOf(Error);
     });
 
+    suite('A manual section that is not UTF-8', () => {
+        const withLatin1 = withFile.beforeEach(async ctx => {
+            await editFile(ctx.filePath, 'custom = 1;', "custom = 'café';");
+            const bytes = Buffer.from(await readFile(ctx.filePath, 'utf8'), 'latin1');
+            await writeFile(ctx.filePath, bytes);
+            return { ...ctx, bytes };
+        });
+
+        withLatin1.test('Is refused, rather than damaged', async ({ bytes, filePath }) => {
+            await expect(
+                populateFile({ filePath, content: generate(2), signed: true }, { check: false })
+            )
+                .to.be.rejectedWith(PopulateFilesOwnershipError)
+                .and.eventually.include({
+                    reason: 'malformed',
+                    message: `File ${filePath} has a malformed signature or manual sections (not valid UTF-8. To keep its manual sections, save it as UTF-8). Pass \`force\` to overwrite it.`,
+                });
+            expect(await readFile(filePath)).to.deep.equal(bytes);
+        });
+
+        withLatin1.test('Is dropped with force', async ({ filePath }) => {
+            await populateFile(
+                { filePath, content: generate(2), signed: true },
+                { check: false, force: true }
+            );
+
+            const data = await readFile(filePath, 'utf8');
+            expect(data).to.include('generated = 2').and.include('custom = 1;');
+            expect(verify(data)).to.deep.equal({ status: 'valid' });
+        });
+    });
+
     withFile.test('Refuses to drop an edited section', async ctx => {
         await expect(
             populateFile(

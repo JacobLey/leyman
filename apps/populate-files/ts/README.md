@@ -157,7 +157,7 @@ Both errors are exported (`import { PopulateFilesCheckError, PopulateFilesOwners
 | -------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `'edited'`           | The file was edited outside its manual sections (or, with a `manifest`, doesn't match its hash).               |
 | `'not-owned'`        | The file exists but is not signed (or, with a `manifest`, not listed in it), so nothing marks it as generated. |
-| `'malformed'`        | The file's signature or manual section markers can't be read.                                                  |
+| `'malformed'`        | The file's signature or manual section markers can't be read, or it isn't UTF-8.                               |
 | `'orphaned-section'` | The file has a manual section with content that the new content no longer has.                                 |
 
 These are thrown with or without `check`, so CI also fails on hand-edited files. An existing file that can't be read for any reason other than not existing (e.g. `EACCES`) fails with the error from `node:fs`. An invalid manifest throws `GeneratedSignatureManifestError`, and a `signed` file with no known comment syntax (e.g. a new `.json` file) throws `GeneratedSignatureCommentStyleError`, both from [`generated-signature`](https://www.npmjs.com/package/generated-signature). Signed content that isn't a string rejects with a `TypeError` (a type error in TypeScript).

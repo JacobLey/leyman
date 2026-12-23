@@ -1,6 +1,6 @@
 import type { ManifestEntry } from 'generated-signature';
 import type { NormalizedParams, PopulationResponse } from './lib/types.js';
-import { areUint8ArraysEqual, stringToUint8Array, uint8ArrayToString } from 'uint8array-extras';
+import { areUint8ArraysEqual, stringToUint8Array } from 'uint8array-extras';
 import { contentHash } from 'generated-signature';
 import { describeDifference } from './difference.js';
 import { PopulateFilesCheckError } from './lib/errors.js';
@@ -46,7 +46,7 @@ export const planFile = async (
               signContent({
                   filePath,
                   generated: params.content,
-                  existing: rawFile && uint8ArrayToString(rawFile),
+                  existing: rawFile,
                   force: params.force,
               })
           )

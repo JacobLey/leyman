@@ -123,7 +123,7 @@ await loadAndPopulateFiles(
 | -------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `'edited'`           | A signed file was edited outside its manual sections, or a file doesn't match its manifest hash.               |
 | `'not-owned'`        | The file exists, but isn't signed (for `signed` files) or isn't listed in the manifest. It may be handwritten. |
-| `'malformed'`        | A signed file's token or manual section markers can't be read.                                                 |
+| `'malformed'`        | A signed file's token or manual section markers can't be read, or it isn't UTF-8.                              |
 | `'orphaned-section'` | A signed file has a manual section with content that the new content doesn't have.                             |
 
 ```ts
