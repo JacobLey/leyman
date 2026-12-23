@@ -40,7 +40,7 @@ A file is portable if it works with the other entries and nothing else. It may m
 
 | What | When | What it catches |
 |------|------|-----------------|
-| `check-fork-manifest` | Every `verify` and CI run, under a second | Unclassified files, stale paths, conditions and dependencies, malformed region markers, and anything an applied fork names or links to that didn't come along, with no optional conditions and with all of them |
+| `check-fork-manifest` | Every `verify` and CI run, a few seconds | Unclassified files, stale paths, conditions and dependencies, malformed region markers, and anything an applied fork names or links to that didn't come along, with no optional conditions, with each one alone and with all of them |
 | `fork-manifest-audit` | By hand and weekly, never in `verify` | What only shows up when a fork runs: applies the manifest with `tools/parse-cwd`, installs from nothing, runs `verify` and checks for lifecycle drift, and that `drift` reports nothing right after `apply` |
 
 The audit installs a fork without any optional condition. With each one alone and with all of them, it only checks that `leyman/main` is still formatted, so it doesn't prove the conditional files work: `--with <conditions>` does. Neither reads the prose of the skills, which still name this repo's packages as examples.
