@@ -4,7 +4,7 @@ description: The problems Juniper solves, its design goals and non-goals, and ho
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:e7ce1781c40dbd4777c5b6895edc79fe Generated from apps/juniper/WHY-JUNIPER.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit apps/juniper/WHY-JUNIPER.md instead, and the description only here. -->
+<!-- @generated-signature v1:dda1fad7becbb1875a847a21bea04271 Generated from apps/juniper/WHY-JUNIPER.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit apps/juniper/WHY-JUNIPER.md instead, and the description only here. -->
 
 # Why Juniper?
 
@@ -74,7 +74,7 @@ Juniper has the following goals for generating JSON Schema:
 
 - It should expose the functionality of every JSON Schema keyword.
 - Every JSON Schema keyword that can be reflected as a TypeScript type should change the inferred type.
-- Every JSON Schema it outputs should pass [Ajv's `strict: true` mode](https://ajv.js.org/strict-mode.html) without errors.
+- Every JSON Schema it outputs should pass [Ajv's `strict: true` mode](https://ajv.js.org/strict-mode.html) without errors, but for [three checks](/packages/juniper/reference/api#tojson-options) that reject valid JSON Schema.
 - It should only generate schemas that make logical sense, so it is opinionated about best practice. For example, `BooleanSchema` does not allow setting the `not` keyword. A boolean schema has only two or three possible values, so `EnumSchema` is the better way to restrict it.
 - Outputted schemas should be compatible with multiple drafts where possible. For example, `if`/`then`/`else` conditionals are converted to [`anyOf` pairs](https://json-schema.org/understanding-json-schema/reference/conditionals.html#implication) when rendered with `openApi30: true`.
 - Mistakes in a schema's structure should be caught when TypeScript compiles, so code that compiles doesn't throw at runtime because of them. The one exception is definition names. Two different schemas defined with the same name compile, and throw when rendered.
