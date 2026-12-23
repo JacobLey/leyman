@@ -86,6 +86,7 @@ export const useAuthorName = (linked: LinkOf<typeof authors>) =>
 - Linking the same query twice is safe. TanStack dedupes the requests.
 - A linked resource can link further. The book's author can link to their publisher, and so on.
 - Links can form a cycle: an author can link to their books, and each book back to its author. Loading a query follows every link below it, and propagates each query it reaches once, so a cycle ends.
+- A link is the same object each time the data is read, for as long as its query stays in the cache and its params don't change. So a list item that holds a link only re-renders, when memoized, once its own data changes.
 - `.link(params, options)` takes the options of `queryClient.query`, plus `revalidateIfStale` and `isolateErrors`. A link reads cached data as it is: `staleTime` only decides whether `revalidateIfStale` (on by default when the parent loads through `.query()` or `.prefetchQuery()` without `awaitLinks`) refetches it in the background. When `isolateErrors` is `true`, a failure of that link doesn't fail a parent loaded with `awaitLinks`. It doesn't take `initialData`: to fill a linked query from the parent's data, [populate it](#fill-linked-queries-from-the-parent) instead.
 
 ## Lists

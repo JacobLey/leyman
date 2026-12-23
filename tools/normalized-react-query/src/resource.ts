@@ -10,6 +10,7 @@ import type {
     UseSuspenseQueryOptions,
     UseSuspenseQueryResult,
 } from '@tanstack/react-query';
+import type { Linked } from './lib/linked.js';
 import type {
     ComputedOptions,
     LinkOptions,
@@ -22,7 +23,7 @@ import type {
     typeCache,
 } from './lib/types.js';
 import { skipToken, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { getLinksActive, Linked, withLinksActive } from './lib/linked.js';
+import { getLinked, getLinksActive, withLinksActive } from './lib/linked.js';
 import {
     hashQueryKey,
     noopSelector,
@@ -273,7 +274,7 @@ class Resource<
         } catch {
             // A prefetch never throws: the failure stays in the cache, for whoever reads the query
         }
-        return new Linked(this, params, queryClient);
+        return getLinked<TParams, TQueryKey, TData, this>(this, params, queryClient);
     }
 
     /**
@@ -414,7 +415,7 @@ class Resource<
             promise = promise.catch(() => {});
         }
         prefetches?.push(promise);
-        return new Linked(this, params, client);
+        return getLinked<TParams, TQueryKey, TData, this>(this, params, client, queryHash);
     }
 
     /**
@@ -972,5 +973,5 @@ export const useNormalizedPrefetchQuery = <
     if (!res.getQueryState(qc, params)) {
         void res.prefetchQuery(qc, params, options);
     }
-    return new Linked(res, params, qc);
+    return getLinked(res, params, qc);
 };

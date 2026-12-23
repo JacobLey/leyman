@@ -14,6 +14,7 @@ import type {
     UseSuspenseInfiniteQueryOptions,
     UseSuspenseInfiniteQueryResult,
 } from '@tanstack/react-query';
+import type { Linked } from './lib/linked.js';
 import type {
     ComputedOptions,
     InfiniteEnsureOptions,
@@ -32,7 +33,7 @@ import {
     useQueryClient,
     useSuspenseInfiniteQuery,
 } from '@tanstack/react-query';
-import { getLinksActive, Linked, withLinksActive } from './lib/linked.js';
+import { getLinked, getLinksActive, withLinksActive } from './lib/linked.js';
 import {
     hashQueryKey,
     noopSelector,
@@ -415,7 +416,11 @@ class Infinite<
         } catch {
             // A prefetch never throws: the failure stays in the cache, for whoever reads the query
         }
-        return new Linked(this, params, queryClient);
+        return getLinked<TParams, TQueryKey, InfiniteData<TData, TPageParam>, this>(
+            this,
+            params,
+            queryClient
+        );
     }
 
     /**
@@ -574,7 +579,12 @@ class Infinite<
             promise = promise.catch(() => {});
         }
         prefetches?.push(promise);
-        return new Linked(this, params, client);
+        return getLinked<TParams, TQueryKey, InfiniteData<TData, TPageParam>, this>(
+            this,
+            params,
+            client,
+            queryHash
+        );
     }
 
     /**
@@ -1208,5 +1218,5 @@ export const useNormalizedPrefetchInfiniteQuery = <
     if (!inf.getQueryState(qc, params)) {
         void inf.prefetchInfiniteQuery(qc, params, options);
     }
-    return new Linked(inf, params, qc);
+    return getLinked(inf, params, qc);
 };

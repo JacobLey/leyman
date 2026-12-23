@@ -104,6 +104,72 @@ suite('resource', () => {
             });
         });
 
+        suite('Same instance', () => {
+            interface Row {
+                id: string;
+                name: string;
+            }
+            const row = resource({
+                key: ({ id }: { id: string; source?: string }) => ['row', id],
+                queryFn: ({ params: { id } }) => id,
+            });
+
+            context.test('Only the rows that changed are new', async ({ client }) => {
+                const rows = resource<void, Row[]>({
+                    key: ['rows'],
+                    queryFn: () => [],
+                }).propagate(list =>
+                    list.map(({ id, name }) => ({ name, link: row.link({ id }) }))
+                );
+                rows.setQueryData(client, undefined, [
+                    { id: 'a', name: 'A' },
+                    { id: 'b', name: 'B' },
+                ]);
+                const { result } = renderHook(() => useNormalizedQuery(rows, undefined), {
+                    wrapper: createWrapper(client),
+                });
+                const [firstBefore, secondBefore] = result.current.data!;
+
+                rows.setQueryData(client, undefined, [
+                    { id: 'a', name: 'A' },
+                    { id: 'b', name: 'changed' },
+                ]);
+                await waitFor(() => {
+                    expect(result.current.data![1]!.name).to.equal('changed');
+                });
+
+                expect(result.current.data![0]).to.equal(firstBefore);
+                expect(result.current.data![1]).to.not.equal(secondBefore);
+                expect(result.current.data![1]!.link).to.equal(secondBefore!.link);
+            });
+
+            context.test('Not for params that differ outside of the key', async ({ client }) => {
+                const first = await row.prefetchQuery(client, { id: 'a', source: 'first' });
+                const second = await row.prefetchQuery(client, { id: 'a', source: 'second' });
+
+                expect(first.getParams()).to.deep.equal({ id: 'a', source: 'first' });
+                expect(second.getParams()).to.deep.equal({ id: 'a', source: 'second' });
+            });
+
+            context.test('Not for another client on the same cache', async ({ client }) => {
+                const other = new QueryClient({ queryCache: client.getQueryCache() });
+                await row.prefetchQuery(client, { id: 'a' });
+
+                const link = await row.prefetchQuery(other, { id: 'a' });
+
+                expect(link.getQueryClient()).to.equal(other);
+            });
+
+            context.test('Not once the query is removed', async ({ client }) => {
+                const pending = row.prefetchQuery(client, { id: 'a' });
+                row.removeQuery(client, { id: 'a' });
+
+                const link = await pending;
+
+                expect(link.getParams()).to.deep.equal({ id: 'a' });
+            });
+        });
+
         context.test('Typed as Linked', () => {
             const toLinked = (
                 link: ReturnType<typeof authors.link>
@@ -1216,6 +1282,18 @@ suite('resource', () => {
         });
 
         suite('useNormalizedPrefetchQuery', () => {
+            contextWithWrapper.test('Returns the same link every render', ({ wrapper }) => {
+                const { result, rerender } = renderHook(
+                    () => useNormalizedPrefetchQuery(authors, { authorId: tolkienId }),
+                    { wrapper }
+                );
+                const first = result.current;
+
+                rerender();
+
+                expect(result.current).to.equal(first);
+            });
+
             contextWithWrapper.test('Fetches without a reader', ({ client, wrapper }) => {
                 renderHook(() => useNormalizedPrefetchQuery(authors, { authorId: tolkienId }), {
                     wrapper,
