@@ -233,7 +233,7 @@ type Referenced<P> = P extends { readonly kind: 'lazy'; readonly get: () => infe
 /**
  * Brand of {@link ElementOf}.
  */
-type ElementOfBrand = symbol & keyof ElementOf<string, unknown>;
+type ElementOfBrand = '~element';
 
 /**
  * Key an element particle has in `children`.
@@ -467,6 +467,112 @@ type CombineShapes<
     : Combined;
 
 /**
+ * The most shapes a content model may have before {@link ChildrenValue} gives up on telling them apart, as a tuple
+ * of that length: 64, as `maxShapes` in `generate.ts`.
+ */
+type MostShapes = [
+    ...EightShapes,
+    ...EightShapes,
+    ...EightShapes,
+    ...EightShapes,
+    ...EightShapes,
+    ...EightShapes,
+    ...EightShapes,
+    ...EightShapes,
+];
+type EightShapes = [unknown, unknown, unknown, unknown, unknown, unknown, unknown, unknown];
+
+/**
+ * A count of shapes, as a tuple of that length, or `'over'` when it is more than {@link MostShapes}.
+ *
+ * @template Count - a tuple of as many items
+ */
+type Capped<Count extends readonly unknown[]> = Count extends readonly [
+    ...MostShapes,
+    unknown,
+    ...unknown[],
+]
+    ? 'over'
+    : Count;
+
+/**
+ * How many shapes a particle has (see {@link Shapes}), as {@link Capped} gives it: those of a choice's branches
+ * added up, those of a sequence's or `all`'s particles multiplied, and one for what repeats, or has an array of
+ * particles rather than a tuple.
+ *
+ * @template P - a particle
+ */
+type ShapeCount<P> = P extends ModelGroup
+    ? (number extends P['particles']['length'] ? true : IsMany<P>) extends true
+        ? [0]
+        : ShapeCounts<P['particles']> extends infer Counted extends readonly unknown[]
+          ? P['kind'] extends 'choice'
+              ? AddCounts<Counted>
+              : MultiplyCounts<Counted>
+          : never
+    : [0];
+
+/**
+ * How many shapes each particle of a group has.
+ *
+ * @template Ps - particles
+ */
+type ShapeCounts<Ps extends readonly unknown[]> = {
+    [Index in keyof Ps]: ShapeCount<Ps[Index]>;
+};
+
+/**
+ * Adds up counts of shapes.
+ *
+ * @template Counted - what {@link ShapeCounts} gives
+ * @template Total - the sum so far
+ */
+type AddCounts<
+    Counted extends readonly unknown[],
+    Total extends readonly unknown[] = [],
+> = Counted[number] extends readonly [0]
+    ? Capped<[...Total, ...Counted]>
+    : Counted extends readonly [infer First extends readonly unknown[], ...infer Rest]
+      ? Capped<[...Total, ...First]> extends infer Sum extends readonly unknown[]
+          ? AddCounts<Rest, Sum>
+          : 'over'
+      : 'over';
+
+/**
+ * Multiplies counts of shapes.
+ *
+ * @template Counted - what {@link ShapeCounts} gives
+ * @template Total - the product so far
+ */
+type MultiplyCounts<
+    Counted extends readonly unknown[],
+    Total extends readonly unknown[] = [0],
+> = Counted[number] extends readonly [0]
+    ? Total
+    : Counted extends readonly [infer First extends readonly unknown[], ...infer Rest]
+      ? Times<Total, First> extends infer Product extends readonly unknown[]
+          ? MultiplyCounts<Rest, Product>
+          : 'over'
+      : 'over';
+
+/**
+ * Multiplies two counts of shapes, by adding one up as many times as the other.
+ *
+ * @template Left - one count
+ * @template Right - the other
+ * @template Total - the sum so far
+ */
+type Times<
+    Left extends readonly unknown[],
+    Right extends readonly unknown[],
+    Total extends readonly unknown[] = [],
+> = Left extends readonly [unknown, ...infer Rest]
+    ? Capped<[...Total, ...Right]> extends infer Sum extends readonly unknown[]
+        ? Times<Rest, Right, Sum>
+        : 'over'
+    : Total;
+
+/**
  * Value of a key: an array when it may occur more than once.
  *
  * @template V - value of one occurrence
@@ -506,14 +612,20 @@ type IsWide<P> = P extends ModelGroup
 
 /**
  * Value of `children`: a record of unknown values when the particles aren't tuples (builders and `as const`
- * always make tuples).
+ * always make tuples). It is a union of one object per shape, up to {@link MostShapes} of them: they multiply with
+ * each choice, so past that it is one object, in which every key a choice may leave out is optional, as if the
+ * model repeated.
  *
  * @template G - the content model
  */
 export type ChildrenValue<G extends ModelGroup> =
     true extends IsWide<G>
         ? Record<string, unknown>
-        : ShapesToObjects<Shapes<G, false, false>, Simplify<Values<G>>, Counts<G>>;
+        : ShapesToObjects<
+              Shapes<G, false, ShapeCount<G> extends 'over' ? true : false>,
+              Simplify<Values<G>>,
+              Counts<G>
+          >;
 
 /**
  * An entry of ordered `children`, per key.
@@ -579,31 +691,35 @@ interface AnyComplexValue {
 type IsWideComplex<T> = keyof ComplexType extends keyof T ? true : false;
 
 /**
- * Value of a complex type: loose for the whole `ComplexType`, whose attributes and content aren't known.
+ * Value of a complex type: the one its {@link ComplexOf} annotation gives, else inferred from it, and loose for the
+ * whole `ComplexType`, whose attributes and content aren't known.
  *
  * @template T - the type
  */
-export type ComplexValue<T extends ComplexType> =
-    IsWideComplex<T> extends true
-        ? AnyComplexValue
-        : Simplify<
-              {
-                  attributes: T extends {
-                      readonly attributes: infer A extends readonly (AnyAttribute | Attribute)[];
-                  }
-                      ? AttributesValue<A>
-                      : NoProperties;
-              } & (T extends { readonly content: infer G extends ModelGroup }
-                  ? { children: ContentValue<G, FlagOf<T, 'mixed'>, FlagOf<T, 'ordered'>> }
-                  : T extends { readonly text: infer S extends SimpleType }
-                    ? { text: SimpleValue<S> }
-                    : NoProperties)
-          >;
+export type ComplexValue<T extends ComplexType> = ComplexOfBrand extends keyof T
+    ? NonNullable<T[ComplexOfBrand]> extends { readonly value: infer V }
+        ? V
+        : never
+    : IsWideComplex<T> extends true
+      ? AnyComplexValue
+      : Simplify<
+            {
+                attributes: T extends {
+                    readonly attributes: infer A extends readonly (AnyAttribute | Attribute)[];
+                }
+                    ? AttributesValue<A>
+                    : NoProperties;
+            } & (T extends { readonly content: infer G extends ModelGroup }
+                ? { children: ContentValue<G, FlagOf<T, 'mixed'>, FlagOf<T, 'ordered'>> }
+                : T extends { readonly text: infer S extends SimpleType }
+                  ? { text: SimpleValue<S> }
+                  : NoProperties)
+        >;
 
 /**
  * Brand of {@link ComplexOf}.
  */
-type ComplexOfBrand = symbol & keyof ComplexOf<string, unknown>;
+type ComplexOfBrand = '~complex';
 
 /**
  * Value of an element read as one of the complex types its `xsi:type` may select: the type's value (the one
@@ -614,14 +730,14 @@ type ComplexOfBrand = symbol & keyof ComplexOf<string, unknown>;
  * @template T - the declared type and those of `types`, as a union
  */
 export type TypedValue<T> = T extends ComplexType
-    ? ComplexOfBrand extends keyof T
-        ? NonNullable<T[ComplexOfBrand]> extends { readonly key: infer K; readonly value: infer V }
-            ? V & { type: K }
-            : never
-        : IsWideComplex<T> extends true
-          ? ComplexValue<T> & { type: string }
-          : T extends { readonly abstract: true }
-            ? never
+    ? T extends { readonly abstract: true }
+        ? never
+        : ComplexOfBrand extends keyof T
+          ? NonNullable<T[ComplexOfBrand]> extends { readonly key: infer K }
+              ? ComplexValue<T> & { type: K }
+              : never
+          : IsWideComplex<T> extends true
+            ? ComplexValue<T> & { type: string }
             : ComplexValue<T> & { type: DeclarationKey<T> }
     : never;
 

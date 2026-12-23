@@ -251,6 +251,43 @@ suite('Infer', () => {
             }>();
         });
 
+        test('Choices of up to 64 combinations are a union, and of more than 64 have every key optional', () => {
+            const a = x.choice([x.element('a1', x.int()), x.element('a2', x.int())]);
+            const b = x.choice([x.element('b1', x.int()), x.element('b2', x.int())]);
+            const c = x.choice([x.element('c1', x.int()), x.element('c2', x.int())]);
+            const d = x.choice([x.element('d1', x.int()), x.element('d2', x.int())]);
+            const e = x.choice([x.element('e1', x.int()), x.element('e2', x.int())]);
+            const f = x.choice([x.element('f1', x.int()), x.element('f2', x.int())]);
+            const g = x.choice([x.element('g1', x.int()), x.element('g2', x.int())]);
+            const id = x.element('id', x.int());
+            const few = x.element('e', x.complex({ content: x.sequence([a, b, c, d, e, f, id]) }));
+            expectTypeOf(inferred(few).children)
+                .extract<{ a1: number }>()
+                .toHaveProperty('a2')
+                .toEqualTypeOf<undefined>();
+            const many = x.element(
+                'e',
+                x.complex({ content: x.sequence([a, b, c, d, e, f, g, id]) })
+            );
+            expectTypeOf(inferred(many).children).toEqualTypeOf<{
+                a1?: number;
+                a2?: number;
+                b1?: number;
+                b2?: number;
+                c1?: number;
+                c2?: number;
+                d1?: number;
+                d2?: number;
+                e1?: number;
+                e2?: number;
+                f1?: number;
+                f2?: number;
+                g1?: number;
+                g2?: number;
+                id: number;
+            }>();
+        });
+
         test('A choice in a repeated sequence has every key optional', () => {
             const list = x.element(
                 'list',

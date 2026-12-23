@@ -7,7 +7,7 @@ export interface Node {
     attributes: { label: string };
     children: { node?: Node[] };
 }
-export const Node = x.complex({
+export const Node: x.ComplexOf<'Node', Node> = x.complex({
     name: 'Node',
     attributes: [x.attribute('label', x.string(), { use: 'required' })],
     content: x.sequence([

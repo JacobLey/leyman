@@ -89,7 +89,7 @@ The schema decides the shape of a value, whatever the document holds:
 
 - An element of a simple type is its value: `string`, `number`, `boolean`, a literal union for an enumeration of strings or numbers, an array for a list. A QName is `{ namespace, localName }` (`namespace` is `null` for no namespace), and binary values are strings as written.
 - An element of a complex type is `{ attributes }`, plus `children` when it has child elements or `text` when it has simple content. `attributes` is always there, `{}` when the type has none, so adding an attribute to a type doesn't change its shape.
-- Children are keyed by local name, in declaration order. `maxOccurs` above 1 is an array, even for one occurrence, and `minOccurs="0"` is an optional key, absent when the element is. A `choice` is a union of objects.
+- Children are keyed by local name, in declaration order. `maxOccurs` above 1 is an array, even for one occurrence, and `minOccurs="0"` is an optional key, absent when the element is. A `choice` is a union of objects, one per branch, and choices beside each other are a union of their combinations. Past 64 combinations the value is one object instead, with every key a choice may leave out optional.
 - With `ordered: true` on the complex type, and always for `mixed`, children are a list of `{ name, value }` in document order, with `{ name: '#text', value }` for text in mixed content.
 - An empty element (no text or children at all) with a `default` or `fixed` reads as that value. In mixed content, whose content must then be able to be empty, that is a list of one `#text` entry, and `fixed` is compared as written: the element may have no child elements, and its text must be the value exactly.
 - `xs:decimal` is a canonical string (`9.50` reads as `'9.5'`). Big integer types are a `number`, and a value past `Number.MAX_SAFE_INTEGER` is an error, unless the type is `x.integer({ bigint: true })`. `float` and `double` read `INF`, `-INF` and `NaN`. Dates, times and durations stay strings as written, even when enumerated: their facets compare values, so `2026-11-12Z` matches an enumerated `2026-11-12+00:00`. A value without a timezone may be up to 14 hours either side of one with a timezone, so a range facet rejects it when that could put it on either side of the bound, and `P1M` neither is nor isn't below `P30D`. Two durations are equal, in enumerations, `fixed` values and keys, when their months and their seconds are, as in XSD 1.1 and libxml2: `P1Y` equals `P12M`, but `P1Y` doesn't equal `P365D`, nor `P400Y` `P146097D`, even though 400 years are always 146097 days. Range facets compare durations from XSD 1.0's four reference dateTimes, so `P11M` is neither below nor above `P10M31D`, but neither are they equal.
@@ -319,7 +319,7 @@ export interface Order {
     attributes: { id: string };
     children: { item: string[] };
 }
-export const Order = x.complex({
+export const Order: x.ComplexOf<'Order', Order> = x.complex({
     name: 'Order',
     attributes: [x.attribute('id', x.token(), { use: 'required' })],
     content: x.sequence([x.element('item', x.string(), { maxOccurs: 'unbounded' })]),
@@ -332,6 +332,8 @@ export const order: x.ElementSchema<'order', Order_2> = x.element('order', Order
 and `parse(xml, order)` returns an `Order`. Types are printed rather than left for TypeScript to infer from the builders. That keeps large schemas quick to type-check, and lets a recursive schema type-check at all.
 
 Names come from the XSD. Types are PascalCase and element consts camelCase. When two names would collide (above, the element `order` and the type `Order`), or a name is a reserved word, later ones get `_2`, `_3` and so on, in document order. The same XSD always gives the same file.
+
+What the XSD leaves without a name is written where it is used, unless that is in more than one place. Then it gets a type and a const of its own, so the file grows with the XSD and not with how often its parts are used. An anonymous type is named after the first element or attribute that has it (`ItemType` for the element `item`), and the types derived from `Base`, which every element of that type accepts, are the list `derivedFromBase`.
 
 The options:
 
@@ -359,10 +361,6 @@ Each of these fails with `XeneverUnsupportedError` when the XSD is loaded, at th
 - Enumeration values of one restriction that bind one prefix to different namespaces, as a type's `namespaces` binds each prefix once.
 - Unicode block escapes in patterns, such as `\p{IsBasicLatin}`, as JavaScript regular expressions have no Unicode blocks.
 - `minOccurs` or `maxOccurs` past `Number.MAX_SAFE_INTEGER`, which a number can't count exactly.
-
-And this fails with `XeneverUnsupportedError` when generating TypeScript:
-
-- An anonymous complex type that contains itself through a named group, as its TypeScript type would have no name to refer to. Name the type.
 
 ## Compared to alternatives
 

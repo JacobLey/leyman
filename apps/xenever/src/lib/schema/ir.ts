@@ -659,13 +659,10 @@ export interface KeyrefConstraint extends IdentityConstraintBase {
 export type IdentityConstraint = KeyConstraint | KeyrefConstraint | UniqueConstraint;
 
 /**
- * Brand of {@link ElementOf}, never present at runtime.
- */
-declare const elementOf: unique symbol;
-
-/**
  * An element declaration with the key and value it has in `children`, to annotate the getter of `x.lazy`:
- * TypeScript can't infer the type of a value referenced in its own initializer.
+ * TypeScript can't infer the type of a value referenced in its own initializer. `'~element'` is only for types,
+ * and never there at runtime. Its name is a string, as TypeScript can't write out a type with a unique symbol a
+ * module doesn't export.
  *
  * @example
  * ```ts
@@ -681,7 +678,8 @@ declare const elementOf: unique symbol;
  * @template Value - value in `children`
  */
 export type ElementOf<Key extends string, Value> = Element & {
-    readonly [elementOf]?: { readonly key: Key; readonly value: Value };
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- Marked as Standard Schema marks its own
+    readonly '~element'?: { readonly key: Key; readonly value: Value };
 } & ({ readonly key: Key } | { readonly key?: never; readonly name: Key });
 
 /**
@@ -773,14 +771,10 @@ export interface ComplexType {
 }
 
 /**
- * Brand of {@link ComplexOf}, never present at runtime.
- */
-declare const complexOf: unique symbol;
-
-/**
  * A complex type with the key and value it has where an element's `types` lists it, to annotate that getter:
  * TypeScript can't infer the type of a value referenced in its own initializer, as a type that contains an
- * element it may itself be the type of is.
+ * element it may itself be the type of is. Generated files also annotate the const of each complex type with it, so
+ * its value isn't worked out again wherever it is used. `'~complex'` is only for types, as `'~element'` is.
  *
  * @example
  * ```ts
@@ -799,12 +793,15 @@ declare const complexOf: unique symbol;
  * });
  * ```
  *
- * @template Key - the `type` of a value read as it: its `key`, else its `name`
+ * @template Key - the `type` of a value read as it: its `key`, else its `name`; `never` for a type without a name
  * @template Value - that value, without its `type`
  */
 export type ComplexOf<Key extends string, Value> = ComplexType & {
-    readonly [complexOf]?: { readonly key: Key; readonly value: Value };
-} & ({ readonly key: Key } | { readonly key?: never; readonly name: Key });
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- Marked as Standard Schema marks its own
+    readonly '~complex'?: { readonly key: Key; readonly value: Value };
+} & ([Key] extends [never]
+        ? { readonly name?: never }
+        : { readonly key: Key } | { readonly key?: never; readonly name: Key });
 
 /**
  * The type of an element.

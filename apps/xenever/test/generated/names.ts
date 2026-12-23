@@ -1,20 +1,22 @@
 import { x } from 'xenever';
 
 /**
+ * The types `xsi:type` may select in place of `{http://www.w3.org/2001/XMLSchema}string`.
+ */
+const derivedFromString = (): x.Type[] => [Default];
+
+/**
  * The type `{urn:example:names}line-item`.
  */
 export interface LineItem {
     attributes: x.NoProperties;
     children: ({ name: 'sku'; value: string } | { name: 'note'; value: string })[];
 }
-export const LineItem = x.complex({
+export const LineItem: x.ComplexOf<'line-item', LineItem> = x.complex({
     name: 'line-item',
     namespace: 'urn:example:names',
     content: x.choice(
-        [
-            x.element('sku', x.token()),
-            x.element('note', x.string(), { types: (): x.Type[] => [Default] }),
-        ],
+        [x.element('sku', x.token()), x.element('note', x.string(), { types: derivedFromString })],
         { maxOccurs: 'unbounded' }
     ),
     ordered: true,
@@ -49,7 +51,7 @@ export interface Catalog {
         tally?: bigint;
     };
 }
-export const Catalog = x.complex({
+export const Catalog: x.ComplexOf<'catalog', Catalog> = x.complex({
     name: 'catalog',
     namespace: 'urn:example:names',
     content: x.sequence([
@@ -85,7 +87,7 @@ export const catalog: x.ElementSchema<'catalog', Catalog_2> = x.element('catalog
 export type Class = string;
 export const class_2: x.ElementSchema<'class', Class> = x.element('class', x.string(), {
     namespace: 'urn:example:names',
-    types: (): x.Type[] => [Default],
+    types: derivedFromString,
 });
 
 /**

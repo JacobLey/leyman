@@ -107,13 +107,13 @@ export interface CompiledWildcard<Declaration> {
 export interface CompiledElementWildcard extends CompiledWildcard<CompiledElement> {
     /**
      * The types an `xsi:type` may select for an element it matches that none of its declarations declares, by
-     * expanded name.
+     * expanded name. Set once compiled (see {@link Compilation}).
      */
-    readonly types: ReadonlyMap<string, CompiledType>;
+    types: ReadonlyMap<string, CompiledType>;
     /**
      * `xs:anyType`, which an element it matches that none of its declarations declares is validated as when
      * the element has no `xsi:type` and the wildcard is lax, or its `xsi:type` names `xs:anyType`; `null`
-     * without one. Set once `xs:anyType` is compiled, which may hold the wildcard.
+     * without one. Set once compiled (see {@link Compilation}).
      */
     anyType: CompiledComplex | null;
 }
@@ -169,8 +169,8 @@ export type CompiledType =
     | { readonly kind: 'simple'; readonly simple: CompiledSimple };
 
 /**
- * An element declaration, ready to read elements. Its type is set once compiled, after the declaration is
- * cached, so a recursive reference finds it.
+ * An element declaration, ready to read elements. Everything that needs its type is set once that is compiled
+ * (see {@link Compilation}).
  */
 export interface CompiledElement {
     readonly name: string;
@@ -428,8 +428,219 @@ const compiledElements = new WeakMap<object, CompiledElement>();
 const compiledComplexTypes = new WeakMap<object, CompiledComplex>();
 
 /**
+ * One compilation of a declaration and everything it leads to. An element, and a wildcard, is compiled without
+ * its types, which are left for later: types and elements nest each other as deep as a schema likes, and in
+ * cycles, so compiling each inside the last could overflow the stack. What it compiled is kept once all of it is
+ * valid, so compiling an invalid declaration again fails again.
+ */
+class Compilation {
+    readonly #elements = new Map<object, CompiledElement>();
+    readonly #complexTypes = new Map<object, CompiledComplex>();
+    readonly #rest: (() => void)[] = [];
+
+    /**
+     * Compiles a declaration, then everything left for later.
+     *
+     * @template T - what compiling the declaration returns
+     * @param start - compiles the declaration
+     * @returns what it returns
+     */
+    public static run<T>(start: (compilation: Compilation) => T): T {
+        const compilation = new Compilation();
+        const compiled = start(compilation);
+        // Each may leave more, which the loop reaches in turn.
+        for (const finish of compilation.#rest) {
+            finish();
+        }
+        for (const [declaration, element] of compilation.#elements) {
+            compiledElements.set(declaration, element);
+        }
+        for (const [type, complex] of compilation.#complexTypes) {
+            compiledComplexTypes.set(type, complex);
+        }
+        return compiled;
+    }
+
+    /**
+     * Leaves part of the work for later.
+     *
+     * @param finish - does it
+     */
+    public later(finish: () => void): void {
+        this.#rest.push(finish);
+    }
+
+    /**
+     * An element declaration's compiled form, made the first time.
+     *
+     * @param declaration - its schema value
+     * @param make - compiles it, but for what it leaves for later
+     * @returns its compiled form
+     */
+    public element(declaration: object, make: () => CompiledElement): CompiledElement {
+        let compiled = compiledElements.get(declaration) ?? this.#elements.get(declaration);
+        if (!compiled) {
+            compiled = make();
+            this.#elements.set(declaration, compiled);
+        }
+        return compiled;
+    }
+
+    /**
+     * A complex type's compiled form, made the first time.
+     *
+     * @param type - its schema value
+     * @param make - compiles it, but for what it leaves for later
+     * @returns its compiled form
+     */
+    public complexType(type: object, make: () => CompiledComplex): CompiledComplex {
+        let compiled = compiledComplexTypes.get(type) ?? this.#complexTypes.get(type);
+        if (!compiled) {
+            compiled = make();
+            this.#complexTypes.set(type, compiled);
+        }
+        return compiled;
+    }
+}
+
+/**
+ * Properties of a compiled element, while they are being set.
+ */
+type MutableElement = { -readonly [K in keyof CompiledElement]: CompiledElement[K] };
+
+/**
+ * Checks and compiles the type of an element declaration, and what needs it: its `default` or `fixed`, and the
+ * types an `xsi:type` may select.
+ *
+ * @param compilation - what it is part of
+ * @param record - the declaration, already checked to be an object
+ * @param compiled - its compiled form, which the rest is set on
+ * @param path - path to it
+ */
+const finishElement = (
+    compilation: Compilation,
+    record: Readonly<Record<string, unknown>>,
+    compiled: MutableElement,
+    path: string
+): void => {
+    // eslint-disable-next-line @typescript-eslint/no-use-before-define -- Types and elements nest each other
+    const type = compileType(compilation, record.type, childPath(path, 'type'));
+    compiled.type = type;
+    const text = type.kind === 'simple' ? type.simple : type.text;
+    const { fallback, namespaces, fixed } =
+        type.kind === 'complex' && type.mixed
+            ? compileMixedConstraint(record, type.content!, path)
+            : compileValueConstraint(record, text, path);
+    compiled.empty = fallback;
+    compiled.emptyNamespaces = namespaces;
+    compiled.fixed = fixed;
+    let typeName: { readonly namespace: string | null; readonly localName: string } | null;
+    if (type.kind === 'complex') {
+        typeName = type.name === null ? null : { namespace: type.namespace, localName: type.name };
+    } else {
+        typeName = simpleTypeName(record.type as SimpleType);
+    }
+    compiled.typeName =
+        typeName === null ? null : expandedName(typeName.namespace, typeName.localName);
+    const isAnyType = compiled.typeName === anyTypeName;
+    compiled.validatesOnly = type.kind === 'simple' || isAnyType;
+    if (record.types !== undefined) {
+        if (type.kind === 'complex' && compiled.typeName === null) {
+            invalidSchema(
+                '`types` needs the element to have a simple type, or a complex type with a `name`',
+                childPath(path, 'types')
+            );
+        }
+        let accepts: TypesKind = { kind: 'simple' };
+        if (isAnyType) {
+            accepts = { kind: 'any' };
+        } else if (type.kind === 'complex') {
+            accepts = { kind: 'complex', key: type.key };
+        }
+        // eslint-disable-next-line @typescript-eslint/no-use-before-define -- Types and elements nest each other
+        const types = compileTypes(
+            compilation,
+            record,
+            accepts,
+            compiled.typeName,
+            record.fixed === undefined ? null : { lexical: record.fixed as string, namespaces },
+            path
+        );
+        compiled.types = types.types;
+        compiled.typesFixed = types.fixed;
+    }
+    const blockPath = childPath(path, 'blockBuiltins');
+    const isBlocked = isFlagged(record.blockBuiltins, blockPath);
+    if (!compiled.validatesOnly && record.blockBuiltins !== undefined) {
+        invalidSchema(
+            '`blockBuiltins` needs the element to have a simple type, or `xs:anyType`',
+            blockPath
+        );
+    }
+    if (isBlocked) {
+        return;
+    }
+    let builtins: ReadonlySet<string> | null = null;
+    if (isAnyType) {
+        builtins = builtinNames;
+    } else if (type.kind === 'simple') {
+        builtins = builtinsDerivedFrom(record.type as SimpleType);
+    }
+    compiled.builtins = builtins?.size === 0 ? null : builtins;
+};
+
+/**
+ * Checks and compiles an element declaration, but for its types, which are left for later.
+ *
+ * @param compilation - what it is part of
+ * @param declaration - schema value of the declaration
+ * @param path - path to it
+ * @returns its compiled form
+ */
+const compileElementIn = (
+    compilation: Compilation,
+    declaration: unknown,
+    path: string
+): CompiledElement => {
+    const record = checkObject(declaration, elementProperties, path);
+    return compilation.element(record, () => {
+        if (record.kind !== 'element') {
+            invalidSchema(
+                `Expected an element declaration, not ${JSON.stringify(record.kind)}`,
+                path
+            );
+        }
+        const name = checkName(record.name, path);
+        checkOccurs(record, path);
+        const compiled: MutableElement = {
+            name,
+            namespace: checkNamespace(record.namespace, path),
+            key: checkKey(record.key, name, path),
+            nillable: isFlagged(record.nillable, childPath(path, 'nillable')),
+            // Set by `finishElement`, as is what follows from it.
+            type: undefined as unknown as CompiledType,
+            empty: null,
+            emptyNamespaces: new Map(),
+            fixed: null,
+            identity: compileIdentities(record.identity, childPath(path, 'identity'), describeName),
+            abstract: isFlagged(record.abstract, childPath(path, 'abstract')),
+            typeName: null,
+            types: null,
+            typesFixed: null,
+            validatesOnly: false,
+            builtins: null,
+        };
+        compilation.later(() => {
+            finishElement(compilation, record, compiled, path);
+        });
+        return compiled;
+    });
+};
+
+/**
  * Checks and compiles an element declaration, once per declaration object. The first problem found throws a
- * {@link XeneverInvalidSchemaError} or {@link XeneverUnsupportedError} with its path in the declaration.
+ * {@link XeneverInvalidSchemaError} or {@link XeneverUnsupportedError} with its path in the declaration:
+ * those of a declaration before those of the types inside it.
  *
  * @param declaration - schema value of the declaration
  * @param path - path to it
@@ -437,119 +648,21 @@ const compiledComplexTypes = new WeakMap<object, CompiledComplex>();
  * @throws {XeneverInvalidSchemaError} when the declaration, or anything in it, is invalid
  * @throws {XeneverUnsupportedError} when it uses something xenever doesn't support
  */
-export const compileElement = (declaration: unknown, path: string): CompiledElement => {
-    const record = checkObject(declaration, elementProperties, path);
-    const cached = compiledElements.get(record);
-    if (cached) {
-        return cached;
-    }
-    if (record.kind !== 'element') {
-        invalidSchema(`Expected an element declaration, not ${JSON.stringify(record.kind)}`, path);
-    }
-    const name = checkName(record.name, path);
-    checkOccurs(record, path);
-    const compiled: { -readonly [K in keyof CompiledElement]: CompiledElement[K] } = {
-        name,
-        namespace: checkNamespace(record.namespace, path),
-        key: checkKey(record.key, name, path),
-        nillable: isFlagged(record.nillable, childPath(path, 'nillable')),
-        // Set below, once the declaration is cached for recursive references to find.
-        type: undefined as unknown as CompiledType,
-        empty: null,
-        emptyNamespaces: new Map(),
-        fixed: null,
-        identity: compileIdentities(record.identity, childPath(path, 'identity'), describeName),
-        abstract: isFlagged(record.abstract, childPath(path, 'abstract')),
-        typeName: null,
-        types: null,
-        typesFixed: null,
-        validatesOnly: false,
-        builtins: null,
-    };
-    compiledElements.set(record, compiled);
-    try {
-        // eslint-disable-next-line @typescript-eslint/no-use-before-define -- Types and elements nest each other
-        const type = compileType(record.type, childPath(path, 'type'));
-        compiled.type = type;
-        const text = type.kind === 'simple' ? type.simple : type.text;
-        const { fallback, namespaces, fixed } =
-            type.kind === 'complex' && type.mixed
-                ? compileMixedConstraint(record, type.content!, path)
-                : compileValueConstraint(record, text, path);
-        compiled.empty = fallback;
-        compiled.emptyNamespaces = namespaces;
-        compiled.fixed = fixed;
-        let typeName: { readonly namespace: string | null; readonly localName: string } | null;
-        if (type.kind === 'complex') {
-            typeName =
-                type.name === null ? null : { namespace: type.namespace, localName: type.name };
-        } else {
-            typeName = simpleTypeName(record.type as SimpleType);
-        }
-        compiled.typeName =
-            typeName === null ? null : expandedName(typeName.namespace, typeName.localName);
-        const isAnyType = compiled.typeName === anyTypeName;
-        compiled.validatesOnly = type.kind === 'simple' || isAnyType;
-        if (record.types !== undefined) {
-            if (type.kind === 'complex' && compiled.typeName === null) {
-                invalidSchema(
-                    '`types` needs the element to have a simple type, or a complex type with a `name`',
-                    childPath(path, 'types')
-                );
-            }
-            let accepts: TypesKind = { kind: 'simple' };
-            if (isAnyType) {
-                accepts = { kind: 'any' };
-            } else if (type.kind === 'complex') {
-                accepts = { kind: 'complex', key: type.key };
-            }
-            // eslint-disable-next-line @typescript-eslint/no-use-before-define -- Types and elements nest each other
-            const types = compileTypes(
-                record,
-                accepts,
-                compiled.typeName,
-                record.fixed === undefined ? null : { lexical: record.fixed as string, namespaces },
-                path
-            );
-            compiled.types = types.types;
-            compiled.typesFixed = types.fixed;
-        }
-        const blockPath = childPath(path, 'blockBuiltins');
-        const isBlocked = isFlagged(record.blockBuiltins, blockPath);
-        if (!compiled.validatesOnly && record.blockBuiltins !== undefined) {
-            invalidSchema(
-                '`blockBuiltins` needs the element to have a simple type, or `xs:anyType`',
-                blockPath
-            );
-        }
-        if (!isBlocked) {
-            let builtins: ReadonlySet<string> | null = null;
-            if (isAnyType) {
-                builtins = builtinNames;
-            } else if (type.kind === 'simple') {
-                builtins = builtinsDerivedFrom(record.type as SimpleType);
-            }
-            compiled.builtins = builtins?.size === 0 ? null : builtins;
-        }
-    } catch (error) {
-        // A declaration is only kept once it compiles, so compiling it again throws again.
-        compiledElements.delete(record);
-        throw error;
-    }
-    return compiled;
-};
+export const compileElement = (declaration: unknown, path: string): CompiledElement =>
+    Compilation.run(compilation => compileElementIn(compilation, declaration, path));
 
 /**
  * Checks and compiles the type of an element.
  *
+ * @param compilation - what it is part of
  * @param type - schema value of the type
  * @param path - path to it
  * @returns its compiled form
  */
-const compileType = (type: unknown, path: string): CompiledType =>
+const compileType = (compilation: Compilation, type: unknown, path: string): CompiledType =>
     (type as { readonly kind?: unknown } | null)?.kind === 'complex'
         ? // eslint-disable-next-line @typescript-eslint/no-use-before-define -- Types and elements nest each other
-          compileComplex(type as object, path)
+          compileComplex(compilation, type as object, path)
         : { kind: 'simple', simple: compileSimple(type, path) };
 
 /**
@@ -748,18 +861,16 @@ const compileWildcard = <
 };
 
 /**
- * Checks and compiles a complex type.
+ * Checks and compiles a complex type, but for the types of the elements and wildcards in it, which are left for
+ * later.
  *
+ * @param compilation - what it is part of
  * @param type - schema value of the type
  * @param path - path to it
  * @returns its compiled form
  * @throws {XeneverInvalidSchemaError} when the type, or anything in it, is invalid
  */
-const compileComplexOnce = (type: object, path: string): CompiledComplex => {
-    const cached = compiledComplexTypes.get(type);
-    if (cached) {
-        return cached;
-    }
+const makeComplex = (compilation: Compilation, type: object, path: string): CompiledComplex => {
     const record = checkObject(
         type,
         [
@@ -862,7 +973,7 @@ const compileComplexOnce = (type: object, path: string): CompiledComplex => {
             record.content === undefined
                 ? null
                 : // eslint-disable-next-line @typescript-eslint/no-use-before-define -- Content holds elements, which hold types
-                  compileContent(record.content, childPath(path, 'content')),
+                  compileContent(compilation, record.content, childPath(path, 'content')),
         text:
             record.text === undefined ? null : compileSimple(record.text, childPath(path, 'text')),
     };
@@ -876,41 +987,20 @@ const compileComplexOnce = (type: object, path: string): CompiledComplex => {
             path
         );
     }
-    compiledComplexTypes.set(type, compiled);
     return compiled;
 };
 
 /**
- * Complex types being compiled, each with what waits for it: a `types` getter of a declaration or wildcard
- * inside it that lists it, which can't compile it again before it is done.
- */
-const compilingComplexTypes = new Map<object, ((compiled: CompiledComplex) => void)[]>();
-
-/**
- * Checks and compiles a complex type, as {@link compileComplexOnce} does, then gives it to what waited for it.
- * A type reached again through an element inside it (its own, or a recursive one) is compiled again there,
- * which ends as the element is cached by then; what waits for it gets the outermost one, which is cached last.
+ * Checks and compiles a complex type, as {@link makeComplex} does, once per type object.
  *
+ * @param compilation - what it is part of
  * @param type - schema value of the type
  * @param path - path to it
  * @returns its compiled form
  * @throws {XeneverInvalidSchemaError} when the type, or anything in it, is invalid
  */
-const compileComplex = (type: object, path: string): CompiledComplex => {
-    if (compilingComplexTypes.has(type)) {
-        return compileComplexOnce(type, path);
-    }
-    compilingComplexTypes.set(type, []);
-    try {
-        const compiled = compileComplexOnce(type, path);
-        for (const resume of compilingComplexTypes.get(type)!) {
-            resume(compiled);
-        }
-        return compiled;
-    } finally {
-        compilingComplexTypes.delete(type);
-    }
-};
+const compileComplex = (compilation: Compilation, type: object, path: string): CompiledComplex =>
+    compilation.complexType(type, () => makeComplex(compilation, type, path));
 
 /**
  * Reads a declaration's `fixed` value as a type `xsi:type` may select reads it. A type without `text` compares
@@ -957,6 +1047,7 @@ type TypesKind =
  * Checks and compiles a `types` getter, of an element declaration or a wildcard: named types, each named as no
  * other is, and no complex type abstract.
  *
+ * @param compilation - what it is part of
  * @param record - the declaration or wildcard, which has `types`
  * @param accepts - which types it may list
  * @param typeName - expanded name of the element's type, which none may have, `null` for none
@@ -968,6 +1059,7 @@ type TypesKind =
  * named as another is
  */
 const compileTypes = (
+    compilation: Compilation,
     record: Readonly<Record<string, unknown>>,
     accepts: TypesKind,
     typeName: string | null,
@@ -987,7 +1079,13 @@ const compileTypes = (
     const names = new Set(typeName === null ? [] : [typeName]);
     const keys = new Set(accepts.kind === 'complex' ? [accepts.key] : []);
     const types = new Map<string, CompiledType>();
-    const add = (compiled: CompiledType, type: unknown, typePath: string): void => {
+    for (const [index, type] of list.entries()) {
+        const typePath = childPath(listPath, index);
+        const isComplex = (type as { readonly kind?: unknown } | null)?.kind === 'complex';
+        if (!isComplex && accepts.kind === 'complex') {
+            invalidSchema('Expected a complex type', typePath);
+        }
+        const compiled = compileType(compilation, type, typePath);
         let name: { readonly namespace: string | null; readonly localName: string } | null;
         if (compiled.kind === 'complex') {
             if (accepts.kind === 'simple' && compiled.text === null) {
@@ -1031,49 +1129,27 @@ const compileTypes = (
         }
         names.add(expanded);
         types.set(expanded, compiled);
-    };
-    for (const [index, type] of list.entries()) {
-        const typePath = childPath(listPath, index);
-        const isComplex = (type as { readonly kind?: unknown } | null)?.kind === 'complex';
-        if (!isComplex && accepts.kind === 'complex') {
-            invalidSchema('Expected a complex type', typePath);
-        }
-        const waiting = isComplex ? compilingComplexTypes.get(type as object) : undefined;
-        if (waiting) {
-            // It holds what lists it, so it is added once it is compiled.
-            waiting.push(compiled => {
-                add(compiled, type, typePath);
-            });
-        } else {
-            add(
-                isComplex
-                    ? compileComplex(type as object, typePath)
-                    : { kind: 'simple', simple: compileSimple(type, typePath) },
-                type,
-                typePath
-            );
-        }
     }
     return { types, fixed: fixedValues };
 };
 
 /**
  * Checks and compiles the `anyType` getter of an element wildcard, which must return `xs:anyType`: a complex
- * type named `anyType` in the XML Schema namespace, whose content `compileComplexOnce` checks. `xs:anyType`'s
- * own wildcard names it while it is being compiled, so it is given once compiled.
+ * type named `anyType` in the XML Schema namespace, whose content `makeComplex` checks.
  *
+ * @param compilation - what it is part of
  * @param record - the wildcard's schema value, already checked to be an object
  * @param path - path to it
- * @param set - receives the compiled type, unless the wildcard has none
+ * @returns the compiled type, `null` when the wildcard has none
  * @throws {XeneverInvalidSchemaError} when `anyType` isn't a function returning `xs:anyType`
  */
 const compileWildcardAnyType = (
+    compilation: Compilation,
     record: Readonly<Record<string, unknown>>,
-    path: string,
-    set: (compiled: CompiledComplex) => void
-): void => {
+    path: string
+): CompiledComplex | null => {
     if (record.anyType === undefined) {
-        return;
+        return null;
     }
     const getterPath = childPath(path, 'anyType');
     if (typeof record.anyType !== 'function') {
@@ -1089,12 +1165,7 @@ const compileWildcardAnyType = (
             typePath
         );
     }
-    const waiting = compilingComplexTypes.get(type!);
-    if (waiting) {
-        waiting.push(set);
-    } else {
-        set(compileComplex(type!, typePath));
-    }
+    return compileComplex(compilation, type!, typePath);
 };
 
 /**
@@ -1155,12 +1226,20 @@ type Count = 1 | 2;
  * Builds a content model's pattern, and what parsing its children needs.
  */
 class ContentCompiler {
+    readonly #compilation: Compilation;
     readonly #elements = new Map<
         string,
         { readonly compiled: CompiledElement; readonly raw: unknown }
     >();
     readonly #keys = new Map<string, string>();
     readonly #wildcards = new Map<string, CompiledElementWildcard>();
+
+    /**
+     * @param compilation - what the content is part of
+     */
+    public constructor(compilation: Compilation) {
+        this.#compilation = compilation;
+    }
 
     /**
      * Compiles a content model.
@@ -1204,6 +1283,7 @@ class ContentCompiler {
             return this.#group(particle, kind as 'all' | 'choice' | 'sequence', path);
         }
         if (kind === 'any') {
+            const compilation = this.#compilation;
             const record = checkObject(
                 particle,
                 [
@@ -1221,15 +1301,24 @@ class ContentCompiler {
             );
             const occurs = checkOccurs(record, path);
             const wildcard: CompiledElementWildcard = {
-                ...compileWildcard(record, 'element', path, compileElement),
-                types:
-                    record.types === undefined
-                        ? new Map()
-                        : compileTypes(record, { kind: 'any' }, null, null, path).types,
+                ...compileWildcard(record, 'element', path, (declaration, declarationPath) =>
+                    compileElementIn(compilation, declaration, declarationPath)
+                ),
+                types: new Map(),
                 anyType: null,
             };
-            compileWildcardAnyType(record, path, compiled => {
-                wildcard.anyType = compiled;
+            compilation.later(() => {
+                if (record.types !== undefined) {
+                    wildcard.types = compileTypes(
+                        compilation,
+                        record,
+                        { kind: 'any' },
+                        null,
+                        null,
+                        path
+                    ).types;
+                }
+                wildcard.anyType = compileWildcardAnyType(compilation, record, path);
             });
             const id = `#any${this.#wildcards.size + 1}`;
             this.#wildcards.set(id, wildcard);
@@ -1288,7 +1377,7 @@ class ContentCompiler {
      * @returns its compiled form
      */
     #element(declaration: unknown, path: string): CompiledElement {
-        const compiled = compileElement(declaration, path);
+        const compiled = compileElementIn(this.#compilation, declaration, path);
         const name = expandedName(compiled.namespace, compiled.name);
         const existing = this.#elements.get(name);
         if (existing) {
@@ -1401,12 +1490,17 @@ class ContentCompiler {
 /**
  * Checks and compiles a content model.
  *
+ * @param compilation - what it is part of
  * @param group - its model group
  * @param path - path to it
  * @returns the compiled content
  */
-const compileContent = (group: unknown, path: string): CompiledContent => {
-    const compiler = new ContentCompiler();
+const compileContent = (
+    compilation: Compilation,
+    group: unknown,
+    path: string
+): CompiledContent => {
+    const compiler = new ContentCompiler(compilation);
     return compiler.compile(group, path);
 };
 
@@ -1418,6 +1512,7 @@ const compileContent = (group: unknown, path: string): CompiledContent => {
  */
 class IdentityCollector {
     readonly #visited = new Set<object>();
+    readonly #rest: (() => void)[] = [];
     readonly #constraints = new Map<
         string,
         { readonly identity: CompiledIdentity; readonly path: string }
@@ -1459,13 +1554,27 @@ class IdentityCollector {
     }
 
     /**
-     * Collects the constraints of an element declaration, and of every declaration it may hold.
+     * Collects the constraints of a root declaration, and of every declaration it may hold.
+     *
+     * @param record - the declaration, already compiled
+     * @throws {XeneverInvalidSchemaError} when a constraint has the name of a different one already collected
+     */
+    public root(record: Readonly<Record<string, unknown>>): void {
+        this.#element(record, '/');
+        // Types are left for later, as in `Compilation`; each may leave more, which the loop reaches in turn.
+        for (const collect of this.#rest) {
+            collect();
+        }
+    }
+
+    /**
+     * Collects the constraints of an element declaration, but for its types, which are left for later.
      *
      * @param record - the declaration, already compiled
      * @param path - path to it
      * @throws {XeneverInvalidSchemaError} when a constraint has the name of a different one already collected
      */
-    public element(record: Readonly<Record<string, unknown>>, path: string): void {
+    #element(record: Readonly<Record<string, unknown>>, path: string): void {
         if (this.#visited.has(record)) {
             return;
         }
@@ -1506,7 +1615,7 @@ class IdentityCollector {
     }
 
     /**
-     * Collects the constraints of the declarations a type may hold.
+     * Collects the constraints of the declarations a type may hold, later.
      *
      * @param type - the type, already compiled
      * @param path - path to it
@@ -1518,7 +1627,9 @@ class IdentityCollector {
         }
         this.#visited.add(record);
         if (record.content !== undefined) {
-            this.#particle(record.content, childPath(path, 'content'));
+            this.#rest.push(() => {
+                this.#particle(record.content, childPath(path, 'content'));
+            });
         }
     }
 
@@ -1543,7 +1654,7 @@ class IdentityCollector {
                     record.declarations as () => unknown
                 ) as readonly Readonly<Record<string, unknown>>[];
                 for (const [index, declaration] of declarations.entries()) {
-                    this.element(declaration, childPath(listPath, index));
+                    this.#element(declaration, childPath(listPath, index));
                 }
             }
             if (record.types !== undefined) {
@@ -1557,14 +1668,14 @@ class IdentityCollector {
                 }
             }
         } else if (record.kind === 'lazy') {
-            this.element(
+            this.#element(
                 getterResult(record, record.get as () => unknown) as Readonly<
                     Record<string, unknown>
                 >,
                 `${childPath(path, 'get')}()`
             );
         } else {
-            this.element(record, path);
+            this.#element(record, path);
         }
     }
 }
@@ -1591,7 +1702,7 @@ export const compileRoot = (declaration: unknown): CompiledElement => {
     const record = declaration as Readonly<Record<string, unknown>>;
     if (!checkedRoots.has(record)) {
         const collector = new IdentityCollector();
-        collector.element(record, '/');
+        collector.root(record);
         collector.checkRefers();
         checkedRoots.add(record);
     }

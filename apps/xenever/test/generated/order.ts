@@ -1,6 +1,11 @@
 import { x } from 'xenever';
 
 /**
+ * The types `xsi:type` may select in place of `{http://www.w3.org/2001/XMLSchema}string`.
+ */
+const derivedFromString = (): x.Type[] => [Currency, Status, USState, SKU];
+
+/**
  * The type `{urn:example:order}Status`.
  */
 export type Status = 'open' | 'shipped';
@@ -23,12 +28,16 @@ export const USState = x.named('USState', x.string({ enumeration: ['AK', 'AL', '
 });
 
 /**
+ * An anonymous type in `{urn:example:order}Zip`, used in more than one place.
+ */
+export type ZipType = string;
+export const ZipType = x.string({ pattern: '\\d{5}-\\d{4}' });
+
+/**
  * The type `{urn:example:order}Zip`.
  */
-export type Zip = number | string;
-export const Zip = x.named('Zip', x.union([x.int(), x.string({ pattern: '\\d{5}-\\d{4}' })]), {
-    namespace: 'urn:example:order',
-});
+export type Zip = number | ZipType;
+export const Zip = x.named('Zip', x.union([x.int(), ZipType]), { namespace: 'urn:example:order' });
 
 /**
  * The type `{urn:example:order}Address`.
@@ -37,24 +46,18 @@ export interface Address {
     attributes: { country: string };
     children: { name: string; street: string[]; city: string; state: USState; zip: Zip };
 }
-export const Address = x.complex({
+export const Address: x.ComplexOf<'Address', Address> = x.complex({
     name: 'Address',
     namespace: 'urn:example:order',
     attributes: [x.attribute('country', x.nmtoken(), { fixed: 'US' })],
     content: x.sequence([
-        x.element('name', x.string(), {
-            namespace: 'urn:example:order',
-            types: (): x.Type[] => [Currency, Status, USState, SKU],
-        }),
+        x.element('name', x.string(), { namespace: 'urn:example:order', types: derivedFromString }),
         x.element('street', x.string(), {
             namespace: 'urn:example:order',
             maxOccurs: 'unbounded',
-            types: (): x.Type[] => [Currency, Status, USState, SKU],
+            types: derivedFromString,
         }),
-        x.element('city', x.string(), {
-            namespace: 'urn:example:order',
-            types: (): x.Type[] => [Currency, Status, USState, SKU],
-        }),
+        x.element('city', x.string(), { namespace: 'urn:example:order', types: derivedFromString }),
         x.element('state', USState, { namespace: 'urn:example:order' }),
         x.element('zip', Zip, {
             namespace: 'urn:example:order',
@@ -94,7 +97,7 @@ export interface Price {
     attributes: { currency: Currency };
     text: Amount;
 }
-export const Price = x.complex({
+export const Price: x.ComplexOf<'Price', Price> = x.complex({
     name: 'Price',
     namespace: 'urn:example:order',
     attributes: [x.attribute('currency', Currency, { use: 'required' })],
@@ -113,7 +116,7 @@ export interface Items {
         }[];
     };
 }
-export const Items = x.complex({
+export const Items: x.ComplexOf<'Items', Items> = x.complex({
     name: 'Items',
     namespace: 'urn:example:order',
     content: x.sequence([
@@ -124,7 +127,7 @@ export const Items = x.complex({
                 content: x.sequence([
                     x.element('productName', x.string(), {
                         namespace: 'urn:example:order',
-                        types: (): x.Type[] => [Currency, Status, USState, SKU],
+                        types: derivedFromString,
                     }),
                     x.element('quantity', x.positiveInteger({ maxExclusive: 100 }), {
                         namespace: 'urn:example:order',
@@ -148,7 +151,7 @@ export interface Note {
     attributes: x.NoProperties;
     children: ({ name: '#text'; value: string } | { name: 'em'; value: string })[];
 }
-export const Note = x.complex({
+export const Note: x.ComplexOf<'Note', Note> = x.complex({
     name: 'Note',
     namespace: 'urn:example:order',
     content: x.sequence([
@@ -156,7 +159,7 @@ export const Note = x.complex({
             namespace: 'urn:example:order',
             minOccurs: 0,
             maxOccurs: 'unbounded',
-            types: (): x.Type[] => [Currency, Status, USState, SKU],
+            types: derivedFromString,
         }),
     ]),
     mixed: true,
@@ -195,7 +198,7 @@ export interface PurchaseOrderType {
               '#any'?: x.XmlNode[];
           };
 }
-export const PurchaseOrderType = x.complex({
+export const PurchaseOrderType: x.ComplexOf<'PurchaseOrderType', PurchaseOrderType> = x.complex({
     name: 'PurchaseOrderType',
     namespace: 'urn:example:order',
     attributes: [
@@ -212,7 +215,7 @@ export const PurchaseOrderType = x.complex({
             namespace: 'urn:example:order',
             nillable: true,
             minOccurs: 0,
-            types: (): x.Type[] => [Currency, Status, USState, SKU],
+            types: derivedFromString,
         }),
         x.choice([
             x.element('giftWrap', x.boolean(), { namespace: 'urn:example:order' }),
@@ -258,12 +261,10 @@ export const FewTags = x.named('FewTags', x.list(x.ncName(), { maxLength: 3 }), 
 /**
  * The type `{urn:example:order}ShortZip`.
  */
-export type ShortZip = number | string;
-export const ShortZip = x.named(
-    'ShortZip',
-    x.union([x.int(), x.string({ pattern: '\\d{5}-\\d{4}' })], { pattern: '\\d{5}' }),
-    { namespace: 'urn:example:order' }
-);
+export type ShortZip = number | ZipType;
+export const ShortZip = x.named('ShortZip', x.union([x.int(), ZipType], { pattern: '\\d{5}' }), {
+    namespace: 'urn:example:order',
+});
 
 /**
  * The element `{urn:example:order}purchaseOrder`.
@@ -282,5 +283,5 @@ export type Comment = string | null;
 export const comment: x.ElementSchema<'comment', Comment> = x.element('comment', x.string(), {
     namespace: 'urn:example:order',
     nillable: true,
-    types: (): x.Type[] => [Currency, Status, USState, SKU],
+    types: derivedFromString,
 });

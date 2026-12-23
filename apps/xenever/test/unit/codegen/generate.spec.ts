@@ -3,7 +3,7 @@ import Path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
-import { parse, x, XeneverUnsupportedError } from 'xenever';
+import { parse, x } from 'xenever';
 import { generate } from 'xenever/xsd';
 import * as names from '#test/generated/names.js';
 import { loadSchema } from '#test/unit/xsd/helpers.js';
@@ -328,15 +328,143 @@ suite('generate', () => {
         expect(text).to.include('{ name: "#any"; value: x.XmlNode }');
     });
 
-    test('Rejects an anonymous complex type that contains itself through a group', async () => {
+    test('Names an anonymous complex type that contains itself through a group', async () => {
         const set = await loadSchema(
             `<xs:group name="G"><xs:sequence>
                 <xs:element name="e" minOccurs="0"><xs:complexType><xs:group ref="G"/></xs:complexType></xs:element>
             </xs:sequence></xs:group>
             <xs:element name="root"><xs:complexType><xs:group ref="G"/></xs:complexType></xs:element>`
         );
-        expect(() => generate(set))
-            .to.throw(XeneverUnsupportedError, /^An anonymous complex type that contains itself/v)
-            .with.property('path', '/');
+        const { text } = generate(set);
+        expect(text).to.include(
+            'export interface EType { attributes: x.NoProperties; children: { e?: EType } }'
+        );
+        expect(text).to.include('export const EType: x.ComplexOf<never, EType> = x.complex(');
+        expect(text).to.include('children: { e?: EType } };\nexport const root');
+    });
+
+    suite('What is used in more than one place', () => {
+        const count = (text: string, part: string): number => text.split(part).length - 1;
+
+        test('Is the anonymous type of a global element, which others refer to', async () => {
+            const { text } = generate(
+                await loadSchema(
+                    `<xs:element name="item"><xs:complexType>
+                        <xs:sequence><xs:element name="price" type="xs:int"/></xs:sequence>
+                    </xs:complexType></xs:element>
+                    <xs:element name="list"><xs:complexType><xs:sequence>
+                        <xs:element ref="item" minOccurs="0" maxOccurs="unbounded"/>
+                    </xs:sequence></xs:complexType></xs:element>
+                    <xs:element name="pair"><xs:complexType><xs:sequence>
+                        <xs:element ref="item"/>
+                    </xs:sequence></xs:complexType></xs:element>`
+                )
+            );
+            expect(count(text, 'x.element("price"')).to.equal(1);
+            expect(text).to.include('export type Item = ItemType;');
+            expect(text).to.include('children: { item?: ItemType[] }');
+            expect(text).to.include(
+                'x.element("item", ItemType, { minOccurs: 0, maxOccurs: "unbounded" })'
+            );
+        });
+
+        test('Is an anonymous simple type, but not a built-in one', async () => {
+            const { text } = generate(
+                await loadSchema(
+                    `<xs:attribute name="size"><xs:simpleType><xs:restriction base="xs:token">
+                        <xs:enumeration value="S"/><xs:enumeration value="L"/>
+                    </xs:restriction></xs:simpleType></xs:attribute>
+                    ${['A', 'B']
+                        .map(
+                            name => `<xs:complexType name="${name}">
+                                <xs:attribute ref="size"/><xs:attribute name="n" type="xs:int"/>
+                            </xs:complexType>`
+                        )
+                        .join('')}`
+                )
+            );
+            expect(count(text, 'x.token({ enumeration: ["S", "L"] })')).to.equal(1);
+            expect(text).to.include('export type SizeType = "S" | "L";');
+            expect(count(text, 'attributes: { size?: SizeType; n?: number }')).to.equal(2);
+        });
+
+        test('Is the list of types derived from one, and the value of an element of it', async () => {
+            const { text } = generate(
+                await loadSchema(
+                    `<xs:complexType name="Base" abstract="true"/>
+                    <xs:complexType name="Derived"><xs:complexContent>
+                        <xs:extension base="Base"/>
+                    </xs:complexContent></xs:complexType>
+                    <xs:element name="one" type="Base"/><xs:element name="two" type="Base"/>`
+                )
+            );
+            expect(text).to.include(
+                'const derivedFromBase = (): [x.ComplexOf<"Derived", Derived>] => [Derived];'
+            );
+            expect(text).to.include('export type AnyBase = (Derived & { type: "Derived" });');
+            expect(text).to.include(
+                'export const Base: x.ComplexOf<"Base", Base> & { readonly abstract: true } = '
+            );
+            expect(text).to.include('export type Two = AnyBase;');
+            expect(text).to.include('x.element("two", Base, { types: derivedFromBase })');
+        });
+
+        test('Is what wildcards of the same namespaces validate against', async () => {
+            const wildcards = `<xs:sequence><xs:any namespace="##targetNamespace"/></xs:sequence>
+                <xs:anyAttribute namespace="##targetNamespace"/>`;
+            const { text } = generate(
+                await loadSchema(
+                    `<xs:element name="e" type="A"/><xs:attribute name="a" type="xs:int"/>
+                    <xs:complexType name="A">${wildcards}</xs:complexType>
+                    <xs:complexType name="B">${wildcards}</xs:complexType>
+                    <xs:complexType name="C"><xs:sequence><xs:any namespace="##local"/></xs:sequence></xs:complexType>`,
+                    { attributes: 'targetNamespace="urn:t" xmlns="urn:t"' }
+                )
+            );
+            expect(text).to.include('const namedTypes = (): x.Type[] => [A, B, C];');
+            expect(text).to.include('const elementDeclarations = (): x.Element[] => [e];');
+            expect(text).to.include(
+                'const attributeDeclarations = (): x.Attribute[] => [x.attribute("a", x.int(), { namespace: "urn:t" })];'
+            );
+            expect(count(text, 'declarations: elementDeclarations')).to.equal(2);
+            expect(count(text, 'declarations: attributeDeclarations')).to.equal(2);
+            expect(text).to.include('declarations: (): x.Element[] => [], types: namedTypes');
+        });
+    });
+
+    test('Leaves a choice of many combinations as optional keys', async () => {
+        const choices = (total: number): string =>
+            Array.from(
+                { length: total },
+                (_, i) =>
+                    `<xs:choice><xs:element name="a${i}" type="xs:int"/><xs:element name="b${i}" type="xs:int"/></xs:choice>`
+            ).join('');
+        const { text } = generate(
+            await loadSchema(
+                `<xs:complexType name="Few"><xs:sequence>${choices(6)}</xs:sequence></xs:complexType>
+                <xs:complexType name="Many"><xs:sequence>${choices(7)}</xs:sequence></xs:complexType>`
+            )
+        );
+        const [few, many] = ['Few', 'Many'].map(
+            name => text.split(`export interface ${name} `)[1]!.split('\n', 1)[0]!
+        );
+        expect(few!.split(' | ')).to.have.lengthOf(64);
+        const keys = Array.from({ length: 7 }, (_, i) => `a${i}?: number; b${i}?: number`);
+        expect(many).to.equal(`{ attributes: x.NoProperties; children: { ${keys.join('; ')} } }`);
+    });
+
+    test('Generates a schema whose types nest deeper than the call stack', async () => {
+        const depth = 1500;
+        const types = Array.from(
+            { length: depth },
+            (_, i) =>
+                `<xs:complexType name="T${i}"><xs:sequence><xs:element name="e" type="T${i + 1}"/></xs:sequence></xs:complexType>`
+        );
+        const { text } = generate(
+            await loadSchema(
+                `${types.join('')}<xs:complexType name="T${depth}"/><xs:element name="r" type="T0"/>`
+            )
+        );
+        expect(text.indexOf('export const T1499')).to.be.lessThan(text.indexOf('export const T0:'));
     });
 });

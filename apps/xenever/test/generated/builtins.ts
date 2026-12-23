@@ -7,7 +7,7 @@ export interface Measure {
     attributes: { unit?: string };
     text: string;
 }
-export const Measure = x.complex({
+export const Measure: x.ComplexOf<'Measure', Measure> = x.complex({
     name: 'Measure',
     attributes: [x.attribute('unit', x.token())],
     text: x.decimal(),

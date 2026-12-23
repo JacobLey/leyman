@@ -7,7 +7,7 @@ export interface Parent {
     attributes: x.NoProperties;
     children: { groupId?: string; artifactId?: string; version?: string; relativePath?: string };
 }
-export const Parent = x.complex({
+export const Parent: x.ComplexOf<'Parent', Parent> = x.complex({
     name: 'Parent',
     namespace: 'http://maven.apache.org/POM/4.0.0',
     content: x.all([
@@ -45,7 +45,7 @@ export interface Dependency {
         optional?: string;
     };
 }
-export const Dependency = x.complex({
+export const Dependency: x.ComplexOf<'Dependency', Dependency> = x.complex({
     name: 'Dependency',
     namespace: 'http://maven.apache.org/POM/4.0.0',
     content: x.all([
@@ -94,7 +94,7 @@ export interface Model {
         dependencies?: { attributes: x.NoProperties; children: { dependency?: Dependency[] } };
     };
 }
-export const Model = x.complex({
+export const Model: x.ComplexOf<'Model', Model> = x.complex({
     name: 'Model',
     namespace: 'http://maven.apache.org/POM/4.0.0',
     attributes: [x.attribute('child.project.url.inherit.append.path', x.string())],

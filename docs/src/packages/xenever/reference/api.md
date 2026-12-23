@@ -252,7 +252,7 @@ A type with `content` reads as `{ attributes, children }`, one with `text` as `{
 Model groups, for a complex type's `content` or inside another group. `options` takes `minOccurs` and `maxOccurs`.
 
 - `x.sequence` is its particles in order.
-- `x.choice` is exactly one of them, so its value is a union of objects, one per branch. Repeated, each branch may occur, and every key is optional instead.
+- `x.choice` is exactly one of them, so its value is a union of objects, one per branch. Choices beside each other multiply, and past 64 combinations the value is one object, in which every key a choice may leave out is optional. Repeated, each branch may occur, and every key is optional instead.
 - `x.all` is its elements in any order. It holds only elements, and occurs at most once.
 
 ### `x.lazy(get, options?)`
@@ -352,7 +352,7 @@ const order = parse(xml, elements[0]!);
 
 Returns the TypeScript for a schema set, as `{ text }`, without touching the disk: for each named type, a TypeScript type of its value and a const of the same name built with the `x` builders, and for each global element a const ready for `parse`, annotated with the type of its value. The text isn't formatted. The same schema set always gives the same text.
 
-**Throws** `XeneverUnsupportedError` when an anonymous complex type contains itself through a named group, as its TypeScript type would have no name to refer to.
+An anonymous type used in more than one place gets a name of its own, from the first element or attribute that has it. So do the lists of types and declarations that several elements or wildcards share.
 
 ```ts
 import { generate, loadXsd } from 'xenever/xsd';
@@ -412,7 +412,7 @@ The `x` namespace exports the types of the schema value and of what `parse` retu
 | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `x.Infer<T>`                                                                                                     | The value `parse` returns for an element declaration, or the value of a complex or simple type.                                                                                       |
 | `x.ElementOf<Key, Value>`                                                                                        | An element declaration with the key and value it has in `children`, to annotate an `x.lazy` getter.                                                                                   |
-| `x.ComplexOf<Key, Value>`                                                                                        | A complex type with the `type` key and value it has where an element's `types` lists it, to annotate a `types` getter.                                                                |
+| `x.ComplexOf<Key, Value>`                                                                                        | A complex type with the `type` key and value it has where an element's `types` lists it, to annotate a `types` getter. `Key` is `never` for a type without a name.                                                                |
 | `x.ElementSchema<Key, Value>`                                                                                    | `x.ElementOf<Key, Value>` that also implements Standard Schema with `Value` as its output. Generated files annotate each global element with it.                                      |
 | `x.ElementBuilt`, `x.BigInteger`, `x.List`, `x.Union`                                                            | What `x.element`, the big integer builders, `x.list` and `x.union` return. TypeScript names them in the declarations of a package that exports a schema.                              |
 | `x.Element`, `x.Attribute`, `x.ComplexType`, `x.SimpleType`, `x.AtomicType`, `x.Type`                            | Declarations and types.                                                                                                                                                               |

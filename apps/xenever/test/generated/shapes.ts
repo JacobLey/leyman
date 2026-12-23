@@ -1,12 +1,44 @@
 import { x } from 'xenever';
 
 /**
+ * A value of the type `{urn:example:shapes}Shape`, or of one derived from it.
+ */
+export type AnyShape =
+    | (Circle & { type: 'Circle' })
+    | (Ring & { type: 'Ring' })
+    | (Dot & { type: 'Dot' })
+    | (Group & { type: 'Group' })
+    | (Square & { type: 'Square' });
+/**
+ * The types `xsi:type` may select in place of `{urn:example:shapes}Shape`.
+ */
+const derivedFromShape = (): [
+    x.ComplexOf<'Circle', Circle>,
+    x.ComplexOf<'Ring', Ring>,
+    x.ComplexOf<'Dot', Dot>,
+    x.ComplexOf<'Group', Group>,
+    x.ComplexOf<'Square', Square>,
+] => [Circle, Ring, Dot, Group, Square];
+
+/**
+ * A value of the type `{urn:example:shapes}Circle`, or of one derived from it.
+ */
+export type AnyCircle =
+    | (Circle & { type: 'Circle' })
+    | (Ring & { type: 'Ring' })
+    | (Dot & { type: 'Dot' });
+/**
+ * The types `xsi:type` may select in place of `{urn:example:shapes}Circle`.
+ */
+const derivedFromCircle = (): [x.ComplexOf<'Ring', Ring>, x.ComplexOf<'Dot', Dot>] => [Ring, Dot];
+
+/**
  * The type `{urn:example:shapes}Shape`.
  */
 export interface Shape {
     attributes: { id: string };
 }
-export const Shape = x.complex({
+export const Shape: x.ComplexOf<'Shape', Shape> & { readonly abstract: true } = x.complex({
     name: 'Shape',
     namespace: 'urn:example:shapes',
     abstract: true,
@@ -19,7 +51,7 @@ export const Shape = x.complex({
 export interface Circle {
     attributes: { id: string; radius: string };
 }
-export const Circle = x.complex({
+export const Circle: x.ComplexOf<'Circle', Circle> = x.complex({
     name: 'Circle',
     namespace: 'urn:example:shapes',
     attributes: [
@@ -35,7 +67,7 @@ export interface Ring {
     attributes: { id: string; radius: string };
     children: { inner: string };
 }
-export const Ring = x.complex({
+export const Ring: x.ComplexOf<'Ring', Ring> = x.complex({
     name: 'Ring',
     namespace: 'urn:example:shapes',
     attributes: [
@@ -51,7 +83,7 @@ export const Ring = x.complex({
 export interface Dot {
     attributes: { id: string; radius: string };
 }
-export const Dot = x.complex({
+export const Dot: x.ComplexOf<'Dot', Dot> = x.complex({
     name: 'Dot',
     namespace: 'urn:example:shapes',
     attributes: [
@@ -65,17 +97,9 @@ export const Dot = x.complex({
  */
 export interface Group {
     attributes: { id: string };
-    children: {
-        member?: (
-            | (Circle & { type: 'Circle' })
-            | (Ring & { type: 'Ring' })
-            | (Dot & { type: 'Dot' })
-            | (Group & { type: 'Group' })
-            | (Square & { type: 'Square' })
-        )[];
-    };
+    children: { member?: AnyShape[] };
 }
-export const Group = x.complex({
+export const Group: x.ComplexOf<'Group', Group> = x.complex({
     name: 'Group',
     namespace: 'urn:example:shapes',
     attributes: [x.attribute('id', x.id(), { use: 'required' })],
@@ -84,13 +108,7 @@ export const Group = x.complex({
             namespace: 'urn:example:shapes',
             minOccurs: 0,
             maxOccurs: 'unbounded',
-            types: (): [
-                x.ComplexOf<'Circle', Circle>,
-                x.ComplexOf<'Ring', Ring>,
-                x.ComplexOf<'Dot', Dot>,
-                x.ComplexOf<'Group', Group>,
-                x.ComplexOf<'Square', Square>,
-            ] => [Circle, Ring, Dot, Group, Square],
+            types: derivedFromShape,
         }),
     ]),
 });
@@ -101,7 +119,7 @@ export const Group = x.complex({
 export interface Square {
     attributes: { id: string; side: string };
 }
-export const Square = x.complex({
+export const Square: x.ComplexOf<'Square', Square> = x.complex({
     name: 'Square',
     namespace: 'urn:example:shapes',
     attributes: [
@@ -119,35 +137,17 @@ export type Drawing = {
         | {
               label: string;
               title?: never;
-              circle?: (
-                  | (Circle & { type: 'Circle' })
-                  | (Ring & { type: 'Ring' })
-                  | (Dot & { type: 'Dot' })
-              )[];
+              circle?: AnyCircle[];
               square?: Square[];
-              outline?:
-                  | (Circle & { type: 'Circle' })
-                  | (Ring & { type: 'Ring' })
-                  | (Dot & { type: 'Dot' })
-                  | (Group & { type: 'Group' })
-                  | (Square & { type: 'Square' });
+              outline?: AnyShape;
               hole?: ((Circle & { type: 'Circle' }) | (Ring & { type: 'Ring' }))[];
           }
         | {
               label?: never;
               title: string;
-              circle?: (
-                  | (Circle & { type: 'Circle' })
-                  | (Ring & { type: 'Ring' })
-                  | (Dot & { type: 'Dot' })
-              )[];
+              circle?: AnyCircle[];
               square?: Square[];
-              outline?:
-                  | (Circle & { type: 'Circle' })
-                  | (Ring & { type: 'Ring' })
-                  | (Dot & { type: 'Dot' })
-                  | (Group & { type: 'Group' })
-                  | (Square & { type: 'Square' });
+              outline?: AnyShape;
               hole?: ((Circle & { type: 'Circle' }) | (Ring & { type: 'Ring' }))[];
           };
 };
@@ -163,10 +163,7 @@ export const drawing: x.ElementSchema<'drawing', Drawing> = x.element(
                 [
                     x.element('circle', Circle, {
                         namespace: 'urn:example:shapes',
-                        types: (): [x.ComplexOf<'Ring', Ring>, x.ComplexOf<'Dot', Dot>] => [
-                            Ring,
-                            Dot,
-                        ],
+                        types: derivedFromCircle,
                     }),
                     x.element('square', Square, { namespace: 'urn:example:shapes' }),
                 ],
@@ -175,13 +172,7 @@ export const drawing: x.ElementSchema<'drawing', Drawing> = x.element(
             x.element('outline', Shape, {
                 namespace: 'urn:example:shapes',
                 minOccurs: 0,
-                types: (): [
-                    x.ComplexOf<'Circle', Circle>,
-                    x.ComplexOf<'Ring', Ring>,
-                    x.ComplexOf<'Dot', Dot>,
-                    x.ComplexOf<'Group', Group>,
-                    x.ComplexOf<'Square', Square>,
-                ] => [Circle, Ring, Dot, Group, Square],
+                types: derivedFromShape,
             }),
             x.element('hole', Circle, {
                 namespace: 'urn:example:shapes',
@@ -217,25 +208,16 @@ export type Shape_2 = never;
 export const shape: x.ElementSchema<'shape', Shape_2> = x.element('shape', Shape, {
     namespace: 'urn:example:shapes',
     abstract: true,
-    types: (): [
-        x.ComplexOf<'Circle', Circle>,
-        x.ComplexOf<'Ring', Ring>,
-        x.ComplexOf<'Dot', Dot>,
-        x.ComplexOf<'Group', Group>,
-        x.ComplexOf<'Square', Square>,
-    ] => [Circle, Ring, Dot, Group, Square],
+    types: derivedFromShape,
 });
 
 /**
  * The element `{urn:example:shapes}circle`.
  */
-export type Circle_2 =
-    | (Circle & { type: 'Circle' })
-    | (Ring & { type: 'Ring' })
-    | (Dot & { type: 'Dot' });
+export type Circle_2 = AnyCircle;
 export const circle: x.ElementSchema<'circle', Circle_2> = x.element('circle', Circle, {
     namespace: 'urn:example:shapes',
-    types: (): [x.ComplexOf<'Ring', Ring>, x.ComplexOf<'Dot', Dot>] => [Ring, Dot],
+    types: derivedFromCircle,
 });
 
 /**

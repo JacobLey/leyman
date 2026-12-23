@@ -1,6 +1,22 @@
 import { x } from 'xenever';
 
 /**
+ * The types `xsi:type` may select for what a wildcard matches.
+ */
+const namedTypes = (): x.Type[] => [
+    Repeated,
+    Shapes,
+    Branches,
+    Small,
+    Mixed,
+    Odd,
+    Positive,
+    Measure,
+    Length,
+    Values,
+];
+
+/**
  * The type `{http://www.w3.org/2001/XMLSchema}anyType`.
  */
 export interface AnyType {
@@ -14,8 +30,8 @@ export const AnyType = x.complex({
     attributes: [
         x.anyAttribute({
             processContents: 'lax',
-            declarations: () => [
-                x.attribute('lang', x.union([x.language(), x.string({ enumeration: [''] })]), {
+            declarations: (): x.Attribute[] => [
+                x.attribute('lang', LangType, {
                     namespace: 'http://www.w3.org/XML/1998/namespace',
                 }),
                 x.attribute('space', x.ncName({ enumeration: ['default', 'preserve'] }), {
@@ -31,19 +47,8 @@ export const AnyType = x.complex({
     content: x.sequence([
         x.any({
             processContents: 'lax',
-            declarations: () => [anything, content],
-            types: (): x.Type[] => [
-                Repeated,
-                Shapes,
-                Branches,
-                Small,
-                Mixed,
-                Odd,
-                Positive,
-                Measure,
-                Length,
-                Values,
-            ],
+            declarations: (): x.Element[] => [anything, content],
+            types: namedTypes,
             anyType: (): x.ComplexType => AnyType,
             minOccurs: 0,
             maxOccurs: 'unbounded',
@@ -58,7 +63,7 @@ export interface Repeated {
     attributes: x.NoProperties;
     children: { a?: string[]; b?: number[] };
 }
-export const Repeated = x.complex({
+export const Repeated: x.ComplexOf<'Repeated', Repeated> = x.complex({
     name: 'Repeated',
     namespace: 'urn:example:content',
     content: x.choice(
@@ -68,10 +73,16 @@ export const Repeated = x.complex({
 });
 
 /**
+ * An anonymous type in `{http://www.w3.org/XML/1998/namespace}lang`, used in more than one place.
+ */
+export type LangType = string | '';
+export const LangType = x.union([x.language(), x.string({ enumeration: [''] })]);
+
+/**
  * The type `{urn:example:content}Shapes`.
  */
 export interface Shapes {
-    attributes: { lang?: string | '' };
+    attributes: { lang?: LangType };
     children:
         | {
               first?: string;
@@ -110,13 +121,11 @@ export interface Shapes {
               '#any': x.XmlNode[];
           };
 }
-export const Shapes = x.complex({
+export const Shapes: x.ComplexOf<'Shapes', Shapes> = x.complex({
     name: 'Shapes',
     namespace: 'urn:example:content',
     attributes: [
-        x.attribute('lang', x.union([x.language(), x.string({ enumeration: [''] })]), {
-            namespace: 'http://www.w3.org/XML/1998/namespace',
-        }),
+        x.attribute('lang', LangType, { namespace: 'http://www.w3.org/XML/1998/namespace' }),
     ],
     content: x.sequence([
         x.sequence(
@@ -131,19 +140,8 @@ export const Shapes = x.complex({
         x.any({
             notNamespace: ['urn:example:content', null],
             processContents: 'lax',
-            declarations: () => [],
-            types: (): x.Type[] => [
-                Repeated,
-                Shapes,
-                Branches,
-                Small,
-                Mixed,
-                Odd,
-                Positive,
-                Measure,
-                Length,
-                Values,
-            ],
+            declarations: (): x.Element[] => [],
+            types: namedTypes,
             anyType: (): x.ComplexType => AnyType,
         }),
     ]),
@@ -164,7 +162,7 @@ export interface Branches {
     attributes: x.NoProperties;
     children: { same: Small[]; other?: never } | { same: Small[]; other: string };
 }
-export const Branches = x.complex({
+export const Branches: x.ComplexOf<'Branches', Branches> = x.complex({
     name: 'Branches',
     namespace: 'urn:example:content',
     content: x.choice([
@@ -184,7 +182,7 @@ export interface Mixed {
         | { name: '#any'; value: x.XmlNode }
     )[];
 }
-export const Mixed = x.complex({
+export const Mixed: x.ComplexOf<'Mixed', Mixed> = x.complex({
     name: 'Mixed',
     namespace: 'urn:example:content',
     content: x.sequence([
@@ -223,7 +221,7 @@ export interface Measure {
     attributes: { unit: string };
     text: string;
 }
-export const Measure = x.complex({
+export const Measure: x.ComplexOf<'Measure', Measure> = x.complex({
     name: 'Measure',
     namespace: 'urn:example:content',
     attributes: [x.attribute('unit', x.token(), { use: 'required' })],
@@ -237,7 +235,7 @@ export interface Length {
     attributes: { unit: string };
     text: string;
 }
-export const Length = x.complex({
+export const Length: x.ComplexOf<'Length', Length> = x.complex({
     name: 'Length',
     namespace: 'urn:example:content',
     attributes: [x.attribute('unit', x.token(), { use: 'required' })],

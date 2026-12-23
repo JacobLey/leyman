@@ -660,6 +660,32 @@ const restrictAttributes = (
 };
 
 /**
+ * An element in a content model, and where it is, to put another particle in its place.
+ */
+interface ElementPlace {
+    readonly particles: Particle[];
+    readonly index: number;
+    readonly element: Element;
+}
+
+/**
+ * Elements of a content model, whatever groups they are in, in document order.
+ *
+ * @param group - the content model, if any
+ * @yields {ElementPlace} each element, as it is when reached
+ */
+const elementPlaces = function* (group: ModelGroup | undefined): Generator<ElementPlace, void> {
+    const particles = (group?.particles ?? []) as Particle[];
+    for (const [index, particle] of particles.entries()) {
+        if (particle.kind === 'element') {
+            yield { particles, index, element: particle };
+        } else if (particle.kind !== 'any' && particle.kind !== 'lazy') {
+            yield* elementPlaces(particle);
+        }
+    }
+};
+
+/**
  * Builds the schema IR from the global components of loaded XSD files.
  *
  * Complex types are created empty when first referenced and filled in later, so an element can refer to a
@@ -709,6 +735,11 @@ export class SchemaBuilder {
      * content model must be the same.
      */
     readonly #typeGetters = new Map<Type, Map<string, (() => readonly Type[]) | null>>();
+    /**
+     * The `declarations` getter of each namespace constraint a wildcard has, by the constraint as JSON.
+     */
+    readonly #elementGetters = new Map<string, () => readonly Element[]>();
+    readonly #attributeGetters = new Map<string, () => readonly Attribute[]>();
     readonly #xmlAttributes = createXmlAttributes();
     readonly #globalElements = new Map<XmlElementNode, XsdElement>();
     /**
@@ -943,11 +974,17 @@ export class SchemaBuilder {
      * The `declarations` of a wildcard: the global element declarations it allows, read once building is done.
      *
      * @param constraint - its namespace constraint
-     * @returns the getter
+     * @returns the getter, one function per constraint
      */
     #elementDeclarations(constraint: Wildcard): () => readonly Element[] {
-        return () =>
-            this.#elements.filter(element => isAllowed(constraint, element.namespace ?? null));
+        const key = JSON.stringify(toIr(constraint));
+        let getter = this.#elementGetters.get(key);
+        if (!getter) {
+            getter = () =>
+                this.#elements.filter(element => isAllowed(constraint, element.namespace ?? null));
+            this.#elementGetters.set(key, getter);
+        }
+        return getter;
     }
 
     /**
@@ -956,10 +993,15 @@ export class SchemaBuilder {
      * without a file of its own.
      *
      * @param constraint - its namespace constraint
-     * @returns the getter
+     * @returns the getter, one function per constraint
      */
     #attributeDeclarations(constraint: Wildcard): () => readonly Attribute[] {
-        return () => {
+        const key = JSON.stringify(toIr(constraint));
+        const existing = this.#attributeGetters.get(key);
+        if (existing) {
+            return existing;
+        }
+        const getter = (): readonly Attribute[] => {
             if (!this.#attributes) {
                 const declared = this.#tables.attributes
                     .values()
@@ -976,6 +1018,8 @@ export class SchemaBuilder {
                 isAllowed(constraint, attribute.namespace ?? null)
             );
         };
+        this.#attributeGetters.set(key, getter);
+        return getter;
     }
 
     /**
@@ -2707,31 +2751,36 @@ export class SchemaBuilder {
     #breakCycles(elements: readonly Element[], types: readonly XsdNamedType[]): void {
         const path = new Set<ComplexType>();
         const done = new Set<ComplexType>();
-        const walkGroup = (group: ModelGroup): void => {
-            const particles = group.particles as Particle[];
-            for (const [index, particle] of particles.entries()) {
-                if (particle.kind === 'element') {
-                    if (particle.type.kind === 'complex' && path.has(particle.type)) {
-                        particles[index] = this.#lazy(particle);
-                    } else {
-                        // eslint-disable-next-line @typescript-eslint/no-use-before-define -- Types and groups nest each other
-                        walkType(particle.type);
-                    }
-                } else if (particle.kind !== 'any' && particle.kind !== 'lazy') {
-                    walkGroup(particle);
+        // The path is a list rather than calls in calls, as types nest as deep as a schema likes.
+        const walkType = (root: Type): void => {
+            const steps: { readonly type: ComplexType; readonly places: Iterator<ElementPlace> }[] =
+                [];
+            const enter = (type: Type): void => {
+                if (type.kind !== 'complex' || done.has(type)) {
+                    return;
                 }
+
+                path.add(type);
+                steps.push({ type, places: elementPlaces(type.content) });
+            };
+            enter(root);
+            let step = steps.at(-1);
+            while (step) {
+                const next = step.places.next();
+                if (next.done === true) {
+                    path.delete(step.type);
+                    done.add(step.type);
+                    steps.pop();
+                } else {
+                    const { particles, index, element } = next.value;
+                    if (element.type.kind === 'complex' && path.has(element.type)) {
+                        particles[index] = this.#lazy(element);
+                    } else {
+                        enter(element.type);
+                    }
+                }
+                step = steps.at(-1);
             }
-        };
-        const walkType = (type: Type): void => {
-            if (type.kind !== 'complex' || done.has(type)) {
-                return;
-            }
-            path.add(type);
-            if (type.content) {
-                walkGroup(type.content);
-            }
-            path.delete(type);
-            done.add(type);
         };
         for (const element of elements) {
             walkType(element.type);
