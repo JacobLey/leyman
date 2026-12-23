@@ -51,6 +51,16 @@ suite('Database', () => {
         expect(note?.createdAt).to.be.an.instanceOf(Date);
     });
 
+    withDb.test('Keeps a time to the millisecond, as the API returns it', async ({ db, pool }) => {
+        await db.insert(notes).values({ owner: 'dev-user', title: 'a', body: 'b' });
+
+        const { rows } = await pool.query(
+            "SELECT created_at = date_trunc('milliseconds', created_at) AS exact FROM notes"
+        );
+
+        expect(rows).to.deep.equal([{ exact: true }]);
+    });
+
     withDb.test('Orders ids made in one transaction', async ({ db }) => {
         const made = await db
             .insert(notes)
@@ -75,6 +85,27 @@ suite('Database', () => {
         expect(rows.map(({ indexname }) => indexname)).to.deep.equal(
             getTableConfig(notes).indexes.map(({ config }) => config.name)
         );
+    });
+
+    withDb.test("Reads any page of an owner's notes from the index, in order", async ({ pool }) => {
+        const client = await pool.connect();
+        try {
+            // Costs a sort out of any plan that can do without one, whatever the size of the table
+            await client.query('SET enable_sort = off');
+
+            // As both servers read a page after the first
+            const { rows } = await client.query<Readonly<Record<string, string>>>(
+                "EXPLAIN SELECT * FROM notes WHERE owner = 'dev-user' AND (created_at, id) < ('2026-01-01', '019b0000-0000-7000-8000-000000000000') ORDER BY created_at DESC, id DESC LIMIT 20"
+            );
+
+            const plan = rows.map(row => row['QUERY PLAN']).join('\n');
+            expect(plan).to.include('notes_owner_created_at_id');
+            // Starts at the cursor, rather than read and drop what comes before it
+            expect(plan).to.match(/Index Cond: .*ROW\(created_at, id\) < ROW\(/v);
+            expect(plan).not.to.match(/Filter|Sort/v);
+        } finally {
+            client.release();
+        }
     });
 
     withDb.test('Creates idempotency_keys as idempotency-keys declares it', async () => {

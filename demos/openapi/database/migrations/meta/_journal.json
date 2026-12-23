@@ -29,6 +29,13 @@
       "when": 1794119812528,
       "tag": "0003_add-idempotency-keys",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797966691111,
+      "tag": "0004_list-notes-in-order",
+      "breakpoints": true
     }
   ]
 }

@@ -31,7 +31,7 @@ const database = await (await dolly.template(schema)).clone();
 
 ## The schema
 
-The Drizzle schema ([`src/schema.ts`](./src/schema.ts)) puts the defaults in the database, so every test database has them too. The id defaults to `uuidv7()`, which is ordered by time, so notes made in the same transaction still list in order, and the time defaults to `now()`. `uuidv7()` needs Postgres 18, which the devcontainer and CI run. Each note has an `owner` (the `sub` of the token that made it), and the index that `listNotes` reads starts with it, so it lists one owner's notes, newest first.
+The Drizzle schema ([`src/schema.ts`](./src/schema.ts)) puts the defaults in the database, so every test database has them too. The id defaults to `uuidv7()`, which is ordered by time, so notes made in the same transaction still list in order, and the time defaults to `now()`. `uuidv7()` needs Postgres 18, which the devcontainer and CI run. Each note has an `owner` (the `sub` of the token that made it), and the index that `listNotes` reads starts with it, so one read of it, backwards, is one owner's notes, newest first, from any position in the list. A time is kept to the millisecond (`timestamptz(3)`), as that's all a JavaScript `Date` and the API's `createdAt` hold. With Postgres's microseconds, the position after a note would fall just before it, and the next page would skip others made in the same millisecond.
 
 Migrations are plain SQL, generated and then reviewed. `drizzle-kit generate --name <name>` writes them to `migrations/`, and the `drizzle-kit-check` target fails CI if the schema has changes that no migration covers. `0002_add-note-owner` adds `owner` as `NOT NULL` with no default, which only works on an empty table. That's fine for a demo with no deployed data, but a table with rows would need the column added in steps (nullable, backfilled, then `NOT NULL`).
 
@@ -45,4 +45,4 @@ Migrations are plain SQL, generated and then reviewed. `drizzle-kit generate --n
 
 ## Testing
 
-The tests check what the server relies on, against a clone of `schema.sql`. The database fills in the id and the time, ids made in one transaction are in order, the indexes are the ones the Drizzle schema declares, `idempotency_keys` is created exactly as idempotency-keys declares it, and migrating a clone does nothing.
+The tests check what the server relies on, against a clone of `schema.sql`. The database fills in the id and the time, ids made in one transaction are in order, the indexes are the ones the Drizzle schema declares, any page of an owner's notes comes from the index already in order, `idempotency_keys` is created exactly as idempotency-keys declares it, and migrating a clone does nothing.
