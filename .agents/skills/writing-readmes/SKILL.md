@@ -13,6 +13,8 @@ Every package needs a README. It is published to npm, so it is written for peopl
 
 The README is also how the package is found and judged. npm search, web search, LLM crawlers and coding agents read the npm page (often only its first screen) and `node_modules/<pkg>/README.md`. Few follow links to other files. So the first screen of the README must say what the package does, what sets it apart, and when not to use it. It leads with the package's own merits: a comparison with alternatives belongs near the end (see below), not in the opening.
 
+npm shows only the first 65,536 characters of a README, and `check-package` fails on a longer one. When a package has pages on the [docs site](../docs-site/SKILL.md#documented-packages), a long reference goes there, and the README keeps the concept, an example, the main guides in short form, the rules that surprise people, and links, as [haywire's](../../../tools/haywire/README.md) does. Before cutting a paragraph, find the page that says it.
+
 ## README vs WHY File
 
 **README.md** — How to use the package, opened by a short introduction: the problem or concept, the package as the solution, what sets it apart, when not to use it, and a link to the WHY file (see [Prose](#prose) for how to write it). The introduction is at most ~25 lines; everything after it guides an active user. When alternatives exist, a short **Compared to alternatives** section near the end (before **Also See**) names them in a table or list.

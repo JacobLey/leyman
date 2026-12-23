@@ -207,6 +207,43 @@ suite('checkPackage', () => {
         ]);
     });
 
+    suite('A README longer than npm shows', () => {
+        const problem =
+            'readme: "README.md" has about 70,000 characters, and npm shows only the first 65,536. Shorten it, such as by moving its reference to a page it links to.';
+
+        withWorkspace.test('Is reported, and can be accepted', async ({ cwd, writeFiles }) => {
+            await writeFiles({ ...goodPackage(), 'pkg/README.md': 'a'.repeat(70_000) });
+
+            const options = { profile: 'esm-only', cwd, tsc } as const;
+            const [reported, accepted] = await Promise.all([
+                checkPackage(options),
+                checkPackage({ ...options, accept: [{ problem, reason: 'Read on GitHub' }] }),
+            ]);
+
+            expect(reported.problems).to.deep.equal([problem]);
+            expect(accepted.problems).to.deep.equal([]);
+            expect(accepted.suggestions).to.deep.equal([`accepted (Read on GitHub): ${problem}`]);
+        });
+
+        withWorkspace.test('Is reported for files only', async ({ cwd, writeFiles }) => {
+            await writeFiles({
+                'pkg/package.json': JSON.stringify({
+                    name: 'configs',
+                    version: '1.0.0',
+                    license: 'MIT',
+                    files: ['config.json'],
+                }),
+                'pkg/config.json': '{}',
+                'pkg/README.md': 'a'.repeat(70_000),
+            });
+
+            const { filesOnly, problems } = await checkPackage({ cwd });
+
+            expect(filesOnly).to.equal(true);
+            expect(problems).to.deep.equal([problem]);
+        });
+    });
+
     suite('Accepted problems', () => {
         const problem =
             'files: "src" is published, but should never be. Remove it from "files" in package.json.';

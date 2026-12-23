@@ -27,7 +27,7 @@ Install [`@leyman/check-package`](https://www.npmjs.com/package/@leyman/check-pa
 
 **What it buys**
 
-- `check-package` packs a package with your package manager and checks the tarball: publint, Are The Types Wrong, a strict typecheck of the published declarations, the Node.js support floor (`engines.node`, `@types/node` and every runtime dependency agree), and that every top-level file is either published or known not to be. Most broken releases fail one of these.
+- `check-package` packs a package with your package manager and checks the tarball: publint, Are The Types Wrong, a strict typecheck of the published declarations, the Node.js support floor (`engines.node`, `@types/node` and every runtime dependency agree), that every top-level file is either published or known not to be, and that npm shows the whole README. Most broken releases fail one of these.
 - `@leyman/eslint-config` turns on nearly every rule of ESLint and ten plugins, including type-aware ones, and explains each exception. It is generated from the package's `package.json`. Its plugins take patch releases only, so new rules arrive with a release of the config.
 - [`@leyman/expect`](https://www.npmjs.com/package/@leyman/expect) is optional. It is Chai and chai-as-promised as one import, which this setup's tests use.
 

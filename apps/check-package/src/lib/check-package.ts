@@ -16,6 +16,7 @@ import { lintProblems } from './lint.js';
 import { pack } from './pack.js';
 import { peerProblems } from './peers.js';
 import { defaultNotPublished, publishedFilesProblems } from './published-files.js';
+import { readmeProblems } from './readme.js';
 import { resolveRoot } from './root.js';
 import { readTarball } from './tarball.js';
 import { typesResolutionProblems } from './types-resolution.js';
@@ -80,7 +81,7 @@ export interface CheckPackageResult {
      */
     readonly suggestions: readonly string[];
     /**
-     * Whether the package has no entry point, so only its published files and publint were checked.
+     * Whether the package has no entry point, so only its published files, its README, its peer ranges and publint were checked.
      */
     readonly filesOnly: boolean;
 }
@@ -178,12 +179,12 @@ const readPackage = async (
 /**
  * Checks a package exactly as it would be published. Packs it with the workspace's package manager, then runs publint
  * and Are The Types Wrong on the tarball, checks that what its code imports is published or installed with it, type
- * checks its published declarations strictly, checks its support floor against `@types/node` and its runtime
+ * checks its published declarations strictly, checks that npm shows its whole README, checks its support floor against `@types/node` and its runtime
  * dependencies, checks each peer range fits inside its runtime dependencies' ranges for the same peer, and checks every
  * top-level path is either published or known not to be.
  *
  * A package with no entry point (no `main`, `exports`, `bin` or types) is checked as files only:
- * publint, the published files and its peer ranges, plus its runtime dependencies against
+ * publint, the published files, its README and its peer ranges, plus its runtime dependencies against
  * `engines.node` if it has one.
  *
  * @param options - the package, and how to check it
@@ -241,6 +242,7 @@ export const checkPackage = async (
                 ...floor,
                 ...peers.problems,
                 ...published,
+                ...readmeProblems(tarball),
                 ...lint.problems,
                 ...typesResolution,
                 ...(isFilesOnly ? [] : importProblems(tarball)),

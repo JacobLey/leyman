@@ -64,8 +64,9 @@ Packs the package with `pnpm pack`, exactly as it would be published, and checks
 - Support floor: `tsconfig.json` extends `@leyman/configs/tsconfig.node-<major>.json` and the installed `@types/node` has that major version (so `catalog:node-<major>`), for the major version of `engines.node` (see [Support floors](../typescript/SKILL.md#support-floors)). Every runtime dependency's `engines.node` must allow the oldest version the package's allows, so lowering a floor fails while a dependency still needs newer, and raising a dependency's fails until its dependents follow.
 - Peer ranges: each peer range fits inside the range every runtime dependency that peers the same package declares, read from its installed copy. The workspace's exceptions for that dependency and peer (a `:peer` override, or `peerDependencyRules.allowedVersions`) count as declared, each printed as a note.
 - Published files: every top-level path not ignored by `.gitignore` is either published, or on check-package's list of paths never published (`src`, `test`, `project.json`, ...; more with `--not-published`), and nothing on that list is published. A new path, like `data/`, fails until it is added to one or the other.
+- README: npm shows only its first 65,536 characters, so a longer one fails. Move its reference to the docs site.
 
-Every package that isn't `private` gets it, built or not. One with no entry point (no `main`, `exports`, `bin` or types), like `@leyman/configs`, is checked as files only: publint and the published files, with no `engines.node` needed.
+Every package that isn't `private` gets it, built or not. One with no entry point (no `main`, `exports`, `bin` or types), like `@leyman/configs`, is checked as files only: publint, the published files and the README, with no `engines.node` needed.
 
 It hashes everything in the project but `test/`, `CHANGELOG.md` and `eslint.config.js`, whose contents can't change the result, so a new top-level path still reruns it. It also hashes `pnpm-workspace.yaml`, for the catalog ranges `pnpm pack` writes and the peer exceptions, and `pnpm-lock.yaml`, for the dependencies' installed peer ranges.
 
