@@ -19,13 +19,13 @@
 //   release <command>`, which gives the lock up once the builds it depends on are done, and becomes the command. The
 //   `exec` leaves no shell behind that is still a task of the run.
 
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { visibleFiles } from './visible-files.mjs';
 
 // Under the 10 minutes after which Nx fails a hook with a message of its own
 const defaultMaxWaitMs = 570_000;
@@ -40,7 +40,6 @@ const maxOrphanWaitMs = 30_000;
 const orphanPollMs = 250;
 
 const digestLength = 32;
-const maxGitOutput = 1_073_741_824;
 const msPerSecond = 1000;
 
 /**
@@ -66,24 +65,22 @@ const lockName = workspaceRoot => {
  *
  * @param workspaceRoot - root of the worktree
  * @returns the hash of each file, by path
+ * @throws {Error} when a file can't be read
  */
 const hashFiles = workspaceRoot => {
-    const git = (args, input) =>
-        // eslint-disable-next-line sonarjs/no-os-command-from-path -- Git is on the PATH wherever this repo is
-        execFileSync('git', args, {
-            cwd: workspaceRoot,
-            encoding: 'utf8',
-            maxBuffer: maxGitOutput,
-            input,
-        });
-    const files = git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'])
-        .split('\0')
-        .filter(file =>
-            lstatSync(path.join(workspaceRoot, file), { throwIfNoEntry: false })?.isFile()
-        );
-    const paths = files.map(file => `${file}\n`).join('');
-    const hashes = git(['hash-object', '--stdin-paths'], paths).split('\n');
-    return new Map(files.map((file, index) => [file, hashes[index]]));
+    const hashes = new Map();
+    for (const file of visibleFiles(workspaceRoot).files) {
+        try {
+            const content = readFileSync(path.join(workspaceRoot, file));
+            hashes.set(file, createHash('sha256').update(content).digest('hex'));
+        } catch (error) {
+            // Removed since it was listed
+            if (error.code !== 'ENOENT') {
+                throw error;
+            }
+        }
+    }
+    return hashes;
 };
 
 /**

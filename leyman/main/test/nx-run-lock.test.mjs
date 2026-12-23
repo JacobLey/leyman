@@ -2,7 +2,7 @@
 // here depends on how fast the machine is.
 
 import assert from 'node:assert/strict';
-import { execFile, execFileSync, spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
@@ -115,8 +115,6 @@ suite('nx-run-lock', { skip: process.platform !== 'linux' && 'It needs Linux' },
             ].join('\n')
         );
         await symlink(nodeModules, path.join(root, 'node_modules'));
-        // eslint-disable-next-line sonarjs/no-os-command-from-path -- Git is on the PATH wherever this repo is
-        execFileSync('git', ['init', '--quiet'], { cwd: root });
     });
 
     beforeEach(async () => {
