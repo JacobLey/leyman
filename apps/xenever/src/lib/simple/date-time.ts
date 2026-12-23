@@ -446,13 +446,17 @@ export const compareDurationValues = (a: DurationValue, b: DurationValue): numbe
  * @returns its canonical text
  */
 const canonicalExact = ({ units, scale }: Exact): string => {
-    let reduced = units;
-    let reducedScale = scale;
-    while (reducedScale > 0 && reduced % ten === 0n) {
-        reduced /= ten;
-        reducedScale--;
+    if (units === 0n) {
+        return '0e-0';
     }
-    return `${reduced}e-${reducedScale}`;
+    // From its digits rather than by division, which takes time in proportion to the digits for every zero.
+    const digits = String(units);
+    let end = digits.length;
+    const wholeEnd = digits.length - scale;
+    while (end > wholeEnd && digits[end - 1] === '0') {
+        end--;
+    }
+    return `${digits.slice(0, end)}e-${scale - (digits.length - end)}`;
 };
 
 /**
