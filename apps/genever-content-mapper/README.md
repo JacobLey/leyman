@@ -69,7 +69,7 @@ And run `tsc` with `--runExternalCode`, which TypeScript requires before it runs
 tsc --runExternalCode -p .
 ```
 
-Or, to run only the mappers you trust, and sandboxed, list it in `trustedContentMappers` in `package.json` and run [trusted-tsc](../trusted-tsc/) instead.
+Or, to run only the mappers you trust, list it in `trustedContentMappers` in `package.json` and run [trusted-tsc](../trusted-tsc/) instead.
 
 ## Usage
 
@@ -87,14 +87,15 @@ Options go in the `contentMappers` entry's `options`, and apply to every mapped 
 { "package": "genever-content-mapper", "extensions": [".schema.yaml"], "options": { "name": "Root", "strict": false } }
 ```
 
-| Option              | Type      | Default    | Description                                                                                                                               |
-| ------------------- | --------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`              | `string`  | `'Schema'` | Name of a JSON Schema's root type. Not used for an OpenAPI document.                                                                      |
-| `strict`            | `boolean` | `true`     | Fail on likely mistakes, such as unknown keywords.                                                                                        |
-| `openApi30`         | `boolean` | `false`    | Read a JSON Schema as an OpenAPI 3.0 schema, which allows `nullable` and `example`. An OpenAPI document's own version is used instead.    |
-| `openObjects`       | `boolean` | `false`    | Give an object schema without `additionalProperties` an index signature, `[key: string]: unknown`, so every value it accepts type-checks. |
-| `parameterDefaults` | `boolean` | `false`    | With an OpenAPI document, also generate `OperationRequest<Id>`, with parameters' defaults filled in.                                      |
-| `typedMinItems`     | `number`  | `3`        | Largest `minItems` typed as required items, e.g. `[T, ...T[]]`. `0` turns it off.                                                         |
+| Option              | Type       | Default    | Description                                                                                                                               |
+| ------------------- | ---------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`              | `string`   | `'Schema'` | Name of a JSON Schema's root type. Not used for an OpenAPI document.                                                                      |
+| `strict`            | `boolean`  | `true`     | Fail on likely mistakes, such as unknown keywords.                                                                                        |
+| `allowKeywords`     | `string[]` | none       | Unknown keywords strict mode allows, such as `markdownDescription`.                                                                       |
+| `openApi30`         | `boolean`  | `false`    | Read a JSON Schema as an OpenAPI 3.0 schema, which allows `nullable` and `example`. An OpenAPI document's own version is used instead.    |
+| `openObjects`       | `boolean`  | `false`    | Give an object schema without `additionalProperties` an index signature, `[key: string]: unknown`, so every value it accepts type-checks. |
+| `parameterDefaults` | `boolean`  | `false`    | With an OpenAPI document, also generate `OperationRequest<Id>`, with parameters' defaults filled in.                                      |
+| `typedMinItems`     | `number`   | `3`        | Largest `minItems` typed as required items, e.g. `[T, ...T[]]`. `0` turns it off.                                                         |
 
 An unknown or invalid option is an error at that option in `tsconfig.json` (`genever1`).
 
@@ -110,7 +111,7 @@ A document with an error has no types (its imports fail too), and the error is r
 | `genever103` | A [strict mode](../genever/ts/README.md#strict-mode) rule is broken.                                                         |
 | `genever104` | genever doesn't support the feature, including a `$ref` to another file or a URL (see below).                                |
 
-The error covers the entry it is about (its key and value), e.g. `minLenght: 1` for an unknown keyword.
+Each error covers the entry it is about (its key and value), e.g. `minLenght: 1` for an unknown keyword. Every strict mode error is reported at once. Of the others, only the first is.
 
 ## Limitations
 

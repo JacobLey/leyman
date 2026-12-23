@@ -6,7 +6,13 @@ import type { GeneverOptions } from 'genever';
  */
 export type MapperOptions = Pick<
     GeneverOptions,
-    'name' | 'openApi30' | 'openObjects' | 'parameterDefaults' | 'strict' | 'typedMinItems'
+    | 'allowKeywords'
+    | 'name'
+    | 'openApi30'
+    | 'openObjects'
+    | 'parameterDefaults'
+    | 'strict'
+    | 'typedMinItems'
 >;
 
 /**
@@ -26,7 +32,43 @@ export interface OptionDiagnostic {
  */
 export const invalidOptionCode = 1;
 
-const booleanOptions = ['openApi30', 'openObjects', 'parameterDefaults', 'strict'] as const;
+/**
+ * What an option's value must be.
+ */
+interface OptionRule {
+    /**
+     * As it completes "must be".
+     */
+    readonly expected: string;
+    readonly isValid: (value: unknown) => boolean;
+}
+
+const aBoolean: OptionRule = {
+    expected: 'a boolean',
+    isValid: value => typeof value === 'boolean',
+};
+
+const rules: ReadonlyMap<string, OptionRule> = new Map(
+    Object.entries({
+        allowKeywords: {
+            expected: 'an array of strings',
+            isValid: value =>
+                Array.isArray(value) && value.every(keyword => typeof keyword === 'string'),
+        },
+        name: {
+            expected: 'a non-empty string',
+            isValid: value => typeof value === 'string' && value !== '',
+        },
+        openApi30: aBoolean,
+        openObjects: aBoolean,
+        parameterDefaults: aBoolean,
+        strict: aBoolean,
+        typedMinItems: {
+            expected: 'a non-negative integer',
+            isValid: value => Number.isSafeInteger(value) && (value as number) >= 0,
+        },
+    } satisfies Record<keyof MapperOptions, OptionRule>)
+);
 
 /**
  * Read the options of a `contentMappers` entry.
@@ -38,9 +80,8 @@ export const parseOptions = (
     options: unknown
 ): { options: MapperOptions; diagnostics: OptionDiagnostic[] } => {
     const diagnostics: OptionDiagnostic[] = [];
-    const parsed: { -readonly [K in keyof MapperOptions]: MapperOptions[K] } = {};
     if (options === undefined || options === null) {
-        return { options: parsed, diagnostics };
+        return { options: {}, diagnostics };
     }
     if (typeof options !== 'object' || Array.isArray(options)) {
         diagnostics.push({
@@ -48,41 +89,22 @@ export const parseOptions = (
             messageText: 'genever-content-mapper options must be an object.',
             code: invalidOptionCode,
         });
-        return { options: parsed, diagnostics };
+        return { options: {}, diagnostics };
     }
+    const valid: [string, unknown][] = [];
     for (const [key, value] of Object.entries(options)) {
-        const invalid = (expected: string): void => {
-            diagnostics.push({
-                path: [key],
-                messageText: `Option '${key}' must be ${expected}.`,
-                code: invalidOptionCode,
-            });
-        };
-        if ((booleanOptions as readonly string[]).includes(key)) {
-            if (typeof value === 'boolean') {
-                parsed[key as (typeof booleanOptions)[number]] = value;
-            } else {
-                invalid('a boolean');
-            }
-        } else if (key === 'name') {
-            if (typeof value === 'string' && value !== '') {
-                parsed.name = value;
-            } else {
-                invalid('a non-empty string');
-            }
-        } else if (key === 'typedMinItems') {
-            if (Number.isSafeInteger(value) && (value as number) >= 0) {
-                parsed.typedMinItems = value as number;
-            } else {
-                invalid('a non-negative integer');
-            }
+        const rule = rules.get(key);
+        if (rule?.isValid(value) === true) {
+            valid.push([key, value]);
         } else {
             diagnostics.push({
                 path: [key],
-                messageText: `Unknown option '${key}'.`,
+                messageText: rule
+                    ? `Option '${key}' must be ${rule.expected}.`
+                    : `Unknown option '${key}'.`,
                 code: invalidOptionCode,
             });
         }
     }
-    return { options: parsed, diagnostics };
+    return { options: Object.fromEntries(valid), diagnostics };
 };

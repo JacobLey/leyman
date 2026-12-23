@@ -203,25 +203,39 @@ const find = (document: Document, textLength: number, pointer: string): Located 
  * @param error - what parsing or generating its types threw
  * @param text - the document's contents
  * @param document - the parsed document, unless parsing is what threw: only a syntax error comes from that
- * @returns diagnostic, located in the document
+ * @returns diagnostics, located in the document: one for each strict mode rule it breaks, or for anything else, one
  */
-const diagnose = (error: unknown, text: string, document: Document | null): DocumentDiagnostic => {
+const diagnose = (
+    error: unknown,
+    text: string,
+    document: Document | null
+): DocumentDiagnostic[] => {
     if (error instanceof YAMLError) {
         const [start, end] = error.pos;
-        return { start, messageText: error.message, length: end - start, code: syntax };
+        return [{ start, messageText: error.message, length: end - start, code: syntax }];
     }
     if (document && error instanceof GeneverError) {
-        let code: number = invalidSchema;
+        const locate = (messageText: string, pointer: string, code: number): DocumentDiagnostic => {
+            const [start, end] = find(document, text.length, pointer).entry;
+            return { code, messageText, start, length: end - start };
+        };
         if (error instanceof GeneverStrictModeError) {
-            code = strictMode;
-        } else if (error instanceof GeneverUnsupportedError) {
-            code = unsupported;
+            const diagnostics = new Map<string, DocumentDiagnostic>();
+            for (const { message, pointer } of error.violations) {
+                const diagnostic = locate(`${message} (at ${pointer})`, pointer, strictMode);
+                // A mistake at an anchor is one for each of its aliases, but is there to fix once
+                const key = JSON.stringify([message, diagnostic.start, diagnostic.length]);
+                if (!diagnostics.has(key)) {
+                    diagnostics.set(key, diagnostic);
+                }
+            }
+            return diagnostics.values().toArray();
         }
-        const [start, end] = find(document, text.length, error.pointer).entry;
-        return { messageText: error.message, length: end - start, code, start };
+        const code = error instanceof GeneverUnsupportedError ? unsupported : invalidSchema;
+        return [locate(error.message, error.pointer, code)];
     }
     // Reported in the document rather than failing the transform, which TypeScript reports without the message
-    return { messageText: String(error), start: 0, length: 0, code: unexpected };
+    return [{ messageText: String(error), start: 0, length: 0, code: unexpected }];
 };
 
 /**
@@ -252,6 +266,6 @@ export const mapDocument = (
         });
         return { text: source.text, diagnostics: [], mappings };
     } catch (error) {
-        return { text: emptyModule, diagnostics: [diagnose(error, text, document)], mappings: [] };
+        return { text: emptyModule, diagnostics: diagnose(error, text, document), mappings: [] };
     }
 };

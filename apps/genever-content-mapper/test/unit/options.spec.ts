@@ -11,6 +11,7 @@ suite('options', () => {
     test('every option', () => {
         expect(
             parseOptions({
+                allowKeywords: ['markdownDescription'],
                 name: 'Root',
                 openApi30: true,
                 openObjects: true,
@@ -20,6 +21,7 @@ suite('options', () => {
             })
         ).to.deep.equal({
             options: {
+                allowKeywords: ['markdownDescription'],
                 name: 'Root',
                 openApi30: true,
                 openObjects: true,
@@ -51,6 +53,7 @@ suite('options', () => {
                 name: '',
                 typedMinItems: 1.5,
                 fetch: true,
+                allowKeywords: ['a', 1],
                 openApi30: false,
             })
         ).to.deep.equal({
@@ -68,6 +71,11 @@ suite('options', () => {
                     code: 1,
                 },
                 { path: ['fetch'], messageText: "Unknown option 'fetch'.", code: 1 },
+                {
+                    path: ['allowKeywords'],
+                    messageText: "Option 'allowKeywords' must be an array of strings.",
+                    code: 1,
+                },
             ],
         });
     });

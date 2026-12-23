@@ -252,6 +252,28 @@ suite('mapDocument', () => {
             });
         });
 
+        test('each strict mode error, at its own', () => {
+            const text = 'type: string\nfoo: 1\nmaximum: 2\n';
+
+            expect(
+                mapDocument(text, fileName).diagnostics.map(
+                    ({ code, length, messageText, start }) => ({
+                        code,
+                        messageText,
+                        at: text.slice(start, start + length),
+                    })
+                )
+            ).to.deep.equal([
+                { at: 'foo: 1', code: 103, messageText: 'Unknown keyword "foo" (at #/foo)' },
+                {
+                    at: 'maximum: 2',
+                    code: 103,
+                    messageText:
+                        '"maximum" only applies to type "number", not "string" (at #/maximum)',
+                },
+            ]);
+        });
+
         test('a $ref to another file is unsupported', () => {
             expect(
                 mapError('type: object\nproperties:\n  other: { $ref: ./other.yaml }\n')
