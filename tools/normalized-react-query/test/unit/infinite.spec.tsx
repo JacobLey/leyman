@@ -664,6 +664,36 @@ suite('infinite', () => {
             expect(counter.calls).to.equal(0);
         });
 
+        withCounted.test('Keeps the cached data when the refetch fails', async ({ client }) => {
+            const failure = new Error('<failed>');
+            const failing = infinite<void, number, number>({
+                key: ['failing'],
+                getInitialPageParam: 0,
+                getNextPageParam: () => null,
+                queryFn: async () => {
+                    throw failure;
+                },
+            });
+            const cached = { pages: [0], pageParams: [0] };
+            failing.setInfiniteQueryData(client, undefined, cached);
+
+            const data = await failing.ensureInfiniteQueryData(client, undefined, {
+                revalidateIfStale: true,
+                staleTime: 0,
+            });
+            expect(data).to.deep.equal(cached);
+
+            // Nothing waits for the refetch, so its error is only in the query's state
+            await waitFor(() => {
+                expect(failing.getQueryState(client, undefined)).to.include({
+                    status: 'error',
+                    error: failure,
+                    data: cached,
+                });
+            });
+            await delayImmediate();
+        });
+
         withCounted.test('Fetches uncached data once', async ({ client, counted, counter }) => {
             const data = await counted.ensureInfiniteQueryData(client, undefined, {
                 revalidateIfStale: true,

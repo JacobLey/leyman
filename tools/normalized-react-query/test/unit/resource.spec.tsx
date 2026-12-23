@@ -653,6 +653,33 @@ suite('resource', () => {
             expect(counter.calls).to.equal(0);
         });
 
+        withCounted.test('Keeps the cached data when the refetch fails', async ({ client }) => {
+            const failure = new Error('<failed>');
+            const failing = resource<void, number>({
+                key: ['failing'],
+                queryFn: async () => {
+                    throw failure;
+                },
+            });
+            failing.setQueryData(client, undefined, 0);
+
+            const data = await failing.ensureQueryData(client, undefined, {
+                revalidateIfStale: true,
+                staleTime: 0,
+            });
+            expect(data).to.equal(0);
+
+            // Nothing waits for the refetch, so its error is only in the query's state
+            await waitFor(() => {
+                expect(failing.getQueryState(client, undefined)).to.include({
+                    status: 'error',
+                    error: failure,
+                    data: 0,
+                });
+            });
+            await delayImmediate();
+        });
+
         withCounted.test('Fetches uncached data once', async ({ client, counted, counter }) => {
             const data = await counted.ensureQueryData(client, undefined, {
                 revalidateIfStale: true,
