@@ -10,6 +10,7 @@
     "check-readme-links": {},
     "check-skills": {},
     "check-skill-references": {},
+    "script-test": {},
     "check-workspace-dependencies": {},
     "drop-when-check": {},
     "populate-versions": {},

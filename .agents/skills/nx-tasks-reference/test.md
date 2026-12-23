@@ -22,7 +22,7 @@ Runs `./dist-test/vectors/check.js`, which fails unless the committed test vecto
 
 ### `script-test`
 
-Runs the tests of `leyman/main`'s own scripts, `leyman/main/test/**/*.test.mjs`, with Node's test runner. The scripts are plain JavaScript that Nx and its checks load as they are, so their tests are too, and there is no coverage to report.
+Runs the tests of `leyman/main`'s own scripts, `leyman/main/test/*.test.mjs`, with Node's test runner. The scripts are plain JavaScript that Nx and its checks load as they are, so their tests are too, and there is no coverage to report.
 
 **Add when:** Never: only `@leyman/main` has it.
 

@@ -14,7 +14,7 @@
       "executor": "nx:run-commands",
       "continuous": true,
       "options": {
-        "command": "vitepress dev",
+        "command": "exec node ../leyman/main/scripts/nx-run-lock.mjs release vitepress dev",
         "cwd": "{projectRoot}"
       },
       "dependsOn": [

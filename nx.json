@@ -608,6 +608,12 @@
         "{workspaceRoot}/patches/**/*",
         "{workspaceRoot}/scripts/**/*",
         "{workspaceRoot}/tools/local-ingress/**/*",
+        "{workspaceRoot}/tools/parse-cwd/**/*",
+        "{workspaceRoot}/.changeset/config.json",
+        "{workspaceRoot}/**/package.json",
+        {
+          "runtime": "{ git ls-files --cached --others --exclude-per-directory=.gitignore; git ls-files --deleted; } 2>/dev/null | cksum"
+        },
         {
           "externalDependencies": []
         }
@@ -1093,6 +1099,39 @@
         "test:fixtures"
       ]
     },
+    "script-test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node --test \"test/**/*.test.mjs\""
+        ],
+        "color": true,
+        "cwd": "{projectRoot}"
+      },
+      "cache": true,
+      "inputs": [
+        {
+          "runtime": "node --version"
+        },
+        {
+          "env": "CI"
+        },
+        "{projectRoot}/scripts/**/*",
+        "{projectRoot}/test/**/*",
+        "{projectRoot}/package.json",
+        "{workspaceRoot}/.devcontainer/nx-cache-server.mjs",
+        {
+          "externalDependencies": [
+            "ignore",
+            "nx"
+          ]
+        }
+      ],
+      "outputs": [],
+      "dependsOn": [
+        "test:fixtures"
+      ]
+    },
     "vitest-unit-test": {
       "executor": "nx:run-commands",
       "options": {
@@ -1524,6 +1563,7 @@
         "mocha-unit-test",
         "mocha-integration-test",
         "vectors-test",
+        "script-test",
         "vitest-unit-test",
         "go-test",
         "rust-test"
@@ -1590,7 +1630,8 @@
         "releasePublishTargetName": "go-release-publish"
       }
     },
-    "./leyman/main/scripts/nx-rust-plugin.mjs"
+    "./leyman/main/scripts/nx-rust-plugin.mjs",
+    "./leyman/main/scripts/nx-run-lock.mjs"
   ],
   "analytics": false,
   "neverConnectToCloud": true

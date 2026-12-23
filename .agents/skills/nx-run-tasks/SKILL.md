@@ -34,7 +34,12 @@ Run `nx` from the workspace root. From a package folder, any task with a sync ch
 
 <!-- @drop-when released https://github.com/nrwl/nx/issues/38421 -->
 
-Never start two Nx runs in one worktree at once: a build deletes and rewrites `dist/`, so one run's tests can load the other's half-written build.
+One Nx run at a time works in a worktree: a build deletes and rewrites `dist/`, so a second run's tests could load a half-written one, and Nx would cache it. A run waits for the one in progress and says which it is ([`nx-run-lock.mjs`](../../../leyman/main/scripts/nx-run-lock.mjs), an Nx plugin). What to know about it:
+
+- A run that waited fails if a file changed meanwhile, since Nx had already hashed it. Run it again.
+- It gives up after nearly 10 minutes, and names the run that is still going.
+- A dev server's target starts it with `exec node <path>/nx-run-lock.mjs release <command>`, or no other run could start while it is up.
+- It needs Linux, and the Nx daemon off, as in the devcontainer. Anywhere else a run says that it has no lock and goes on, so don't start a second one.
 
 `test` only tests the project itself. To test everything, use `nx run-many -t test` or `nx affected -t test`.
 

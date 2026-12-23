@@ -18,7 +18,7 @@
     "dev": {
       "executor": "nx:run-commands",
       "options": {
-        "command": "vite",
+        "command": "exec node ../../leyman/main/scripts/nx-run-lock.mjs release vite",
         "cwd": "{projectRoot}"
       },
       "continuous": true,
