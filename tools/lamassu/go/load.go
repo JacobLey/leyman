@@ -138,9 +138,9 @@ func (m *memo) leave(loads []*load) []*load {
 	return abandoned
 }
 
-// await waits for the loads a call joined, and fails with the first one's failure in order, or once the call's context
-// has ended, whatever the loads did by then. started is the load the call started itself, or nil: its panic goes on in
-// the call.
+// await waits until every load a call joined has finished, so one that failed leaves the others' values in the memo, and
+// fails with the first one's failure in order. A call whose context ends waits no more, and fails with that. started is
+// the load the call started itself, or nil: its panic goes on in the call.
 func (m *memo) await(ctx context.Context, loads []*load, started *load) error {
 	err := firstFailure(ctx, loads)
 
@@ -156,6 +156,8 @@ func (m *memo) await(ctx context.Context, loads []*load, started *load) error {
 }
 
 func firstFailure(ctx context.Context, loads []*load) error {
+	var failure error
+
 	for _, needed := range loads {
 		select {
 		case <-needed.done:
@@ -166,12 +168,12 @@ func firstFailure(ctx context.Context, loads []*load) error {
 			return err
 		}
 
-		if needed.err != nil {
-			return needed.err
+		if failure == nil {
+			failure = needed.err
 		}
 	}
 
-	return nil
+	return failure
 }
 
 // contextEnded is the error of a call that needs a load and whose context has ended, or nil while it hasn't.

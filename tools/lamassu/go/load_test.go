@@ -3,8 +3,10 @@ package lamassu_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -169,6 +171,62 @@ func TestALoadOutlivesTheCallThatStartedIt(t *testing.T) {
 		if err := kind.call(t.Context(), gate); err != nil || asked.Load() != 1 {
 			t.Errorf("%s: a later call: %v, asked %d times", kind.name, err, asked.Load())
 		}
+	}
+}
+
+// TestAFailedKeyLeavesTheOthersLoading asks for a key whose load failed beside one not asked before: the call fails, and
+// the other key's load finishes and is kept, so a later call doesn't ask for it again.
+func TestAFailedKeyLeavesTheOthersLoading(t *testing.T) {
+	t.Parallel()
+
+	sources := labSources()
+	facts := sources.Resources["item"].Facts
+	labels := facts["labels"]
+	asked := []string{}
+
+	facts["labels"] = func(ctx context.Context, given lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
+		for _, key := range keys {
+			asked = append(asked, fmt.Sprint(key["id"]))
+		}
+
+		if keys[0]["id"] == "i1" {
+			return nil, errApp
+		}
+
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(20 * time.Millisecond):
+			return labels(ctx, given, keys)
+		}
+	}
+
+	gate := labGate(t.Context(), t, sources, noAudit)
+	filter := func(ids ...string) error {
+		rows := make([]map[string]any, 0, len(ids))
+		for _, id := range ids {
+			rows = append(rows, item(id, 1))
+		}
+
+		_, err := gate.Filter(t.Context(), "item", rows, lamassu.Views{Required: []string{"owned"}, Optional: nil})
+
+		return err //nolint:wrapcheck // The test checks the gate's own errors
+	}
+
+	if err := filter("i1"); !errors.Is(err, errApp) {
+		t.Errorf("the first call: %v", err)
+	}
+
+	if err := filter("i1", "i2"); !errors.Is(err, errApp) {
+		t.Errorf("a call with the failed key: %v", err)
+	}
+
+	if err := filter("i2"); err != nil {
+		t.Errorf("a call with the other key: %v", err)
+	}
+
+	if !slices.Equal(asked, []string{"i1", "i2"}) {
+		t.Errorf("the loader was asked for %v", asked)
 	}
 }
 
