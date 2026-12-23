@@ -98,11 +98,11 @@ Formats an error with every cause and `AggregateError` entry, each indented unde
 
 ### `ErrorNode`
 
-| Property    | Type                              | Description                                                                                      |
-| ----------- | --------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `error`     | `Error`                           | The value, converted with `toError`.                                                             |
-| `depth`     | `number`                          | Distance from the root, which is `0`.                                                            |
-| `relation`  | [`ErrorRelation`](#errorrelation) | How it relates to its parent.                                                                    |
+| Property    | Type                              | Description                                                                                                                                                                                  |
+| ----------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `error`     | `Error`                           | The value, converted with `toError`.                                                                                                                                                         |
+| `depth`     | `number`                          | Distance from the root, which is `0`.                                                                                                                                                        |
+| `relation`  | [`ErrorRelation`](#errorrelation) | How it relates to its parent.                                                                                                                                                                |
 | `truncated` | `boolean`                         | `true` when `maxDepth` stopped the walk here, so this error's own cause and errors were skipped, or when the walk had visited 100,000 entries of `errors`, so the rest of this error's were. |
 
 ### `ErrorRelation`
