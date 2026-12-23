@@ -79,6 +79,27 @@ suite('parseCwd', () => {
             expect(cwd).to.equal(process.cwd());
         });
 
+        test('Allows a URL of another realm', async () => {
+            const { href } = new URL(import.meta.url);
+            const foreignUrl = { href, [Symbol.toStringTag]: 'URL' } as unknown as URL;
+
+            const cwd = await ParseCwd.parseCwd(foreignUrl);
+            expect(cwd).to.equal(import.meta.dirname);
+        });
+
+        for (const { name, cwd } of [
+            { name: 'A number', cwd: 123 },
+            { name: 'False', cwd: false },
+            { name: 'An option that is a number', cwd: { cwd: 123 } },
+        ]) {
+            test(`${name} is refused, rather than taken as process.cwd()`, async () => {
+                await expect(ParseCwd.parseCwd(cwd as never)).to.be.rejectedWith(
+                    TypeError,
+                    'cwd must be a path or a URL, not '
+                );
+            });
+        }
+
         test('Throws on non-found', async () => {
             const thrown: unknown = await expect(
                 ParseCwd.parseCwd('/not/found')

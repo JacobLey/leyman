@@ -1,10 +1,20 @@
 import { stat } from 'node:fs/promises';
 import Path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inspect } from 'node:util';
 
 export type Directory = string | URL | null | undefined;
 
 export type ParseCwd = (cwd?: Directory | { cwd?: Directory }) => Promise<string>;
+
+/**
+ * Whether a value is a `URL`, also one of another realm or library, such as jsdom's, which `instanceof` doesn't recognize.
+ *
+ * @param value - any value
+ * @returns true for a URL
+ */
+const isUrl = (value: unknown): value is URL =>
+    Object.prototype.toString.call(value) === '[object URL]';
 
 /**
  * Parse `cwd` from optional relative path or URL.
@@ -15,28 +25,28 @@ export type ParseCwd = (cwd?: Directory | { cwd?: Directory }) => Promise<string
  * @param cwd - path to resolve to cwd, optionally as an object { cwd: '/path...' }
  * @returns full path to cwd
  * @rejects {Error} if the directory doesn't exist
+ * @rejects {TypeError} if `cwd` is something else, such as a number
  * @rejects {Error} the error from `stat` for any other failure, such as permission denied
  */
 export const parseCwd: ParseCwd = async (
     cwd?: Directory | { cwd?: Directory }
 ): Promise<string> => {
-    let rawCwd: Directory;
-
-    if (typeof cwd === 'string' || cwd instanceof URL) {
-        rawCwd = cwd;
-    } else if (cwd) {
-        rawCwd = cwd.cwd;
-    }
+    const rawCwd = typeof cwd === 'object' && cwd && !isUrl(cwd) ? cwd.cwd : cwd;
 
     if (rawCwd === null || rawCwd === undefined) {
         return process.cwd();
     }
+    const isPath = typeof rawCwd === 'string';
+    if (!isPath && !isUrl(rawCwd)) {
+        throw new TypeError(`cwd must be a path or a URL, not ${inspect(rawCwd)}`);
+    }
+    const text = isPath ? rawCwd : rawCwd.href;
 
     // Through `Path.resolve` either way, so every form of one directory gives one string: a
     // directory URL ends in a slash, which `fileURLToPath` keeps and `Path.resolve` drops (except at
     // the root)
     const directory = Path.resolve(
-        rawCwd instanceof URL || rawCwd.startsWith('file://') ? fileURLToPath(rawCwd) : rawCwd
+        !isPath || text.startsWith('file://') ? fileURLToPath(text) : text
     );
 
     try {
