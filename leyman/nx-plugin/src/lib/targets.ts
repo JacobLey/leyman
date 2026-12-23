@@ -186,7 +186,8 @@ export const targetConfigurations = (
 
     return {
         biome: {
-            ...runCommands([script('biome-format')]),
+            // Part of `prepare`, so it formats on a developer's machine, and in CI fails on what was committed unformatted
+            ...runCommands([`${script('biome-format')} $(test -n "$CI" || echo --write)`]),
             configurations: { check: { commands: ['biome format .'] } },
             cache: false,
         },

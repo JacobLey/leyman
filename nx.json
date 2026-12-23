@@ -168,7 +168,7 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "${NX_WORKSPACE_ROOT}/leyman/nx-plugin/scripts/biome-format.sh"
+          "${NX_WORKSPACE_ROOT}/leyman/nx-plugin/scripts/biome-format.sh $(test -n \"$CI\" || echo --write)"
         ],
         "color": true,
         "cwd": "{projectRoot}"

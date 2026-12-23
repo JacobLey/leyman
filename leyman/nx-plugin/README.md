@@ -120,7 +120,7 @@ Mocha runs with [`@leyman/configs`' `mocharc.js`](https://www.npmjs.com/package/
 | `leyman-swc-compile`       | `leyman-swc-compile <source> <output> <swcrc>`: compiles with SWC, to the ES year of the package's support floor.                                                                                                         |
 | `leyman-coverage-report`   | `leyman-coverage-report <c8rc> [c8 options...]`                                                                                                                                                                           |
 | `leyman-portable-coverage` | `leyman-portable-coverage store <dir>`, or `restore <dir>`: in the V8 coverage files in `<dir>`, replaces `$NX_WORKSPACE_ROOT` with a fixed placeholder, or back. `store` deletes the files c8 could report nothing from. |
-| `leyman-biome-format`      | Formats with Biome; only checks in CI.                                                                                                                                                                                    |
+| `leyman-biome-format`      | Checks the format with Biome, or with `--write` formats.                                                                                                                                                                  |
 | `leyman-sync-injected`     | Mirrors the package into its injected copies, and writes the fields of `package.json` that dependents hash.                                                                                                               |
 
 Each prints its usage with `--help`, and fails without doing anything on an argument it doesn't take.

@@ -58,7 +58,9 @@ suite('targetConfigurations', () => {
             '$ROOT/scripts/clean-dist.sh',
             String.raw`$ROOT/scripts/swc-compile.sh ./src ./dist 'it'\''s.jsonc'`,
         ]);
-        expect(commands(targets.biome)).to.deep.equal(['$ROOT/scripts/biome-format.sh']);
+        expect(commands(targets.biome)).to.deep.equal([
+            '$ROOT/scripts/biome-format.sh $(test -n "$CI" || echo --write)',
+        ]);
         expect(commands(targets['coverage-report'])).to.deep.equal([
             "$ROOT/scripts/coverage-report.sh 'c8 rc.json' --branches 90 --lines 95",
         ]);

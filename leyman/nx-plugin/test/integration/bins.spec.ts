@@ -40,7 +40,7 @@ const run = async (
             [Path.join(scripts, file), ...args],
             {
                 cwd,
-                // Not in CI, so biome-format would write if it ran
+                // Not in CI, unless a test says so
                 // eslint-disable-next-line n/no-process-env -- Everything else as the test runs with
                 env: { ...process.env, CI: 'false', ...env },
             }
@@ -102,6 +102,30 @@ suite('bins', () => {
     test('leyman-swc-compile needs exactly its three arguments', async () => {
         const result = await run(bins['leyman-swc-compile'], ['./src', './dist'], Os.tmpdir());
         expect(result).to.include({ code: 2 });
+    });
+
+    suite('leyman-biome-format', () => {
+        const file = bins['leyman-biome-format'];
+
+        for (const ci of ['', 'true']) {
+            suite(`with CI=${ci}`, () => {
+                withDir.test('checks, and says how to format', async ({ dir }) => {
+                    const result = await run(file, [], dir, { CI: ci });
+                    expect(result).to.include({ code: 1 });
+                    expect(result.stderr).to.match(
+                        /To format these files, run the same command with --write\n$/v
+                    );
+                    expect(await snapshot(dir)).to.deep.equal(files);
+                });
+
+                withDir.test('--write formats, and then the check passes', async ({ dir }) => {
+                    expect(await run(file, ['--write'], dir, { CI: ci })).to.include({ code: 0 });
+                    const formatted = await snapshot(dir);
+                    expect(formatted['package.json']).to.not.equal(files['package.json']);
+                    expect(await run(file, [], dir, { CI: ci })).to.include({ code: 0 });
+                });
+            });
+        }
     });
 
     suite('leyman-check-dist', () => {
