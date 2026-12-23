@@ -61,7 +61,7 @@ suite('explain', () => {
             }),
             workspace.write('packages/c/package.json', { name: 'c' }),
         ]);
-        await workspace.lifecycle([]);
+        await workspace.lifecycle(['--write']);
         return { workspace };
     });
 
@@ -188,7 +188,7 @@ suite('explain', () => {
             });
 
             expect(await failure(workspace, ['explain', 'b'])).to.equal(
-                'These files are out of date with lifecycle.json. Run turbo-lifecycle to update them:\n  turbo.json\n'
+                'These files are out of date with lifecycle.json:\n  turbo.json\nTo update them, run turbo-lifecycle --write\n'
             );
         });
 

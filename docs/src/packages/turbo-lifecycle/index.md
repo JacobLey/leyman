@@ -25,7 +25,7 @@ turbo-lifecycle writes those `dependsOn` lists for you. You declare the stages o
 }
 ```
 
-Running `npx turbo-lifecycle` writes a task for each stage and hook into `turbo.json`, and rewires the bound tasks. `turbo run test` then runs codegen, the compiler and the tests of each package, in order, after the build of the packages it depends on.
+Running `npx turbo-lifecycle --write` writes a task for each stage and hook into `turbo.json`, and rewires the bound tasks. `turbo run test` then runs codegen, the compiler and the tests of each package, in order, after the build of the packages it depends on.
 
 **[Get started →](/packages/turbo-lifecycle/getting-started)**
 
@@ -33,7 +33,7 @@ Running `npx turbo-lifecycle` writes a task for each stage and hook into `turbo.
 
 - New steps go in as bindings, and the tasks after them are rewired in the root `turbo.json` and in package overrides.
 - You commit the generated `turbo.json`. Each run changes only the entries it needs to, so comments and layout elsewhere survive, and nothing depends on turbo-lifecycle at run time.
-- [`--check`](/packages/turbo-lifecycle/reference/cli) runs by default in CI, and fails while `turbo.json` lags behind `lifecycle.json`.
+- [Without `--write`](/packages/turbo-lifecycle/reference/cli) it writes nothing, and fails while `turbo.json` lags behind `lifecycle.json`, so CI can run it as a check.
 - Stages and hooks you remove from `lifecycle.json` disappear from `turbo.json` on the next run.
 - [`turbo-lifecycle explain`](/packages/turbo-lifecycle/reference/cli#explain) prints a package's stages in the order Turborepo runs them, with what is bound to each, read from Turborepo's own dry run.
 

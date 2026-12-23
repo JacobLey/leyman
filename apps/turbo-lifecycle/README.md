@@ -15,7 +15,7 @@ Ideally you would declare the high-level stages once, like a `build` stage with 
 
 `turbo-lifecycle` is a command line tool that does this for Turborepo. It reads the stages and bindings from `lifecycle.json`, and writes them into `turbo.json` as ordinary tasks: one per stage and hook, each depending on the one before it and on the tasks bound to it. `turbo run build` then runs whatever building means for each package, in order. Adding a step is one new binding.
 
-The result is a plain `turbo.json` that you commit. Edits change only the entries they need to, so comments and layout elsewhere stay as they were, and `--check` fails CI when the file is out of date. A package `turbo.json` that overrides a bound task's `dependsOn` gets its hook added too. If you stop using the tool, `turbo.json` keeps working as it is. `turbo-lifecycle explain <package>` prints the order Turborepo runs a package's stages and bound tasks in.
+The result is a plain `turbo.json` that you commit. Edits change only the entries they need to, so comments and layout elsewhere stay as they were, and without `--write` it only checks, so CI fails when the file is out of date. A package `turbo.json` that overrides a bound task's `dependsOn` gets its hook added too. If you stop using the tool, `turbo.json` keeps working as it is. `turbo-lifecycle explain <package>` prints the order Turborepo runs a package's stages and bound tasks in.
 
 It is the Turborepo counterpart of [`nx-lifecycle`](https://www.npmjs.com/package/nx-lifecycle), and plans with the same [`lifecycle-planner`](https://www.npmjs.com/package/lifecycle-planner). For a worked example of the problem, see [WHY-NX-LIFECYCLE.md](https://github.com/JacobLey/leyman/blob/main/apps/nx-lifecycle/WHY-NX-LIFECYCLE.md). Guides and the full reference are on the [docs site](https://jacobley.github.io/leyman/packages/turbo-lifecycle/).
 
@@ -72,7 +72,7 @@ Install it in the workspace root, next to `turbo`. `turbo` is a peer dependency,
 3. Run it:
 
    ```sh
-   npx turbo-lifecycle
+   npx turbo-lifecycle --write
    ```
 
    `turbo run verify` now runs every stage in order.
@@ -80,12 +80,12 @@ Install it in the workspace root, next to `turbo`. `turbo` is a peer dependency,
 4. Add the check to CI, which fails if `turbo.json` is out of date with `lifecycle.json`:
 
    ```sh
-   npx turbo-lifecycle --check
+   npx turbo-lifecycle
    ```
 
-   Under CI (detected with [`ci-info`](https://www.npmjs.com/package/ci-info)) this is the default, so a plain `npx turbo-lifecycle` checks there too.
+   Without `--write` nothing is written, wherever it runs.
 
-5. Commit `lifecycle.json` and the updated `turbo.json`. Run `turbo-lifecycle` again whenever you change `lifecycle.json`.
+5. Commit `lifecycle.json` and the updated `turbo.json`. Run `turbo-lifecycle --write` again whenever you change `lifecycle.json`.
 
 ## Configuration
 
@@ -179,15 +179,22 @@ That matters for cheap checks with narrow `inputs`, such as a lint that only rea
 ## CLI
 
 ```sh
-npx turbo-lifecycle [--config-file lifecycle.json] [--cwd .] [--check] [--dry-run]
+npx turbo-lifecycle [--config-file lifecycle.json] [--cwd .] [--write] [--dry-run]
 ```
 
-| Flag              | Type      | Default          | Description                                                                                |
-| ----------------- | --------- | ---------------- | ------------------------------------------------------------------------------------------ |
-| `--config-file`   | `string`  | `lifecycle.json` | Config file with `stages` and `bindings`, relative to `--cwd`.                             |
-| `--cwd`           | `string`  | `.`              | The workspace root, where `turbo.json` is. A package directory is an error.                |
-| `--check`, `--ci` | `boolean` | `true` in CI     | Write nothing, and fail listing the files that are out of date. `--no-check` writes in CI. |
-| `--dry-run`       | `boolean` | `false`          | Print which files would change, and write nothing.                                         |
+| Flag              | Type      | Default                                 | Description                                                                                                                                          |
+| ----------------- | --------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--config-file`   | `string`  | `lifecycle.json`                        | Config file with `stages` and `bindings`, relative to `--cwd`.                                                                                       |
+| `--cwd`           | `string`  | `.`                                     | The workspace root, where `turbo.json` is. A package directory is an error.                                                                          |
+| `--write`         | `boolean` | `false`                                 | Write the files. Without it, nothing is written, and the command fails listing the files that are out of date.                                       |
+| `--check`, `--ci` | `boolean` | `true`, unless `--write` or `--dry-run` | Write nothing, and fail listing the files that are out of date. `--no-check` and `--no-ci` are the same as `--write`. Fails together with `--write`. |
+| `--dry-run`       | `boolean` | `false`                                 | Print which files would change, without writing them or failing, unless `--check` is given.                                                          |
+
+For one command, such as an npm script, that writes on your machine and checks in CI, add `--write` only when `CI` is empty, which a POSIX shell can do:
+
+```sh
+turbo-lifecycle $(test -n "$CI" || echo --write)
+```
 
 It prints each file it updates. Every file is read and checked before any is written, and if writing or formatting one fails, every file written is restored, so an error leaves the workspace as it was.
 
@@ -224,7 +231,7 @@ b
    after: check; test
 ```
 
-It reports what Turborepo will run, because it reads Turborepo's own dry run of the stages (`turbo run <stages> --filter=<package> --dry=json`), after every package `turbo.json` is merged. A bound task the package has no script for runs nothing, so it is left out, and a hook with no task left says `(nothing bound)`. The stages and bindings come from `--config-file` (default `lifecycle.json`), and `--cwd` is the workspace root, as for the main command. `turbo.json` must be up to date with `lifecycle.json`, or it fails as `--check` does, since Turborepo runs what the files say.
+It reports what Turborepo will run, because it reads Turborepo's own dry run of the stages (`turbo run <stages> --filter=<package> --dry=json`), after every package `turbo.json` is merged. A bound task the package has no script for runs nothing, so it is left out, and a hook with no task left says `(nothing bound)`. The stages and bindings come from `--config-file` (default `lifecycle.json`), and `--cwd` is the workspace root, as for the main command. `turbo.json` must be up to date with `lifecycle.json`, or it fails as the check does, since Turborepo runs what the files say.
 
 ## Errors
 
@@ -239,7 +246,8 @@ turbo-lifecycle exits with code 1 and a message naming the file and what to chan
 - there is no `turbo.json`, or both `turbo.json` and `turbo.jsonc`, in a directory, or one can't be read (a directory, or no permission);
 - `turbo` isn't installed in the workspace root, or `turbo ls` fails or prints output turbo-lifecycle doesn't recognize;
 - the formatter fails on a file it wrote, which prints the formatter's own message;
-- for `explain`, the package or stage doesn't exist, or the files are out of date with `lifecycle.json`.
+- without `--write`, or for `explain`, the files are out of date with `lifecycle.json`. The message ends with how to update them;
+- for `explain`, the package or stage doesn't exist.
 
 ## Compared to alternatives
 

@@ -108,7 +108,7 @@ export const explainPackage = async (options: ExplainOptions): Promise<Lifecycle
     // Turborepo runs what the files say, which only matches the config once they are written
     const { packages, outdated } = await findOutdatedFiles(loaded);
     if (outdated.length > 0) {
-        throw outdatedFilesError(loaded.configFile, outdated);
+        throw outdatedFilesError(loaded.configFile, outdated, 'turbo-lifecycle --write');
     }
     if (packages.every(({ name }) => name !== options.package)) {
         throw new TurboLifecycleError(`Package ${options.package} not found`);

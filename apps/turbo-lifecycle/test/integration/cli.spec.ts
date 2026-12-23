@@ -10,7 +10,7 @@ suite('cli', () => {
         const result = await execAsync('./bin.mjs --help');
 
         expect(result.stdout).to.contain(
-            'Write lifecycle stages and the tasks bound to them into turbo.json'
+            'Check the lifecycle stages and the tasks bound to them in turbo.json'
         );
         expect(result.stderr).to.equal('');
     });
@@ -37,4 +37,10 @@ suite('cli', () => {
             .to.have.property('stderr')
             .that.includes('Unknown arguments: unknown, option');
     });
+
+    for (const flags of ['--write --check', '--write --ci']) {
+        test(`Refuses ${flags}`, async () => {
+            await expect(execAsync(`./bin.mjs ${flags}`)).to.be.rejectedWith(/mutually exclusive/v);
+        });
+    }
 });

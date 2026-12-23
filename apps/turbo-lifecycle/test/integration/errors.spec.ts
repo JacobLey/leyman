@@ -13,7 +13,10 @@ import { bindings, createWorkspace, stages } from '#test/helpers/workspace.js';
  * @param args - command line arguments
  * @returns stderr
  */
-const failure = async (workspace: Workspace, args: readonly string[] = []): Promise<string> => {
+const failure = async (
+    workspace: Workspace,
+    args: readonly string[] = ['--write']
+): Promise<string> => {
     const thrown = (await expect(workspace.lifecycle(args)).to.be.rejectedWith(Error)) as {
         stderr: string;
         code: number;
@@ -200,7 +203,7 @@ suite('Errors and modes', () => {
         });
 
         withWorkspace.test('A stage depends on a stale task', async ({ workspace }) => {
-            await workspace.lifecycle([]);
+            await workspace.lifecycle(['--write']);
             await workspace.write('lifecycle.json', {
                 stages: { ...stages, check: {}, verify: { dependsOn: ['check:lint'] } },
                 bindings: { ...bindings, lint: 'check' },
@@ -254,7 +257,7 @@ suite('Errors and modes', () => {
                 });
 
                 // From outside the workspace, where a config found from the process's directory would not apply
-                await workspace.lifecycle(['--cwd', workspace.root], { cwd: '..' });
+                await workspace.lifecycle(['--write', '--cwd', workspace.root], { cwd: '..' });
 
                 expect(await workspace.read('turbo.json')).to.match(/^\{\n {3}"\$schema"/v);
             }
@@ -329,7 +332,7 @@ suite('Errors and modes', () => {
             tasks: { compile: { dependsOn: ['^compile'] } },
         });
 
-        const { stdout } = await workspace.lifecycle([]);
+        const { stdout } = await workspace.lifecycle(['--write']);
 
         expect(stdout).to.equal('Updating turbo.json\nUpdating packages/a/turbo.jsonc\n');
     });
@@ -348,7 +351,7 @@ suite('Errors and modes', () => {
                     bindings: { ...bindings, complie: 'build:run', release: 'verify' },
                 });
 
-                const { stderr } = await workspace.lifecycle([]);
+                const { stderr } = await workspace.lifecycle(['--write']);
 
                 expect(stderr).to.equal(
                     'Bound task complie is not a script of any package. Is it a typo?\n'
@@ -356,31 +359,57 @@ suite('Errors and modes', () => {
             }
         );
 
-        withWorkspace.test('--dry-run writes nothing', async ({ workspace }) => {
-            const before = await workspace.read('turbo.json');
+        for (const [where, options] of [
+            ['in CI', { ci: true }],
+            ['outside of CI', { ci: false }],
+        ] as const) {
+            for (const flags of [[], ['--check'], ['--ci'], ['--dry-run', '--check']]) {
+                withWorkspace.test(
+                    `Checks with ${flags.join(' ') || 'no flag'} ${where}, and ends with how to write`,
+                    async ({ workspace }) => {
+                        const before = await workspace.read('turbo.json');
 
-            const { stdout } = await workspace.lifecycle(['--dry-run']);
+                        const thrown: unknown = await expect(
+                            workspace.lifecycle(flags, options)
+                        ).to.be.rejectedWith(Error);
 
-            expect(stdout).to.equal('Would update turbo.json\n');
-            expect(await workspace.read('turbo.json')).to.equal(before);
-        });
+                        expect(thrown).to.deep.include({
+                            code: 1,
+                            stdout: '',
+                            stderr: 'These files are out of date with lifecycle.json:\n  turbo.json\nTo update them, run the same command with --write\n',
+                        });
+                        expect(await workspace.read('turbo.json')).to.equal(before);
+                    }
+                );
+            }
 
-        withWorkspace.test('Checks by default in CI', async ({ workspace }) => {
-            const thrown: unknown = await expect(
-                workspace.lifecycle([], { ci: true })
-            ).to.be.rejectedWith(Error);
+            for (const flag of ['--write', '--no-check', '--no-ci']) {
+                withWorkspace.test(`Writes with ${flag} ${where}`, async ({ workspace }) => {
+                    const { stdout } = await workspace.lifecycle([flag], options);
 
-            expect(thrown).to.have.property('stderr').that.contains('These files are out of date');
-        });
+                    expect(stdout).to.equal('Updating turbo.json\n');
+                    expect(await workspace.read('turbo.json')).to.include('build:run');
+                });
+            }
+
+            withWorkspace.test(`Previews with --dry-run ${where}`, async ({ workspace }) => {
+                const before = await workspace.read('turbo.json');
+
+                const { stdout } = await workspace.lifecycle(['--dry-run'], options);
+
+                expect(stdout).to.equal('Would update turbo.json\n');
+                expect(await workspace.read('turbo.json')).to.equal(before);
+            });
+        }
 
         withWorkspace.test('--check prints nothing when up to date', async ({ workspace }) => {
-            await workspace.lifecycle([]);
+            await workspace.lifecycle(['--write']);
 
             expect(await workspace.lifecycle(['--ci'])).to.deep.equal({ stdout: '', stderr: '' });
         });
 
         withWorkspace.test('--cwd runs in another directory', async ({ workspace }) => {
-            const { stdout } = await workspace.lifecycle(['--cwd', '../..'], {
+            const { stdout } = await workspace.lifecycle(['--write', '--cwd', '../..'], {
                 cwd: 'packages/a',
             });
 

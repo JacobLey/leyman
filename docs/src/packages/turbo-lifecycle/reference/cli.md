@@ -4,20 +4,25 @@ description: The turbo-lifecycle command line, its flags, the explain command, a
 
 # CLI
 
-The package installs a `turbo-lifecycle` command. It reads `lifecycle.json`, writes the lifecycle tasks into the root `turbo.json`, and rewrites the `dependsOn` of tasks there and in each package's `turbo.json`.
+The package installs a `turbo-lifecycle` command. It reads `lifecycle.json`, and checks the lifecycle tasks in the root `turbo.json`, and the `dependsOn` of tasks there and in each package's `turbo.json`. With `--write` it writes them.
 
 ```sh
-npx turbo-lifecycle [--config-file lifecycle.json] [--cwd .] [--check] [--dry-run]
+npx turbo-lifecycle [--config-file lifecycle.json] [--cwd .] [--write] [--dry-run]
 ```
 
-| Flag              | Type      | Default          | Description                                                                                |
-| ----------------- | --------- | ---------------- | ------------------------------------------------------------------------------------------ |
-| `--config-file`   | `string`  | `lifecycle.json` | Config file with `stages` and `bindings`, relative to `--cwd`.                             |
-| `--cwd`           | `string`  | `.`              | The workspace root, where `turbo.json` is. A package directory is an error.                |
-| `--check`, `--ci` | `boolean` | `true` in CI     | Write nothing, and fail listing the files that are out of date. `--no-check` writes in CI. |
-| `--dry-run`       | `boolean` | `false`          | Print which files would change, and write nothing.                                         |
+| Flag              | Type      | Default                                 | Description                                                                                                                                          |
+| ----------------- | --------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--config-file`   | `string`  | `lifecycle.json`                        | Config file with `stages` and `bindings`, relative to `--cwd`.                                                                                       |
+| `--cwd`           | `string`  | `.`                                     | The workspace root, where `turbo.json` is. A package directory is an error.                                                                          |
+| `--write`         | `boolean` | `false`                                 | Write the files. Without it, nothing is written, and the command fails listing the files that are out of date.                                       |
+| `--check`, `--ci` | `boolean` | `true`, unless `--write` or `--dry-run` | Write nothing, and fail listing the files that are out of date. `--no-check` and `--no-ci` are the same as `--write`. Fails together with `--write`. |
+| `--dry-run`       | `boolean` | `false`                                 | Print which files would change, without writing them or failing, unless `--check` is given.                                                          |
 
-CI is detected with [ci-info](https://www.npmjs.com/package/ci-info).
+For one command, such as an npm script, that writes on your machine and checks in CI, add `--write` only when `CI` is empty. In a POSIX shell:
+
+```sh
+turbo-lifecycle $(test -n "$CI" || echo --write)
+```
 
 It prints each file it updates (`Updating turbo.json`), or would update with `--dry-run`. Every file is read and checked before any is written, and if writing or formatting one fails, every file written is restored, so an error leaves the workspace as it was.
 
@@ -67,7 +72,7 @@ b
 
 It reports what Turborepo will run, because it reads Turborepo's own dry run of the stages (`turbo run <stages> --filter=<package> --dry=json`), after every package `turbo.json` is merged. A bound task the package has no script for runs nothing, so it is left out, and a hook with no task left says `(nothing bound)`.
 
-`turbo.json` must be up to date with `lifecycle.json`, since Turborepo runs what the files say: otherwise `explain` fails with the same message as `--check`. An unknown package or stage fails too, with exit code 1.
+`turbo.json` must be up to date with `lifecycle.json`, since Turborepo runs what the files say: otherwise `explain` fails, listing the files that are out of date. An unknown package or stage fails too, with exit code 1.
 
 ## Errors
 
@@ -85,10 +90,11 @@ turbo-lifecycle exits with code 1, and prints a message naming the file and what
 - `turbo` isn't installed in the workspace root, or `turbo ls` fails, which prints Turborepo's own error, or prints output turbo-lifecycle doesn't recognize;
 - the formatter fails on a file it wrote, which prints the formatter's own message.
 
-With `--check`, files out of date are an error too:
+Without `--write`, files out of date are an error too:
 
 ```
-These files are out of date with lifecycle.json. Run turbo-lifecycle to update them:
+These files are out of date with lifecycle.json:
   turbo.json
   packages/web/turbo.json
+To update them, run the same command with --write
 ```

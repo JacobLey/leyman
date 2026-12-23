@@ -75,7 +75,7 @@ Each stage and hook becomes a task in `turbo.json`, which would take the place o
 ## Write turbo.json
 
 ```sh
-npx turbo-lifecycle
+npx turbo-lifecycle --write
 ```
 
 It prints each file it updates. `turbo.json` now has a task for each stage and hook, and the bound tasks depend on the hook before their own:
@@ -114,13 +114,11 @@ It prints each stage with its hooks and the tasks `web` runs in them, read from 
 
 ## Check it in CI
 
-Commit `lifecycle.json` and `turbo.json`. In CI, run the check, which writes nothing and fails listing the files that are out of date:
+Commit `lifecycle.json` and `turbo.json`. In CI, run the command without `--write`. It writes nothing, and fails listing the files that are out of date:
 
 ```sh
-npx turbo-lifecycle --check
+npx turbo-lifecycle
 ```
-
-Under CI it checks by default, so a plain `npx turbo-lifecycle` does the same there.
 
 ## Add a step
 
@@ -137,7 +135,7 @@ To format the generated clients before compiling, add a hook and bind the task t
 }
 ```
 
-Run `npx turbo-lifecycle` again. `format-generated` runs after `codegen`, and `compile` now depends on `build:format` instead of `build:pre`, so it runs after `format-generated`.
+Run `npx turbo-lifecycle --write` again. `format-generated` runs after `codegen`, and `compile` now depends on `build:format` instead of `build:pre`, so it runs after `format-generated`.
 
 ## Next steps
 

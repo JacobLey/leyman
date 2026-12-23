@@ -268,16 +268,19 @@ export const findOutdatedFiles = async ({
  *
  * @param configFile - config file, relative to the root
  * @param outdated - files out of date
+ * @param command - what to run to update them
  * @returns error to throw
  */
 export const outdatedFilesError = (
     configFile: string,
-    outdated: readonly ProcessedFile[]
+    outdated: readonly ProcessedFile[],
+    command: string
 ): TurboLifecycleError =>
     new TurboLifecycleError(
         [
-            `These files are out of date with ${configFile}. Run turbo-lifecycle to update them:`,
+            `These files are out of date with ${configFile}:`,
             ...outdated.map(({ file }) => `  ${file}`),
+            `To update them, run ${command}`,
         ].join('\n')
     );
 
@@ -345,7 +348,7 @@ export const runLifecycle = async (options: LifecycleOptions): Promise<void> => 
 
     if (options.check) {
         if (outdated.length > 0) {
-            throw outdatedFilesError(loaded.configFile, outdated);
+            throw outdatedFilesError(loaded.configFile, outdated, 'the same command with --write');
         }
         return;
     }

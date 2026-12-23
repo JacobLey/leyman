@@ -1,5 +1,4 @@
 import type { Command, TurboLifecycleCommandInput } from './lib/types.js';
-import { isCI } from 'ci-info';
 import { bind } from 'haywire';
 import { TurboLifecycleError } from '#internal/lib/errors.js';
 import { runLifecycle } from '#internal/lib/lifecycle.js';
@@ -7,7 +6,8 @@ import { commandId } from './lib/types.js';
 
 interface LifecycleCommandExtendedInput extends TurboLifecycleCommandInput {
     configFile: string;
-    check: boolean;
+    write: boolean | undefined;
+    check: boolean | undefined;
     dryRun: boolean;
 }
 
@@ -16,7 +16,8 @@ interface LifecycleCommandExtendedInput extends TurboLifecycleCommandInput {
  */
 export const lifecycleCommand: Command<LifecycleCommandExtendedInput> = {
     command: ['$0', 'lifecycle'],
-    describe: 'Write lifecycle stages and the tasks bound to them into turbo.json',
+    describe:
+        'Check the lifecycle stages and the tasks bound to them in turbo.json, or write them with --write',
     builder: yargs =>
         yargs
             .options({
@@ -25,25 +26,34 @@ export const lifecycleCommand: Command<LifecycleCommandExtendedInput> = {
                     type: 'string',
                     default: 'lifecycle.json',
                 },
-                check: {
-                    describe: 'Write nothing, and fail if a file is out of date',
+                write: {
+                    describe:
+                        'Write the files. Without it, nothing is written, and any file that is out of date fails',
                     type: 'boolean',
-                    default: isCI,
+                },
+                check: {
+                    describe:
+                        'Fail if any file is out of date, as without --write. --no-check is the same as --write',
+                    type: 'boolean',
                     alias: 'ci',
                 },
                 dryRun: {
-                    describe: 'Write nothing',
+                    describe:
+                        'Print which files would change, without writing them or failing, unless --check is given',
                     type: 'boolean',
                     default: false,
                 },
             })
+            // Neither has a default, so a flag that is given as false still conflicts
+            .conflicts('write', 'check')
             .strict(),
     handler: async options => {
         try {
             await runLifecycle({
                 cwd: options.cwd,
                 configFile: options.configFile,
-                check: options.check,
+                // A dry run writes nothing either way, so it only checks when asked to
+                check: options.write === true ? false : (options.check ?? !options.dryRun),
                 dryRun: options.dryRun,
             });
         } catch (err) {

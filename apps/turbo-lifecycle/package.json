@@ -52,7 +52,6 @@
     "turbo-lifecycle": "./bin.mjs"
   },
   "dependencies": {
-    "ci-info": "catalog:",
     "entry-script": "workspace:^",
     "format-file": "workspace:^",
     "haywire": "workspace:^",
