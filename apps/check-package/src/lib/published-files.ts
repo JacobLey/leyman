@@ -13,6 +13,8 @@ export const defaultNotPublished: readonly string[] = [
     '.gitignore',
     '.npmignore',
     'CHANGELOG.md',
+    // Notes on moving between versions, which the README links on GitHub
+    'UPGRADING.md',
     'biome.json',
     'eslint.config.js',
     'project.json',

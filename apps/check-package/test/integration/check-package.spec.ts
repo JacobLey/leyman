@@ -491,6 +491,7 @@ suite('checkPackage', () => {
                     'pkg/.gitignore': '',
                     'pkg/.npmignore': '',
                     'pkg/CHANGELOG.md': '',
+                    'pkg/UPGRADING.md': '',
                     'pkg/biome.json': '{}',
                     'pkg/eslint.config.js': '',
                     'pkg/project.json': '{}',
