@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import Path from 'node:path';
 import { expectTypeOf } from 'expect-type';
@@ -106,6 +106,32 @@ suite('findImport', () => {
                 await rm(parent, { recursive: true, force: true });
             }
         });
+
+        for (const { name, cwd, startAt } of [
+            { name: 'startAt', cwd: 'real/sub', startAt: 'link' },
+            { name: 'cwd', cwd: 'link/sub', startAt: 'real' },
+        ]) {
+            test(`Finds cwd inside startAt when ${name} is a symbolic link`, async () => {
+                const parent = await realpath(await mkdtemp(Path.join(tmpdir(), 'find-import-')));
+                try {
+                    await mkdir(Path.join(parent, 'real/sub'), { recursive: true });
+                    await symlink(Path.join(parent, 'real'), Path.join(parent, 'link'), 'dir');
+                    await writeFile(Path.join(parent, 'real/found.json'), '{ "found": true }');
+
+                    expect(
+                        await FindImport.findImport('found.json', {
+                            cwd: Path.join(parent, cwd),
+                            startAt: Path.join(parent, startAt),
+                        })
+                    ).to.deep.equal({
+                        filePath: Path.join(parent, 'real/found.json'),
+                        content: { found: true },
+                    });
+                } finally {
+                    await rm(parent, { recursive: true, force: true });
+                }
+            });
+        }
 
         test('Searches up to the root by default', async () => {
             // Outside process.cwd(), which must not limit the search

@@ -1,5 +1,5 @@
 import type { Directory } from 'parse-cwd';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import Path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseCwd } from 'parse-cwd';
@@ -84,7 +84,8 @@ const load = async (filePath: string): Promise<unknown> => {
  * @param [options.cwd] - bottom-most directory for search. See `parse-cwd`
  * @param [options.direction] - start searching for files from subdir->parent, defaults to `up`
  * (up, default) or parent->subdir (down).
- * @param [options.startAt] - top-most directory for searches
+ * @param [options.startAt] - top-most directory for searches, defaults to the root of `cwd` (its drive on Windows).
+ * Symbolic links are only resolved when `cwd` isn't inside it as they are given
  * @returns filePath + content pair if found, null if none found
  * @throws {Error} if a matching file exists but fails to load (e.g. invalid JSON)
  */
@@ -101,15 +102,15 @@ export const findImport = async (
 } | null> => {
     const fileNames = typeof fileName === 'string' ? [fileName] : fileName;
 
-    const [cwd, startAt] = await Promise.all([
-        parseCwd(options),
-        // eslint-disable-next-line @typescript-eslint/strict-boolean-expressions -- A missing or empty `startAt` searches up to the root
-        options.startAt ? parseCwd(options.startAt) : '/',
-    ]);
+    let directory = await parseCwd(options);
+    // eslint-disable-next-line @typescript-eslint/strict-boolean-expressions -- A missing or empty `startAt` searches up to the root
+    let startAt = options.startAt ? await parseCwd(options.startAt) : Path.parse(directory).root;
+    if (!isInside(startAt, directory)) {
+        [directory, startAt] = await Promise.all([realpath(directory), realpath(startAt)]);
+    }
 
     // Every directory from `cwd` up to `startAt`, none when `cwd` is outside it
     const allDirectories: string[] = [];
-    let directory = cwd;
     while (isInside(startAt, directory)) {
         allDirectories.push(directory);
 

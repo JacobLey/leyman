@@ -72,7 +72,7 @@ A `.json` file is read from disk and parsed on every call, so a later call sees 
 
 ### `findImport(fileNames, options?)`
 
-Searches directories for the first matching file from `fileNames` and loads it. By default searches upward from `cwd` to `/`, returning the closest (deepest) match. Returns `null` if no file is found.
+Searches directories for the first matching file from `fileNames` and loads it. By default searches upward from `cwd` to the root (of its drive, on Windows), returning the closest (deepest) match. Returns `null` if no file is found.
 
 Only missing files are skipped. If a matching file exists but fails to load, such as invalid JSON or a module that throws, `findImport` rejects with `Failed to load <path>` (the original error as its `cause`), rather than moving on to another directory.
 
@@ -86,7 +86,7 @@ Only missing files are skipped. If a matching file exists but fails to load, suc
 | `options`           | `object`                      | `{}`            | Optional. Search configuration.                                                                                                                               |
 | `options.cwd`       | `string \| URL`               | `process.cwd()` | Bottom-most directory to begin the search from. Relative paths resolve from `process.cwd()`. Rejects with `Directory not found: <path>` if it does not exist. |
 | `options.direction` | `'up' \| 'down'`              | `'up'`          | `'up'` searches from `cwd` toward `/` (returns deepest match); `'down'` reverses the order (returns top-most match).                                          |
-| `options.startAt`   | `string \| URL`               | `'/'`           | Top-most directory that bounds the search. Resolved like `cwd`. When `cwd` is not inside it, the result is `null`.                                            |
+| `options.startAt`   | `string \| URL`               | root of `cwd`   | Top-most directory that bounds the search. Resolved like `cwd`. When `cwd` is not inside it, also with symbolic links resolved, the result is `null`.         |
 
 **Returns** `Promise<{ filePath: string; content: unknown } | null>` — the absolute path and loaded content of the first matching file, or `null` if none is found.
 
