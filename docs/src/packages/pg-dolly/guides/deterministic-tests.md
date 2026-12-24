@@ -12,7 +12,7 @@ Each test starts from the schema and nothing else, so it can be run alone, in an
 - Compare text in order only with a collation that is named (`ORDER BY name COLLATE "C"`, or on the column). The collation isn't a setting: a clone has the server's, and `a, B, c` in one is `B, a, c` in another. Or run the tests on a server with production's.
 - Insert the data a test needs in the test (or a fixture builder next to it) after cloning, so what it starts from is visible next to it. Only data nearly every test needs belongs in a [seed](/packages/pg-dolly/guides/schema#data-every-test-needs).
 - Keep pools small (a few connections), since every test of every parallel run shares the server's `max_connections`.
-- Close connections before `close()`. Dropping a database ends any connection left open, so a leak can't hang the run, but the client then sees an error.
+- Close connections before `close()`. Dropping a database ends any connection still open after 5 seconds, so a leak can't hang the run, but it slows it, and the client then sees an error.
 
 ## Debugging a failed test
 

@@ -343,7 +343,7 @@ Creates a fresh database from the template, for one test.
 
 Drops this run's clones, except those kept, and closes the connection. Calling it again does nothing. After it, `template()` and `clone()` reject with `PgDollyClosedError`, and `keep()` throws it.
 
-Close the tests' connections to their clones first, since dropping a database ends any left open.
+Close the tests' connections to their clones first. Connections get 5 seconds to finish closing, then dropping a database ends any left open.
 
 ### `dumpSchema(url, options?)`
 

@@ -1,6 +1,6 @@
 import type { QueryResult, QueryResultRow } from 'pg';
 import { createHash, randomUUID } from 'node:crypto';
-import { Client } from 'pg';
+import { Client, DatabaseError } from 'pg';
 import {
     PgDollyClosedError,
     PgDollyConnectionError,
@@ -119,7 +119,7 @@ export interface DollyDatabase {
     readonly keep: () => void;
     /**
      * Drops the database now, rather than when `close()` drops the rest, so its disk space is free for the next test.
-     * Does nothing to one kept, so it can always follow a test. Any connection left open to it is ended.
+     * Does nothing to one kept, so it can always follow a test. Any connection still open to it after 5 seconds is ended.
      *
      * Each drop makes the server write a checkpoint, which is slow unless its durability is turned off.
      */
@@ -188,6 +188,11 @@ interface CloneState {
 const prefixPattern = /^[a-z][\d_a-z]{0,19}$/v;
 // A day
 const defaultRetainMs = 86_400_000;
+
+/**
+ * SQLSTATE of dropping a database that still has connections.
+ */
+const objectInUse = '55006';
 /**
  * Hex characters of the hash in a template's name: 128 bits.
  */
@@ -417,6 +422,7 @@ export class PgDolly {
 
     /**
      * Drops this run's databases, except those kept, and closes the connection. Calling it again does nothing.
+     * Connections to them get 5 seconds in all to close, then any still open are ended.
      *
      * @returns Once closed
      */
@@ -443,11 +449,16 @@ export class PgDolly {
     async #close(): Promise<void> {
         try {
             // Dropped all at once at the end unless a test dropped its own, as each drop forces a checkpoint
+            let hasWaited = false;
             for (const clone of this.#clones) {
-                await (clone.state === 'kept'
-                    ? this.#markKept(clone.name)
-                    : // A clone is never a template. `IF EXISTS`, as a test may have dropped it.
-                      this.#drop(clone.name, false));
+                if (clone.state === 'kept') {
+                    await this.#markKept(clone.name);
+                } else if (hasWaited) {
+                    // Connections to this one had the same wait to close
+                    await this.#drop(clone.name, false);
+                } else {
+                    hasWaited = await this.#dropOnceUnused(clone.name);
+                }
             }
         } finally {
             // Releases the advisory locks too. A clone left behind is dropped by a later run.
@@ -597,8 +608,7 @@ export class PgDolly {
             return;
         }
         clone.state = 'dropped';
-        // `IF EXISTS`, so again does nothing
-        await this.#drop(clone.name, false);
+        await this.#dropOnceUnused(clone.name);
         this.#clones.delete(clone);
     }
 
@@ -667,6 +677,31 @@ export class PgDolly {
             [name]
         );
         return rows[0] ?? null;
+    }
+
+    /**
+     * Drops a clone, giving connections that are closing the time to. `pool.end()` resolves before its connections have
+     * closed, and `FORCE` would end those with an error, which the pool emits.
+     *
+     * @see https://github.com/brianc/node-postgres/issues/2328
+     *
+     * @param name - Database name. `IF EXISTS`, as a test may have dropped it.
+     * @returns Whether connections were still open after the wait, and so were ended
+     * @rejects {DatabaseError} When Postgres refuses the drop for any other reason
+     */
+    async #dropOnceUnused(name: string): Promise<boolean> {
+        try {
+            // Without `FORCE`, Postgres waits 5 seconds for connections to close, then refuses:
+            // https://github.com/postgres/postgres/blob/REL_18_0/src/backend/storage/ipc/procarray.c#L3750-L3814
+            await this.#query(`DROP DATABASE IF EXISTS ${this.#identifier(name)}`);
+            return false;
+        } catch (error) {
+            if (!(error instanceof DatabaseError && error.code === objectInUse)) {
+                throw error;
+            }
+        }
+        await this.#drop(name, false);
+        return true;
     }
 
     /**

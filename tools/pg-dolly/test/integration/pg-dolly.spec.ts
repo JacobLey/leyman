@@ -1,6 +1,7 @@
 import type { DollyDatabase, DollyTemplate, PgDollyOptions } from 'pg-dolly';
 import { inspect } from 'node:util';
 import { expectTypeOf } from 'expect-type';
+import { Pool } from 'pg';
 import { expect } from '@leyman/expect';
 import { before, beforeEach, suite } from 'mocha-chain';
 import {
@@ -99,6 +100,32 @@ const settingsOf = async (
 const cloneSchema = async (dolly: PgDolly): Promise<DollyDatabase> => {
     const template = await dolly.template(schema);
     return template.clone();
+};
+
+/**
+ * Uses every connection of a pool, then ends it as a test's teardown would. `pool.end()` resolves before they close.
+ *
+ * @param url - Database
+ * @returns The errors the pool emits, now or later, and a promise of its connections having closed
+ */
+const endPool = async (url: string): Promise<{ errors: Error[]; closed: Promise<unknown> }> => {
+    const max = 8;
+    const pool = new Pool({ connectionString: url, max });
+    const errors: Error[] = [];
+    pool.on('error', error => {
+        errors.push(error);
+    });
+    const removed = Promise.withResolvers<void>();
+    let open = max;
+    pool.on('remove', () => {
+        open--;
+        if (open === 0) {
+            removed.resolve();
+        }
+    });
+    await Promise.all(Array.from({ length: max }, async () => pool.query('SELECT pg_sleep(0.05)')));
+    await pool.end();
+    return { errors, closed: removed.promise };
 };
 
 /**
@@ -682,6 +709,15 @@ suite('PgDolly', () => {
             }
         );
 
+        withDatabase.test('Lets the connections of an ended pool close', async ({ database }) => {
+            const { errors, closed } = await endPool(database.url);
+
+            await database.drop();
+
+            await closed;
+            expect(errors).to.deep.equal([]);
+        });
+
         withDatabase.test(
             'Drops a clone at the end of an await using block',
             async ({ server, dolly }) => {
@@ -743,6 +779,48 @@ suite('PgDolly', () => {
 
                 await dolly.close();
 
+                expect(await server.names(prefix)).to.deep.equal([template.name]);
+            }
+        );
+
+        withTemplate.test(
+            'Lets the connections of an ended pool close',
+            async ({ dolly, template }) => {
+                const database = await template.clone();
+                const { errors, closed } = await endPool(database.url);
+
+                await dolly.close();
+
+                await closed;
+                expect(errors).to.deep.equal([]);
+            }
+        );
+
+        // A wait for each would pass the test's timeout
+        withTemplate.test(
+            'Waits once for connections left open, then ends them',
+            async ({ server, prefix, dolly, template }) => {
+                const databases = await Promise.all([
+                    template.clone(),
+                    template.clone(),
+                    template.clone(),
+                ]);
+                const clients = await Promise.all(databases.map(async ({ url }) => connect(url)));
+                const ended = Promise.all(
+                    clients.map(async client => {
+                        const { promise, resolve } = Promise.withResolvers<string>();
+                        // Emits another once its socket closes
+                        client.on('error', ({ message }) => {
+                            resolve(message);
+                        });
+                        return promise;
+                    })
+                );
+
+                await dolly.close();
+
+                const message = 'terminating connection due to administrator command';
+                expect(await ended).to.deep.equal([message, message, message]);
                 expect(await server.names(prefix)).to.deep.equal([template.name]);
             }
         );
