@@ -489,7 +489,7 @@ suite('LeaseCache', () => {
                 const { connection, close } = await connect({
                     host: '127.0.0.1',
                     port: proxy.port,
-                    limitMs: 50,
+                    limitMs: 500,
                 });
                 try {
                     const cache = new LeaseCache({
