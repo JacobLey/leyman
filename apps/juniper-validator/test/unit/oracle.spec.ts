@@ -270,6 +270,7 @@ suite('Oracle', () => {
             expect(validator.is({ toString: 1 })).to.equal(true);
         });
 
+        // @drop-when released https://github.com/ajv-validator/ajv/issues/2757
         test('uniqueItems only compares items of the type items has, even past prefixItems', () => {
             // Ajv's `uniqueItems` skips items not of the types `items` declares, which in 2020-12 don't cover the
             // prefix. Juniper's draft-07 output (`items` as an array) is checked right
