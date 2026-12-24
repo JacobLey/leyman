@@ -24,10 +24,10 @@ import (
 // devcontainer's sidecars (see the devcontainer skill).
 const (
 	// Keep in sync with `playwright` in `pnpm-workspace.yaml`: a client connects only to a server of its own version.
-	playwrightVersion = "1.65.2"
-	// mcr.microsoft.com/playwright:v1.65.2-noble, with every browser and its system libraries, for tests to connect to.
+	playwrightVersion = "1.66.0"
+	// mcr.microsoft.com/playwright:v1.66.0-noble, with every browser and its system libraries, for tests to connect to.
 	// Keep its version in sync with `playwrightVersion`.
-	playwrightImage = "mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5"
+	playwrightImage = "mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe"
 	// valkey/valkey:9.1.2-trixie. The `valkey` service in `.devcontainer/docker-compose.yml` pins the same, which
 	// `check-parity` checks.
 	valkeyImage = "valkey/valkey:9.1.2-trixie@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd"
