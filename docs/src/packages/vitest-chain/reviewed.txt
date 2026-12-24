@@ -9,5 +9,5 @@ c1eab82d310d3d2ac1df986c73c3de7e5954a075798704d6b79051a3d4843aa7  tools/test-cha
 14d87caf1732ec6b8bbaec9cf80f000e13c9725256b982abb59678a08a0ef511  tools/test-chain/test-chain-core/dist/lib/merge-context.d.ts
 9b35dadee0edcb170c9cd3f515f6115681f6c3d7f25bbd8024f6b78a699d53d6  tools/test-chain/test-chain-core/dist/lib/wrappers.d.ts
 0de9438c5db7f9c0352691ba7a7262a572c1973ad8a5902aa112989d453194b9  tools/test-chain/vitest-chain/README.md
-10299a14900490040227f8d5ca8fafc3f54571a5fc0a7ed05b916fea4c62045d  tools/test-chain/vitest-chain/dist/index.d.ts
+4a0b25c8ad2efa34ab029d437e32c5cb33afb7500b399a855e03fba9c91ca70c  tools/test-chain/vitest-chain/dist/index.d.ts
 a784b89588c3c6df993d2da6189b62e05c061d887943106176cd6b07def42a2a  tools/test-chain/vitest-chain/dist/lib/types.d.ts

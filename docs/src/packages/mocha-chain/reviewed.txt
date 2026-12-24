@@ -4,7 +4,7 @@
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- mocha-chain`, never by hand.
 04c78cc419fdeb0a14c6741bcbb506f2a2d73f7adcad581484170a63805de22e  tools/test-chain/mocha-chain/README.md
 9e87007eab4b6a3e6126ee23113ddc212a11ffb3c20f0163c9560753ed9bdd00  tools/test-chain/mocha-chain/WHY-MOCHA-CHAIN.md
-e1ffba095a688553be9097e4be28715aa86b208fa2305bc0309275ab0d9fc398  tools/test-chain/mocha-chain/dist/index.d.ts
+7e2867f49c72268db3669e149ad8b6ba2b4b5fff1b71a1663e218760d2ec1b78  tools/test-chain/mocha-chain/dist/index.d.ts
 04577dedc5ae0bd7d798c17f0047654c9c24b047c17f11f32106090962a7aa9d  tools/test-chain/mocha-chain/dist/lib/types.d.ts
 69a4f2c0906fd18c559e97d59db6b60454bab6bdc5f44ca80a5bf7c318d9b39d  tools/test-chain/test-chain-core/dist/index.d.ts
 7e4cfcb003889646f882484bb585c67363b0da243fc7a0c370c792e6336fe2e1  tools/test-chain/test-chain-core/dist/lib/chain.d.ts
