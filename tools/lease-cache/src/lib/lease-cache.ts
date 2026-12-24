@@ -15,12 +15,7 @@ import { fillScript, invalidateScript, readOrLeaseScript, releaseScript } from '
  * Loaded values are checked with {@link JsonValue}, which also accepts interfaces.
  */
 export type Json =
-    | boolean
-    | number
-    | string
-    | readonly Json[]
-    | { readonly [key: string]: Json }
-    | null;
+    boolean | number | string | readonly Json[] | { readonly [key: string]: Json } | null;
 
 /**
  * `T` where it is JSON, and `never` where it isn't, such as a `Date`, a function or `undefined`. Unlike {@link Json},
@@ -214,9 +209,7 @@ const parse = (key: string, stored: string): unknown => {
  * What `readOrLeaseScript` returns.
  */
 type ReadOrLease =
-    | readonly ['hit', string, number]
-    | readonly ['lease']
-    | readonly ['wait', string | null];
+    readonly ['hit', string, number] | readonly ['lease'] | readonly ['wait', string | null];
 
 type EvalResult<T> =
     | { readonly isOk: false; readonly error: LeaseCacheUnavailableError }

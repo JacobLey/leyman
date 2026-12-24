@@ -65,8 +65,7 @@ export interface TypedEventListenerObject<Events extends EventMap, K extends Eve
  * @template K event name
  */
 export type TypedEventListener<Events extends EventMap, K extends EventName<Events>> =
-    | TypedEventListenerObject<Events, K>
-    | ((event: EventOf<Events, K>) => void);
+    TypedEventListenerObject<Events, K> | ((event: EventOf<Events, K>) => void);
 
 /**
  * `StaticEmitter` listener, which receives the unwrapped detail first.

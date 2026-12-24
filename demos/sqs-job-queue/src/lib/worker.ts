@@ -104,14 +104,7 @@ export interface WorkerOptions {
  * - `deferred`: on a FIFO queue, a job before it in its group didn't finish, so it's left for after that one
  */
 export type JobOutcome =
-    | 'busy'
-    | 'deferred'
-    | 'done'
-    | 'duplicate'
-    | 'failed'
-    | 'invalid'
-    | 'lost'
-    | 'reused';
+    'busy' | 'deferred' | 'done' | 'duplicate' | 'failed' | 'invalid' | 'lost' | 'reused';
 
 export interface JobResult {
     readonly messageId: string;

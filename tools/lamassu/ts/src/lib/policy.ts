@@ -530,8 +530,7 @@ type BatchLoader<S extends number | string, K, Value> = (
  * @template R - the name of the resource
  */
 type RowInput<T extends PolicyTypes, R extends ResourceName<T>> =
-    | InputOf<T, R>
-    | Unchecked<InputOf<T, R>>;
+    InputOf<T, R> | Unchecked<InputOf<T, R>>;
 
 /**
  * A viewer fact's loader.

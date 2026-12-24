@@ -151,8 +151,7 @@ export type AuthorizedMany<After = unknown, Written extends Row = Row> =
  * @template After - what it returns for the rows written
  */
 export type Applied<After = unknown> =
-    | { readonly outcome: 'conflict' }
-    | { readonly outcome: 'ok'; readonly after: After };
+    { readonly outcome: 'conflict' } | { readonly outcome: 'ok'; readonly after: After };
 
 /**
  * The pairs of one batch, decided: each pair's decision, and its verdict, written when asked for.

@@ -61,8 +61,7 @@ export type ProbeResult =
  * Size of what a library needs to build the schemas and emit them, bundled and minified, in bytes.
  */
 export type BundleResult =
-    | { readonly error: string }
-    | { readonly minified: number; readonly gzip: number };
+    { readonly error: string } | { readonly minified: number; readonly gzip: number };
 
 /**
  * What one library did.

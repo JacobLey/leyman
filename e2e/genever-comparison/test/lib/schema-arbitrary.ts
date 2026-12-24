@@ -4,12 +4,7 @@ import * as fc from 'fast-check';
  * A JSON value, as read from a schema file.
  */
 export type Json =
-    | boolean
-    | number
-    | string
-    | readonly Json[]
-    | { readonly [key: string]: Json }
-    | null;
+    boolean | number | string | readonly Json[] | { readonly [key: string]: Json } | null;
 
 /**
  * Keys of properties and definitions: plain names, and ones that test pointer encoding (`/`, `~`, `%`, non-ASCII), code

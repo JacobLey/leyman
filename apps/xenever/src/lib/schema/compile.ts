@@ -165,8 +165,7 @@ export interface CompiledComplex {
  * The type of an element.
  */
 export type CompiledType =
-    | CompiledComplex
-    | { readonly kind: 'simple'; readonly simple: CompiledSimple };
+    CompiledComplex | { readonly kind: 'simple'; readonly simple: CompiledSimple };
 
 /**
  * An element declaration, ready to read elements. Everything that needs its type is set once that is compiled

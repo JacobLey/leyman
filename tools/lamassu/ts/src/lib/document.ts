@@ -142,8 +142,7 @@ export interface RuleSetDocument {
  * still read a view (`keepsVisible`), or it may lose sight of the row, for the reason given (a hand-off).
  */
 export type AfterDocument =
-    | { readonly keepsVisible: string }
-    | { readonly mayLoseVisibility: string };
+    { readonly keepsVisible: string } | { readonly mayLoseVisibility: string };
 
 /**
  * One allowed change of a transition table: from one value of the group's column to another.

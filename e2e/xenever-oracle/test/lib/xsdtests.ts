@@ -226,12 +226,7 @@ export const readXsdTests = async (root: string): Promise<SchemaCase[]> => {
  * Why a schema or instance is outside xenever's subset, as found by reading it independently of xenever.
  */
 export type OutsideReason =
-    | 'chameleon include'
-    | 'DTD'
-    | 'multiple schema documents'
-    | 'notation'
-    | 'redefine'
-    | 'XSD 1.1';
+    'chameleon include' | 'DTD' | 'multiple schema documents' | 'notation' | 'redefine' | 'XSD 1.1';
 
 /**
  * What reading a schema's documents found.

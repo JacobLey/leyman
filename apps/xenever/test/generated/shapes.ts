@@ -24,9 +24,7 @@ const derivedFromShape = (): [
  * A value of the type `{urn:example:shapes}Circle`, or of one derived from it.
  */
 export type AnyCircle =
-    | (Circle & { type: 'Circle' })
-    | (Ring & { type: 'Ring' })
-    | (Dot & { type: 'Dot' });
+    (Circle & { type: 'Circle' }) | (Ring & { type: 'Ring' }) | (Dot & { type: 'Dot' });
 /**
  * The types `xsi:type` may select in place of `{urn:example:shapes}Circle`.
  */

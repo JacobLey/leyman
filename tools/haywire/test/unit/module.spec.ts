@@ -88,8 +88,7 @@ suite('module', () => {
 
         test('The type error names the dependencies with no binding', () => {
             type Missing =
-                | [type: 'a' | 'b' | null | undefined, named: 'AorB']
-                | [type: number, named: 'num'];
+                [type: 'a' | 'b' | null | undefined, named: 'AorB'] | [type: number, named: 'num'];
             expectTypeOf<
                 Parameters<
                     typeof Module.createContainer<typeof bazModule>

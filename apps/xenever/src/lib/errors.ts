@@ -63,8 +63,7 @@ export interface XsdLocation {
  * Where in a schema an error is: the path to the construct, and for an XSD, where in which file it is.
  */
 export type SchemaErrorLocation =
-    | { readonly path: string }
-    | (XsdLocation & { readonly path: string });
+    { readonly path: string } | (XsdLocation & { readonly path: string });
 
 /**
  * End of an error message saying where in the schema it applies.

@@ -673,8 +673,7 @@ suite('Infer', () => {
                 children: { item?: Item[] };
             }
             type Item =
-                | (Group & { type: 'Group' })
-                | ({ attributes: x.NoProperties } & { type: 'Item' });
+                (Group & { type: 'Group' }) | ({ attributes: x.NoProperties } & { type: 'Item' });
             const item = x.complex({ name: 'Item' });
             const group = x.complex({
                 name: 'Group',

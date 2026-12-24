@@ -54,8 +54,7 @@ export interface TsTupleElement {
  * Part of a template literal type: literal text, or any string.
  */
 export type TsTemplatePart =
-    | { readonly kind: 'string' }
-    | { readonly kind: 'text'; readonly text: string };
+    { readonly kind: 'string' } | { readonly kind: 'text'; readonly text: string };
 
 /**
  * Minimal model of a TypeScript type, built from a schema and then printed.

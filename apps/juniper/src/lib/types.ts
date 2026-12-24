@@ -6,13 +6,7 @@ export declare const typeCache: unique symbol;
  * Value of a JSON Schema `type` keyword.
  */
 export type JsonSchemaType =
-    | 'array'
-    | 'boolean'
-    | 'integer'
-    | 'null'
-    | 'number'
-    | 'object'
-    | 'string';
+    'array' | 'boolean' | 'integer' | 'null' | 'number' | 'object' | 'string';
 
 export interface JsonSchema<T> {
     [key: string]: unknown;

@@ -160,20 +160,20 @@ catalog:
   '@abapify/ts-xsd': ^0.4.94
   '@apidevtools/swagger-parser': ^13.1.0
   '@arethetypeswrong/core': ^0.18.5
-  '@aws-sdk/client-dynamodb': ^3.1188.0
-  '@aws-sdk/client-eventbridge': ^3.1188.0
-  '@aws-sdk/client-sqs': ^3.1188.0
-  '@biomejs/biome': ^2.6.10
-  '@changesets/cli': ^3.1.0
+  '@aws-sdk/client-dynamodb': ^3.1192.0
+  '@aws-sdk/client-eventbridge': ^3.1192.0
+  '@aws-sdk/client-sqs': ^3.1192.0
+  '@biomejs/biome': ^2.6.11
+  '@changesets/cli': ^3.2.0
   # Pinned exactly: the versions lamassu's comparison report (`e2e/lamassu-comparison`) runs and names, with the
   # peers they need. Bump them deliberately, and rerun the report.
   '@bufbuild/protobuf': 2.17.0
   '@casl/ability': 7.1.4
-  '@cedar-policy/cedar-wasm': 4.15.0
+  '@cedar-policy/cedar-wasm': 4.16.0
   '@cerbos/api': 0.11.3
   '@cerbos/core': 0.33.3
   '@cerbos/http': 0.30.3
-  kysely: 0.29.9
+  kysely: 0.29.10
   '@openfga/sdk': 0.9.8
   '@zenstackhq/language': 3.10.5
   '@zenstackhq/orm': 3.10.5
@@ -200,29 +200,29 @@ catalog:
   '@stryker-mutator/core': ^10.1.1
   '@stryker-mutator/mocha-runner': ^10.1.1
   '@swc/cli': ^0.8.2
-  '@swc/core': ^1.16.30
-  '@tanstack/react-query': ^5.108.7
+  '@swc/core': ^1.16.31
+  '@tanstack/react-query': ^5.108.8
   '@testing-library/dom': ^10.4.2
   '@testing-library/react': ^16.3.3
-  typebox: ^1.4.8
+  typebox: ^1.4.10
   '@types/chai': ^5.2.3
   '@types/chai-as-promised': ^8.0.2
   '@types/eslint': ^9.6.1
   '@types/express': ^5.0.6
   '@types/mocha': ^10.0.10
-  '@types/node': ^26.6.11
-  '@types/oidc-provider': ^9.16.0
+  '@types/node': ^26.6.12
+  '@types/oidc-provider': ^9.16.1
   '@types/pg': ^8.23.1
-  '@types/react': ^19.3.3
+  '@types/react': ^19.3.4
   '@types/react-dom': ^19.3.0
   '@types/semver': ^7.8.0
   '@types/sinon': ^22.0.2
   '@types/tmp': ^0.2.6
-  '@types/vscode': ^1.146.0
+  '@types/vscode': ^1.150.0
   '@types/whatwg-url': ^13.0.0
   '@types/yargs': ^17.0.35
   '@typescript/native': npm:typescript@^7.0.2
-  '@valkey/valkey-glide': ^2.6.0
+  '@valkey/valkey-glide': ^2.7.0
   ajv: ^8.20.0
   ajv-draft-04: ^1.0.0
   ajv-formats: ^3.0.1
@@ -237,24 +237,24 @@ catalog:
   drizzle-kit: ^0.31.11
   drizzle-orm: ^0.45.4
   ensure-error: ^5.0.0
-  '@epic-web/cachified': ^5.7.3
+  '@epic-web/cachified': ^5.7.4
   esbuild: ^0.28.2
   escape-string-regexp: ^5.0.0
   express: ^5.3.0
-  eslint: ^10.16.0
+  eslint: ^10.17.0
   eslint-config-prettier: ^10.2.0
   expect-type: ^1.4.0
   fast-xml-parser: ^5.12.1
   fast-check: ^4.10.3
-  fast-equals: ^6.4.3
-  fastify: ^5.12.8
+  fast-equals: ^6.4.4
+  fastify: ^5.12.10
   find-up: ^8.0.0
   github-slugger: ^2.0.0
   globals: ^17.15.0
-  hono: ^5.0.0
-  ignore: ^7.0.17
+  hono: ^5.0.3
+  ignore: ^7.0.18
   inversify: ^8.3.1
-  ioredis: ^6.1.1
+  ioredis: ^6.2.0
   iovalkey: ^0.4.0
   jose: ^6.3.1
   jsonc-parser: ^3.3.1
@@ -267,7 +267,7 @@ catalog:
   mdast-util-gfm: ^3.1.0
   mdast-util-to-string: ^4.0.0
   micromark-extension-gfm: ^3.0.0
-  miniflare: ^5.20261207.1
+  miniflare: ^5.20261210.1
   mocha: ^12.0.3
   normalize-exception: ^4.0.1
   nx: ^24.1.1
@@ -283,7 +283,7 @@ catalog:
   # `dagger/main.go` in sync.
   playwright: 1.65.2
   pony-cause: ^2.1.11
-  prettier: ^3.10.2
+  prettier: ^3.10.3
   publint: ^0.3.25
   # Pinned: the version punycode-esm ports, which its tests compare against. Move both together.
   punycode.js: 2.3.1
@@ -297,7 +297,7 @@ catalog:
   tmp-promise: ^3.0.3
   ts-dedent: ^2.3.0
   tsyringe: ^4.10.0
-  turbo: ^2.11.14
+  turbo: ^2.11.17
   # TypeScript 7 ships no compiler API (expected in 7.1), so `typescript` stays TypeScript 6 for tools that
   # load it as a library (Nx's `@nx/js:typescript-sync` generator, typescript-eslint), while `@typescript/native`
   # provides TypeScript 7's `tsc`. Packages that compile TypeScript depend on both.
@@ -308,16 +308,16 @@ catalog:
   uint8array-extras: ^1.6.0
   valibot: ^1.6.0
   '@valibot/to-json-schema': ^1.8.1
-  vite: ^8.4.2
+  vite: ^8.4.4
   # Pinned: VitePress 2 is in alpha, where any release may change its config. The docs build (which
   # type-checks every example) catches breakage, so bump it deliberately and run `nx run @leyman/docs:build`.
   vitepress: 2.0.0-alpha.21
   vitest: ^5.1.2
   # The docs theme's components import it; the version VitePress itself depends on.
   vue: ^3.5.47
-  whatwg-url: ^17.3.1
-  wrangler: ^4.172.1
-  xml-xsd-engine: ^1.7.3
+  whatwg-url: ^17.3.2
+  wrangler: ^4.175.0
+  xml-xsd-engine: ^1.7.4
   xmllint-wasm: ^5.3.0
   yaml: ^2.9.1
   yargs: ^18.2.1
@@ -352,9 +352,9 @@ catalogs:
   # names (checked by `check-package`), so its source can't use an API newer than the oldest Node.js it supports.
   # The default `catalog:` follows the toolchain.
   node-22:
-    '@types/node': ^22.20.5
+    '@types/node': ^22.20.8
   node-24:
-    '@types/node': ^24.19.2
+    '@types/node': ^24.19.5
   # For BentoCache, whose peer dependency allows ioredis ^5 only: lease-cache's comparison, the read-through-cache demo,
   # and the docs site, whose demo page passes ioredis connections to it. Delete once a bentocache release allows 6,
   # moving them to `catalog:`.

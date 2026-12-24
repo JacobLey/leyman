@@ -177,8 +177,7 @@ export const unsignedByte: IntBuilder<'unsignedByte'> = intBuilder('unsignedByte
  * facets, an anonymous restriction with no name, as `x.int({})` is.
  */
 export type BigIntegerOptions =
-    | (BigIntFacets & { readonly bigint: true })
-    | (IntFacets & { readonly bigint?: false });
+    (BigIntFacets & { readonly bigint: true }) | (IntFacets & { readonly bigint?: false });
 
 /**
  * A big integer type as a builder returns it.

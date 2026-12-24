@@ -236,8 +236,7 @@ export type CompiledGroup =
  * What must hold after a write: a view the writer can still read, or the reason it may lose sight of the row.
  */
 export type CompiledAfter =
-    | { readonly keepsVisible: CompiledView }
-    | { readonly mayLoseVisibility: string };
+    { readonly keepsVisible: CompiledView } | { readonly mayLoseVisibility: string };
 
 /**
  * A write operation: `create`, `delete`, or a named update.

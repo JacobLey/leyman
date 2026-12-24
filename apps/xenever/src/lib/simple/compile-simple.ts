@@ -83,15 +83,7 @@ export interface CompiledSimple {
  * Families of built-in types, which take the same facets.
  */
 type Family =
-    | 'binary'
-    | 'boolean'
-    | 'date'
-    | 'decimal'
-    | 'float'
-    | 'list'
-    | 'qname'
-    | 'string'
-    | 'union';
+    'binary' | 'boolean' | 'date' | 'decimal' | 'float' | 'list' | 'qname' | 'string' | 'union';
 
 /**
  * Family of each built-in type.

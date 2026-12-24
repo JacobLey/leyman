@@ -12,9 +12,7 @@ import { fromHex, toHex } from './encoding.js';
  * An attribute value as the store writes it: bytes, a number written out as text, or a string.
  */
 export type DynamoDbAttributeValue =
-    | { readonly B: Uint8Array }
-    | { readonly N: string }
-    | { readonly S: string };
+    { readonly B: Uint8Array } | { readonly N: string } | { readonly S: string };
 
 /**
  * Attributes by name, of an item or of an expression's values.

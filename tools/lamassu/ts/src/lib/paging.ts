@@ -77,8 +77,7 @@ export type RuntimeFetcher = (
  * @template K - a key
  */
 export type CandidateAnswer<Candidate = unknown, K = unknown> =
-    | readonly Candidate[]
-    | { readonly keys: readonly K[] };
+    readonly Candidate[] | { readonly keys: readonly K[] };
 
 /**
  * What the paging calls need of the gate.

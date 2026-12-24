@@ -83,8 +83,7 @@ export interface RuleSetDocument {
 }
 
 export type AfterDocument =
-    | { readonly keepsVisible: string }
-    | { readonly mayLoseVisibility: string };
+    { readonly keepsVisible: string } | { readonly mayLoseVisibility: string };
 
 export interface TransitionDocument {
     readonly from: boolean | number | string;

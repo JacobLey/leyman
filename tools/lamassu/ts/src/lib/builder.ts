@@ -658,8 +658,7 @@ export interface RuleSetInput {
  * @template Views - the names of the resource's views
  */
 export type AfterInput<Views extends string> =
-    | { readonly keepsVisible: Views }
-    | { readonly mayLoseVisibility: string };
+    { readonly keepsVisible: Views } | { readonly mayLoseVisibility: string };
 
 /**
  * A field group: columns an update changes together, and the rules a change to them needs. Plain `rules`, `leave` and
