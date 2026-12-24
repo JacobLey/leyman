@@ -1,5 +1,65 @@
 # iso-crypto
 
+## 5.0.0
+
+### Major Changes
+
+- 81558ba: `encrypt`, `decrypt` and `deriveKey` refuse an empty `secret` with an `IsoCryptoInputError`, as `hmac` always did. Code such as `secret: process.env.KEY ?? ''` used to encrypt with a key that anyone can compute wherever `KEY` wasn't set, and nothing said so.
+  
+  You are affected if a secret is empty somewhere, which may be only in one environment. What was encrypted there can be read by anyone. The new option `unsafeEmptySecret: true`, on all three, accepts an empty secret as before, so you can read that data and encrypt it again with a real one.
+- 066df8c: AES-CBC and AES-CTR need a key that fits, as AES-GCM always did. With `hash: 'raw'`, `encrypt` took a secret of any size: a key of 1 byte was filled up with zeros, which makes it easy to guess, and the first bytes of a key that was too long were dropped. A SHA1 hash was filled up for AES-192 and AES-256 too. `encrypt` and `decrypt` now throw an `IsoCryptoInputError` for each.
+  
+  You are affected if you pass CBC or CTR as the `encryption`, together with `hash: 'raw'` and a secret that isn't exactly the key's size, or with SHA1. The default encryption is GCM, and the default hash fits every key.
+  
+  The new option `unsafeFitKey: true` fits the key as before, to read data that was encrypted with one. GCM refuses it. `eccEncrypt` and `eccDecrypt` work as they did, without an option.
+- 18d3e78: Hex of odd length is refused with an `IsoCryptoInputError`. It was read with a `0` in front, so `abc` and `0abc` were the same bytes, and text that had lost a character gave other bytes instead of an error. Upper and lower case are both accepted as before.
+  
+  You are affected if you read hex that was cut short, or that `number.toString(16)` wrote, which leaves out leading zeros. That may be only some of your data. `encode` always writes two characters per byte.
+  
+  The new encoding `'unsafe-loose-hex'` reads such text as before. It is only for input, so `encode` and `encodeObject` refuse it.
+- dbfa716: `compressEccPublicKey` and `decompressEccPublicKey` throw an `IsoCryptoInputError` for an uncompressed key that isn't a point on the curve. A compressed key keeps only one bit of y, so a key with a damaged y used to compress to a valid key of someone else's.
+  
+  You are affected only if you compress or decompress uncompressed keys that aren't valid. `eccEncrypt`, `eccDecrypt` and `seal` never accepted them, so there is no option to allow one. The check takes 2 to 4 microseconds, by the curve.
+- 5cfb4c6: On Node.js, every function returns a plain `Uint8Array`, as in the browser. Many outputs were a `Buffer`, though the types said `Uint8Array`: those of `hash`, `hmac`, `randomBytes`, `generateEccPrivateKey`, `generateEccPublicKey`, `generateEd25519PrivateKey` and `signEd25519`, the `iv` of `encrypt` and `eccEncrypt`, and the `publicKey` of `eccEncrypt`.
+  
+  **Look for `toString('hex')` on a result before you upgrade.** It doesn't throw. It now gives `1,2,3` in place of `010203`, and `toString('base64')` the same, which your code may go on to store or compare. Use `encode(result, 'hex')`. TypeScript reports these calls, as the types never had `Buffer`'s methods, so JavaScript, and code with a cast or `any`, is where to look. These change without an error as well: `String(result)` and template literals, `JSON.stringify(result)`, and `result.slice()`, which copies where a `Buffer`'s is a view of the same memory.
+  
+  Every output is also on memory of its own. `decode` of bytes, `hash` with `'raw'`, and `compressEccPublicKey` or `decompressEccPublicKey` of a key already in that form used to return the memory they were given, so writing to one changed the other. If you wiped a key by wiping such a result, wipe both now.
+  
+  To keep the `Buffer`s while you migrate, import from the new `iso-crypto/unsafe-buffer-outputs`. It returns one for each output that was one in iso-crypto 4, and is the same as `iso-crypto` in the browser. Every key of `generateEccPrivateKey` is one there, also those that start with a zero byte, which weren't in iso-crypto 4. For one result, `Buffer.from(result.buffer)` makes one on the same memory. `iso-crypto/unsafe-legacy-errors` returns plain `Uint8Array`s too.
+- ba44d4c: What another party sent is never an `IsoCryptoInputError`. A mistake in your own code is one, and a message or signature that is wrong in any way is a failed decryption or `false`:
+  
+  - `verifyHmac` and `verifyEd25519` resolve `false` for a signature whose text isn't valid in its encoding, such as hex with other characters. They used to throw, so checking a webhook took a `catch` as well.
+  - `decrypt`, `eccDecrypt` and `open` reject with an `IsoCryptoDecryptionError` for `encrypted`, `iv` or `sealed` whose text isn't valid in its encoding, and for an `iv` of the wrong size.
+  
+  You are affected if you catch those errors, as to answer 400 for a malformed signature. Nothing throws there now, so call `decode` on the text first, which does. Input of the wrong type, an unknown encoding, and problems with your own secret, key or options are an `IsoCryptoInputError` as before. `iso-crypto/unsafe-legacy-errors` still throws iso-crypto 3's errors for what iso-crypto 3 refused.
+- 25af152: `deriveKey` with PBKDF2 needs `iterations`, in the types and at run time. PBKDF2 is still the default algorithm, so `deriveKey({ secret, salt })` without options rejects with an `IsoCryptoInputError` too. HKDF is unaffected.
+  
+  You need the same number to derive the same key again, so it belongs beside the salt in what you store. A default hid that, and could never be raised without changing everyone's keys.
+  
+  You are affected if you derive a key with PBKDF2 and don't pass `iterations`. Pass `600_000` for the same keys as before, whatever the `hash`.
+- c45170c: Base64 has to be padded right, or not at all, and have no bits set beyond its last whole byte. Both used to be ignored, so `q8E=`, `q8E` and `q8F===` were all the same two bytes. That is a problem where the text itself is compared or stored, such as a token. Now `q8E=` and `q8E` are accepted, and `q8F===` throws an `IsoCryptoInputError`. Whitespace, and either alphabet as `base64` or `base64url`, are accepted as before.
+  
+  Everything `encode` wrote, in any version, is still accepted. You are affected if you read base64 from another system that pads it wrongly, or text that was cut short or edited by hand. It may be only some of it, so tests can miss this. Every function that takes text refuses it, whether it is data, a key or a signature (which then doesn't match).
+  
+  The new encoding `'unsafe-loose-base64'` reads it as the same bytes as before. It is only for input, so `encode` and `encodeObject` refuse it. `iso-crypto/unsafe-legacy-errors` throws a `TypeError` for what is now refused.
+- 4183da9: Text and bytes have to be valid UTF-8. Text with a lone surrogate (half of an emoji, left behind when a string is cut in the middle of one) was read with U+FFFD (`�`) in place of that half, so two passwords that differed only there gave the same key. `encode(bytes)` wrote U+FFFD in the same way for bytes that aren't UTF-8. Both now throw an `IsoCryptoInputError`.
+  
+  You are affected if you:
+  
+  - cut text by its length before you pass it in. `hash(title.slice(0, 100))` throws for a title with an emoji in just that place, and works for every other, so your tests may not have a case of it. Cut by code point (`[...title].slice(0, 100).join('')`) to keep the emoji whole, or call `toWellFormed()` on the text for the same bytes as before.
+  - have a password, or any other stored text, that was cut like that.
+  - call `encode` without an encoding on a hash, a key or encrypted data. The text it gave couldn't be turned back into the bytes, so use `'hex'` or `'base64'`.
+  - call `encode` on what CBC or CTR decrypted with the wrong key, as when printing it.
+  
+  The new encoding `'unsafe-lossy-utf8'` does what `'utf8'` did, for every input and for the output of `encode`, so what was encrypted with such a password still decrypts. The new types `InputEncoding` and `OutputEncoding` are the encodings an input can have, and those `encode` writes. `iso-crypto/unsafe-legacy-errors` throws a `TypeError` for what is now refused.
+- 5774701: `deriveKey` refuses `info` with PBKDF2, and `iterations` with HKDF, with an `IsoCryptoInputError`. It ignored them, so with PBKDF2 `info: 'a'` and `info: 'b'` gave the same key, where you'd expect two. The types refuse them too. `undefined` still means that the option is left out.
+  
+  You are affected if you pass one of them with the other algorithm. PBKDF2 is the default, so that includes `info` without an `algorithm`. Leave the option out, and `deriveKey` returns the same key as before.
+- 5663c1e: `randomBytes` refuses a `size` that isn't a whole number with an `IsoCryptoInputError`. It used to round it down, so `randomBytes(4.5)` gave 4 bytes, and a mistake in a calculation went unnoticed.
+  
+  You are affected if you compute the size, as in `randomBytes(length / 2)`. To round down as before, pass `Math.floor(length / 2)`.
+
 ## 4.1.0
 
 ### Minor Changes

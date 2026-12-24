@@ -1,5 +1,41 @@
 # barrelify
 
+## 3.0.0
+
+### Major Changes
+
+- 3f12435: Barrel files are only written with the new `--write` flag. A command without it used to write on your machine. It now writes nothing there, and fails if a barrel is out of date, with a message that ends with how to write it. Add `--write`:
+  
+  ```sh
+  barrelify --write
+  ```
+  
+  Checking used to be the default in CI and writing anywhere else, so the same command did different things on different machines. It now checks everywhere. In CI, a command without a flag still checks, and `--no-check` and `--no-ci` still write. The exception is `--dry-run` without `--check`, which used to check in CI and now prints what would change and passes. Add `--check` if CI relied on it.
+  
+  For one command that writes on your machine and checks in CI, end it with `$(test -n "$CI" || echo --write)` in a POSIX shell. Or pass the new `--unsafe-check-in-ci`, which brings back the old default. It fails together with `--write`, `--check` or `--ci`, and so do `--write` and `--check` together.
+  
+  `barrelify()` checks by default too. It used to write wherever it ran, and now rejects with the new `BarrelifyCheckError`, whose `files` are the barrels that are out of date. Pass `check: false` to write them. A call with `dryRun: true` works as before.
+- 4b1e61e: A barrel with a line that barrelify doesn't write itself, such as `export const version = 1;`, `export { default as Foo } from './foo.js';` or a comment, fails and names each file and line. It used to be erased when the barrel was written. Move the line to another file in the directory, which the barrel then exports, or remove the marker to maintain the file by hand. An export of a file that is gone is still just removed.
+  
+  `export type * from "./foo.js"`, with double quotes or without a semicolon, now stays type-only. It used to become `export *`.
+- abacee9: A marker that has no effect fails, naming the file and line: one that isn't the first line of its file, or is written another way, such as `//AUTO-BARREL`. The file used to be left as it was. Correct the marker, or remove it if the file isn't a barrel.
+  
+  Finding no barrel at all fails too, with a `BarrelifyNoBarrelsError`. It used to pass, whatever the reason. For a script that runs barrelify in every package, with or without barrels, pass `--unsafe-allow-none` (`unsafeAllowNone: true`).
+- 98bd6ab: The command is only named `barrelify`. `barrel` is gone, both as a command of its own and in `barrelify barrel`. On npm, `barrel` is somebody else's package, and `npx barrel` downloads that one where barrelify isn't installed. Use `barrelify` in scripts and with `npx`.
+
+### Patch Changes
+
+- 672457c: A command given `--cwd` twice fails, instead of ignoring both and running in the current directory, where barrelify could rewrite every barrel. `parseCwd` took the array it got for an options object without a `cwd`, and now rejects with a `TypeError`.
+  
+  `barrelify` and `load-populate-files` also print a `--cwd` that doesn't exist without a stack trace.
+- Updated dependencies [a1e91bd]
+- Updated dependencies [80994fe]
+- Updated dependencies [672457c]
+- Updated dependencies [0af602e]
+- Updated dependencies [cd567d3]
+  - populate-files@3.0.0
+  - parse-cwd@2.1.7
+
 ## 2.4.3
 
 ### Patch Changes

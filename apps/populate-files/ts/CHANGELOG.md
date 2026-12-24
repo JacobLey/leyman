@@ -1,5 +1,33 @@
 # populate-files
 
+## 3.0.0
+
+### Major Changes
+
+- 80994fe: `populateFile` with `clean` (or `unsafeCleanUnlisted`), and `manifestInputs` without a `manifest`, reject with a `TypeError`. Both were ignored, so stale files stayed and inputs weren't recorded, without a sign of it. Leave the option out, or use `populateFiles` to clean and pass `manifest` to record the inputs.
+- 0af602e: Object content that JSON would lose part of rejects with a `TypeError`, which names the file and where the value is, such as `content.servers[1].port`. It used to be written without it: a `Map`, `Set`, `Blob` or promise as `{}`, and `NaN` or an `undefined` item of an array as `null`. Content that was `undefined` was written as the text `undefined`.
+  
+  Functions, symbols, errors, typed arrays, and other instances of a class with no properties of their own are refused too. Instances with fields, anything with `toJSON` (such as a `Date`), objects without a prototype and properties that are `undefined` are written as before.
+  
+  Convert the value to what the file should hold. To write what `JSON.stringify` makes of it regardless, pass its result as the content.
+- cd567d3: Files are only written with `check: false`. A script that calls `populateFile()` or `populateFiles()` without `check` used to write on your machine. It now fails there with a `PopulateFilesCheckError` if a file is out of date, and the message says how to write it.
+  
+  `check` used to default to whether the script runs in CI, so the same call wrote files on one machine and threw on another. It is now on everywhere. For a script that writes on your machine and checks in CI, say so with `isCI` from `ci-info`:
+  
+  ```ts
+  await populateFiles(files, { check: isCI });
+  ```
+  
+  Or pass the new `unsafeCheckInCi: true`, which brings back the old default. Passing it together with `check` rejects with a `TypeError`.
+  
+  In CI, a call without `check` still checks, and `check: false` still writes. The exception is `dryRun: true` without `check`, which used to check in CI and now only returns what would be written. Add `check: true` if CI relied on it.
+
+### Patch Changes
+
+- a1e91bd: A signed file with bytes that aren't UTF-8 in a manual section, such as text saved as Latin-1, is refused with a `PopulateFilesOwnershipError` (reason `malformed`). Regenerating it used to replace each of those bytes with `U+FFFD`. Save the file as UTF-8 to keep the section. `force` overwrites it, and drops what the section held.
+- Updated dependencies [672457c]
+  - parse-cwd@2.1.7
+
 ## 2.1.4
 
 ### Patch Changes

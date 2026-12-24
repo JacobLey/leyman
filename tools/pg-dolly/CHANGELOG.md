@@ -1,5 +1,11 @@
 # pg-dolly
 
+## 0.6.1
+
+### Patch Changes
+
+- dfa51d3: The README's advice for keeping `schema.sql` up to date follows `pg-dolly-schema`, which now only writes the file with `--write`, and otherwise checks it.
+
 ## 0.6.0
 
 ### Minor Changes

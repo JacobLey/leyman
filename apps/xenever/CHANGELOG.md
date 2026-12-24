@@ -1,5 +1,31 @@
 # xenever
 
+## 0.8.0
+
+### Minor Changes
+
+- 29a1099: xenever only writes its output file with the new `--write` flag. A command without it used to write on your machine. It now writes nothing there, and fails if the file is out of date, with a message that ends with how to write it. Add `--write`:
+  
+  ```sh
+  xenever schemas/order.xsd --write
+  ```
+  
+  `xeneverFile` only writes with `check: false`. It used to write unless `check` was `true`, in CI too, and now rejects with a `PopulateFilesCheckError` when the file is out of date.
+  
+  The command used to check in CI and write anywhere else, so it did different things on different machines. It now checks everywhere. In CI, a command without a flag still checks, and `--no-check` and `--no-ci` still write. The exception is `--dry-run` without `--check`, which used to check in CI and now prints the path of a file it would change and passes. `--write` fails together with `--check` or `--ci`.
+  
+  For one command that writes on your machine and checks in CI, end it with `$(test -n "$CI" || echo --write)` in a POSIX shell.
+
+### Patch Changes
+
+- Updated dependencies [a1e91bd]
+- Updated dependencies [80994fe]
+- Updated dependencies [672457c]
+- Updated dependencies [0af602e]
+- Updated dependencies [cd567d3]
+  - populate-files@3.0.0
+  - parse-cwd@2.1.7
+
 ## 0.7.0
 
 ### Minor Changes

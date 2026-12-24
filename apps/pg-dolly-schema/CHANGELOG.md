@@ -1,5 +1,31 @@
 # pg-dolly-schema
 
+## 0.3.0
+
+### Minor Changes
+
+- b5845a1: `schema.sql` is only written with the new `--write` flag. A command without it used to write on your machine. It now writes nothing there, and fails if the file is out of date, with a message that ends with how to write it. Add `--write`:
+  
+  ```sh
+  pg-dolly-schema --migrate 'drizzle-kit migrate' --write
+  ```
+  
+  Checking used to be the default in CI and writing anywhere else, so the same command did different things on different machines. It now checks everywhere. In CI, a command without a flag still checks, and `--no-check` and `--no-ci` still write. `--write` fails together with `--check` or `--ci`.
+  
+  For one command that writes on your machine and checks in CI, end it with `$(test -n "$CI" || echo --write)` in a POSIX shell.
+  
+  `snapshotSchema()` changed the same way: `check` defaults to `true`, and only `check: false` writes the file.
+
+### Patch Changes
+
+- Updated dependencies [dfa51d3]
+- Updated dependencies [a1e91bd]
+- Updated dependencies [80994fe]
+- Updated dependencies [0af602e]
+- Updated dependencies [cd567d3]
+  - pg-dolly@0.6.1
+  - populate-files@3.0.0
+
 ## 0.2.3
 
 ### Patch Changes

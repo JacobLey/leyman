@@ -1,5 +1,18 @@
 # @leyman/nx-plugin
 
+## 0.9.0
+
+### Minor Changes
+
+- 9689f99: The `init` generator sets nx-lifecycle's `allowUnusedBindings`, as it binds every target before any project has it, in place of `warnUnusedBindings`, which nx-lifecycle 2 removed. A workspace that pins nx-lifecycle 1 needs version 2 before running `init`.
+- 6530da6: `leyman-biome-format` only formats with the new `--write` flag. Without it, the command changes nothing, and fails if a file isn't formatted. It used to format on your machine and check in CI. The `biome` target the plugin writes still does both, and now says so itself: `leyman-biome-format $(test -n "$CI" || echo --write)`. Run the `targets` executor again to update it.
+- bbf4ab3: The `init` generator installs `@nx/devkit` with nx-lifecycle, at the version of `nx`, as nx-lifecycle 2 takes it as a peer dependency.
+- 34794ca: The `targets` executor only writes `nx.json` and each `project.json` when asked to. A target without `check` used to write on your machine. It now writes nothing there, and fails if a file is out of date, with a message that says how to update it. Run it with `--no-check`, or set `"check": false` in its options.
+  
+  Checking used to be the default when `CI` was set and writing anywhere else, so the same target did different things on different machines. It now checks everywhere. For one target that writes on your machine and checks in CI, set the new `"unsafeCheckInCi": true`. It fails together with `check`.
+  
+  A workspace that loads the plugin is unaffected.
+
 ## 0.8.0
 
 ### Minor Changes

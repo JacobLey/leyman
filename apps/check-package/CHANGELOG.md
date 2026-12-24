@@ -1,5 +1,16 @@
 # @leyman/check-package
 
+## 0.7.0
+
+### Minor Changes
+
+- fa7c91d: `UPGRADING.md` is one of the paths that are never published by default, like `CHANGELOG.md`, for notes on moving between versions that the README links in the repository. A package that has the file no longer needs `--not-published UPGRADING.md`. One that publishes it is now reported: take it out of `files`, or accept the problem with `--accept`.
+
+### Patch Changes
+
+- Updated dependencies [672457c]
+  - parse-cwd@2.1.7
+
 ## 0.6.0
 
 ### Minor Changes
