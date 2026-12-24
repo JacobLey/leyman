@@ -29,6 +29,14 @@ const acePrefix = 'xn--';
 const maxLabelLength = 63;
 const maxNameLength = 253;
 
+const zeroWidthNonJoiner = '\u{200C}';
+const zeroWidthJoiner = '\u{200D}';
+const middleDot = '\u{B7}';
+const greekKeraia = '\u{375}';
+const hebrewGeresh = '\u{5F3}';
+const hebrewGershayim = '\u{5F4}';
+const katakanaMiddleDot = '\u{30FB}';
+
 const isAscii = (text: string): boolean => /^\p{ASCII}*$/v.test(text);
 
 /**
@@ -48,7 +56,7 @@ const isAllowedInContext = (label: readonly string[], index: number): boolean =>
     switch (char) {
         // A.1 ZERO WIDTH NON-JOINER: after a virama, or between joining letters:
         // (Joining_Type:{L,D})(Joining_Type:T)*\u200C(Joining_Type:T)*(Joining_Type:{R,D})
-        case '\u{200C}': {
+        case zeroWidthNonJoiner: {
             const left = label.slice(0, index).findLast(other => joiningType(other) !== 'T');
             const right = label.slice(index + 1).find(other => joiningType(other) !== 'T');
             return (
@@ -60,24 +68,24 @@ const isAllowedInContext = (label: readonly string[], index: number): boolean =>
             );
         }
         // A.2 ZERO WIDTH JOINER: after a virama
-        case '\u{200D}': {
+        case zeroWidthJoiner: {
             return isAfterVirama;
         }
         // A.3 MIDDLE DOT: between two `l`s
-        case '\u{B7}': {
+        case middleDot: {
             return before === 'l' && after === 'l';
         }
         // A.4 GREEK LOWER NUMERAL SIGN (KERAIA): before a Greek letter
-        case '\u{375}': {
+        case greekKeraia: {
             return after !== undefined && script(after) === 'Greek';
         }
         // A.5 HEBREW PUNCTUATION GERESH and A.6 GERSHAYIM: after a Hebrew letter
-        case '\u{5F3}':
-        case '\u{5F4}': {
+        case hebrewGeresh:
+        case hebrewGershayim: {
             return before !== undefined && script(before) === 'Hebrew';
         }
         // A.7 KATAKANA MIDDLE DOT: in a label with a Hiragana, Katakana or Han character
-        case '\u{30FB}': {
+        case katakanaMiddleDot: {
             return label.some(other => script(other) === 'Japanese');
         }
         default: {
