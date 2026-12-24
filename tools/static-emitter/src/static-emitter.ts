@@ -42,9 +42,9 @@ export class StaticEmitter<
     public on<K extends Types.DetailEventName<Events>>(
         type: K,
         listener: Types.DetailListener<Events, K>,
-        options?: SubscribeOptions & { once?: boolean }
+        options: SubscribeOptions & { once?: boolean } = {}
     ): () => void {
-        const { once = false, signal } = options ?? {};
+        const { once = false, signal } = options;
         if (signal?.aborted === true) {
             return () => {};
         }
