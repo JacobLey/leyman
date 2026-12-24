@@ -72,7 +72,7 @@ const lifecyclePlugin = 'nx-lifecycle/plugin';
  * Packages the workspace root installs: Nx resolves plugins from it, and the targets run check-package, `tsc` and Nx's
  * TypeScript sync generator from it.
  *
- * `@typescript/native` is TypeScript 7, the `tsc` the targets run. TypeScript 7 has no compiler API yet, so `typescript`
+ * `@typescript/native` is TypeScript 7, the `tsc` the targets run. TypeScript 7's compiler API is a new one, so `typescript`
  * is TypeScript 6 (the version this plugin was published with is `npm:@typescript/typescript6`), for the tools that load
  * it as a library: Nx itself, a peer of which it is, and its TypeScript sync generator. Without it, pnpm gives Nx
  * `@typescript/native` as its `typescript`, and every Nx command fails.

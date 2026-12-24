@@ -46,8 +46,6 @@ const namedCatalogs = [
     /^ioredis-5$/v,
     // `@types/node` for a published package's support floor (see Support floors in the TypeScript skill)
     /^node-\d+$/v,
-    // TypeScript's next release, for the packages trying it ahead of the stable `catalog:`
-    /^typescript-next$/v,
 ];
 
 const workspaceYaml =

@@ -164,8 +164,8 @@ catalogs:
       specifier: ^17.0.35
       version: 17.0.35
     '@typescript/native':
-      specifier: npm:typescript@^7.0.2
-      version: 7.0.2
+      specifier: npm:typescript@^7.1.2
+      version: 7.1.2
     '@valibot/to-json-schema':
       specifier: ^1.8.1
       version: 1.8.1
@@ -521,16 +521,11 @@ catalogs:
     '@types/node':
       specifier: ^24.19.5
       version: 24.19.5
-  typescript-next:
-    '@typescript/native':
-      specifier: npm:typescript@7.1.1-rc
-      version: 7.1.1-rc
 
 overrides:
   eslint-plugin-jsx-a11y>eslint:peer: ^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9 || ^10
   eslint-plugin-react>eslint:peer: ^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9.7 || ^10
   openapi-typescript>typescript:peer: ^5.x || ^6
-  '@typescript-eslint/typescript-estree>@typescript/native:peer': ~7.0.0 || >=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev
   typed-rest-client>qs: ^6.17.1
   '@openfga/sdk>axios': ^1.22.0
   minimatch@>=7 <11.0.10: ^11.0.10
@@ -583,7 +578,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -604,7 +599,7 @@ importers:
         version: 17.0.35
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -659,7 +654,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -683,7 +678,7 @@ importers:
         version: 17.0.35
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -729,7 +724,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -750,7 +745,7 @@ importers:
         version: 17.0.35
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -790,7 +785,7 @@ importers:
         version: file:demos/openapi/spec(eslint@10.17.0(supports-color@8.1.1))
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -807,8 +802,8 @@ importers:
         specifier: 'catalog:'
         version: 26.6.12
       '@typescript/native':
-        specifier: catalog:typescript-next
-        version: typescript@7.1.1-rc
+        specifier: 'catalog:'
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -842,7 +837,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@swc/cli':
         specifier: 'catalog:'
         version: 0.8.2(@swc/core@1.16.31)(chokidar@5.0.0)(supports-color@10.2.2)
@@ -854,7 +849,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ajv:
         specifier: 'catalog:'
         version: 8.20.0
@@ -906,7 +901,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -930,7 +925,7 @@ importers:
         version: 17.0.35
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -979,7 +974,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -997,7 +992,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ajv:
         specifier: 'catalog:'
         version: 8.20.0
@@ -1046,7 +1041,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -1064,7 +1059,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1116,7 +1111,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -1134,7 +1129,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1219,7 +1214,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -1246,7 +1241,7 @@ importers:
         version: 17.0.35
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       barrelify:
         specifier: workspace:^
         version: file:apps/barrelify(@biomejs/biome@2.6.11)(eslint@10.17.0(supports-color@8.1.1))(prettier@3.10.3)
@@ -1307,7 +1302,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -1331,7 +1326,7 @@ importers:
         version: 17.0.35
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1389,7 +1384,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -1410,7 +1405,7 @@ importers:
         version: 17.0.35
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1468,7 +1463,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -1492,7 +1487,7 @@ importers:
         version: 0.2.6
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1522,7 +1517,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -1539,8 +1534,8 @@ importers:
         specifier: 'catalog:'
         version: 26.6.12
       '@typescript/native':
-        specifier: catalog:typescript-next
-        version: typescript@7.1.1-rc
+        specifier: 'catalog:'
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1607,7 +1602,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -1628,7 +1623,7 @@ importers:
         version: 17.0.35
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1683,7 +1678,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -1707,7 +1702,7 @@ importers:
         version: 17.0.35
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1771,7 +1766,7 @@ importers:
         version: file:demos/openapi/server(@cloudflare/workers-types@5.20261210.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(eslint@10.17.0(supports-color@8.1.1))(kysely@0.29.10)
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -1795,7 +1790,7 @@ importers:
         version: 17.0.35
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1871,7 +1866,7 @@ importers:
         version: file:demos/openapi/server(@cloudflare/workers-types@5.20261210.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(eslint@10.17.0(supports-color@8.1.1))(kysely@0.29.10)
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -1898,7 +1893,7 @@ importers:
         version: 22.0.2
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1953,7 +1948,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -1974,7 +1969,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -2011,7 +2006,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -2029,7 +2024,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -2066,7 +2061,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -2087,7 +2082,7 @@ importers:
         version: 8.23.1
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -2127,7 +2122,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -2145,7 +2140,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -2176,7 +2171,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -2193,8 +2188,8 @@ importers:
         specifier: 'catalog:'
         version: 26.6.12
       '@typescript/native':
-        specifier: catalog:typescript-next
-        version: typescript@7.1.1-rc
+        specifier: 'catalog:'
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -2234,7 +2229,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -2255,7 +2250,7 @@ importers:
         version: 8.23.1
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -2337,7 +2332,7 @@ importers:
         version: file:demos/openapi/client(eslint@10.17.0(supports-color@8.1.1))
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -2357,8 +2352,8 @@ importers:
         specifier: 'catalog:'
         version: 8.23.1
       '@typescript/native':
-        specifier: catalog:typescript-next
-        version: typescript@7.1.1-rc
+        specifier: 'catalog:'
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -2413,7 +2408,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -2431,7 +2426,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -2483,7 +2478,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -2504,7 +2499,7 @@ importers:
         version: 8.23.1
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       aws-emulator-launch:
         specifier: workspace:^
         version: file:tools/aws-emulator-launch/ts
@@ -2559,7 +2554,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -2577,7 +2572,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -2620,7 +2615,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -2641,7 +2636,7 @@ importers:
         version: 22.0.2
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       aws-emulator-launch:
         specifier: workspace:^
         version: file:tools/aws-emulator-launch/ts
@@ -2690,7 +2685,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -2708,7 +2703,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       aws-emulator-launch:
         specifier: workspace:^
         version: file:tools/aws-emulator-launch/ts
@@ -2957,7 +2952,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -2975,7 +2970,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -3011,7 +3006,7 @@ importers:
         version: file:tools/constant-consistent-hash/wasm
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -3029,7 +3024,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -3065,7 +3060,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -3083,7 +3078,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -3144,7 +3139,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -3162,7 +3157,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ajv:
         specifier: 'catalog:'
         version: 8.20.0
@@ -3207,7 +3202,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -3234,7 +3229,7 @@ importers:
         version: 13.0.0
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       aws-emulator-launch:
         specifier: workspace:^
         version: file:tools/aws-emulator-launch/ts
@@ -3282,7 +3277,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -3300,7 +3295,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -3373,7 +3368,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -3391,7 +3386,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -3418,7 +3413,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -3436,7 +3431,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ajv:
         specifier: 'catalog:'
         version: 8.20.0
@@ -3502,7 +3497,7 @@ importers:
         version: file:demos/openapi/spec(eslint@10.17.0(supports-color@10.2.2))
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -3520,7 +3515,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -3602,7 +3597,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -3623,7 +3618,7 @@ importers:
         version: 8.23.1
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       '@zenstackhq/language':
         specifier: 'catalog:'
         version: 3.10.5
@@ -3656,7 +3651,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -3680,7 +3675,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -3738,7 +3733,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -3756,7 +3751,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -3786,7 +3781,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -3819,7 +3814,7 @@ importers:
         version: 19.3.0(@types/react@19.3.4)
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -3858,7 +3853,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -3888,7 +3883,7 @@ importers:
         version: 7.8.0
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       aws-emulator-launch:
         specifier: workspace:^
         version: file:tools/aws-emulator-launch/ts
@@ -4035,7 +4030,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -4053,7 +4048,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -4089,7 +4084,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -4107,7 +4102,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -4168,7 +4163,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -4186,7 +4181,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -4210,7 +4205,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -4234,7 +4229,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -4267,7 +4262,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -4285,7 +4280,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -4327,22 +4322,22 @@ importers:
         version: 6.1.0(eslint@10.17.0(supports-color@8.1.1))
       '@typescript-eslint/eslint-plugin':
         specifier: catalog:eslint-rules
-        version: 8.76.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: 8.76.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2))(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@typescript-eslint/parser':
         specifier: catalog:eslint-rules
-        version: 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@typescript-eslint/utils':
         specifier: catalog:eslint-rules
-        version: 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       eslint-config-prettier:
         specifier: 'catalog:'
         version: 10.2.0(eslint@10.17.0(supports-color@8.1.1))
       eslint-plugin-import-x:
         specifier: catalog:eslint-rules
-        version: 4.20.3(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2))(@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2))(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)
+        version: 4.20.3(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2))(@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2))(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)
       eslint-plugin-jsdoc:
         specifier: catalog:eslint-rules
-        version: 65.8.6(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: 65.8.6(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       eslint-plugin-jsx-a11y:
         specifier: catalog:eslint-rules
         version: 6.10.2(eslint@10.17.0(supports-color@8.1.1))
@@ -4351,7 +4346,7 @@ importers:
         version: 18.6.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))
       eslint-plugin-perfectionist:
         specifier: catalog:eslint-rules
-        version: 5.14.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: 5.14.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       eslint-plugin-react:
         specifier: catalog:eslint-rules
         version: 7.37.5(eslint@10.17.0(supports-color@8.1.1))
@@ -4397,7 +4392,7 @@ importers:
         version: 24.19.5
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -4437,7 +4432,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@swc/cli':
         specifier: 'catalog:'
         version: 0.8.2(@swc/core@1.16.31)(chokidar@5.0.0)(supports-color@8.1.1)
@@ -4452,7 +4447,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -4489,7 +4484,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -4510,7 +4505,7 @@ importers:
         version: 17.0.35
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -4543,7 +4538,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/mutation':
         specifier: workspace:^
         version: file:leyman/mutation(eslint@10.17.0(supports-color@8.1.1))(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.31)(@typescript/typescript6@6.0.2))
@@ -4564,7 +4559,7 @@ importers:
         version: 24.1.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc/cli@0.8.2(@swc/core@1.16.31)(chokidar@5.0.0)(supports-color@8.1.1))(@swc/core@1.16.31)(@typescript/typescript6@6.0.2)(nx@24.1.1(patch_hash=76d1e7226d94b688a1f2e5b2ff5e30856ac7ee36c4e65a7e275a6d2f8f11e3ff)(@swc/core@1.16.31)(@typescript/typescript6@6.0.2))(supports-color@8.1.1)
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       drop-when:
         specifier: workspace:^
         version: file:apps/drop-when
@@ -4631,7 +4626,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -4652,7 +4647,7 @@ importers:
         version: 17.0.35
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -4695,7 +4690,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -4719,7 +4714,7 @@ importers:
         version: 7.8.0
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -4768,7 +4763,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -4789,7 +4784,7 @@ importers:
         version: 17.0.35
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -4813,7 +4808,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -4831,7 +4826,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -4865,7 +4860,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -4886,7 +4881,7 @@ importers:
         version: 1.150.0
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -4919,7 +4914,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -4937,7 +4932,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -4982,7 +4977,7 @@ importers:
         version: file:tools/constant-consistent-hash/test-vectors
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5000,7 +4995,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -5040,7 +5035,7 @@ importers:
         version: file:tools/constant-consistent-hash/test-vectors
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5058,7 +5053,7 @@ importers:
         version: 26.6.12
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -5095,7 +5090,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5113,7 +5108,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -5146,7 +5141,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5167,7 +5162,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -5204,7 +5199,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5225,7 +5220,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -5255,7 +5250,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5273,7 +5268,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -5307,7 +5302,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5325,7 +5320,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -5362,7 +5357,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5383,7 +5378,7 @@ importers:
         version: 0.2.6
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -5425,7 +5420,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5446,7 +5441,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -5480,7 +5475,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5504,7 +5499,7 @@ importers:
         version: 8.23.1
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -5537,7 +5532,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5558,7 +5553,7 @@ importers:
         version: 22.0.2
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -5606,7 +5601,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5630,7 +5625,7 @@ importers:
         version: 8.23.1
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       aws-emulator-launch:
         specifier: workspace:^
         version: file:tools/aws-emulator-launch/ts
@@ -5681,7 +5676,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5705,7 +5700,7 @@ importers:
         version: 22.0.2
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       barrelify:
         specifier: workspace:^
         version: file:apps/barrelify(@biomejs/biome@2.6.11)(eslint@10.17.0(supports-color@8.1.1))(prettier@3.10.3)
@@ -5748,7 +5743,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5766,7 +5761,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -5799,7 +5794,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5829,7 +5824,7 @@ importers:
         version: 8.23.1
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ajv:
         specifier: 'catalog:'
         version: 8.20.0
@@ -5877,7 +5872,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5898,7 +5893,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       '@valkey/valkey-glide':
         specifier: 'catalog:'
         version: 2.7.0
@@ -5947,7 +5942,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5965,7 +5960,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -6010,7 +6005,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -6043,7 +6038,7 @@ importers:
         version: 19.3.0(@types/react@19.3.4)
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       barrelify:
         specifier: workspace:^
         version: file:apps/barrelify(@biomejs/biome@2.6.11)(eslint@10.17.0(supports-color@8.1.1))(prettier@3.10.3)
@@ -6086,7 +6081,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -6113,7 +6108,7 @@ importers:
         version: 22.0.2
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -6143,7 +6138,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -6161,7 +6156,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -6192,7 +6187,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -6216,7 +6211,7 @@ importers:
         version: 8.23.1
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -6249,7 +6244,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -6267,7 +6262,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -6300,7 +6295,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -6318,7 +6313,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       barrelify:
         specifier: workspace:^
         version: file:apps/barrelify(@biomejs/biome@2.6.11)(eslint@10.17.0(supports-color@8.1.1))(prettier@3.10.3)
@@ -6355,7 +6350,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -6376,7 +6371,7 @@ importers:
         version: 22.0.2
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -6410,7 +6405,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -6428,7 +6423,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -6456,7 +6451,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@swc/cli':
         specifier: 'catalog:'
         version: 0.8.2(@swc/core@1.16.31)(chokidar@5.0.0)(supports-color@8.1.1)
@@ -6468,7 +6463,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -6495,7 +6490,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -6513,7 +6508,7 @@ importers:
         version: 22.20.8
       '@typescript/native':
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -9788,7 +9783,7 @@ packages:
     resolution: {integrity: sha512-EMNEt7arO9LBf2STCerEOuEmw8MPdIt3LDBAbvPM3w4vSrJomCto6p2kZ4QGUvPH8dEV86FyHLeZ5hEJ3Yoj7g==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
-      '@typescript/native': ~7.0.0 || >=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev
+      '@typescript/native': npm:typescript@>=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev
       tsrs: '>=7.1.0-beta.tsrs2'
       typescript: '>=4.8.4 <6.1.0'
     peerDependenciesMeta:
@@ -9812,248 +9807,128 @@ packages:
     resolution: {integrity: sha512-6UpwGN+GRJHab+ultfBzfKzUMZL4yaRAWvcpZt/l8ZavFItPL25s+c+NmhkodlvngWmvVcrWMG6/g+aRClQmjg==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
-  '@typescript/typescript-aix-ppc64@7.0.2':
-    resolution: {integrity: sha512-MTKKkWB7p/0E9xi1d1tHtZ5PiLkGEMIq88pK2CubZjOsLtYTLqhgIgi6zepFa+9GHZ6h05NMCkQxGKiPXMxXtQ==}
+  '@typescript/typescript-aix-ppc64@7.1.2':
+    resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
     engines: {node: '>=16.20.0'}
     cpu: [ppc64]
     os: [aix]
 
-  '@typescript/typescript-aix-ppc64@7.1.1-rc':
-    resolution: {integrity: sha512-A4w6SXmeiCvQ634pXF0uOkSy71F+sox5D/gLaZSkvVi7bhaV8DF+lygrYx4VqFZCnK1mlK2VPUJsLAjix3MhIA==}
-    engines: {node: '>=16.20.0'}
-    cpu: [ppc64]
-    os: [aix]
-
-  '@typescript/typescript-android-arm64@7.1.1-rc':
-    resolution: {integrity: sha512-4ApWgFCkpkxVg5LSJqR0DUvstN71Cx2nkdkREougUsycuURmfmDvgQD5zcEzBHAJKAHWuP1hhDak6Sz6ga7rVQ==}
+  '@typescript/typescript-android-arm64@7.1.2':
+    resolution: {integrity: sha512-n2PyVOnlJtU4vqVxi2U3DknIcKjuGwGgXBiOjo3UOmF2isK3a14iZGTeNBjUZSGcmaU2t8OBuEXOtq3oPv5Iqw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [android]
 
-  '@typescript/typescript-darwin-arm64@7.0.2':
-    resolution: {integrity: sha512-gowzar9MwS/aRWp6f3a4KUqzRjAZjOsmGNCM6LcTgXum+dBfgsBVMN+AgvOCCbguXyick6LJhpBszxMebJ8syA==}
+  '@typescript/typescript-darwin-arm64@7.1.2':
+    resolution: {integrity: sha512-ROVgh8dtipoZEPF/9iT0KXjmSYYqEvJkE0lZ04hCOXuJM7aaZk/cqorkjTTxTg5flNNmgTkinIMKLso7xsqQAA==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [darwin]
 
-  '@typescript/typescript-darwin-arm64@7.1.1-rc':
-    resolution: {integrity: sha512-tDIUuPQ93gwgsbuihcx9P+at7hERjA2GzD6UTDcWr866htKfXPlsNP1ZFk5gupy7VqV2NOgRU9ySLkYUoV12Zw==}
-    engines: {node: '>=16.20.0'}
-    cpu: [arm64]
-    os: [darwin]
-
-  '@typescript/typescript-darwin-x64@7.0.2':
-    resolution: {integrity: sha512-SZ9xZInqApNlNGc9s0W1VSsktYSOe9cFqNOIqmN1Gs8SmkjKZYFt017G4VwPxASInODuAdbTW7sXiFUf893RgA==}
+  '@typescript/typescript-darwin-x64@7.1.2':
+    resolution: {integrity: sha512-M6lYqP/RRk/R7qhC1/1w529Ta9j+xPmPC07VVqJffPRDcSeV6gapFu3z6kpjv8pt5D3ukjjonG7OZ+6laa4A9Q==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [darwin]
 
-  '@typescript/typescript-darwin-x64@7.1.1-rc':
-    resolution: {integrity: sha512-AvI90uGM3PU/N/dRiMxx4ptQB22p0/GNFzKRhGqj1hKB4bSFghaFbiWbYYQwD/PW7iWsenrAiivAu0/TWpgYcA==}
-    engines: {node: '>=16.20.0'}
-    cpu: [x64]
-    os: [darwin]
-
-  '@typescript/typescript-freebsd-arm64@7.0.2':
-    resolution: {integrity: sha512-W5NH4y/J0plIIS5b2xvTEkU7JFxyqdMAOgf+Ilhl0vHQXKO5dZoxd+C/jEtq56c4F3wk71RB4BMRQ2XdI+bwYQ==}
+  '@typescript/typescript-freebsd-arm64@7.1.2':
+    resolution: {integrity: sha512-HwXqnoIqGZw5Tqkg6rErOfs2LSsvQDJ1+QwoPVVVlS5UI9mUIc0/h+yAO6guvSn4gg9RqfcvxP2kcIIV4CxGGw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [freebsd]
 
-  '@typescript/typescript-freebsd-arm64@7.1.1-rc':
-    resolution: {integrity: sha512-jMSdYpmNcSZXowveJgfbwvW2b9QTfi3Ceb4M2Yej9KKc2iJSK2Wrn/5juBA7xmYXFSEaWtxazXV2Pw+BCwjbYQ==}
-    engines: {node: '>=16.20.0'}
-    cpu: [arm64]
-    os: [freebsd]
-
-  '@typescript/typescript-freebsd-x64@7.0.2':
-    resolution: {integrity: sha512-UMGDx5sTpzNw3WiPebH7l90IWfJggEd+egHt/q6p7/Cm3zqoV7VxkGXt+3DxPIw8CcmvAB0j3sVVfbhX+M4Tpw==}
+  '@typescript/typescript-freebsd-x64@7.1.2':
+    resolution: {integrity: sha512-rrb0b6dPAgqvLCu6/dz7+urwmnikpWlbo7f75GjZTL1yZzM0KTiDH3o+2uKorWW0U2+EoUHnzDxMKKWOFXB/0A==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [freebsd]
 
-  '@typescript/typescript-freebsd-x64@7.1.1-rc':
-    resolution: {integrity: sha512-SfIXX+6hwJ63gU7Vv27lwNKOsshaXd4+pcv7UQzC4ztdDnYwKZI7P4NziiJ/ltibJ0fohL01ElhieggC0mYvLg==}
-    engines: {node: '>=16.20.0'}
-    cpu: [x64]
-    os: [freebsd]
-
-  '@typescript/typescript-linux-arm64@7.0.2':
-    resolution: {integrity: sha512-Qh4eU4/y3yDjnfjjyPYihMj5/ODIlmt+Bzu17OI+fiSRDW57QmU5SiN63exPRNJPKUzcc1INa1NXdrJ+MqHjUQ==}
+  '@typescript/typescript-linux-arm64@7.1.2':
+    resolution: {integrity: sha512-zq0kYEeJC23DfgGqh8muxOJEAhNxbWpsHpjz1iSex7sO7mX5tGZsLPmIGQO7IkJPQYNLxSQRX4FHpvH094uT1w==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [linux]
 
-  '@typescript/typescript-linux-arm64@7.1.1-rc':
-    resolution: {integrity: sha512-ErmrZiVDmcGamESqbZlT5LzazOY7BGrgb11pwFOdB03fkb8bAAsodxSqvGhzHvVy1J2egPU1ioGLSFgIwm3TBQ==}
-    engines: {node: '>=16.20.0'}
-    cpu: [arm64]
-    os: [linux]
-
-  '@typescript/typescript-linux-arm@7.0.2':
-    resolution: {integrity: sha512-gffT3xPz9sR7j/YJExkyPntrI0P2EP9XbOyWzth2/Gs0RstK+90RBcO0ncXoXy/beYll1SXw846Nf2zdnEz0QQ==}
+  '@typescript/typescript-linux-arm@7.1.2':
+    resolution: {integrity: sha512-FyanH4+/SarhqHEKDgTEObfKxoIWAlyMCwU37gAoZY9S3Fz6IOttqXQzL4QWac2hGZglbLw8RWyNiDcU9gGO0Q==}
     engines: {node: '>=16.20.0'}
     cpu: [arm]
     os: [linux]
 
-  '@typescript/typescript-linux-arm@7.1.1-rc':
-    resolution: {integrity: sha512-dz1xJhzb1PW1JDxUh8FTfZx866dimt+hmgVS/3MuWhDEjGN/6SwbW7LGXaMzh6fYbwmzetoFtMqb4Szi/KvUfw==}
-    engines: {node: '>=16.20.0'}
-    cpu: [arm]
-    os: [linux]
-
-  '@typescript/typescript-linux-loong64@7.0.2':
-    resolution: {integrity: sha512-uEHck9i8hoAzXPiYRib1O7miOnz23SxIeVl6F4LXox+qov1K35jHcEW6VHKvZI+pyvl7fZEP4MCU5LYvIq1GuQ==}
+  '@typescript/typescript-linux-loong64@7.1.2':
+    resolution: {integrity: sha512-0KSGwfqibTsLMvWZ7Y7jqZNeGYLpi8ckcbW9Ucm9/nuyIrbo305TcQcpDw0Cr+Mq5+LNnCLyYBjAsqtOb9q13w==}
     engines: {node: '>=16.20.0'}
     cpu: [loong64]
     os: [linux]
 
-  '@typescript/typescript-linux-loong64@7.1.1-rc':
-    resolution: {integrity: sha512-HG6dsMWtAKJGuGE7paSIHaPr86ZgVxqvmsphpXhaSlayjmfYykZajUOxc1WTGLN2aVqOtgFu6+gOqszlYj0pyg==}
-    engines: {node: '>=16.20.0'}
-    cpu: [loong64]
-    os: [linux]
-
-  '@typescript/typescript-linux-mips64el@7.0.2':
-    resolution: {integrity: sha512-R4KvAMnE43W5Qeqb0Ly56O3mWMWIAgsMyz36DCaycd5nbg/9kzm0liw3JocfRqyJY0KPmzFjbswozXyW0DnIYA==}
+  '@typescript/typescript-linux-mips64el@7.1.2':
+    resolution: {integrity: sha512-XOOBsphHfdsTli6N7YE7NjkEVimdEABnlM1uebgI7nkmPJfJNjWcx9+y90UnKL/vY6w84XriVtClZySTb4VUTQ==}
     engines: {node: '>=16.20.0'}
     cpu: [mips64el]
     os: [linux]
 
-  '@typescript/typescript-linux-mips64el@7.1.1-rc':
-    resolution: {integrity: sha512-+p0bdIkkO5ZbMOf6miW5qMYf4+TnFqubl3g0NGcW0mzqe4S9uh0MeeeWo6pFVD3wnHr9YSGsuHUaJ+CBDoMdYQ==}
-    engines: {node: '>=16.20.0'}
-    cpu: [mips64el]
-    os: [linux]
-
-  '@typescript/typescript-linux-ppc64@7.0.2':
-    resolution: {integrity: sha512-DORx5b3sd/4S7eayxm4FQv+A7CrkUIGRaHiwI8oiHTAI1fAPWhF4J0vAlkC8biAlHSVVwxMQ3tjZ2/DVbnQiiA==}
+  '@typescript/typescript-linux-ppc64@7.1.2':
+    resolution: {integrity: sha512-39qp4v0NxL4XMmTpFks6IMSgsDmJnXKXCF7X/QQav3saRdETDIqd2CVN+z3zr/h9xywlwSt3/d+Wf7lmcn3Yow==}
     engines: {node: '>=16.20.0'}
     cpu: [ppc64]
     os: [linux]
 
-  '@typescript/typescript-linux-ppc64@7.1.1-rc':
-    resolution: {integrity: sha512-QX6q4gS0+rUkLecprR6IgifQJWfqlD1ykEEoPFDVxxR+EwyWeg3zAujSAYXpZvqdqcVVkFYkwELpQCHfPZvEug==}
-    engines: {node: '>=16.20.0'}
-    cpu: [ppc64]
-    os: [linux]
-
-  '@typescript/typescript-linux-riscv64@7.0.2':
-    resolution: {integrity: sha512-wf0jqEDOjrPRnKwYRyyJDRo11KMbvMFrU+q4zqKyChODBzvlkbhNQfKvLxQCcwTpdDaXSHZTVuh0JoCrKCUMHQ==}
+  '@typescript/typescript-linux-riscv64@7.1.2':
+    resolution: {integrity: sha512-DLoZiLLG20x0PijSJ6dNzxrrzyTNRSzxg5tJQitP1kUp7noNuaZgVR2LGBnv0/wZQzvTNJZZ1JY5Accsu5GLXQ==}
     engines: {node: '>=16.20.0'}
     cpu: [riscv64]
     os: [linux]
 
-  '@typescript/typescript-linux-riscv64@7.1.1-rc':
-    resolution: {integrity: sha512-PEFoeMgDQNQJ3h8H8b87VGoPv7d4Ui24nZlkSkhNkiofrmm/Cych1w+EFHU75fIuEpB17pfnwT5PnNRX+halZA==}
-    engines: {node: '>=16.20.0'}
-    cpu: [riscv64]
-    os: [linux]
-
-  '@typescript/typescript-linux-s390x@7.0.2':
-    resolution: {integrity: sha512-IkwJc3L7yhytWd/ewjyxNDfOmswCm9GWMJT/ue/dU4aZNbwZeYAetq42VyLmsmSjvoX7z74X6ZaYCtzAr0EuGw==}
+  '@typescript/typescript-linux-s390x@7.1.2':
+    resolution: {integrity: sha512-QM2qw0r6ipAknjGP+MAudLz8A6AWOy+Omy0MI7sFGRfP4XqcHOStZLS4IQa24wyfB6IilEo0jBnEcBpmIcRwyQ==}
     engines: {node: '>=16.20.0'}
     cpu: [s390x]
     os: [linux]
 
-  '@typescript/typescript-linux-s390x@7.1.1-rc':
-    resolution: {integrity: sha512-lPgkut29s/0qf4pMgEMhmMZUtDd/tEgLGTaj9UT7LN+/OmEXuyOmFhcvdPRETvMGE9eN6Ta0pIrqg+V4Jreq6w==}
-    engines: {node: '>=16.20.0'}
-    cpu: [s390x]
-    os: [linux]
-
-  '@typescript/typescript-linux-x64@7.0.2':
-    resolution: {integrity: sha512-EYdf2cNg7rgCWJnxCdJ+F3V39O8ihb37eHAu1LK8oAFizgTQbPOK7zHHXbPt8rX24COqODXeI3sIf0fCXG7H/A==}
+  '@typescript/typescript-linux-x64@7.1.2':
+    resolution: {integrity: sha512-LSv/JtN5OWFCbptROBUlqgGaYF1f7oF8jDCvrZiGIUQJZZEfCWI6QPVzV3L/o8at0PavPSzrjVhfUPdpJvg0cg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [linux]
 
-  '@typescript/typescript-linux-x64@7.1.1-rc':
-    resolution: {integrity: sha512-LNBMfa46T4ENnklipKrmutbPK+oUaU0f9zf35z+9xNy3eT9OGUyNP0ggDk2pEvBXxn/JkH3GsxPL0BPHarhuXg==}
-    engines: {node: '>=16.20.0'}
-    cpu: [x64]
-    os: [linux]
-
-  '@typescript/typescript-netbsd-arm64@7.0.2':
-    resolution: {integrity: sha512-+polYF4MF04aPpO5FTkHran9yUQDSXqy5GiSDKpsll5jy3l3+g9QLhpf39T+ePtefhXLOGrLl0QIjkQP6VnelA==}
+  '@typescript/typescript-netbsd-arm64@7.1.2':
+    resolution: {integrity: sha512-SIdelBM3Ez7gnKRKX7E+G3amRZxOfFOXNBG1+ctQ2o1WwXu1xv9vFUJZMNtEphmAA+X/kn1qMICra3Ere6xnBw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [netbsd]
 
-  '@typescript/typescript-netbsd-arm64@7.1.1-rc':
-    resolution: {integrity: sha512-gtOtQe0F5ZmKrGK8fM0SIl+LB/Au2ERlRK5iUOH8dUW2+TvkMpJvy+7Jc3r0sPNc9v6ESL6TUQsEorGVFD3lIA==}
-    engines: {node: '>=16.20.0'}
-    cpu: [arm64]
-    os: [netbsd]
-
-  '@typescript/typescript-netbsd-x64@7.0.2':
-    resolution: {integrity: sha512-8YIT0EHM/3dq10ZOVF/A7pc/YSMtbcecct4rWtexrnSCHOPcpC2KTLXfTCR6vDpnSiY12heNb1GiN/wu+T/FyA==}
+  '@typescript/typescript-netbsd-x64@7.1.2':
+    resolution: {integrity: sha512-2ARc0RcV2C4ZMk5IGY2F7CwxQG109haDqKhW/ipjcqwcpirBA6Hsco80Fd1BEmEsEZZxRCNRsOTYDmry4hmvjg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [netbsd]
 
-  '@typescript/typescript-netbsd-x64@7.1.1-rc':
-    resolution: {integrity: sha512-6Y0jfH6JBr4aPajy2tj+XaEUmpAFICa5yiFIgWOXKaGI75LzOAtr2Zi3XsMYHT7hfQ1SHP3SxmBxQN6lCxtoQw==}
-    engines: {node: '>=16.20.0'}
-    cpu: [x64]
-    os: [netbsd]
-
-  '@typescript/typescript-openbsd-arm64@7.0.2':
-    resolution: {integrity: sha512-APT8+ClYnuYm1u9+kgGXoMj2VzWzcymwh2gNSQVySHfkRDGOTVkoWLjCmOQSaO+PoqQ57B0flRp9SA+7GnnkzQ==}
+  '@typescript/typescript-openbsd-arm64@7.1.2':
+    resolution: {integrity: sha512-7jGJg4ONS55EDZ1XM9NjAh8KMzs12d8Z5D9fNmXZCENUV9w9DsbTi6+tuJkZz+duv/2qwG4DN/uAjl/Hjld/mw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [openbsd]
 
-  '@typescript/typescript-openbsd-arm64@7.1.1-rc':
-    resolution: {integrity: sha512-BL5QTLuMuFbfcQAOfICnceIre/LM9w0eHzUVWifgfvAYucBoXHxD/lmHXl0Qw45JlDR6sacafiwwRTBVOGsHuw==}
-    engines: {node: '>=16.20.0'}
-    cpu: [arm64]
-    os: [openbsd]
-
-  '@typescript/typescript-openbsd-x64@7.0.2':
-    resolution: {integrity: sha512-yX7s+Q0Dln0Dt9tEzZsAjXXR/+ytBM7AlglaqyeMPxQszJ1JhlJdZ6jLA+IzldHtflX81em7lDao1xXu+aRRkg==}
+  '@typescript/typescript-openbsd-x64@7.1.2':
+    resolution: {integrity: sha512-9eVxgWWbFYKitj1QdWooGuGtkRi9/G0voRkavzDSofnCeKk66fGTRnpl77JoeQvrQURQu2NdbE6W+1giO6Mpnw==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [openbsd]
 
-  '@typescript/typescript-openbsd-x64@7.1.1-rc':
-    resolution: {integrity: sha512-OruZLHTYZZ5hZMnVvt5YtI1CXybAMBgLjLKhBXm/xZIiF+84BvTvgg+ev5Qzb9ZDTJFqR6xx2PXeBycZixTgqg==}
-    engines: {node: '>=16.20.0'}
-    cpu: [x64]
-    os: [openbsd]
-
-  '@typescript/typescript-sunos-x64@7.0.2':
-    resolution: {integrity: sha512-dLJDGaLZ1D4HPQn62u1n8mBDkJREwMsAkCdkwd4Ieqw+x3TUyTsqY0YiBCtE6H6OzzgGk3iuZ3vFWRS+E8/d1g==}
+  '@typescript/typescript-sunos-x64@7.1.2':
+    resolution: {integrity: sha512-o38jupUDH8Q+JE1i8CKZU4Qo54LTmpwXec0zajQ9L/hxSR/C/9NRYWa1oTM5KOBIAiPKThx5zCWNs0UNEfIeLg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [sunos]
 
-  '@typescript/typescript-sunos-x64@7.1.1-rc':
-    resolution: {integrity: sha512-75crwI/S0hLmu3IXKosIm05tlWfKtkekE5O96b/fiRzATg5o7pFGJtbR2U28vAaBFcKk61M5JVs+e77iNI55ig==}
-    engines: {node: '>=16.20.0'}
-    cpu: [x64]
-    os: [sunos]
-
-  '@typescript/typescript-win32-arm64@7.0.2':
-    resolution: {integrity: sha512-Gyl1Vy6OsWesLzmq+EP0Fb7b4Nid5232AvcA2SFcdYreldpNtYFFofPjnt62y9hQy7VTaZp65ICJjuAQRaVcIQ==}
+  '@typescript/typescript-win32-arm64@7.1.2':
+    resolution: {integrity: sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [win32]
 
-  '@typescript/typescript-win32-arm64@7.1.1-rc':
-    resolution: {integrity: sha512-5eXVf7hOBk2irt5TEXkGP5FZ4utPgyNo8MVXNroByNp2DyzQbs5YvgONR6N5rvIrgovtsV8iXm6be3kKPlfdmg==}
-    engines: {node: '>=16.20.0'}
-    cpu: [arm64]
-    os: [win32]
-
-  '@typescript/typescript-win32-x64@7.0.2':
-    resolution: {integrity: sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g==}
-    engines: {node: '>=16.20.0'}
-    cpu: [x64]
-    os: [win32]
-
-  '@typescript/typescript-win32-x64@7.1.1-rc':
-    resolution: {integrity: sha512-iahyJSETEqURiPK5066Y3oruzTRMvnwvr0mFB/AiJoaPJ1SE2lop2dtHWxUzJ1JaAdmow0fdSV1AzDWFxfKPCw==}
+  '@typescript/typescript-win32-x64@7.1.2':
+    resolution: {integrity: sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
@@ -14318,13 +14193,8 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
-  typescript@7.0.2:
-    resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
-    engines: {node: '>=16.20.0'}
-    hasBin: true
-
-  typescript@7.1.1-rc:
-    resolution: {integrity: sha512-8GBeyPI2xalJAR8T1dyYUyU026yDCUXBxPzApVh4lihpeeNZ2Co5IXx3Wzx8PTwzscvKs/w6akFPJHOXAqjVjA==}
+  typescript@7.1.2:
+    resolution: {integrity: sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==}
     engines: {node: '>=16.20.0'}
     hasBin: true
 
@@ -17887,21 +17757,21 @@ snapshots:
       idempotency-keys: file:tools/idempotency-keys/ts
       iso-crypto: file:tools/iso-crypto
 
-  '@leyman/eslint-config@file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)':
+  '@leyman/eslint-config@file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)':
     dependencies:
       '@eslint-community/eslint-plugin-eslint-comments': 4.8.1(eslint@10.17.0(supports-color@10.2.2))
       '@eslint/js': 10.0.1(eslint@10.17.0(supports-color@10.2.2))
       '@stylistic/eslint-plugin': 6.1.0(eslint@10.17.0(supports-color@10.2.2))
-      '@typescript-eslint/eslint-plugin': 8.76.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
-      '@typescript-eslint/parser': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+      '@typescript-eslint/eslint-plugin': 8.76.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2))(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
+      '@typescript-eslint/parser': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
+      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       eslint: 10.17.0(supports-color@10.2.2)
       eslint-config-prettier: 10.2.0(eslint@10.17.0(supports-color@10.2.2))
-      eslint-plugin-import-x: 4.20.3(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)
-      eslint-plugin-jsdoc: 65.8.6(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+      eslint-plugin-import-x: 4.20.3(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2))(@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2))(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)
+      eslint-plugin-jsdoc: 65.8.6(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       eslint-plugin-jsx-a11y: 6.10.2(eslint@10.17.0(supports-color@10.2.2))
       eslint-plugin-n: 18.6.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))
-      eslint-plugin-perfectionist: 5.14.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+      eslint-plugin-perfectionist: 5.14.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       eslint-plugin-react: 7.37.5(eslint@10.17.0(supports-color@10.2.2))
       eslint-plugin-react-hooks: 7.1.1(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)
       eslint-plugin-regexp: 3.3.3(eslint@10.17.0(supports-color@10.2.2))
@@ -17917,51 +17787,21 @@ snapshots:
       - ts-declaration-location
       - tsrs
 
-  '@leyman/eslint-config@file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)':
+  '@leyman/eslint-config@file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
       '@eslint-community/eslint-plugin-eslint-comments': 4.8.1(eslint@10.17.0(supports-color@8.1.1))
       '@eslint/js': 10.0.1(eslint@10.17.0(supports-color@8.1.1))
       '@stylistic/eslint-plugin': 6.1.0(eslint@10.17.0(supports-color@8.1.1))
-      '@typescript-eslint/eslint-plugin': 8.76.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
-      '@typescript-eslint/parser': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+      '@typescript-eslint/eslint-plugin': 8.76.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2))(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
+      '@typescript-eslint/parser': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
+      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       eslint: 10.17.0(supports-color@8.1.1)
       eslint-config-prettier: 10.2.0(eslint@10.17.0(supports-color@8.1.1))
-      eslint-plugin-import-x: 4.20.3(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2))(@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2))(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)
-      eslint-plugin-jsdoc: 65.8.6(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+      eslint-plugin-import-x: 4.20.3(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2))(@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2))(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)
+      eslint-plugin-jsdoc: 65.8.6(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       eslint-plugin-jsx-a11y: 6.10.2(eslint@10.17.0(supports-color@8.1.1))
       eslint-plugin-n: 18.6.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))
-      eslint-plugin-perfectionist: 5.14.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
-      eslint-plugin-react: 7.37.5(eslint@10.17.0(supports-color@8.1.1))
-      eslint-plugin-react-hooks: 7.1.1(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)
-      eslint-plugin-regexp: 3.3.3(eslint@10.17.0(supports-color@8.1.1))
-      eslint-plugin-sonarjs: 4.2.3(eslint@10.17.0(supports-color@8.1.1))
-      eslint-plugin-unicorn: 81.0.2(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))
-      globals: 17.15.0
-      typescript: '@typescript/typescript6@6.0.2'
-    transitivePeerDependencies:
-      - '@typescript/native'
-      - eslint-import-resolver-node
-      - oxlint
-      - supports-color
-      - ts-declaration-location
-      - tsrs
-
-  '@leyman/eslint-config@file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)':
-    dependencies:
-      '@eslint-community/eslint-plugin-eslint-comments': 4.8.1(eslint@10.17.0(supports-color@8.1.1))
-      '@eslint/js': 10.0.1(eslint@10.17.0(supports-color@8.1.1))
-      '@stylistic/eslint-plugin': 6.1.0(eslint@10.17.0(supports-color@8.1.1))
-      '@typescript-eslint/eslint-plugin': 8.76.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc))(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
-      '@typescript-eslint/parser': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
-      eslint: 10.17.0(supports-color@8.1.1)
-      eslint-config-prettier: 10.2.0(eslint@10.17.0(supports-color@8.1.1))
-      eslint-plugin-import-x: 4.20.3(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc))(@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc))(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)
-      eslint-plugin-jsdoc: 65.8.6(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
-      eslint-plugin-jsx-a11y: 6.10.2(eslint@10.17.0(supports-color@8.1.1))
-      eslint-plugin-n: 18.6.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))
-      eslint-plugin-perfectionist: 5.14.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
+      eslint-plugin-perfectionist: 5.14.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       eslint-plugin-react: 7.37.5(eslint@10.17.0(supports-color@8.1.1))
       eslint-plugin-react-hooks: 7.1.1(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)
       eslint-plugin-regexp: 3.3.3(eslint@10.17.0(supports-color@8.1.1))
@@ -19186,13 +19026,13 @@ snapshots:
     dependencies:
       '@types/yargs-parser': 21.0.3
 
-  '@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)':
+  '@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2))(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)':
     dependencies:
       '@eslint-community/regexpp': 4.12.4
-      '@typescript-eslint/parser': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+      '@typescript-eslint/parser': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@typescript-eslint/scope-manager': 8.76.0
-      '@typescript-eslint/type-utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+      '@typescript-eslint/type-utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
+      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       '@typescript-eslint/visitor-keys': 8.76.0
       eslint: 10.17.0(supports-color@10.2.2)
       ignore: 7.0.18
@@ -19204,13 +19044,13 @@ snapshots:
       - supports-color
       - tsrs
 
-  '@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2))(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)':
+  '@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2))(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
       '@eslint-community/regexpp': 4.12.4
-      '@typescript-eslint/parser': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+      '@typescript-eslint/parser': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@typescript-eslint/scope-manager': 8.76.0
-      '@typescript-eslint/type-utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+      '@typescript-eslint/type-utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
+      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       '@typescript-eslint/visitor-keys': 8.76.0
       eslint: 10.17.0(supports-color@8.1.1)
       ignore: 7.0.18
@@ -19222,29 +19062,11 @@ snapshots:
       - supports-color
       - tsrs
 
-  '@typescript-eslint/eslint-plugin@8.76.0(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc))(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)':
-    dependencies:
-      '@eslint-community/regexpp': 4.12.4
-      '@typescript-eslint/parser': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
-      '@typescript-eslint/scope-manager': 8.76.0
-      '@typescript-eslint/type-utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
-      '@typescript-eslint/visitor-keys': 8.76.0
-      eslint: 10.17.0(supports-color@8.1.1)
-      ignore: 7.0.18
-      natural-compare: 1.4.0
-      ts-api-utils: 2.5.0(@typescript/typescript6@6.0.2)
-      typescript: '@typescript/typescript6@6.0.2'
-    transitivePeerDependencies:
-      - '@typescript/native'
-      - supports-color
-      - tsrs
-
-  '@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)':
+  '@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)':
     dependencies:
       '@typescript-eslint/scope-manager': 8.76.0
       '@typescript-eslint/types': 8.76.0
-      '@typescript-eslint/typescript-estree': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@10.2.2)(typescript@7.0.2)
+      '@typescript-eslint/typescript-estree': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@10.2.2)(typescript@7.1.2)
       '@typescript-eslint/visitor-keys': 8.76.0
       debug: 4.4.3(supports-color@10.2.2)
       eslint: 10.17.0(supports-color@10.2.2)
@@ -19254,25 +19076,11 @@ snapshots:
       - supports-color
       - tsrs
 
-  '@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)':
+  '@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
       '@typescript-eslint/scope-manager': 8.76.0
       '@typescript-eslint/types': 8.76.0
-      '@typescript-eslint/typescript-estree': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.0.2)
-      '@typescript-eslint/visitor-keys': 8.76.0
-      debug: 4.4.3(supports-color@8.1.1)
-      eslint: 10.17.0(supports-color@8.1.1)
-      typescript: '@typescript/typescript6@6.0.2'
-    transitivePeerDependencies:
-      - '@typescript/native'
-      - supports-color
-      - tsrs
-
-  '@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)':
-    dependencies:
-      '@typescript-eslint/scope-manager': 8.76.0
-      '@typescript-eslint/types': 8.76.0
-      '@typescript-eslint/typescript-estree': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.1.1-rc)
+      '@typescript-eslint/typescript-estree': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.1.2)
       '@typescript-eslint/visitor-keys': 8.76.0
       debug: 4.4.3(supports-color@8.1.1)
       eslint: 10.17.0(supports-color@8.1.1)
@@ -19309,11 +19117,11 @@ snapshots:
     dependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  '@typescript-eslint/type-utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)':
+  '@typescript-eslint/type-utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)':
     dependencies:
       '@typescript-eslint/types': 8.76.0
-      '@typescript-eslint/typescript-estree': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@10.2.2)(typescript@7.0.2)
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+      '@typescript-eslint/typescript-estree': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@10.2.2)(typescript@7.1.2)
+      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       debug: 4.4.3(supports-color@10.2.2)
       eslint: 10.17.0(supports-color@10.2.2)
       ts-api-utils: 2.5.0(@typescript/typescript6@6.0.2)
@@ -19323,25 +19131,11 @@ snapshots:
       - supports-color
       - tsrs
 
-  '@typescript-eslint/type-utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)':
+  '@typescript-eslint/type-utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
       '@typescript-eslint/types': 8.76.0
-      '@typescript-eslint/typescript-estree': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.0.2)
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
-      debug: 4.4.3(supports-color@8.1.1)
-      eslint: 10.17.0(supports-color@8.1.1)
-      ts-api-utils: 2.5.0(@typescript/typescript6@6.0.2)
-      typescript: '@typescript/typescript6@6.0.2'
-    transitivePeerDependencies:
-      - '@typescript/native'
-      - supports-color
-      - tsrs
-
-  '@typescript-eslint/type-utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)':
-    dependencies:
-      '@typescript-eslint/types': 8.76.0
-      '@typescript-eslint/typescript-estree': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.1.1-rc)
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
+      '@typescript-eslint/typescript-estree': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.1.2)
+      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       debug: 4.4.3(supports-color@8.1.1)
       eslint: 10.17.0(supports-color@8.1.1)
       ts-api-utils: 2.5.0(@typescript/typescript6@6.0.2)
@@ -19357,7 +19151,7 @@ snapshots:
 
   '@typescript-eslint/types@8.76.0': {}
 
-  '@typescript-eslint/typescript-estree@8.76.0(@typescript/typescript6@6.0.2)(supports-color@10.2.2)(typescript@7.0.2)':
+  '@typescript-eslint/typescript-estree@8.76.0(@typescript/typescript6@6.0.2)(supports-color@10.2.2)(typescript@7.1.2)':
     dependencies:
       '@typescript-eslint/project-service': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@10.2.2)
       '@typescript-eslint/tsconfig-utils': 8.76.0(@typescript/typescript6@6.0.2)
@@ -19370,11 +19164,11 @@ snapshots:
       ts-api-utils: 2.5.0(@typescript/typescript6@6.0.2)
       typescript: '@typescript/typescript6@6.0.2'
     optionalDependencies:
-      '@typescript/native': typescript@7.0.2
+      '@typescript/native': typescript@7.1.2
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/typescript-estree@8.76.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.0.2)':
+  '@typescript-eslint/typescript-estree@8.76.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
       '@typescript-eslint/project-service': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
       '@typescript-eslint/tsconfig-utils': 8.76.0(@typescript/typescript6@6.0.2)
@@ -19387,33 +19181,16 @@ snapshots:
       ts-api-utils: 2.5.0(@typescript/typescript6@6.0.2)
       typescript: '@typescript/typescript6@6.0.2'
     optionalDependencies:
-      '@typescript/native': typescript@7.0.2
+      '@typescript/native': typescript@7.1.2
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/typescript-estree@8.76.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.1.1-rc)':
-    dependencies:
-      '@typescript-eslint/project-service': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
-      '@typescript-eslint/tsconfig-utils': 8.76.0(@typescript/typescript6@6.0.2)
-      '@typescript-eslint/types': 8.76.0
-      '@typescript-eslint/visitor-keys': 8.76.0
-      debug: 4.4.3(supports-color@8.1.1)
-      minimatch: 11.0.10
-      semver: 7.8.6
-      tinyglobby: 0.2.17
-      ts-api-utils: 2.5.0(@typescript/typescript6@6.0.2)
-      typescript: '@typescript/typescript6@6.0.2'
-    optionalDependencies:
-      '@typescript/native': typescript@7.1.1-rc
-    transitivePeerDependencies:
-      - supports-color
-
-  '@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)':
+  '@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)':
     dependencies:
       '@eslint-community/eslint-utils': 4.10.1(eslint@10.17.0(supports-color@10.2.2))
       '@typescript-eslint/scope-manager': 8.76.0
       '@typescript-eslint/types': 8.76.0
-      '@typescript-eslint/typescript-estree': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@10.2.2)(typescript@7.0.2)
+      '@typescript-eslint/typescript-estree': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@10.2.2)(typescript@7.1.2)
       eslint: 10.17.0(supports-color@10.2.2)
       typescript: '@typescript/typescript6@6.0.2'
     transitivePeerDependencies:
@@ -19421,25 +19198,12 @@ snapshots:
       - supports-color
       - tsrs
 
-  '@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)':
+  '@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
       '@eslint-community/eslint-utils': 4.10.1(eslint@10.17.0(supports-color@8.1.1))
       '@typescript-eslint/scope-manager': 8.76.0
       '@typescript-eslint/types': 8.76.0
-      '@typescript-eslint/typescript-estree': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.0.2)
-      eslint: 10.17.0(supports-color@8.1.1)
-      typescript: '@typescript/typescript6@6.0.2'
-    transitivePeerDependencies:
-      - '@typescript/native'
-      - supports-color
-      - tsrs
-
-  '@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)':
-    dependencies:
-      '@eslint-community/eslint-utils': 4.10.1(eslint@10.17.0(supports-color@8.1.1))
-      '@typescript-eslint/scope-manager': 8.76.0
-      '@typescript-eslint/types': 8.76.0
-      '@typescript-eslint/typescript-estree': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.1.1-rc)
+      '@typescript-eslint/typescript-estree': 8.76.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.1.2)
       eslint: 10.17.0(supports-color@8.1.1)
       typescript: '@typescript/typescript6@6.0.2'
     transitivePeerDependencies:
@@ -19457,127 +19221,67 @@ snapshots:
       '@typescript-eslint/types': 8.76.0
       eslint-visitor-keys: 5.0.1
 
-  '@typescript/typescript-aix-ppc64@7.0.2':
+  '@typescript/typescript-aix-ppc64@7.1.2':
     optional: true
 
-  '@typescript/typescript-aix-ppc64@7.1.1-rc':
+  '@typescript/typescript-android-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-android-arm64@7.1.1-rc':
+  '@typescript/typescript-darwin-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-darwin-arm64@7.0.2':
+  '@typescript/typescript-darwin-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-darwin-arm64@7.1.1-rc':
+  '@typescript/typescript-freebsd-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-darwin-x64@7.0.2':
+  '@typescript/typescript-freebsd-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-darwin-x64@7.1.1-rc':
+  '@typescript/typescript-linux-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-freebsd-arm64@7.0.2':
+  '@typescript/typescript-linux-arm@7.1.2':
     optional: true
 
-  '@typescript/typescript-freebsd-arm64@7.1.1-rc':
+  '@typescript/typescript-linux-loong64@7.1.2':
     optional: true
 
-  '@typescript/typescript-freebsd-x64@7.0.2':
+  '@typescript/typescript-linux-mips64el@7.1.2':
     optional: true
 
-  '@typescript/typescript-freebsd-x64@7.1.1-rc':
+  '@typescript/typescript-linux-ppc64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-arm64@7.0.2':
+  '@typescript/typescript-linux-riscv64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-arm64@7.1.1-rc':
+  '@typescript/typescript-linux-s390x@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-arm@7.0.2':
+  '@typescript/typescript-linux-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-arm@7.1.1-rc':
+  '@typescript/typescript-netbsd-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-loong64@7.0.2':
+  '@typescript/typescript-netbsd-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-loong64@7.1.1-rc':
+  '@typescript/typescript-openbsd-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-mips64el@7.0.2':
+  '@typescript/typescript-openbsd-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-mips64el@7.1.1-rc':
+  '@typescript/typescript-sunos-x64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-ppc64@7.0.2':
+  '@typescript/typescript-win32-arm64@7.1.2':
     optional: true
 
-  '@typescript/typescript-linux-ppc64@7.1.1-rc':
-    optional: true
-
-  '@typescript/typescript-linux-riscv64@7.0.2':
-    optional: true
-
-  '@typescript/typescript-linux-riscv64@7.1.1-rc':
-    optional: true
-
-  '@typescript/typescript-linux-s390x@7.0.2':
-    optional: true
-
-  '@typescript/typescript-linux-s390x@7.1.1-rc':
-    optional: true
-
-  '@typescript/typescript-linux-x64@7.0.2':
-    optional: true
-
-  '@typescript/typescript-linux-x64@7.1.1-rc':
-    optional: true
-
-  '@typescript/typescript-netbsd-arm64@7.0.2':
-    optional: true
-
-  '@typescript/typescript-netbsd-arm64@7.1.1-rc':
-    optional: true
-
-  '@typescript/typescript-netbsd-x64@7.0.2':
-    optional: true
-
-  '@typescript/typescript-netbsd-x64@7.1.1-rc':
-    optional: true
-
-  '@typescript/typescript-openbsd-arm64@7.0.2':
-    optional: true
-
-  '@typescript/typescript-openbsd-arm64@7.1.1-rc':
-    optional: true
-
-  '@typescript/typescript-openbsd-x64@7.0.2':
-    optional: true
-
-  '@typescript/typescript-openbsd-x64@7.1.1-rc':
-    optional: true
-
-  '@typescript/typescript-sunos-x64@7.0.2':
-    optional: true
-
-  '@typescript/typescript-sunos-x64@7.1.1-rc':
-    optional: true
-
-  '@typescript/typescript-win32-arm64@7.0.2':
-    optional: true
-
-  '@typescript/typescript-win32-arm64@7.1.1-rc':
-    optional: true
-
-  '@typescript/typescript-win32-x64@7.0.2':
-    optional: true
-
-  '@typescript/typescript-win32-x64@7.1.1-rc':
+  '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
   '@typescript/typescript6@6.0.2':
@@ -21147,7 +20851,7 @@ snapshots:
       eslint: 10.17.0(supports-color@8.1.1)
       eslint-compat-utils: 0.5.1(eslint@10.17.0(supports-color@8.1.1))
 
-  eslint-plugin-import-x@4.20.3(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2):
+  eslint-plugin-import-x@4.20.3(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2))(@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2))(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2):
     dependencies:
       cjs-module-lexer: 2.3.0
       comment-parser: 1.4.11
@@ -21161,12 +20865,12 @@ snapshots:
       stable-hash-x: 0.2.0
       unrs-resolver: 1.13.0
     optionalDependencies:
-      '@typescript-eslint/parser': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+      '@typescript-eslint/parser': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
+      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import-x@4.20.3(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2))(@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2))(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1):
+  eslint-plugin-import-x@4.20.3(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2))(@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2))(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1):
     dependencies:
       cjs-module-lexer: 2.3.0
       comment-parser: 1.4.11
@@ -21180,36 +20884,17 @@ snapshots:
       stable-hash-x: 0.2.0
       unrs-resolver: 1.13.0
     optionalDependencies:
-      '@typescript-eslint/parser': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+      '@typescript-eslint/parser': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
+      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import-x@4.20.3(@typescript-eslint/parser@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc))(@typescript-eslint/utils@8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc))(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1):
-    dependencies:
-      cjs-module-lexer: 2.3.0
-      comment-parser: 1.4.11
-      debug: 4.4.3(supports-color@8.1.1)
-      es-module-lexer: 3.0.4
-      eslint: 10.17.0(supports-color@8.1.1)
-      eslint-import-context: 0.1.9(unrs-resolver@1.13.0)
-      is-glob: 4.0.3
-      minimatch: 11.0.10
-      semver: 7.8.6
-      stable-hash-x: 0.2.0
-      unrs-resolver: 1.13.0
-    optionalDependencies:
-      '@typescript-eslint/parser': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
-    transitivePeerDependencies:
-      - supports-color
-
-  eslint-plugin-jsdoc@65.8.6(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2):
+  eslint-plugin-jsdoc@65.8.6(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2):
     dependencies:
       '@es-joy/escodegen': 5.0.1
       '@es-joy/jsdoccomment': 1.2.12
       '@es-joy/resolve.exports': 1.2.0
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       are-docs-informative: 0.1.1
       comment-parser: 1.4.11
       debug: 4.4.3(supports-color@10.2.2)
@@ -21230,38 +20915,12 @@ snapshots:
       - supports-color
       - tsrs
 
-  eslint-plugin-jsdoc@65.8.6(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2):
+  eslint-plugin-jsdoc@65.8.6(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2):
     dependencies:
       '@es-joy/escodegen': 5.0.1
       '@es-joy/jsdoccomment': 1.2.12
       '@es-joy/resolve.exports': 1.2.0
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
-      are-docs-informative: 0.1.1
-      comment-parser: 1.4.11
-      debug: 4.4.3(supports-color@8.1.1)
-      escape-string-regexp: 5.0.0
-      eslint: 10.17.0(supports-color@8.1.1)
-      espree: 11.2.0
-      esquery: 1.7.0
-      html-entities: 2.6.0
-      object-deep-merge: 2.0.1
-      parse-imports-exports: 0.2.4
-      semver: 7.8.6
-      spdx-expression-parse: 5.0.0
-      to-valid-identifier: 1.0.0
-    optionalDependencies:
-      typescript: '@typescript/typescript6@6.0.2'
-    transitivePeerDependencies:
-      - '@typescript/native'
-      - supports-color
-      - tsrs
-
-  eslint-plugin-jsdoc@65.8.6(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc):
-    dependencies:
-      '@es-joy/escodegen': 5.0.1
-      '@es-joy/jsdoccomment': 1.2.12
-      '@es-joy/resolve.exports': 1.2.0
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
+      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       are-docs-informative: 0.1.1
       comment-parser: 1.4.11
       debug: 4.4.3(supports-color@8.1.1)
@@ -21350,10 +21009,10 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  eslint-plugin-perfectionist@5.14.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2):
+  eslint-plugin-perfectionist@5.14.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2):
     dependencies:
       '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.1.2)
       natural-orderby: 5.0.0
     optionalDependencies:
       eslint: 10.17.0(supports-color@10.2.2)
@@ -21363,23 +21022,10 @@ snapshots:
       - tsrs
       - typescript
 
-  eslint-plugin-perfectionist@5.14.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2):
+  eslint-plugin-perfectionist@5.14.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2):
     dependencies:
       '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
-      natural-orderby: 5.0.0
-    optionalDependencies:
-      eslint: 10.17.0(supports-color@8.1.1)
-    transitivePeerDependencies:
-      - '@typescript/native'
-      - supports-color
-      - tsrs
-      - typescript
-
-  eslint-plugin-perfectionist@5.14.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc):
-    dependencies:
-      '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
+      '@typescript-eslint/utils': 8.76.0(@typescript/typescript6@6.0.2)(eslint@10.17.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       natural-orderby: 5.0.0
     optionalDependencies:
       eslint: 10.17.0(supports-color@8.1.1)
@@ -24929,52 +24575,29 @@ snapshots:
 
   typescript@6.0.3: {}
 
-  typescript@7.0.2:
+  typescript@7.1.2:
     optionalDependencies:
-      '@typescript/typescript-aix-ppc64': 7.0.2
-      '@typescript/typescript-darwin-arm64': 7.0.2
-      '@typescript/typescript-darwin-x64': 7.0.2
-      '@typescript/typescript-freebsd-arm64': 7.0.2
-      '@typescript/typescript-freebsd-x64': 7.0.2
-      '@typescript/typescript-linux-arm': 7.0.2
-      '@typescript/typescript-linux-arm64': 7.0.2
-      '@typescript/typescript-linux-loong64': 7.0.2
-      '@typescript/typescript-linux-mips64el': 7.0.2
-      '@typescript/typescript-linux-ppc64': 7.0.2
-      '@typescript/typescript-linux-riscv64': 7.0.2
-      '@typescript/typescript-linux-s390x': 7.0.2
-      '@typescript/typescript-linux-x64': 7.0.2
-      '@typescript/typescript-netbsd-arm64': 7.0.2
-      '@typescript/typescript-netbsd-x64': 7.0.2
-      '@typescript/typescript-openbsd-arm64': 7.0.2
-      '@typescript/typescript-openbsd-x64': 7.0.2
-      '@typescript/typescript-sunos-x64': 7.0.2
-      '@typescript/typescript-win32-arm64': 7.0.2
-      '@typescript/typescript-win32-x64': 7.0.2
-
-  typescript@7.1.1-rc:
-    optionalDependencies:
-      '@typescript/typescript-aix-ppc64': 7.1.1-rc
-      '@typescript/typescript-android-arm64': 7.1.1-rc
-      '@typescript/typescript-darwin-arm64': 7.1.1-rc
-      '@typescript/typescript-darwin-x64': 7.1.1-rc
-      '@typescript/typescript-freebsd-arm64': 7.1.1-rc
-      '@typescript/typescript-freebsd-x64': 7.1.1-rc
-      '@typescript/typescript-linux-arm': 7.1.1-rc
-      '@typescript/typescript-linux-arm64': 7.1.1-rc
-      '@typescript/typescript-linux-loong64': 7.1.1-rc
-      '@typescript/typescript-linux-mips64el': 7.1.1-rc
-      '@typescript/typescript-linux-ppc64': 7.1.1-rc
-      '@typescript/typescript-linux-riscv64': 7.1.1-rc
-      '@typescript/typescript-linux-s390x': 7.1.1-rc
-      '@typescript/typescript-linux-x64': 7.1.1-rc
-      '@typescript/typescript-netbsd-arm64': 7.1.1-rc
-      '@typescript/typescript-netbsd-x64': 7.1.1-rc
-      '@typescript/typescript-openbsd-arm64': 7.1.1-rc
-      '@typescript/typescript-openbsd-x64': 7.1.1-rc
-      '@typescript/typescript-sunos-x64': 7.1.1-rc
-      '@typescript/typescript-win32-arm64': 7.1.1-rc
-      '@typescript/typescript-win32-x64': 7.1.1-rc
+      '@typescript/typescript-aix-ppc64': 7.1.2
+      '@typescript/typescript-android-arm64': 7.1.2
+      '@typescript/typescript-darwin-arm64': 7.1.2
+      '@typescript/typescript-darwin-x64': 7.1.2
+      '@typescript/typescript-freebsd-arm64': 7.1.2
+      '@typescript/typescript-freebsd-x64': 7.1.2
+      '@typescript/typescript-linux-arm': 7.1.2
+      '@typescript/typescript-linux-arm64': 7.1.2
+      '@typescript/typescript-linux-loong64': 7.1.2
+      '@typescript/typescript-linux-mips64el': 7.1.2
+      '@typescript/typescript-linux-ppc64': 7.1.2
+      '@typescript/typescript-linux-riscv64': 7.1.2
+      '@typescript/typescript-linux-s390x': 7.1.2
+      '@typescript/typescript-linux-x64': 7.1.2
+      '@typescript/typescript-netbsd-arm64': 7.1.2
+      '@typescript/typescript-netbsd-x64': 7.1.2
+      '@typescript/typescript-openbsd-arm64': 7.1.2
+      '@typescript/typescript-openbsd-x64': 7.1.2
+      '@typescript/typescript-sunos-x64': 7.1.2
+      '@typescript/typescript-win32-arm64': 7.1.2
+      '@typescript/typescript-win32-x64': 7.1.2
 
   uc.micro@3.0.0: {}
 

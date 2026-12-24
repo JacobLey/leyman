@@ -12,12 +12,12 @@ c50004e1dbe02e39c73540094ae34866a9a5808ad55f62297dff398e73dcbe77  tools/haywire/
 be8a06503f49d08429116e96e94303012d97e55363098fd7c11e3de6d5802542  tools/haywire/dist/identifier.d.ts
 cacfa7214cc65476939ed94aaa28919ea364bded1fbcbb6903b3ee5c35433b33  tools/haywire/dist/index.d.ts
 c746488f2d43888876de10563f923c4186594487f203d6665b45a1641cd7133b  tools/haywire/dist/lib/binding.d.ts
-8ab2d03879aa4bf4a912c2beaec1f585bcf8840197a4c47fac6d5b277b1e06ad  tools/haywire/dist/lib/container-factory.d.ts
+fcc718bf7971a6aa45b9cf246b61052ee1a9492961b67ba0f173db5d1e2d3657  tools/haywire/dist/lib/container-factory.d.ts
 35a6039ede471dbf7b4a7ac86dcba44d80c7e5596eb0effbeaaae114d3ea5076  tools/haywire/dist/lib/container.d.ts
 dca787e5f07a5d105ef94b93a4c3cebb2add23771c40fc476be483e620821120  tools/haywire/dist/lib/creation.d.ts
 71d7f01bc16f607fdf4f9d73eb687bf627931c3743952bf0964c6c1bdd87b2cc  tools/haywire/dist/lib/errors.d.ts
 2de3a435b637b58c4826ff9745eb31eb1ca5455c93793c0566431ecb3981d70a  tools/haywire/dist/lib/identifier.d.ts
-cbcaba7e10bbda3431c85012ec853aa5bb4227c37cffd336ba655771d31ad48e  tools/haywire/dist/lib/module.d.ts
+9de0cc6e36ae1a17a48c2a4a6193e6b82f8b4c4559e38ee13d295ab3f0c58743  tools/haywire/dist/lib/module.d.ts
 96446dd5bc5093865905b90947b75442b97e2cdf6bc7986f98f1746c4bf56ef6  tools/haywire/dist/lib/scopes.d.ts
 3cc7464b8f4a87557bed2d9d32a577f8cb786a2ef30c3c74d4a927f9aa55c405  tools/haywire/dist/lib/types.d.ts
 7154e6850a43538bc53b929aa0eeb2516ea8a80ebebc5b0cf78c3d26ea561868  tools/haywire/dist/module.d.ts

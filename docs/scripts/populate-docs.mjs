@@ -92,7 +92,6 @@ const readProject = directory => {
         // What npm knows it by, scope included
         npmName: packageJson?.name,
         published: packageJson !== null && packageJson.private !== true,
-        typescriptNext: dependencies.includes('catalog:typescript-next'),
         go: existsSync(path.join(root, directory, 'go.mod')),
         rust: existsSync(path.join(root, directory, 'Cargo.toml')),
     };
@@ -181,7 +180,6 @@ const skillTable = (headers, rows) =>
 const notes = project =>
     [
         project.published || privateFolders.has(project.folder) ? null : 'private',
-        project.typescriptNext ? 'on `catalog:typescript-next`' : null,
         project.go ? 'Go' : null,
         project.rust ? 'Rust' : null,
     ].filter(note => note !== null);

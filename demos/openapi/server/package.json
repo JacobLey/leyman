@@ -53,7 +53,7 @@
     "@types/mocha": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
-    "@typescript/native": "catalog:typescript-next",
+    "@typescript/native": "catalog:",
     "c8": "catalog:",
     "eslint": "catalog:",
     "fast-check": "catalog:",

@@ -14,7 +14,7 @@ Each mapper on the list then runs under Node's permission model, which limits wh
 
 `trusted-tsc -p test` takes `tsc`'s arguments, runs the native `tsc`, and exits with its code. A project without content mappers runs as plain `tsc`, with your whole environment. For CI, `trusted-tsc --check` refuses the same mappers without running `tsc`. It has no dependencies.
 
-It requires TypeScript 7.1 (`typescript@7.1.0-beta` or later), whose content mappers may still change before the stable release. The package is private for now, and not on npm yet.
+It requires TypeScript 7.1 or later. The package is private for now, and not on npm yet.
 
 ## Contents
 
@@ -32,7 +32,7 @@ List the content mappers you trust in the `package.json` of the project that use
 {
     "devDependencies": {
         "genever-content-mapper": "^1.0.0",
-        "typescript": "7.1.1-rc"
+        "typescript": "^7.1.2"
     },
     "trustedContentMappers": ["genever-content-mapper"]
 }

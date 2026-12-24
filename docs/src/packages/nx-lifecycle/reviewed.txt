@@ -11,13 +11,13 @@ b8f6ff010c23a67398dd0453acbd344aadd38eb5d299b61dbff33a2da94310fa  apps/nx-lifecy
 edb12744eea5db57f0174e7d82e3c5b58ee5ff94ff406115fff366ec08db8c66  apps/nx-lifecycle/dist/plugin/index.d.ts
 dff3145ddecb8913c0626962b95281720da29b40dbee50cc1df429c68f387d37  apps/nx-lifecycle/dist/plugin/lifecycle-plugin.d.ts
 a45565eb1e7e5e16865ef2250edccefb577ca60bd4be56132a5557c94d59bbdf  apps/nx-lifecycle/dist/plugin/schema.d.ts
-f9c9cbaa5cb4073ed874ad9cdfe85339eb2652829ea5317351fc95afa07df0af  apps/nx-lifecycle/dist/schemas/configurations.d.ts
+8113bda1867be409e50cc3d93c0794a47ccbbac8e5df5c6874e58b405bb0b38f  apps/nx-lifecycle/dist/schemas/configurations.d.ts
 16f412021ac7b82cdeb3aa7cf1bcecc49594ff7589460e6aeb7924cb978ffa01  apps/nx-lifecycle/dist/schemas/depend-on.d.ts
 3ff08879ba0c9c29ed78635f0ed0d3948bfaef4ae70ade35ac9edf5227d38dcb  apps/nx-lifecycle/dist/schemas/empty.d.ts
 c4b53bf871262e05143ecff7d6592494805223d3dcd61543db1aede88ea30168  apps/nx-lifecycle/dist/schemas/index.d.ts
-db1feb86e373db0a97331aab42106b8fafda8856d6e7674914578fa4f646aeeb  apps/nx-lifecycle/dist/schemas/nx-json.d.ts
-3721424a6849eac97d2dcc52b0960f19e3f4bd0145c2e535e35c288e654e65e9  apps/nx-lifecycle/dist/schemas/project-json.d.ts
-6f434a7c87b3a86a5f51192493a24438985d2d069334f3df9a44635b81ef3de2  apps/nx-lifecycle/dist/schemas/target.d.ts
+ec75800bc2793168df1e87f48816500371fd7bd91d2f4f1ca9958382f4b9667e  apps/nx-lifecycle/dist/schemas/nx-json.d.ts
+527453b227bcd3d42e940bc40f978f1f0061d12d7f793c4f6e0f00f88334af3d  apps/nx-lifecycle/dist/schemas/project-json.d.ts
+4efa6fc16d339d87ff53682355de0d093c0cac6f697796c1fb077c2b5a256a9e  apps/nx-lifecycle/dist/schemas/target.d.ts
 71cbfe3bef622efdbc459f62c72bd51b90764fcecbff1188e593745c0ba7c7ee  apps/nx-lifecycle/out/nx-executor/schema.json
 797ca44fba250ead0646630578589da4b078a411d1e73b21110c466445f87c79  apps/nx-lifecycle/out/schema.json
 bc4929dd8bc33cdc592d2e840557f75adb3935ef6a28643fbc54fd3b7717f9f1  apps/nx-lifecycle/src/commands/explain-command.ts

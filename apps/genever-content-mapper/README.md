@@ -14,7 +14,7 @@ A strict mode mistake, or an invalid schema, is reported by `tsc` (and editors) 
 
 The mapper reads only the text TypeScript sends it, and no other files, network or environment variables. That also means a `$ref` to another file or a URL is an error (see [Limitations](#limitations)), so use genever's CLI for documents split across files.
 
-It requires TypeScript 7.1 (`typescript@7.1.0-beta` or later), whose content mappers are new and may still change before its stable release. The package is private for now, and not on npm yet.
+It requires TypeScript 7.1 or later. The package is private for now, and not on npm yet.
 
 ## Contents
 

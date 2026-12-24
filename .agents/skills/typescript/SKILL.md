@@ -53,7 +53,7 @@ Why 6.0: older versions fail the type tests (haywire's `withFactory(() => {})` o
 
 ## TypeScript 6 and 7
 
-`tsc` is TypeScript 7, the native (Go) compiler. TypeScript 7.0 ships no compiler API, so tools that load `typescript` as a library (typescript-eslint, Nx's `@nx/js:typescript-sync` generator) still need TypeScript 6. The catalog runs both side by side, as the TypeScript team recommends:
+`tsc` is TypeScript 7, the native (Go) compiler. TypeScript 7.1's compiler API is a new one, so tools that load `typescript` as a library (typescript-eslint, Nx's `@nx/js:typescript-sync` generator) still need TypeScript 6. The catalog runs both side by side, as the TypeScript team recommends:
 
 - `typescript` is an alias of `@typescript/typescript6`: the TypeScript 6 API (its CLI is `tsc6`)
 - `@typescript/native` is an alias of `typescript@7`: the `tsc` binary
@@ -62,4 +62,4 @@ Every package that compiles TypeScript depends on both. `@nx/js` resolves `types
 
 ESLint type-checks with TypeScript 6 while `tsc` uses TypeScript 7, and the two can disagree, mostly on generic inference. When an assertion only TypeScript 7 needs is flagged by `no-unnecessary-type-assertion`, keep it with a disable comment saying so. VS Code uses the TypeScript 7 language server (`TypeScriptTeam.native-preview`) from `leyman/main/node_modules/@typescript/native`.
 
-Drop the TypeScript 6 alias once TypeScript 7.1 ships its API and typescript-eslint supports it.
+Drop the TypeScript 6 alias once typescript-eslint and Nx both use TypeScript 7's API.

@@ -31,7 +31,7 @@ It is the config of the [leyman](https://github.com/JacobLey/leyman) monorepo, p
 npm i -D @leyman/eslint-config eslint typescript@6
 ```
 
-`eslint` (`^10.4.0`) and `typescript` (`>=5.9.2 <6.1.0`) are peers. typescript-eslint supports TypeScript up to 6.0, and some of the sonarjs rules crash on TypeScript before 5.9. TypeScript 7 has no compiler API for typescript-eslint to load, so a project that compiles with TypeScript 7 installs TypeScript 6 beside it for linting.
+`eslint` (`^10.4.0`) and `typescript` (`>=5.9.2 <6.1.0`) are peers. typescript-eslint supports TypeScript up to 6.0, and some of the sonarjs rules crash on TypeScript before 5.9. typescript-eslint doesn't load TypeScript 7's new compiler API by default, so a project that compiles with TypeScript 7 installs TypeScript 6 beside it for linting.
 
 No release of `eslint-plugin-react` or `eslint-plugin-jsx-a11y` declares ESLint 10 as a peer yet, though both run on it (this package adapts eslint-plugin-react's rules), so pnpm reports an unmet `eslint` peer. To silence it, allow it in `pnpm-workspace.yaml`: `eslint-plugin-react>eslint: '10'` and `eslint-plugin-jsx-a11y>eslint: '10'` under `peerDependencyRules.allowedVersions`.
 

@@ -126,11 +126,6 @@ overrides:
   # declares 6.
   # @drop-when released https://github.com/openapi-ts/openapi-typescript/issues/2723 tagged openapi-typescript@*
   openapi-typescript>typescript:peer: ^5.x || ^6
-  # typescript-estree's optional peer asks for TypeScript 7.1 (its experimental tsgo backend), but packages on the
-  # default catalog have 7.0 under the same name. It's only loaded when the backend is asked for, which checks the
-  # version itself, so 7.0 alongside the classic backend is fine.
-  # @drop-when released https://github.com/typescript-eslint/typescript-eslint/issues/13294 tagged v*
-  '@typescript-eslint/typescript-estree>@typescript/native:peer': ~7.0.0 || >=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev
   # fork-manifest:repo-only
   # @stryker-mutator/core 10 depends on typed-rest-client ~2.3.0 (for its dashboard reporter), which pins qs exactly at
   # 6.15.1, below the DoS fixes in 6.16.1. typed-rest-client 3 allows ^6.16.1. Remove once StrykerJS depends on it.
@@ -221,7 +216,7 @@ catalog:
   '@types/vscode': ^1.150.0
   '@types/whatwg-url': ^13.0.0
   '@types/yargs': ^17.0.35
-  '@typescript/native': npm:typescript@^7.0.2
+  '@typescript/native': npm:typescript@^7.1.2
   '@valkey/valkey-glide': ^2.7.0
   ajv: ^8.20.0
   ajv-draft-04: ^1.0.0
@@ -298,9 +293,9 @@ catalog:
   ts-dedent: ^2.3.0
   tsyringe: ^4.10.0
   turbo: ^2.11.17
-  # TypeScript 7 ships no compiler API (expected in 7.1), so `typescript` stays TypeScript 6 for tools that
-  # load it as a library (Nx's `@nx/js:typescript-sync` generator, typescript-eslint), while `@typescript/native`
-  # provides TypeScript 7's `tsc`. Packages that compile TypeScript depend on both.
+  # TypeScript 7.1's compiler API is a new one, so `typescript` stays TypeScript 6 for tools that load it as a library
+  # (Nx's `@nx/js:typescript-sync` generator, typescript-eslint), while `@typescript/native` provides TypeScript 7's
+  # `tsc`. Packages that compile TypeScript depend on both.
   typescript: npm:@typescript/typescript6@^6.0.2
   # The TypeScript floor of published packages: `floor-types` (in `e2e/published-entrypoints`) checks their
   # declarations and type tests with it. Pinned exactly; only bump it when the floor is raised.
@@ -324,11 +319,6 @@ catalog:
 
   zod: ^4.6.7
 catalogs:
-  # TypeScript's next release, for content-mapper packages and the demos that use them only: every other package stays
-  # on the stable `catalog:`. Pinned exactly, since `^` doesn't match prereleases. Delete this catalog once the stable
-  # release is 7 days old, moving `catalog:` to it.
-  typescript-next:
-    '@typescript/native': npm:typescript@7.1.1-rc
   # The rules `@leyman/eslint-config` turns on come from these, so its published ranges take patches only: a minor can
   # add rules (all on, as errors), which consumers get with the config's next release instead
   eslint-rules:
