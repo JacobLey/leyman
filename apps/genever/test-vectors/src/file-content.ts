@@ -37,7 +37,6 @@ const ajv = new Ajv2020({
 // them, so its logger is off.
 // eslint-disable-next-line @typescript-eslint/no-deprecated -- Ajv's only way to ignore the keywords beside a $ref
 const ajvDraft07 = new Ajv({ strict: false, ignoreKeywordsWithRef: true, logger: false });
-// eslint-disable-next-line unicorn/prefer-https -- Draft-07's own $schema is http
 const draft07 = 'http://json-schema.org/draft-07/schema#';
 
 /**

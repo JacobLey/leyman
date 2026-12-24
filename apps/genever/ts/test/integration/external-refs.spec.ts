@@ -286,7 +286,6 @@ suite('external references', () => {
     );
 
     suite('draft-04', () => {
-        // eslint-disable-next-line unicorn/prefer-https -- draft-04's own $schema is http
         const draft04 = 'http://json-schema.org/draft-04/schema#';
 
         withTmpDir.test('a loaded file names resources with id', async ctx => {

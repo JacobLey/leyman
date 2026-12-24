@@ -342,7 +342,6 @@ export const strictSchemas: Readonly<Record<string, ErrorCase>> = {
     // Draft-07 has no `unevaluatedProperties`, which Ajv's draft-07 validator ignores
     'keyword draft-07 lacks': {
         schema: {
-            // eslint-disable-next-line unicorn/prefer-https -- Draft-07's own $schema is http
             $schema: 'http://json-schema.org/draft-07/schema#',
             type: 'object',
             properties: { a: { type: 'string' } },
@@ -359,7 +358,6 @@ export const strictSchemas: Readonly<Record<string, ErrorCase>> = {
     // Draft-07 ignores the keywords beside a `$ref`, so `maxLength` doesn't apply
     'keyword beside $ref in draft-07': {
         schema: {
-            // eslint-disable-next-line unicorn/prefer-https -- Draft-07's own $schema is http
             $schema: 'http://json-schema.org/draft-07/schema#',
             type: 'object',
             properties: { a: { $ref: '#/definitions/S', title: 'A', maxLength: 2 } },

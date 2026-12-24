@@ -106,7 +106,6 @@ const envOf = (
     resource: CompiledResource,
     world: World,
     available: ReadonlySet<string>,
-    // eslint-disable-next-line unicorn/prefer-options-parameter -- Its last parameter is a Set, not options
     onCode: Env['onCode'] = () => {},
     unsourced: ReadonlySet<string> = new Set()
 ): Env => ({

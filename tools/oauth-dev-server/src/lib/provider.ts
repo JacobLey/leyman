@@ -553,7 +553,6 @@ export const createDevAuthorizationServer = async (
                 enabled: true,
                 // A client sends the resource server it wants a token for in the authorization and the token request.
                 // There is no default audience
-                // eslint-disable-next-line unicorn/no-useless-undefined -- oidc-provider reads `undefined` as "none"
                 defaultResource: () => undefined,
                 getResourceServerInfo: (_ctx: KoaContextWithOIDC, indicator: string) => {
                     const resource = resources.get(indicator);

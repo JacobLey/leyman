@@ -6,6 +6,7 @@ type Scalar = boolean | number | string;
 
 type SetLiteral = readonly number[] | readonly string[];
 
+/* eslint-disable unicorn/no-magic-escape-sequences -- Samples of awkward text, each used only here */
 /**
  * Values that one implementation could confuse with another, or order otherwise: those a key made by joining strings
  * would mix up, text that UTF-8 and UTF-16 sort apart, that escapes in JSON or that normalizes to another, and the ends
@@ -33,6 +34,7 @@ const pools = {
     ],
     timestamp: [0, 1, -1, 999, 1000, 1001, 2000, 8.64e15, Number.MAX_SAFE_INTEGER],
 } as const satisfies Record<ScalarTypeName, readonly Scalar[]>;
+/* eslint-enable unicorn/no-magic-escape-sequences */
 
 /**
  * How many values of a type one policy and its worlds have. Few, so that rows often hold the literals of rules, the keys

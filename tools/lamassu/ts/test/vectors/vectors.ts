@@ -143,6 +143,7 @@ export interface CaseVector {
     readonly audit: readonly unknown[];
 }
 
+// eslint-disable-next-line jsdoc/require-returns-check -- It does return: `never` only makes it fit any call's options
 /**
  * The view options of a call: a vector holds them flat, beside the call's other inputs.
  *

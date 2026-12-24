@@ -243,7 +243,6 @@ export class HaywireProviderMissingError extends HaywireContainerValidationError
     public readonly laxerIds: ReadonlyMap<GenericHaywireId, readonly GenericHaywireId[]>;
     public constructor(
         dependencyIds: HaywireProviderMissingError['dependencyIds'],
-        // eslint-disable-next-line unicorn/prefer-options-parameter -- Already published as the second parameter
         dependentIds: HaywireProviderMissingError['dependentIds'] = new Map(),
         laxerIds: HaywireProviderMissingError['laxerIds'] = new Map()
     ) {

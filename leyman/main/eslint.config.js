@@ -39,6 +39,10 @@ export default [
     {
         // As `@leyman/eslint-config` has it for tests in TypeScript
         files: ['test/**'],
-        rules: { '@typescript-eslint/no-magic-numbers': 'off' },
+        rules: {
+            '@typescript-eslint/no-magic-numbers': 'off',
+            'unicorn/no-magic-escape-sequences': 'off',
+            'unicorn/no-two-element-array-literal-loop': 'off',
+        },
     },
 ];

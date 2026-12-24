@@ -1017,6 +1017,10 @@ export default async function makeEslintConfigForPackage({
                 'unicorn/consistent-function-scoping': 'off',
                 // Fluent test setup (e.g. haywire's `bind(identifier(A).nullable())`) nests calls by design
                 'unicorn/max-nested-calls': 'off',
+                // As with magic numbers, a test's value is clearest where it is used
+                'unicorn/no-magic-escape-sequences': 'off',
+                // Two inputs often share one assertion
+                'unicorn/no-two-element-array-literal-loop': 'off',
                 // Tests import the package by its own name, to test what its consumers get
                 'import-x/no-self-package-import': 'off',
                 // A test that branches runs one of its paths, and doesn't say which

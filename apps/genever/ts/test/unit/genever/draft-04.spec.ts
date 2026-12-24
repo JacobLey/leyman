@@ -3,7 +3,6 @@ import { genever, GeneverInvalidSchemaError, GeneverStrictModeError } from 'gene
 import { suite, test } from 'mocha-chain';
 import { expectGenerated } from '#test/lib/expect-generated.js';
 
-// eslint-disable-next-line unicorn/prefer-https -- draft-04's own $schema is http
 const draft04 = 'http://json-schema.org/draft-04/schema#';
 
 suite('draft-04', () => {

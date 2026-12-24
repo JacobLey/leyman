@@ -184,7 +184,6 @@ suite('edges', () => {
 
         test('only id is known beside draft-04 keywords', () => {
             expectStrictError(
-                // eslint-disable-next-line unicorn/prefer-https -- draft-04's own $schema is http
                 { $schema: 'http://json-schema.org/draft-04/schema#', type: 'string', foo: 1 },
                 '#/foo',
                 'Unknown keyword "foo"'

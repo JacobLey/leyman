@@ -8,6 +8,8 @@ export const hexadecimal = 16;
  */
 type CharacterRanges = readonly (readonly [first: string, last: string])[];
 
+/* eslint-disable unicorn/no-magic-escape-sequences -- XML's own tables of code points, which it doesn't name */
+
 /**
  * Characters that may start an XML name, minus the colon
  * ([XML 1.0 §2.3 `NameStartChar`](https://www.w3.org/TR/xml/#NT-NameStartChar)).
@@ -41,6 +43,7 @@ const nameCharOnlyRanges: CharacterRanges = [
     ['\u{300}', '\u{36F}'],
     ['\u{203F}', '\u{2040}'],
 ];
+/* eslint-enable unicorn/no-magic-escape-sequences */
 
 /**
  * Escapes a character for a `v`-flag regular expression, as `\u{…}`.

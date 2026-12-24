@@ -199,6 +199,7 @@ const addNamespaces = (step: Step, facet: Located, attribute: XmlAttributeNode):
     }
 };
 
+// eslint-disable-next-line jsdoc/require-returns-check -- What it calls never returns either
 /**
  * Throws a {@link XeneverInvalidSchemaError} that a facet loosens the base type, which a restriction can't.
  *

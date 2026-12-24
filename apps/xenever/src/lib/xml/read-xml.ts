@@ -22,6 +22,7 @@ interface QName {
     readonly localName: string;
 }
 
+/* eslint-disable unicorn/no-magic-escape-sequences -- XML's own table of code points, which it doesn't name */
 /**
  * Characters that may continue an XML name but not start one
  * ([`NameChar` minus `NameStartChar`](https://www.w3.org/TR/xml/#NT-NameChar)), as code point ranges. The
@@ -35,6 +36,7 @@ const nameCharOnlyRanges: readonly (readonly [first: string, last: string])[] = 
     ['\u{300}', '\u{36F}'],
     ['\u{203F}', '\u{2040}'],
 ];
+/* eslint-enable unicorn/no-magic-escape-sequences */
 
 /**
  * Whether a local name can't start an `NCName`, because its first character may only continue a name.

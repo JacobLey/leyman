@@ -3,14 +3,12 @@ import { genever, GeneverStrictModeError } from 'genever';
 import { suite, test } from 'mocha-chain';
 import { expectGenerated } from '#test/lib/expect-generated.js';
 
-// eslint-disable-next-line unicorn/prefer-https -- The drafts' own $schema is http
 const draft07 = 'http://json-schema.org/draft-07/schema#';
 
 suite('keywords drafts before 2019-09 lack', () => {
     suite('are ignored', () => {
         for (const [name, $schema] of [
             ['draft-07', draft07],
-            // eslint-disable-next-line unicorn/prefer-https -- The drafts' own $schema is http
             ['draft-06', 'http://json-schema.org/draft-06/schema#'],
             ['draft-04', 'https://json-schema.org/draft-04/schema'],
             ['draft-07 hyper-schema', 'https://json-schema.org/draft-07/hyper-schema#'],
@@ -217,7 +215,6 @@ suite('keywords beside a $ref', () => {
     suite('are ignored', () => {
         for (const [name, $schema] of [
             ['draft-07', draft07],
-            // eslint-disable-next-line unicorn/prefer-https -- The drafts' own $schema is http
             ['draft-06', 'http://json-schema.org/draft-06/schema#'],
             ['draft-04', 'https://json-schema.org/draft-04/schema'],
         ] as const) {

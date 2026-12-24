@@ -593,7 +593,6 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
     // Draft-07 ignores the keywords beside a `$ref`, which replaces the whole schema
     refSiblingsDraft07: {
         schema: {
-            // eslint-disable-next-line unicorn/prefer-https -- Draft-07's own $schema is http
             $schema: 'http://json-schema.org/draft-07/schema#',
             type: 'object',
             properties: {
