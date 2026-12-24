@@ -262,9 +262,9 @@ const mergeBranches = (left: Branch, right: Branch): Branch => ({
 });
 
 const toNodeMap = (
-    record: Readonly<Record<string, SchemaNode>> | undefined
+    record: Readonly<Record<string, SchemaNode>> = {}
 ): ReadonlyMap<string, readonly SchemaNode[]> =>
-    new Map(Object.entries(record ?? {}).map(([key, node]) => [key, [node]]));
+    new Map(Object.entries(record).map(([key, node]) => [key, [node]]));
 
 const toList = <T>(value: T | undefined): readonly T[] => (value === undefined ? [] : [value]);
 
