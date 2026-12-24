@@ -56,8 +56,8 @@ catalogs:
       specifier: ^21.0.4
       version: 21.0.4
     '@hono/node-server':
-      specifier: ^2.1.11
-      version: 2.1.11
+      specifier: ^2.1.13
+      version: 2.1.13
     '@hpke/core':
       specifier: ^1.10.1
       version: 1.10.1
@@ -1759,7 +1759,7 @@ importers:
         version: 2.6.10
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@5.0.0)
+        version: 2.1.13(hono@5.0.0)
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -1859,7 +1859,7 @@ importers:
         version: 2.6.10
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@5.0.0)
+        version: 2.1.13(hono@5.0.0)
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -2291,7 +2291,7 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@5.0.0)
+        version: 2.1.13(hono@5.0.0)
       '@leyman/demo-openapi-database':
         specifier: workspace:^
         version: file:demos/openapi/database(@cloudflare/workers-types@5.20261207.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
@@ -2747,7 +2747,7 @@ importers:
         version: 2.6.10
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@5.0.0)
+        version: 2.1.13(hono@5.0.0)
       '@leyman/demo-agents-mcp':
         specifier: workspace:^
         version: file:demos/agents/mcp(eslint@10.16.0(supports-color@8.1.1))
@@ -8131,8 +8131,8 @@ packages:
     resolution: {integrity: sha512-Bbr0hW9hhDhBf3Jp0EyDlkCbFgbr0z2jd3BMKYOYW+fOkPM4Nx195GMXyCtRCGEgoNn6i09FabXrSkNFm2ONzg==}
     engines: {node: '>=20.0.0'}
 
-  '@hono/node-server@2.1.11':
-    resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
+  '@hono/node-server@2.1.13':
+    resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
     engines: {node: '>=20'}
     peerDependencies:
       hono: ^4 || ^5.0.0-0
@@ -17313,7 +17313,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@hono/node-server@2.1.11(hono@5.0.0)':
+  '@hono/node-server@2.1.13(hono@5.0.0)':
     dependencies:
       hono: 5.0.0
 
@@ -17786,7 +17786,7 @@ snapshots:
 
   '@leyman/demo-openapi-server@file:demos/openapi/server(@cloudflare/workers-types@5.20261207.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(eslint@10.16.0(supports-color@8.1.1))(kysely@0.29.9)':
     dependencies:
-      '@hono/node-server': 2.1.11(hono@5.0.0)
+      '@hono/node-server': 2.1.13(hono@5.0.0)
       '@leyman/demo-openapi-database': file:demos/openapi/database(@cloudflare/workers-types@5.20261207.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
       '@leyman/demo-openapi-spec': file:demos/openapi/spec(eslint@10.16.0(supports-color@8.1.1))
       ajv: 8.20.0
