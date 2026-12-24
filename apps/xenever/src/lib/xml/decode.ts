@@ -4,14 +4,18 @@ import { XeneverXmlError } from '#internal/lib/errors.js';
  * @import { parse } from '#internal/lib/parse.js'
  */
 
+// Byte order marks as Latin-1 reads them ([XML 1.0 Appendix F](https://www.w3.org/TR/xml/#sec-guessing))
+const utf16beMark = '\u{FE}\u{FF}';
+const utf16leMark = '\u{FF}\u{FE}';
+const utf8Mark = '\u{EF}\u{BB}\u{BF}';
+
 /**
- * Byte order marks as Latin-1 reads them, and the encoding each is of
- * ([XML 1.0 Appendix F](https://www.w3.org/TR/xml/#sec-guessing)).
+ * Byte order marks, and the encoding each is of.
  */
 const byteOrderMarks = [
-    { mark: '\u{FE}\u{FF}', encoding: 'utf-16be' },
-    { mark: '\u{FF}\u{FE}', encoding: 'utf-16le' },
-    { mark: '\u{EF}\u{BB}\u{BF}', encoding: 'utf8' },
+    { mark: utf16beMark, encoding: 'utf-16be' },
+    { mark: utf16leMark, encoding: 'utf-16le' },
+    { mark: utf8Mark, encoding: 'utf8' },
 ] as const;
 
 /**
