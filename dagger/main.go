@@ -644,7 +644,11 @@ func playwrightService() *dagger.Service {
 		WithWorkdir("/home/pwuser").
 		WithExposedPort(3000).
 		AsService(dagger.ContainerAsServiceOpts{
-			Args: []string{"npx", "--yes", "playwright@" + playwrightVersion, "run-server", "--port", "3000", "--host", "0.0.0.0"},
+			// The server exits once its stdin closes, and a service's is closed from the start, so it reads a FIFO that it
+			// also holds open for writing, which never ends:
+			// https://github.com/microsoft/playwright/blob/v1.66.0/packages/playwright-core/src/cli/driver.ts#L89-L90
+			Args: []string{"sh", "-c", "mkfifo stdin && exec npx --yes playwright@" + playwrightVersion +
+				" run-server --port 3000 --host 0.0.0.0 <> stdin"},
 		})
 }
 
