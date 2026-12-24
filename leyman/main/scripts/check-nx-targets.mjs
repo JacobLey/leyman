@@ -217,6 +217,7 @@ for (const file of projectFiles) {
 const awaitedPatterns = new Map([
     ['{workspaceRoot}/go.work', 'Go reads it from any parent directory as soon as there is one'],
     ['{workspaceRoot}/go.work.sum', 'Goes with `go.work`'],
+    ['{workspaceRoot}/.changeset/*.md', 'A release uses up every changeset'],
     [
         '{workspaceRoot}/.claude/**/*',
         'Nx skips links, all `.claude` has now, but check-fork-manifest must see a file added there',
