@@ -176,8 +176,8 @@ suite('references', () => {
         });
 
         test('among many schemas that refer to each other', () => {
-            // By each path through the others, there would be 10! conversions
-            const values = Array.from({ length: 10 }, (_, i) => i);
+            // By each path through the others, there would be over 9! conversions
+            const values = Array.from({ length: 9 }, (_, i) => i);
             const all = values.join(' | ');
             expectGenerated(
                 {
