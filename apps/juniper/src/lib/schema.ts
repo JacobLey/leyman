@@ -1618,11 +1618,11 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
     }
 
     static {
-        collectDefinitions = (schemas, { definitionsPath, openApi30 = false }) => {
-            const definitions = createDefinitions({
-                openApi30,
-                definitionsPath: definitionsPath ?? COMPONENTS_PATH,
-            });
+        collectDefinitions = (
+            schemas,
+            { definitionsPath = COMPONENTS_PATH, openApi30 = false }
+        ) => {
+            const definitions = createDefinitions({ openApi30, definitionsPath });
             // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Every `Schema` is an `AbstractSchema`: the interface is only its public type
             for (const schema of schemas as readonly AbstractSchema<SchemaGenerics<unknown>>[]) {
                 AbstractSchema.#getChildSchema.bind(schema.constructor as typeof AbstractSchema)(
