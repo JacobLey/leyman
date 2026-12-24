@@ -146,7 +146,9 @@ export const createDatabase = async (label: string, sql: readonly string[]): Pro
         admin: async statements => run(url, statements),
         drop: async () => {
             await pool.end();
-            await run(server, `DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+            // Without `FORCE`, Postgres waits for the pool's connections, which are still closing:
+            // https://github.com/brianc/node-postgres/issues/2328
+            await run(server, `DROP DATABASE IF EXISTS ${name}`);
         },
     };
 };
