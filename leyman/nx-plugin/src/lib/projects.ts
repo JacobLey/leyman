@@ -73,7 +73,7 @@ export const loadProjects = async (
                 packageJson?.devDependencies,
                 packageJson?.optionalDependencies,
                 packageJson?.peerDependencies,
-            ].flatMap(field => Object.keys(field ?? {}))
+            ].flatMap((field = {}) => Object.keys(field))
         )
     );
     return loaded.map(({ packageJson, present, projectJson, root }) => ({

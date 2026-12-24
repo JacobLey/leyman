@@ -307,7 +307,7 @@ export const assertOptions: (
             `Invalid @leyman/nx-plugin options in ${where}:`,
             ...issues.map(({ message, path = [] }) => {
                 // Juniper-validator gives each segment as the key itself, never as an object
-                const keys = path.map(key => String(key as PropertyKey));
+                const keys = (path as readonly PropertyKey[]).map(String);
                 const at = keys.map(key => `/${key}`).join('');
                 // The path ends at the unknown property
                 if (message === additionalPropertyMessage) {
