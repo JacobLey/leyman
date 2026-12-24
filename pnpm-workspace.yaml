@@ -155,9 +155,9 @@ catalog:
   '@abapify/ts-xsd': ^0.4.94
   '@apidevtools/swagger-parser': ^13.1.0
   '@arethetypeswrong/core': ^0.18.5
-  '@aws-sdk/client-dynamodb': ^3.1192.0
-  '@aws-sdk/client-eventbridge': ^3.1192.0
-  '@aws-sdk/client-sqs': ^3.1192.0
+  '@aws-sdk/client-dynamodb': ^3.1193.0
+  '@aws-sdk/client-eventbridge': ^3.1193.0
+  '@aws-sdk/client-sqs': ^3.1193.0
   '@biomejs/biome': ^2.6.11
   '@changesets/cli': ^3.2.0
   # Pinned exactly: the versions lamassu's comparison report (`e2e/lamassu-comparison`) runs and names, with the
@@ -181,8 +181,8 @@ catalog:
   json-schema-to-ts: ^3.1.1
   json-schema-to-typescript: ^16.0.0
   json-schema-to-zod: ^2.8.1
-  '@modelcontextprotocol/client': ^2.5.0
-  '@modelcontextprotocol/server': ^2.5.0
+  '@modelcontextprotocol/client': ^2.6.0
+  '@modelcontextprotocol/server': ^2.6.0
   '@naxodev/gonx': ^5.0.2
   '@noble/hashes': ^2.5.0
   '@nx/devkit': ^24.1.1
@@ -262,7 +262,7 @@ catalog:
   mdast-util-gfm: ^3.1.0
   mdast-util-to-string: ^4.0.0
   micromark-extension-gfm: ^3.0.0
-  miniflare: ^5.20261210.1
+  miniflare: ^5.20261216.0
   mocha: ^12.0.3
   normalize-exception: ^4.0.1
   nx: ^24.1.1
@@ -311,7 +311,7 @@ catalog:
   # The docs theme's components import it; the version VitePress itself depends on.
   vue: ^3.5.47
   whatwg-url: ^17.3.2
-  wrangler: ^4.175.0
+  wrangler: ^4.176.0
   xml-xsd-engine: ^1.7.4
   xmllint-wasm: ^5.3.0
   yaml: ^2.9.1
