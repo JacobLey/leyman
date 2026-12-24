@@ -86,4 +86,4 @@ export const startWorker = async (issuer: string): Promise<{ env: Env; miniflare
  *
  * @returns a hash, as Nx's are: digits only
  */
-export const uniqueHash = (): string => BigInt(`0x${randomUUID().replaceAll('-', '')}`).toString();
+export const uniqueHash = (): string => String(BigInt(`0x${randomUUID().replaceAll('-', '')}`));

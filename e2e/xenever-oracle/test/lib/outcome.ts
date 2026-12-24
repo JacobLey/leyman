@@ -93,9 +93,7 @@ export const parseOutcome = (
 ): Result => {
     const element = set.elements.find(
         candidate =>
-            root !== null &&
-            candidate.name === root.localName &&
-            (candidate.namespace ?? null) === root.namespace
+            candidate.name === root?.localName && (candidate.namespace ?? null) === root.namespace
     );
     const rootNamespace = root?.namespace ?? null;
     const noDeclaration: Result = {

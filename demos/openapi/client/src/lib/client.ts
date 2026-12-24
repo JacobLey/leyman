@@ -114,7 +114,12 @@ export class NotesClient {
         options: CallOptions = {}
     ): Promise<OperationResult<Id>> {
         const route = routes.get(operationId)!;
-        const { path, query, header, body } = input as {
+        const {
+            path,
+            query,
+            header = {},
+            body,
+        } = input as {
             readonly path?: Readonly<Record<string, string>>;
             readonly query?: Readonly<Record<string, number | string | undefined>>;
             readonly header?: Readonly<Record<string, string | undefined>>;
@@ -140,7 +145,7 @@ export class NotesClient {
 
         const headers = new Headers({ accept: 'application/json' });
         // OpenAPI ignores header parameters named Accept, Content-Type or Authorization, so none is overwritten below
-        const headerParameters = Object.entries(header ?? {});
+        const headerParameters = Object.entries(header);
         for (const [name, value] of headerParameters) {
             if (value !== undefined) {
                 headers.set(name, value);

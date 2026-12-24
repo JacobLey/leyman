@@ -55,7 +55,7 @@ suite('bind', () => {
     class ExtendsBar extends Bar {
         public readonly val2: number;
         public constructor(val2: number) {
-            super(val2.toString());
+            super(String(val2));
             this.val2 = val2;
         }
     }
