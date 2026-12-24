@@ -114,7 +114,8 @@ suite('loadXsd polymorphism', () => {
                 `${family}<xs:element name="token" type="xs:token"/>
                 <xs:element name="code" type="t:Code"/>
                 <xs:element name="int" type="xs:int"/>
-                <xs:element name="date" type="xs:date"/>`,
+                <xs:element name="date" type="xs:date"/>
+                <xs:element name="either" type="t:Either"/>`,
                 { attributes: tns }
             );
             expect(elements.map(element => typesOf(element))).to.deep.equal([
@@ -122,6 +123,8 @@ suite('loadXsd polymorphism', () => {
                 ['Short', 'Tagged'],
                 null,
                 null,
+                // Its member, and what derives from that
+                ['Code', 'Short', 'Tagged'],
             ]);
         });
 

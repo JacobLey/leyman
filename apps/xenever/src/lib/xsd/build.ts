@@ -730,6 +730,12 @@ export class SchemaBuilder {
      */
     readonly #declarations = new Map<Element, Located>();
     /**
+     * The named types that aren't abstract and have each type among their base types, or those types' own, in
+     * document order. An element may be of any type, so searching them all for each would take the square of
+     * their number.
+     */
+    readonly #derivedTypes = new Map<Type, Type[]>();
+    /**
      * The `types` getter of each type, by the derivations blocked for the element, `null` when
      * `xsi:type` may select no other type: one function per type and block, as declarations of one name in a
      * content model must be the same.
@@ -1356,6 +1362,9 @@ export class SchemaBuilder {
             .map(({ type }) => type)
             .filter(type => type.kind !== 'complex' || type.abstract !== true);
         this.#concreteTypes = candidates;
+        for (const candidate of candidates) {
+            this.#addToAncestors(candidate);
+        }
         for (const [declaration, at] of this.#declarations) {
             const { type } = declaration;
             if (type.kind === 'complex') {
@@ -1364,6 +1373,46 @@ export class SchemaBuilder {
                 this.#assignValidatingTypes(declaration, type, at, candidates);
             }
         }
+    }
+
+    /**
+     * Adds a type to the `#derivedTypes` of each type it derives from by its base types.
+     *
+     * @param type - a named type that isn't abstract
+     */
+    #addToAncestors(type: Type): void {
+        let ancestor = this.#derivationStep(type)?.base;
+        // Every type is filled in by now, which reports one that derives from itself.
+        while (ancestor) {
+            const derived = this.#derivedTypes.get(ancestor);
+            if (derived) {
+                derived.push(type);
+            } else {
+                this.#derivedTypes.set(ancestor, [type]);
+            }
+            ancestor = this.#derivationStep(ancestor)?.base;
+        }
+    }
+
+    /**
+     * The named types that may derive from a type, whatever the method: a union's members do, and what derives
+     * from them, though it is the base type of none.
+     *
+     * @param type - an element's type
+     * @param candidates - the named types that aren't abstract, in document order
+     * @returns the types, in document order
+     */
+    #derivedFrom(type: Type, candidates: readonly Type[]): readonly Type[] {
+        const derived = this.#derivedTypes.get(type) ?? [];
+        if (type.kind !== 'union') {
+            return derived;
+        }
+        const all = new Set([
+            ...derived,
+            ...type.members,
+            ...type.members.flatMap(member => this.#derivedTypes.get(member) ?? []),
+        ]);
+        return candidates.filter(candidate => all.has(candidate));
     }
 
     /**
@@ -1451,7 +1500,7 @@ export class SchemaBuilder {
         if (getter === undefined) {
             // A simple type derives from no complex type but `xs:anyType`.
             const isComplex = type.kind === 'complex' && type !== this.#builtins.get('anyType');
-            const types = candidates.filter(
+            const types = this.#derivedFrom(type, candidates).filter(
                 candidate =>
                     candidate !== type &&
                     (!isComplex || candidate.kind === 'complex') &&
