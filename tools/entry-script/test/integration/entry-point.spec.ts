@@ -97,9 +97,19 @@ suite('Entry point', () => {
             const success = { code: 0, stderr: '', stdout: '' };
 
             expect(await runScript('entry-script-never-settles.js', 'exit')).to.deep.equal(success);
+        });
+
+        test('Can exit from work started once the process had none', async () => {
+            const success = { code: 0, stderr: '', stdout: '' };
+
             expect(await runScript('entry-script-never-settles.js', 'exitLater')).to.deep.equal(
                 success
             );
+            expect(
+                await runScript('entry-script-never-settles.js', 'exitOnceListening')
+            ).to.deep.equal(success);
+            // By a listener added before `main` runs
+            expect(await runScript('entry-script-listens-early.js')).to.deep.equal(success);
         });
 
         test('Keeps an exit code that was set', async () => {

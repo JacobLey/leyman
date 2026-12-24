@@ -1,4 +1,5 @@
 import type { Writable } from 'node:stream';
+import { createHook } from 'node:async_hooks';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { defaultImport } from 'default-import';
@@ -69,22 +70,34 @@ const { resolve } = createRequire(import.meta.url);
 const unsettledExitCode = 13;
 
 /**
+ * Types of asynchronous resources that don't keep a process alive: what runs before Node.js gets to the next event.
+ */
+const settledByItself: ReadonlySet<string> = new Set(['Microtask', 'PROMISE', 'TickObject']);
+
+/**
  * Run a script, and fail the process if it ends while `main` is still waiting, for something that can no longer happen.
  * Node.js does the same for a top-level `await`, but doesn't see a promise that nothing awaits there.
  *
- * Only a process that runs out of work counts: a `main` that calls `process.exit()` has decided how it ends.
+ * Only a process that runs out of work counts: a `main` that calls `process.exit()` has decided how it ends. A
+ * `beforeExit` listener that calls it at once, without a code, hasn't: there was no work left by then.
  *
  * @param path - Node.js process entry point, for the message
  * @param script - script to run
  */
 const runScript = async (path: string, script: Main): Promise<void> => {
     let isOutOfWork = false;
+    // Another `beforeExit` listener may start more work, such as a timer or a request. Told as it starts, since its
+    // callback may exit before any of ours would run.
+    const newWork = createHook({
+        init: (_id, type) => {
+            if (!settledByItself.has(type)) {
+                isOutOfWork = false;
+            }
+        },
+    });
     const onBeforeExit = (): void => {
         isOutOfWork = true;
-        // Only runs if another listener started more work. It doesn't keep the process alive by itself.
-        setImmediate(() => {
-            isOutOfWork = false;
-        }).unref();
+        newWork.enable();
     };
     const onExit = (): void => {
         if (!(isOutOfWork && process.exitCode === undefined)) {
@@ -96,11 +109,13 @@ const runScript = async (path: string, script: Main): Promise<void> => {
         );
         process.exitCode = unsettledExitCode;
     };
-    process.on('beforeExit', onBeforeExit);
+    // Before any listener the script added as it was imported
+    process.prependListener('beforeExit', onBeforeExit);
     process.on('exit', onExit);
     try {
         await script.main(args);
     } finally {
+        newWork.disable();
         process.off('beforeExit', onBeforeExit);
         process.off('exit', onExit);
     }

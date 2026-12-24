@@ -1,3 +1,4 @@
+import { createServer } from 'node:net';
 import { EntryScript, ExpectedError } from 'entry-script';
 import { tracker } from './tracker.js';
 
@@ -48,14 +49,28 @@ const exit = (): void => {
     process.exit();
 };
 
+/**
+ * Exits from a timer that is due before the event loop gets to anything else.
+ */
+export const exitOnceDue = (): void => {
+    setTimeout(exit, 1);
+    const due = performance.now() + 5;
+    while (performance.now() < due) {
+        // Keeps the process busy until then
+    }
+};
+
 const endings: Partial<Record<string, () => void>> = {
     exit: () => {
         setTimeout(exit, 0);
     },
     // Starts more work once the process has none, and exits from there
     exitLater: () => {
+        process.once('beforeExit', exitOnceDue);
+    },
+    exitOnceListening: () => {
         process.once('beforeExit', () => {
-            setTimeout(exit, 1);
+            createServer().listen(0, exit);
         });
     },
     exitCode: () => {
