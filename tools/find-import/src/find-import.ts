@@ -39,6 +39,8 @@ const isFile = async (filePath: string): Promise<boolean> => {
     }
 };
 
+const byteOrderMark = '\u{FEFF}';
+
 /**
  * Reads and parses a JSON file.
  *
@@ -51,7 +53,7 @@ const isFile = async (filePath: string): Promise<boolean> => {
  */
 const readJson = async (filePath: string): Promise<unknown> => {
     const text = await readFile(filePath, 'utf8');
-    return JSON.parse(text.startsWith('\u{FEFF}') ? text.slice(1) : text);
+    return JSON.parse(text.startsWith(byteOrderMark) ? text.slice(1) : text);
 };
 
 /**
