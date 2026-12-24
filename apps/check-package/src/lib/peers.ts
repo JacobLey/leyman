@@ -243,7 +243,7 @@ export const peerProblems = async ({
                 packageJson.dependencies,
                 packageJson.peerDependencies,
                 packageJson.optionalDependencies,
-            ].flatMap(dependencies => Object.keys(dependencies ?? {}))
+            ].flatMap((dependencies = {}) => Object.keys(dependencies))
         ),
     ].toSorted((a, b) => Number(a > b) - Number(a < b));
     const exceptions = await peerExceptionsOf(cwd, packWith);

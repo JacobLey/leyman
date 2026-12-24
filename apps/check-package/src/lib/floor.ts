@@ -161,7 +161,7 @@ export const floorProblems = async ({
                 packageJson.dependencies,
                 packageJson.peerDependencies,
                 packageJson.optionalDependencies,
-            ].flatMap(dependencies => Object.keys(dependencies ?? {}))
+            ].flatMap((dependencies = {}) => Object.keys(dependencies))
         ),
     ].toSorted((a, b) => Number(a > b) - Number(a < b));
     const problems = await Promise.all([
