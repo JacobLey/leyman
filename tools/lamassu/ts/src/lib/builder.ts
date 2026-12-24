@@ -1188,8 +1188,8 @@ export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesI
         checkKeys(written, at, ['views', 'writes']);
         checkKeys(written.views, `${at}/views`, Object.keys(resource.views));
         const codeRules = new Map<string, CodeRule>();
-        const collectCode = (list: readonly Rule[] | undefined): RuleDocument[] =>
-            (list ?? []).map(rule => {
+        const collectCode = (list: readonly Rule[] = []): RuleDocument[] =>
+            list.map(rule => {
                 for (const codeRule of rule.code) {
                     const known = codeRules.get(codeRule.document.name);
                     if (known !== undefined && !isSameCode(known, codeRule)) {

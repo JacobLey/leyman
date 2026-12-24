@@ -247,7 +247,7 @@ export const checkCandidates = async <
         ]);
     }
     const { visible } = await gate.filter(resource, rows, { views });
-    const allowed = new Set(visible.map(row => idOf(row as Row)));
+    const allowed = new Set(visible.map(row => idOf(row)));
     const isExact = scope.exact && options.isExact !== false;
     report(check, [
         ...[...allowed]
@@ -486,7 +486,7 @@ export const compareWithReference = async <
     const failures: string[] = [];
     for (const view of options.views) {
         const { visible } = await gate.filter(resource, rows, { views: [view] });
-        const allowed = new Set(visible.map(row => idOf(row as Row)));
+        const allowed = new Set(visible.map(row => idOf(row)));
         for (const row of rows) {
             const isAllowed = allowed.has(idOf(row));
             if (isAllowed !== options.reference(row as In, view)) {
@@ -583,7 +583,7 @@ export const checkImplies = async <T extends PolicyTypes, R extends ResourceName
     const [allowedFrom, allowedTo] = await Promise.all(
         [from, to].map(async view => {
             const { visible } = await gate.filter(resource, rows, { views: [view] });
-            return new Set(visible.map(row => idOf(row as Row)));
+            return new Set(visible.map(row => idOf(row)));
         })
     );
     report(
@@ -641,7 +641,7 @@ export const checkBoundaryCoversAllow = async <
             principal,
         } as GateOptions<T>) as unknown as AnyGate;
         const { visible } = await gate.filter(resource, rows, { views: [view] });
-        return new Set(visible.map(row => idOf(row as Row)));
+        return new Set(visible.map(row => idOf(row)));
     };
     const ownRights = await seen({ kind: 'user', id: subject });
     const boundary = await seen({
