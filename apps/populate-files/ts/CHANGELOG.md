@@ -1,5 +1,20 @@
 # populate-files
 
+## 3.1.0
+
+### Minor Changes
+
+- df6a09a: A signed file with merge conflicts is generated again, without `force`, if both sides are signed. Its manual sections are kept, unless one differs between the sides: that fails with a `PopulateFilesOwnershipError` of the new reason `'conflicted-section'`, and writes nothing. Before, it was refused as malformed.
+- 52ded8d: A manifest with merge conflicts, and the unsigned files it lists, are generated again without `force`. An unsigned file that both sides list with different hashes is overwritten. Any other must still match its hash. `populateFile` keeps the entries of other files, and one that both sides don't list the same is recorded as out of date, to be generated next. Before, a manifest with conflicts was refused as invalid.
+
+### Patch Changes
+
+- 7b35b27: When several files can't be overwritten, `populateFiles` fails for the first one in the order given. It could be any of them, depending on which was read first.
+- Updated dependencies [f8f567d]
+- Updated dependencies [f8f567d]
+- Updated dependencies [ed903da]
+  - generated-signature@0.5.0
+
 ## 3.0.0
 
 ### Major Changes

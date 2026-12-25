@@ -1,5 +1,18 @@
 # genever
 
+## 0.14.1
+
+### Patch Changes
+
+- Updated dependencies [df6a09a]
+- Updated dependencies [f8f567d]
+- Updated dependencies [7b35b27]
+- Updated dependencies [52ded8d]
+- Updated dependencies [f8f567d]
+- Updated dependencies [ed903da]
+  - populate-files@3.1.0
+  - generated-signature@0.5.0
+
 ## 0.14.0
 
 ### Minor Changes
