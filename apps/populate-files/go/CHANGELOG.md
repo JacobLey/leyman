@@ -1,5 +1,9 @@
 # populate-files-go
 
+## 0.6.0
+
+- A manifest with merge conflicts, and the unsigned files it lists, are generated again without `Force`. An unsigned file that both sides list with different hashes is overwritten. Any other must still match its hash. `PopulateFile` keeps the entries of other files, and one that both sides don't list the same is recorded as out of date, to be generated next. Before, a manifest with conflicts was refused as invalid.
+
 ## 0.5.0
 
 - A signed file with merge conflicts is generated again, without `Force`, if both sides are signed. Its manual sections are kept, unless one differs between the sides: that fails with the new `OwnershipConflictedSection`, and writes nothing. Before, it was refused as malformed.

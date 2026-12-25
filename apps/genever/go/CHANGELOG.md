@@ -1,5 +1,9 @@
 # genever-go
 
+## 0.7.0
+
+- An output file and a `--manifest` with merge conflicts are generated again without `--force`, using [populate-files 0.6.0](../../../apps/populate-files/go/CHANGELOG.md#060). Outputs that share a manifest can be generated in any order.
+
 ## 0.6.0
 
 - An output file with merge conflicts, written with `--signed`, is generated again without `--force`, using [populate-files 0.5.0](../../../apps/populate-files/go/CHANGELOG.md#050).

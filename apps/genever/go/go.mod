@@ -3,8 +3,8 @@ module github.com/JacobLey/leyman/apps/genever/go
 go 1.24
 
 require (
-	github.com/JacobLey/leyman/apps/populate-files/go v0.5.0
-	github.com/JacobLey/leyman/tools/generated-signature/go v0.3.0
+	github.com/JacobLey/leyman/apps/populate-files/go v0.6.0
+	github.com/JacobLey/leyman/tools/generated-signature/go v0.4.0
 )
 
 require go.yaml.in/yaml/v3 v3.0.6

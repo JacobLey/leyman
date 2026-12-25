@@ -1,5 +1,9 @@
 # generated-signature-go
 
+## 0.4.0
+
+- `ParseManifestSides` reads a manifest that may have merge conflicts, as Git leaves them, into both of its sides.
+
 ## 0.3.0
 
 - `MergeSections` takes an existing file with merge conflicts, as Git leaves them. It keeps each manual section that is the same on both sides, or that only one side has. `MergeResult` has a new `Conflicts` field, with the ids of the sections that differ, for which `Text` has the generated body: check it before writing, as you do `Orphans`.
