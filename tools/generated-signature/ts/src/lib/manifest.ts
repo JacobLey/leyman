@@ -1,5 +1,6 @@
 import type { VerifyResult } from './signature.js';
 import { createHash } from 'node:crypto';
+import { splitConflicts } from './conflict.js';
 import { GeneratedSignatureManifestError } from './errors.js';
 import { verify } from './signature.js';
 
@@ -122,7 +123,8 @@ export const parseManifest = (text: string): Manifest => {
     try {
         parsed = JSON.parse(text);
     } catch (err) {
-        throw new GeneratedSignatureManifestError('not valid JSON', { cause: err });
+        const detail = splitConflicts(text) === null ? 'not valid JSON' : 'it has merge conflicts';
+        throw new GeneratedSignatureManifestError(detail, { cause: err });
     }
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
         throw new GeneratedSignatureManifestError('not an object');
@@ -142,6 +144,23 @@ export const parseManifest = (text: string): Manifest => {
         entries[path] = entry;
     }
     return { version, files: entries };
+};
+
+/**
+ * Parse and validate a manifest that may have merge conflicts, as Git leaves them.
+ *
+ * @param text - manifest file content
+ * @returns the manifest, or both sides of its conflicts: ours, then theirs
+ * @throws {GeneratedSignatureManifestError} if the text, or a side of its conflicts, is not a valid manifest
+ */
+export const parseManifestSides = (
+    text: string
+): readonly [Manifest] | readonly [ours: Manifest, theirs: Manifest] => {
+    // JSON has no line that starts with a conflict marker, so a manifest can't be mistaken for one with conflicts
+    const conflict = splitConflicts(text);
+    return conflict === null
+        ? [parseManifest(text)]
+        : [parseManifest(conflict.ours), parseManifest(conflict.theirs)];
 };
 
 /**

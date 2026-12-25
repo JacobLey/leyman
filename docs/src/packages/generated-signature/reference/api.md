@@ -114,12 +114,13 @@ For any other file, pass `comment` instead of `filePath`.
 
 Helpers for the [manifest format](/packages/generated-signature/reference/format#manifest).
 
-| Function                                             | Description                                                                                                                                          |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contentHash(content: string \| Uint8Array): string` | `v1:` and 32 hex characters of SHA-256. `\r\n` counts as `\n`, also in bytes. Manual sections are **not** left out.                                  |
-| `verifyManifestEntry(content, entry): VerifyResult`  | `'valid'` or `'invalid'` for a `hash` entry, and [`verify()`](#verify-text)'s result for an `inline` entry. `content` is a `string` or `Uint8Array`. |
-| `parseManifest(text): Manifest`                      | Parses and validates a manifest. Throws `GeneratedSignatureManifestError` if it isn't one.                                                           |
-| `serializeManifest(files): string`                   | Manifest text for a `Record<string, ManifestEntry>`, with paths and inputs sorted by UTF-16 code unit, so the output doesn't depend on write order.  |
+| Function                                             | Description                                                                                                                                                                                  |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contentHash(content: string \| Uint8Array): string` | `v1:` and 32 hex characters of SHA-256. `\r\n` counts as `\n`, also in bytes. Manual sections are **not** left out.                                                                          |
+| `verifyManifestEntry(content, entry): VerifyResult`  | `'valid'` or `'invalid'` for a `hash` entry, and [`verify()`](#verify-text)'s result for an `inline` entry. `content` is a `string` or `Uint8Array`.                                         |
+| `parseManifest(text): Manifest`                      | Parses and validates a manifest. Throws `GeneratedSignatureManifestError` if it isn't one.                                                                                                   |
+| `parseManifestSides(text): readonly Manifest[]`      | Parses a manifest that may have merge conflicts, as Git leaves them: the one manifest, or both sides, ours first. Throws `GeneratedSignatureManifestError` if a side isn't a valid manifest. |
+| `serializeManifest(files): string`                   | Manifest text for a `Record<string, ManifestEntry>`, with paths and inputs sorted by UTF-16 code unit, so the output doesn't depend on write order.                                          |
 
 ```ts
 // @filename: node.d.ts
@@ -150,4 +151,4 @@ Every error extends the abstract `GeneratedSignatureError`.
 | `GeneratedSignatureMalformedError`    | `reason: MalformedReason`, `line: number` | A token or manual section can't be read. `reason` is one of `'duplicate-section'`, `'duplicate-signature'`, `'invalid-section-id'`, `'merge-conflict'`, `'nested-section'`, `'unclosed-section'`, `'unopened-section'`, `'unsupported-version'`, and `line` is 1-indexed. |
 | `GeneratedSignatureCommentStyleError` | `filePath: string`                        | No comment syntax is known for a file.                                                                                                                                                                                                                                    |
 | `GeneratedSignatureSectionIdError`    | `id: string`                              | `manualSection()` gets an invalid id.                                                                                                                                                                                                                                     |
-| `GeneratedSignatureManifestError`     |                                           | `parseManifest()` gets text that isn't a valid manifest.                                                                                                                                                                                                                  |
+| `GeneratedSignatureManifestError`     |                                           | `parseManifest()` or `parseManifestSides()` gets text that isn't a valid manifest.                                                                                                                                                                                        |

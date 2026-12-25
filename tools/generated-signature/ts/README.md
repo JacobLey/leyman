@@ -233,12 +233,13 @@ A manifest is a JSON file recording generated files that don't carry their own t
 - `hash` is the [`contentHash`](#contenthashcontent) of the file. `signature: "inline"` means the file carries its own token, which is checked instead.
 - `inputs` is optional, and holds hashes of what produced the file, written and checked by the generator. This package doesn't interpret it.
 
-| Function                                                                            | Description                                                                                                                                                                 |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <a id="contenthashcontent"></a>`contentHash(content: string \| Uint8Array): string` | `v1:` and 32 hex characters of SHA-256. `\r\n` counts as `\n`, also in bytes. Manual sections are **not** excluded, so a file with manual sections should be signed inline. |
-| `verifyManifestEntry(content: string \| Uint8Array, entry): VerifyResult`           | `valid` or `invalid` for a `hash` entry; [`verify()`](#verifytext)'s result for an `inline` entry.                                                                          |
-| `parseManifest(text): Manifest`                                                     | Parses and validates. Throws `GeneratedSignatureManifestError` if the text is not a valid manifest.                                                                         |
-| `serializeManifest(files): string`                                                  | Manifest text, with paths and inputs sorted by UTF-16 code unit, so the output doesn't depend on write order.                                                               |
+| Function                                                                            | Description                                                                                                                                                                                  |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <a id="contenthashcontent"></a>`contentHash(content: string \| Uint8Array): string` | `v1:` and 32 hex characters of SHA-256. `\r\n` counts as `\n`, also in bytes. Manual sections are **not** excluded, so a file with manual sections should be signed inline.                  |
+| `verifyManifestEntry(content: string \| Uint8Array, entry): VerifyResult`           | `valid` or `invalid` for a `hash` entry; [`verify()`](#verifytext)'s result for an `inline` entry.                                                                                           |
+| `parseManifest(text): Manifest`                                                     | Parses and validates. Throws `GeneratedSignatureManifestError` if the text is not a valid manifest.                                                                                          |
+| `parseManifestSides(text): readonly Manifest[]`                                     | Parses a manifest that may have merge conflicts, as Git leaves them: the one manifest, or both sides, ours first. Throws `GeneratedSignatureManifestError` if a side isn't a valid manifest. |
+| `serializeManifest(files): string`                                                  | Manifest text, with paths and inputs sorted by UTF-16 code unit, so the output doesn't depend on write order.                                                                                |
 
 ---
 
@@ -251,7 +252,7 @@ All errors extend the abstract `GeneratedSignatureError`.
 | `GeneratedSignatureMalformedError`    | `reason: MalformedReason`, `line: number` | A token or manual section can't be interpreted. `reason` is one of `'duplicate-section'`, `'duplicate-signature'`, `'invalid-section-id'`, `'merge-conflict'`, `'nested-section'`, `'unclosed-section'`, `'unopened-section'`, `'unsupported-version'`. |
 | `GeneratedSignatureCommentStyleError` | `filePath: string`                        | No comment syntax is known for a file.                                                                                                                                                                                                                  |
 | `GeneratedSignatureSectionIdError`    | `id: string`                              | `manualSection()` gets an invalid id.                                                                                                                                                                                                                   |
-| `GeneratedSignatureManifestError`     |                                           | `parseManifest()` gets text that is not a valid manifest.                                                                                                                                                                                               |
+| `GeneratedSignatureManifestError`     |                                           | `parseManifest()` or `parseManifestSides()` gets text that is not a valid manifest.                                                                                                                                                                     |
 
 ## ESLint rules
 

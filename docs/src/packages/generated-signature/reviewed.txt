@@ -2,14 +2,14 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- generated-signature`, never by hand.
-4df7e3fd8f2f4d0aa945104418a209d54567919ada3ca576ee7b2a13aa0dc0ec  tools/generated-signature/go/README.md
-8bf15169ce7ec119cf04f39495eafcc00bb4dc2c12a167f72c1ad9cad19e73e8  tools/generated-signature/ts/README.md
+ef272b543296595349f94b87b37e637aaa7038c63228bf0f37db1a57c304aed5  tools/generated-signature/go/README.md
+65f19320ab089c729b8401876d8feee88ff2e909f1693e9bc321c84e78377d0a  tools/generated-signature/ts/README.md
 f34813c0803adb67a918c421a48ea061605d4358e6109a8d440f89238b4c3530  tools/generated-signature/ts/dist/eslint/plugin.d.ts
 30516bd7738b0ab98dbfb3d5e848dafb48cc0b6fa3e69c028efa009d205e7850  tools/generated-signature/ts/dist/eslint/rules/valid.d.ts
-0f51865f57726fbabbd564e6d4d78edf7c9d40efd3c93d172497e5ddde3cb038  tools/generated-signature/ts/dist/generated-signature.d.ts
+859fd63b094648e07f3df4997ce7a5c81cc785eb2ef61e5b95719fd565b8ef17  tools/generated-signature/ts/dist/generated-signature.d.ts
 3d4ef36d7b01fdb64ab38ac7fcc25c6b99167eb4ed9b946f121b62705f060cf0  tools/generated-signature/ts/dist/lib/comment-style.d.ts
 e8d6d6d92ab9c389bef71330c4e10a720968a1e60e5146e4851df4d46d96abb7  tools/generated-signature/ts/dist/lib/errors.d.ts
-a8159ce719b0b3abcb639dc34cd84b694c61b02ae653ceff2dfb390f2fbad105  tools/generated-signature/ts/dist/lib/manifest.d.ts
+dc6a064dcb2d20ea91511377d269369a97fcf1d89f60d2c5cbb2da78313421eb  tools/generated-signature/ts/dist/lib/manifest.d.ts
 fc11fbf3597fbc47edaddbd1f9fc30e9741186b706aa3f9c0a9fee12abaef148  tools/generated-signature/ts/dist/lib/merge.d.ts
 8c199127235abd02b0693427a9ef828b9f64f73743b9bc21bca9e123b2e3752e  tools/generated-signature/ts/dist/lib/sections.d.ts
 ae0228bed6a88f17d138aebb38f6db715aae8266c4b0d8d76449b0a0164f8362  tools/generated-signature/ts/dist/lib/signature.d.ts

@@ -106,6 +106,12 @@ type testVectors struct {
 		Description string           `json:"description"`
 		Text        string           `json:"text"`
 	} `json:"parseManifest"`
+	ParseManifestSides []struct {
+		Error       *vectorError       `json:"error"`
+		Description string             `json:"description"`
+		Text        string             `json:"text"`
+		Sides       []map[string]entry `json:"sides"`
+	} `json:"parseManifestSides"`
 	SerializeManifest []struct {
 		Files       map[string]entry `json:"files"`
 		Description string           `json:"description"`
@@ -327,13 +333,35 @@ func TestParseManifestVectors(t *testing.T) {
 			continue
 		}
 
-		if err != nil || manifest.Version != 1 || !maps.EqualFunc(manifest.Files, vector.Files,
-			func(got generatedsignature.ManifestEntry, expected entry) bool {
-				// Inputs are compared by presence, as an empty and a missing map are serialized differently.
-				return got.Hash == expected.Hash && got.Inline == (expected.Signature == "inline") &&
-					(got.Inputs == nil) == (expected.Inputs == nil) && maps.Equal(got.Inputs, expected.Inputs)
-			}) {
+		if err != nil || !isManifest(manifest, vector.Files) {
 			t.Errorf("%s: got %v, %v", vector.Description, manifest, err)
+		}
+	}
+}
+
+// isManifest is whether a manifest lists a vector's files.
+func isManifest(manifest generatedsignature.Manifest, files map[string]entry) bool {
+	return manifest.Version == 1 && maps.EqualFunc(manifest.Files, files,
+		func(got generatedsignature.ManifestEntry, expected entry) bool {
+			// Inputs are compared by presence, as an empty and a missing map are serialized differently.
+			return got.Hash == expected.Hash && got.Inline == (expected.Signature == "inline") &&
+				(got.Inputs == nil) == (expected.Inputs == nil) && maps.Equal(got.Inputs, expected.Inputs)
+		})
+}
+
+func TestParseManifestSidesVectors(t *testing.T) {
+	t.Parallel()
+
+	for _, vector := range readVectors(t).ParseManifestSides {
+		sides, err := generatedsignature.ParseManifestSides([]byte(vector.Text))
+		if vector.Error != nil {
+			expectError(t, vector.Description, err, vector.Error)
+
+			continue
+		}
+
+		if err != nil || !slices.EqualFunc(sides, vector.Sides, isManifest) {
+			t.Errorf("%s: got %v, %v", vector.Description, sides, err)
 		}
 	}
 }

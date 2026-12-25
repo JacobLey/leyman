@@ -13,6 +13,7 @@ import {
     manualSection,
     mergeSections,
     parseManifest,
+    parseManifestSides,
     parseSections,
     serializeManifest,
     sign,
@@ -185,6 +186,23 @@ suite('Test vectors', () => {
         const vectors = testVectors.parseManifest.filter(isErrorVector);
         for (const vector of vectors) {
             expectError(() => parseManifest(vector.text).files, vector.error);
+        }
+    });
+
+    test('parseManifestSides', () => {
+        const vectors = testVectors.parseManifestSides.filter(isResultVector);
+        for (const vector of vectors) {
+            expect(
+                parseManifestSides(vector.text).map(({ files }) => files),
+                vector.description
+            ).to.deep.equal(vector.sides);
+        }
+    });
+
+    test('parseManifestSides errors', () => {
+        const vectors = testVectors.parseManifestSides.filter(isErrorVector);
+        for (const vector of vectors) {
+            expectError(() => parseManifestSides(vector.text), vector.error);
         }
     });
 

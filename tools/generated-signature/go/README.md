@@ -40,6 +40,7 @@ The API follows the TypeScript package's, with Go's conventions:
 | `manualSection(options)`                                                   | `RenderManualSection(options)`                                             |
 | `commentStyle(filePath)`                                                   | `StyleFor(filePath)`                                                       |
 | `contentHash`, `verifyManifestEntry`, `parseManifest`, `serializeManifest` | `ContentHash`, `VerifyManifestEntry`, `ParseManifest`, `SerializeManifest` |
+| `parseManifestSides(text)`                                                 | `ParseManifestSides(data)`, a slice of one or two                          |
 
 Errors match with `errors.Is`: `ErrMalformed` (a `*MalformedError` with its `Reason` and `Line`), `ErrNoCommentStyle`, `ErrUnknownCommentStyle`, `ErrSectionID` and `ErrManifest`.
 

@@ -15,6 +15,7 @@ export {
 export {
     contentHash,
     parseManifest,
+    parseManifestSides,
     serializeManifest,
     verifyManifestEntry,
 } from './lib/manifest.js';

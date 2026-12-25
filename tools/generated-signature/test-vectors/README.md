@@ -14,18 +14,19 @@ Implementations in other languages, such as the [Go implementation](../go/), rea
 
 Each list's cases have a `description`, and are named after the TypeScript function they check:
 
-| List                | Input                                | Expected                                                      |
-| ------------------- | ------------------------------------ | ------------------------------------------------------------- |
-| `commentStyles`     | `filePath`                           | `style` (`{ start, end? }`), or `null`                        |
-| `sign`              | `text`, and `options` when given     | `signed`, or `error`                                          |
-| `verify`            | `text`                               | `status`, with `reason` and `line` when `malformed`           |
-| `sections`          | `text`                               | `sections` (`id`, `body`, `startLine`, `endLine`), or `error` |
-| `merge`             | `generated`, `existing`              | `result` (`text`, `orphans`, `conflicts`), or `error`         |
-| `manualSection`     | `options`                            | `text`, or `error`                                            |
-| `contentHash`       | `text`                               | `hash`                                                        |
-| `manifestEntries`   | `content` (hashed as UTF-8), `entry` | `status`, as in `verify`                                      |
-| `parseManifest`     | `text`                               | `files`, or `error`                                           |
-| `serializeManifest` | `files`                              | `text`                                                        |
+| List                 | Input                                | Expected                                                      |
+| -------------------- | ------------------------------------ | ------------------------------------------------------------- |
+| `commentStyles`      | `filePath`                           | `style` (`{ start, end? }`), or `null`                        |
+| `sign`               | `text`, and `options` when given     | `signed`, or `error`                                          |
+| `verify`             | `text`                               | `status`, with `reason` and `line` when `malformed`           |
+| `sections`           | `text`                               | `sections` (`id`, `body`, `startLine`, `endLine`), or `error` |
+| `merge`              | `generated`, `existing`              | `result` (`text`, `orphans`, `conflicts`), or `error`         |
+| `manualSection`      | `options`                            | `text`, or `error`                                            |
+| `contentHash`        | `text`                               | `hash`                                                        |
+| `manifestEntries`    | `content` (hashed as UTF-8), `entry` | `status`, as in `verify`                                      |
+| `parseManifest`      | `text`                               | `files`, or `error`                                           |
+| `parseManifestSides` | `text`                               | `sides` (the `files` of each), or `error`                     |
+| `serializeManifest`  | `files`                              | `text`                                                        |
 
 An `error` has a `kind`: `malformed` (with the `reason` and `line`), `missing-comment-style` (text without a token, signed without options), `unknown-comment-style`, `section-id` or `manifest`.
 

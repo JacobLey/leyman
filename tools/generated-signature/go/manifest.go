@@ -66,7 +66,12 @@ func manifestError(detail string) error {
 func ParseManifest(data []byte) (Manifest, error) {
 	var parsed any
 	if err := json.Unmarshal(data, &parsed); err != nil {
-		return Manifest{}, fmt.Errorf("%w: not valid JSON: %w", ErrManifest, err)
+		detail := "not valid JSON"
+		if _, sides := splitConflicts(string(data)); sides != nil {
+			detail = "it has merge conflicts"
+		}
+
+		return Manifest{}, fmt.Errorf("%w: %s: %w", ErrManifest, detail, err)
 	}
 
 	root, isObject := parsed.(map[string]any)
@@ -95,6 +100,29 @@ func ParseManifest(data []byte) (Manifest, error) {
 	}
 
 	return Manifest{Files: entries, Version: manifestVersion}, nil
+}
+
+// ParseManifestSides reads a manifest that may have merge conflicts, as Git leaves them: the one manifest, or both sides
+// of its conflicts, ours first. It fails with ErrManifest when the manifest, or a side, can't be read.
+func ParseManifestSides(data []byte) ([]Manifest, error) {
+	// JSON has no line that starts with a conflict marker, so a manifest can't be mistaken for one with conflicts
+	_, sides := splitConflicts(string(data))
+	if sides == nil {
+		sides = []string{string(data)}
+	}
+
+	manifests := make([]Manifest, len(sides))
+
+	for index, side := range sides {
+		manifest, err := ParseManifest([]byte(side))
+		if err != nil {
+			return nil, err
+		}
+
+		manifests[index] = manifest
+	}
+
+	return manifests, nil
 }
 
 // entryKeys are the keys an entry may have.

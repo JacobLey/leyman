@@ -1978,6 +1978,130 @@
       "error": {
         "kind": "manifest"
       }
+    },
+    {
+      "description": "Merge conflict",
+      "text": "{\n  \"version\": 1,\n  \"files\": {\n    \"a.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:5e36b6560513586ced65eca0e8b025fe\"\n=======\n      \"hash\": \"v1:c34a422b9e2e50de25cd966dc034dff6\"\n    },\n    \"b.ts\": {\n      \"signature\": \"inline\"\n>>>>>>> topic\n    }\n  }\n}\n",
+      "error": {
+        "kind": "manifest"
+      }
+    }
+  ],
+  "parseManifestSides": [
+    {
+      "description": "Without a conflict",
+      "text": "{\n  \"version\": 1,\n  \"files\": {\n    \"a.json\": {\n      \"hash\": \"v1:5e36b6560513586ced65eca0e8b025fe\"\n    }\n  }\n}\n",
+      "sides": [
+        {
+          "a.json": {
+            "hash": "v1:5e36b6560513586ced65eca0e8b025fe"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Merge conflict",
+      "text": "{\n  \"version\": 1,\n  \"files\": {\n    \"a.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:5e36b6560513586ced65eca0e8b025fe\"\n=======\n      \"hash\": \"v1:c34a422b9e2e50de25cd966dc034dff6\"\n    },\n    \"b.ts\": {\n      \"signature\": \"inline\"\n>>>>>>> topic\n    }\n  }\n}\n",
+      "sides": [
+        {
+          "a.json": {
+            "hash": "v1:5e36b6560513586ced65eca0e8b025fe"
+          }
+        },
+        {
+          "a.json": {
+            "hash": "v1:c34a422b9e2e50de25cd966dc034dff6"
+          },
+          "b.ts": {
+            "signature": "inline"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Merge conflict with the common ancestor",
+      "text": "{\n  \"version\": 1,\n  \"files\": {\n    \"a.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:5e36b6560513586ced65eca0e8b025fe\"\n||||||| base\n      \"hash\": \"v1:2d711642b726b04401627ca9fbac32f5\"\n=======\n      \"hash\": \"v1:c34a422b9e2e50de25cd966dc034dff6\"\n    },\n    \"b.ts\": {\n      \"signature\": \"inline\"\n>>>>>>> topic\n    }\n  }\n}\n",
+      "sides": [
+        {
+          "a.json": {
+            "hash": "v1:5e36b6560513586ced65eca0e8b025fe"
+          }
+        },
+        {
+          "a.json": {
+            "hash": "v1:c34a422b9e2e50de25cd966dc034dff6"
+          },
+          "b.ts": {
+            "signature": "inline"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Merge conflict with CRLF",
+      "text": "{\r\n  \"version\": 1,\r\n  \"files\": {\r\n    \"a.json\": {\r\n<<<<<<< HEAD\r\n      \"hash\": \"v1:5e36b6560513586ced65eca0e8b025fe\"\r\n=======\r\n      \"hash\": \"v1:c34a422b9e2e50de25cd966dc034dff6\"\r\n    },\r\n    \"b.ts\": {\r\n      \"signature\": \"inline\"\r\n>>>>>>> topic\r\n    }\r\n  }\r\n}\r\n",
+      "sides": [
+        {
+          "a.json": {
+            "hash": "v1:5e36b6560513586ced65eca0e8b025fe"
+          }
+        },
+        {
+          "a.json": {
+            "hash": "v1:c34a422b9e2e50de25cd966dc034dff6"
+          },
+          "b.ts": {
+            "signature": "inline"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Merge conflict of the whole file",
+      "text": "{\n  \"version\": 1,\n  \"files\": {\n    \"a.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:5e36b6560513586ced65eca0e8b025fe\"\n=======\n      \"hash\": \"v1:c34a422b9e2e50de25cd966dc034dff6\"\n    },\n    \"b.ts\": {\n      \"signature\": \"inline\"\n>>>>>>> topic\n    }\n  }\n}\n",
+      "sides": [
+        {
+          "a.json": {
+            "hash": "v1:5e36b6560513586ced65eca0e8b025fe"
+          }
+        },
+        {
+          "a.json": {
+            "hash": "v1:c34a422b9e2e50de25cd966dc034dff6"
+          },
+          "b.ts": {
+            "signature": "inline"
+          }
+        }
+      ]
+    },
+    {
+      "description": "Not JSON",
+      "text": "{",
+      "error": {
+        "kind": "manifest"
+      }
+    },
+    {
+      "description": "Merge conflict where our side is not JSON",
+      "text": "{\n<<<<<<< HEAD\n=======\n  \"version\": 1,\n  \"files\": {\n    \"a.json\": {\n      \"hash\": \"v1:c34a422b9e2e50de25cd966dc034dff6\"\n    },\n    \"b.ts\": {\n      \"signature\": \"inline\"\n    }\n  }\n}\n>>>>>>> topic\n",
+      "error": {
+        "kind": "manifest"
+      }
+    },
+    {
+      "description": "Merge conflict where their side has another version",
+      "text": "{\n<<<<<<< HEAD\n  \"version\": 1,\n  \"files\": {\n    \"a.json\": {\n      \"hash\": \"v1:5e36b6560513586ced65eca0e8b025fe\"\n=======\n  \"version\": 2,\n  \"files\": {\n    \"a.json\": {\n      \"hash\": \"v1:c34a422b9e2e50de25cd966dc034dff6\"\n    },\n    \"b.ts\": {\n      \"signature\": \"inline\"\n>>>>>>> topic\n    }\n  }\n}\n",
+      "error": {
+        "kind": "manifest"
+      }
+    },
+    {
+      "description": "Conflict that is not whole",
+      "text": "<<<<<<< HEAD\n{\n  \"version\": 1,\n  \"files\": {\n    \"a.json\": {\n      \"hash\": \"v1:5e36b6560513586ced65eca0e8b025fe\"\n    }\n  }\n}\n",
+      "error": {
+        "kind": "manifest"
+      }
     }
   ],
   "serializeManifest": [
