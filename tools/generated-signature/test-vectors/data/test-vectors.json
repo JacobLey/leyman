@@ -691,6 +691,18 @@
       "description": "Placeholder token after a byte order mark",
       "text": "﻿// @generated-signature v1:00000000000000000000000000000000\na\n",
       "signed": "﻿// @generated-signature v1:4b26a929edb585aae10c0e58c39588a8\na\n"
+    },
+    {
+      "description": "Merge conflict in a section",
+      "text": "// @manual-start p\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> topic\n// @manual-end p\n",
+      "options": {
+        "filePath": "a.ts"
+      },
+      "error": {
+        "kind": "malformed",
+        "reason": "merge-conflict",
+        "line": 3
+      }
     }
   ],
   "verify": [
@@ -823,6 +835,98 @@
       "description": "HTML comment in MDX",
       "text": "---\ntitle: A\n---\n<!-- @generated-signature v1:bc5406746b3edb782ef67e75ac874fc0 Generated file. Do not edit outside of manual sections. -->\n# A\n",
       "status": "valid"
+    },
+    {
+      "description": "Merge conflict in a section",
+      "text": "// @generated-signature v1:52ba35592c84eeee3fef1c01ff401fc6 Generated file. Do not edit outside of manual sections.\ngen\n// @manual-start p\nx\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> topic\ny\n// @manual-end p\n",
+      "status": "malformed",
+      "reason": "merge-conflict",
+      "line": 5
+    },
+    {
+      "description": "Merge conflict of both signatures",
+      "text": "<<<<<<< HEAD\n// @generated-signature v1:26f321fc5a322cbf29c35e800772120a Generated file. Do not edit outside of manual sections.\n=======\n// @generated-signature v1:2deb756f44ea173fa504e36c467a505a Generated file. Do not edit outside of manual sections.\n>>>>>>> topic\none\n<<<<<<< HEAD\ntwo\n=======\nthree\n>>>>>>> topic\n",
+      "status": "malformed",
+      "reason": "merge-conflict",
+      "line": 1
+    },
+    {
+      "description": "Merge conflict where one side matches the signature of both",
+      "text": "// @generated-signature v1:26f321fc5a322cbf29c35e800772120a Generated file. Do not edit outside of manual sections.\none\n<<<<<<< HEAD\ntwo\n=======\nthree\n>>>>>>> topic\n",
+      "status": "malformed",
+      "reason": "merge-conflict",
+      "line": 3
+    },
+    {
+      "description": "Merge conflict with CRLF",
+      "text": "// @generated-signature v1:52ba35592c84eeee3fef1c01ff401fc6 Generated file. Do not edit outside of manual sections.\r\ngen\r\n// @manual-start p\r\nx\r\n<<<<<<< HEAD\r\nours\r\n=======\r\ntheirs\r\n>>>>>>> topic\r\n// @manual-end p\r\n",
+      "status": "malformed",
+      "reason": "merge-conflict",
+      "line": 5
+    },
+    {
+      "description": "Merge conflict in an unsigned file",
+      "text": "<<<<<<< HEAD\na\n=======\nb\n>>>>>>> topic\n",
+      "status": "unsigned"
+    },
+    {
+      "description": "Generated with conflict markers",
+      "text": "// @generated-signature v1:5143e4f155b5b156b18003e48e369212 Generated file. Do not edit outside of manual sections.\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> topic\n",
+      "status": "valid"
+    },
+    {
+      "description": "Conflict markers that are not a whole conflict",
+      "text": "// @generated-signature v1:52ba35592c84eeee3fef1c01ff401fc6 Generated file. Do not edit outside of manual sections.\ngen\n// @manual-start p\n<<<<<<< HEAD\n>>>>>>> topic\nHeading\n=======\n// @manual-end p\n",
+      "status": "valid"
+    },
+    {
+      "description": "Conflict markers that are indented",
+      "text": "// @generated-signature v1:52ba35592c84eeee3fef1c01ff401fc6 Generated file. Do not edit outside of manual sections.\ngen\n// @manual-start p\n <<<<<<< HEAD\n a\n =======\n b\n >>>>>>> topic\n// @manual-end p\n",
+      "status": "valid"
+    },
+    {
+      "description": "Conflict markers that are too short",
+      "text": "// @generated-signature v1:52ba35592c84eeee3fef1c01ff401fc6 Generated file. Do not edit outside of manual sections.\ngen\n// @manual-start p\n<<<<<< HEAD\na\n======\nb\n>>>>>> topic\n// @manual-end p\n",
+      "status": "valid"
+    },
+    {
+      "description": "Longer conflict markers",
+      "text": "// @generated-signature v1:52ba35592c84eeee3fef1c01ff401fc6 Generated file. Do not edit outside of manual sections.\ngen\n// @manual-start p\n<<<<<<<< HEAD\na\n========\nb\n>>>>>>>> topic\n// @manual-end p\n",
+      "status": "malformed",
+      "reason": "merge-conflict",
+      "line": 4
+    },
+    {
+      "description": "Conflict markers of different lengths",
+      "text": "// @generated-signature v1:52ba35592c84eeee3fef1c01ff401fc6 Generated file. Do not edit outside of manual sections.\ngen\n// @manual-start p\n<<<<<<< HEAD\na\n========\nb\n>>>>>>> topic\n// @manual-end p\n",
+      "status": "valid"
+    },
+    {
+      "description": "Merge conflict of a handwritten side",
+      "text": "<<<<<<< HEAD\nwritten by hand\n=======\n// @generated-signature v1:2deb756f44ea173fa504e36c467a505a Generated file. Do not edit outside of manual sections.\none\nthree\n>>>>>>> topic\n",
+      "status": "invalid"
+    },
+    {
+      "description": "Merge conflict in a section, and of a handwritten side",
+      "text": "<<<<<<< HEAD\nwritten by hand\n=======\n// @generated-signature v1:52ba35592c84eeee3fef1c01ff401fc6 Generated file. Do not edit outside of manual sections.\n>>>>>>> topic\ngen\n// @manual-start p\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> topic\n// @manual-end p\n",
+      "status": "invalid"
+    },
+    {
+      "description": "Merge conflict of a side with an unsupported signature",
+      "text": "<<<<<<< HEAD\n// @generated-signature v1:26f321fc5a322cbf29c35e800772120a Generated file. Do not edit outside of manual sections.\n=======\n// @generated-signature v2:2deb756f44ea173fa504e36c467a505a Generated file. Do not edit outside of manual sections.\n>>>>>>> topic\none\n",
+      "status": "malformed",
+      "reason": "duplicate-signature",
+      "line": 4
+    },
+    {
+      "description": "Edited, and generated with conflict markers",
+      "text": "// @generated-signature v1:3d79f27e6cb181bd9e76db54405740a4 Generated file. Do not edit outside of manual sections.\n<<<<<<< ours\na\n=======\nb\n>>>>>>> theirs\nedited\n",
+      "status": "invalid"
+    },
+    {
+      "description": "Merge conflict where neither side matches the signature of both",
+      "text": "// @generated-signature v1:26f321fc5a322cbf29c35e800772120a Generated file. Do not edit outside of manual sections.\none\n<<<<<<< HEAD\nedited\n=======\nedited too\n>>>>>>> topic\n",
+      "status": "invalid"
     }
   ],
   "sections": [
@@ -1091,6 +1195,15 @@
         "reason": "unclosed-section",
         "line": 2
       }
+    },
+    {
+      "description": "Merge conflict in a section",
+      "text": "a\n// @manual-start p\nx\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> topic\n// @manual-end p\n",
+      "error": {
+        "kind": "malformed",
+        "reason": "merge-conflict",
+        "line": 4
+      }
     }
   ],
   "merge": [
@@ -1100,7 +1213,8 @@
       "existing": "export const a = 1;\n// @manual-start custom\nexport const b = 20;\n// @manual-end custom\nexport const c = 3;\n",
       "result": {
         "text": "export const a = 1;\n// @manual-start custom\nexport const b = 20;\n// @manual-end custom\nexport const c = 3;\n",
-        "orphans": []
+        "orphans": [],
+        "conflicts": []
       }
     },
     {
@@ -1109,7 +1223,8 @@
       "existing": "unrelated\n",
       "result": {
         "text": "export const a = 1;\n// @manual-start custom\nexport const b = 2;\n// @manual-end custom\nexport const c = 3;\n",
-        "orphans": []
+        "orphans": [],
+        "conflicts": []
       }
     },
     {
@@ -1118,7 +1233,8 @@
       "existing": "// @manual-start custom\n// @manual-end custom\n",
       "result": {
         "text": "export const a = 1;\n// @manual-start custom\n// @manual-end custom\nexport const c = 3;\n",
-        "orphans": []
+        "orphans": [],
+        "conflicts": []
       }
     },
     {
@@ -1130,7 +1246,8 @@
         "orphans": [
           "z",
           "a"
-        ]
+        ],
+        "conflicts": []
       }
     },
     {
@@ -1139,7 +1256,8 @@
       "existing": "// @manual-start a\n \t ﻿　\n\n// @manual-end a\n",
       "result": {
         "text": "x\n",
-        "orphans": []
+        "orphans": [],
+        "conflicts": []
       }
     },
     {
@@ -1150,7 +1268,8 @@
         "text": "x\n",
         "orphans": [
           "a"
-        ]
+        ],
+        "conflicts": []
       }
     },
     {
@@ -1159,7 +1278,8 @@
       "existing": "export const a = 1;\r\n// @manual-start custom\r\nexport const b = 20;\r\n// @manual-end custom\r\nexport const c = 3;\r\n",
       "result": {
         "text": "export const a = 1;\n// @manual-start custom\nexport const b = 20;\r\n// @manual-end custom\nexport const c = 3;\n",
-        "orphans": []
+        "orphans": [],
+        "conflicts": []
       }
     },
     {
@@ -1168,7 +1288,8 @@
       "existing": "// @manual-start b\nB\n// @manual-end b\n// @manual-start a\nA\nA\n// @manual-end a\n",
       "result": {
         "text": "// @manual-start a\nA\nA\n// @manual-end a\nmid\n// @manual-start b\nB\n// @manual-end b\n",
-        "orphans": []
+        "orphans": [],
+        "conflicts": []
       }
     },
     {
@@ -1189,6 +1310,239 @@
         "kind": "malformed",
         "reason": "unopened-section",
         "line": 1
+      }
+    },
+    {
+      "description": "Conflict outside of sections",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "<<<<<<< HEAD\none\n=======\ntwo\n>>>>>>> topic\n// @manual-start p\nmy p\n// @manual-end p\n<<<<<<< HEAD\nthree\n=======\nfour\n>>>>>>> topic\n// @manual-start q\nmy q\n// @manual-end q\n",
+      "result": {
+        "text": "new\n// @manual-start p\nmy p\n// @manual-end p\nmid\n// @manual-start q\nmy q\n// @manual-end q\n",
+        "orphans": [],
+        "conflicts": []
+      }
+    },
+    {
+      "description": "Conflict with the common ancestor",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "<<<<<<< HEAD\none\n||||||| 1a2b3c4\nzero\n// @manual-start p\nold p\n// @manual-end p\n=======\ntwo\n>>>>>>> topic\n// @manual-start p\nmy p\n// @manual-end p\n",
+      "result": {
+        "text": "new\n// @manual-start p\nmy p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+        "orphans": [],
+        "conflicts": []
+      }
+    },
+    {
+      "description": "Conflict with an ancestor that has a conflict",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "<<<<<<< HEAD\none\n||||||| merged common ancestors\n<<<<<<<<< Temporary merge branch 1\na\n=========\nb\n>>>>>>>>> Temporary merge branch 2\n=======\ntwo\n>>>>>>> topic\n// @manual-start p\nmy p\n// @manual-end p\n",
+      "result": {
+        "text": "new\n// @manual-start p\nmy p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+        "orphans": [],
+        "conflicts": []
+      }
+    },
+    {
+      "description": "Conflict in a section",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "// @manual-start p\nsame\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> topic\n// @manual-end p\n// @manual-start q\nmy q\n// @manual-end q\n",
+      "result": {
+        "text": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\nmy q\n// @manual-end q\n",
+        "orphans": [],
+        "conflicts": [
+          "p"
+        ]
+      }
+    },
+    {
+      "description": "Conflict in every section",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "// @manual-start q\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> topic\n// @manual-end q\n// @manual-start p\n<<<<<<< HEAD\n=======\ntheirs\n>>>>>>> topic\n// @manual-end p\n",
+      "result": {
+        "text": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+        "orphans": [],
+        "conflicts": [
+          "p",
+          "q"
+        ]
+      }
+    },
+    {
+      "description": "Conflict of a section each side added",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "<<<<<<< HEAD\n// @manual-start p\nours\n// @manual-end p\n=======\n// @manual-start q\ntheirs\n// @manual-end q\n>>>>>>> topic\n",
+      "result": {
+        "text": "new\n// @manual-start p\nours\n// @manual-end p\nmid\n// @manual-start q\ntheirs\n// @manual-end q\n",
+        "orphans": [],
+        "conflicts": []
+      }
+    },
+    {
+      "description": "Conflict of a section both sides added the same",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "<<<<<<< HEAD\none\n// @manual-start p\nboth\n// @manual-end p\n=======\ntwo\n// @manual-start p\nboth\n// @manual-end p\n>>>>>>> topic\n",
+      "result": {
+        "text": "new\n// @manual-start p\nboth\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+        "orphans": [],
+        "conflicts": []
+      }
+    },
+    {
+      "description": "Conflict of a section both sides added differently",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "<<<<<<< HEAD\n// @manual-start p\nours\n// @manual-end p\n=======\n// @manual-start p\ntheirs\n// @manual-end p\n>>>>>>> topic\n",
+      "result": {
+        "text": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+        "orphans": [],
+        "conflicts": [
+          "p"
+        ]
+      }
+    },
+    {
+      "description": "Conflict of a section one side removed",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "<<<<<<< HEAD\n=======\n// @manual-start gone\ntheirs\n// @manual-end gone\n>>>>>>> topic\n<<<<<<< HEAD\n// @manual-start blank\n// @manual-end blank\n=======\n>>>>>>> topic\n",
+      "result": {
+        "text": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+        "orphans": [
+          "gone"
+        ],
+        "conflicts": []
+      }
+    },
+    {
+      "description": "Conflict in a section no longer generated",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "// @manual-start gone\n<<<<<<< HEAD\n=======\ntheirs\n>>>>>>> topic\n// @manual-end gone\n",
+      "result": {
+        "text": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+        "orphans": [
+          "gone"
+        ],
+        "conflicts": []
+      }
+    },
+    {
+      "description": "Conflict with CRLF",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "<<<<<<< HEAD\r\none\r\n=======\r\ntwo\r\n>>>>>>> topic\r\n// @manual-start p\r\nmy p\r\n// @manual-end p\r\n",
+      "result": {
+        "text": "new\n// @manual-start p\nmy p\r\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+        "orphans": [],
+        "conflicts": []
+      }
+    },
+    {
+      "description": "Conflict at the end without a line break",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "// @manual-start p\nmy p\n// @manual-end p\n<<<<<<< HEAD\none\n=======\ntwo\n>>>>>>> topic",
+      "result": {
+        "text": "new\n// @manual-start p\nmy p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+        "orphans": [],
+        "conflicts": []
+      }
+    },
+    {
+      "description": "Conflict where a side has a section twice",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "a\n<<<<<<< HEAD\n// @manual-start p\n1\n// @manual-end p\n=======\n>>>>>>> topic\n// @manual-start p\n2\n// @manual-end p\n// @manual-start q\nmy q\n// @manual-end q\n",
+      "result": {
+        "text": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\nmy q\n// @manual-end q\n",
+        "orphans": [],
+        "conflicts": [
+          "p"
+        ]
+      }
+    },
+    {
+      "description": "Conflict in a generated section",
+      "generated": "// @manual-start p\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> topic\n// @manual-end p\n",
+      "existing": "",
+      "error": {
+        "kind": "malformed",
+        "reason": "merge-conflict",
+        "line": 2
+      }
+    },
+    {
+      "description": "Conflict after a marker that is not part of it",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\n",
+      "existing": "<<<<<<< stray\n=======\n<<<<<<< HEAD\none\n=======\ntwo\n>>>>>>> topic\n>>>>>>> stray\n||||||| stray\n// @manual-start p\nmy p\n// @manual-end p\n",
+      "result": {
+        "text": "new\n// @manual-start p\nmy p\n// @manual-end p\n",
+        "orphans": [],
+        "conflicts": []
+      }
+    },
+    {
+      "description": "Conflict where theirs has marker lines of its own",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\n",
+      "existing": "<<<<<<< HEAD\n>>>>>>> in ours\n||||||| base\n||||||| in base\n=======\n=======\n||||||| in theirs\n// @manual-start p\ntheirs\n// @manual-end p\n>>>>>>> topic\n",
+      "result": {
+        "text": "new\n// @manual-start p\ntheirs\n// @manual-end p\n",
+        "orphans": [],
+        "conflicts": []
+      }
+    },
+    {
+      "description": "Conflicts one after the other",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\n",
+      "existing": "<<<<<<< HEAD\n// @manual-start p\nours\n// @manual-end p\n=======\n>>>>>>> topic\n<<<<<<< HEAD\n=======\ntwo\n>>>>>>> topic\n",
+      "result": {
+        "text": "new\n// @manual-start p\nours\n// @manual-end p\n",
+        "orphans": [],
+        "conflicts": []
+      }
+    },
+    {
+      "description": "Conflict where a side has the same section twice",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "<<<<<<< HEAD\n// @manual-start p\nmy p\n// @manual-end p\n=======\n>>>>>>> topic\n// @manual-start p\nmy p\n// @manual-end p\n",
+      "result": {
+        "text": "new\n// @manual-start p\nmy p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+        "orphans": [],
+        "conflicts": []
+      }
+    },
+    {
+      "description": "Conflict where a section of a side has no end",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "a\n<<<<<<< HEAD\n// @manual-start p\n1\n=======\n2\n>>>>>>> topic\n// @manual-start q\nmy q\n// @manual-end q\n",
+      "error": {
+        "kind": "malformed",
+        "reason": "merge-conflict",
+        "line": 2
+      }
+    },
+    {
+      "description": "Conflict with longer markers",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "<<<<<<<<<< HEAD\none\n==========\ntwo\n>>>>>>>>>> topic\n// @manual-start p\nmy p\n// @manual-end p\n",
+      "result": {
+        "text": "new\n// @manual-start p\nmy p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+        "orphans": [],
+        "conflicts": []
+      }
+    },
+    {
+      "description": "Generated with conflict markers around a section",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "// @generated-signature v1:4736b2f11d238b0c250cad0e1583118d Generated file. Do not edit outside of manual sections.\n<<<<<<< a\n||||||| b\n// @manual-start p\nmy p\n// @manual-end p\n=======\n>>>>>>> c\n",
+      "result": {
+        "text": "new\n// @manual-start p\nmy p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+        "orphans": [],
+        "conflicts": []
+      }
+    },
+    {
+      "description": "Conflict markers spread over sections",
+      "generated": "new\n// @manual-start p\ndefault p\n// @manual-end p\nmid\n// @manual-start q\ndefault q\n// @manual-end q\n",
+      "existing": "// @generated-signature v1:e3360aef4cca80cfe539b55d1b96d1fe Generated file. Do not edit outside of manual sections.\n// @manual-start p\n<<<<<<< a\n// @manual-end p\n// @manual-start q\n=======\n>>>>>>> b\n// @manual-end q\n",
+      "result": {
+        "text": "new\n// @manual-start p\n<<<<<<< a\n// @manual-end p\nmid\n// @manual-start q\n=======\n>>>>>>> b\n// @manual-end q\n",
+        "orphans": [],
+        "conflicts": []
       }
     }
   ],

@@ -31,7 +31,7 @@ The plugin is a separate entry point, so importing `generated-signature` never l
 
 ## `generated-signature/valid`
 
-Reports a signed file whose signature doesn't match, because it was edited outside its manual sections, or whose token or manual section markers are malformed. Unsigned files are ignored.
+Reports a signed file whose signature doesn't match, because it was edited outside its manual sections, or whose token or manual section markers are malformed, or that has a merge conflict. Unsigned files are ignored.
 
 ```ts
 // @noErrors
@@ -42,10 +42,10 @@ export const custom = 2; // ✅ manual sections may be edited
 // @manual-end custom
 ```
 
-| Message                                                                          | When                                                                                                                                               |
-| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Generated file was edited outside of its manual sections. Regenerate it instead. | The signature doesn't match. Reported on the token.                                                                                                |
-| Generated file is malformed: `<reason>`.                                         | The token or markers can't be read. Reported on the line at fault, with a [`MalformedReason`](/packages/generated-signature/reference/api#errors). |
+| Message                                                                          | When                                                                                                                                                                             |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Generated file was edited outside of its manual sections. Regenerate it instead. | The signature doesn't match. Reported on the token.                                                                                                                              |
+| Generated file is malformed: `<reason>`.                                         | The token or markers can't be read, or there is a merge conflict. Reported on the line at fault, with a [`MalformedReason`](/packages/generated-signature/reference/api#errors). |
 
 There is no autofix, since re-signing would just approve the edit. Regenerate the file instead, or move the change into a manual section.
 

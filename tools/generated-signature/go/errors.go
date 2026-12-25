@@ -27,6 +27,7 @@ const (
 	ReasonDuplicateSection   MalformedReason = "duplicate-section"
 	ReasonDuplicateSignature MalformedReason = "duplicate-signature"
 	ReasonInvalidSectionID   MalformedReason = "invalid-section-id"
+	ReasonMergeConflict      MalformedReason = "merge-conflict"
 	ReasonNestedSection      MalformedReason = "nested-section"
 	ReasonUnclosedSection    MalformedReason = "unclosed-section"
 	ReasonUnopenedSection    MalformedReason = "unopened-section"

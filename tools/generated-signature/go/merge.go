@@ -1,6 +1,11 @@
 package generatedsignature
 
-import "strings"
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+)
 
 // ParseSections lists the manual sections of a text, in order, or fails with ErrMalformed.
 func ParseSections(text string) ([]ManualSection, error) {
@@ -23,12 +28,82 @@ type MergeResult struct {
 	// Orphans are the ids of the existing file's manual sections that the generated text no longer has, and that
 	// weren't blank, in order.
 	Orphans []string
+	// Conflicts are the ids of the manual sections that differ between the two sides of a merge conflict in the
+	// existing file, in the generated text's order. Text has their generated body, as taking either side would lose
+	// the edits of the other: writing it loses both.
+	Conflicts []string
+}
+
+// sectionBodies are the different bodies of a manual section: more than one when the sides of a merge conflict differ,
+// or one side has the section twice.
+type sectionBodies struct {
+	id     string
+	bodies []string
+}
+
+// readBodies reads the bodies of a file's manual sections, on each side of its merge conflicts, in order.
+func readBodies(text string) ([]*sectionBodies, map[string]*sectionBodies, error) {
+	ordered := []*sectionBodies{}
+	byID := map[string]*sectionBodies{}
+
+	// Conflict markers in a file that verifies were generated, or typed in its sections
+	conflictLine, sides := 0, []string(nil)
+	if checkSignature(text).Status != StatusValid {
+		conflictLine, sides = splitConflicts(text)
+	}
+
+	isConflicted := sides != nil
+	if !isConflicted {
+		sides = []string{text}
+	}
+
+	for _, side := range sides {
+		// A section that one side moved can merge cleanly in one place, and conflict in the other
+		sections, err := scan(scanner{open: nil, text: side, sections: nil, canRepeat: isConflicted})
+		if err != nil {
+			return nil, nil, sideError(conflictLine, err)
+		}
+
+		for _, section := range sections {
+			known := byID[section.ID]
+			if known == nil {
+				known = &sectionBodies{id: section.ID, bodies: nil}
+				byID[section.ID] = known
+				ordered = append(ordered, known)
+			}
+
+			if !slices.Contains(known.bodies, section.Body) {
+				known.bodies = append(known.bodies, section.Body)
+			}
+		}
+	}
+
+	return ordered, byID, nil
+}
+
+// sideError is the error of reading a side of the merge conflict at a line, or, when the line is 0, of a text without
+// one. The line of a side's own error would only mislead.
+func sideError(line int, err error) error {
+	var malformed *MalformedError
+	if line == 0 || !errors.As(err, &malformed) {
+		return err
+	}
+
+	return &MalformedError{
+		Reason: ReasonMergeConflict,
+		Line:   line,
+		Detail: fmt.Sprintf("one side has malformed sections (%s)", malformed.Reason),
+	}
 }
 
 // MergeSections gives each manual section of a generated text the body of the existing file's section with the same
 // id, keeping the generated body when the existing file has none. Either text being malformed fails with ErrMalformed.
+//
+// The existing file may have merge conflicts, as Git leaves them. Those outside of sections don't matter, since that
+// text is generated again. A section is kept if both sides have the same body, or only one side has the section.
+// Markers in a file that verifies aren't conflicts, but part of it.
 func MergeSections(generated, existing string) (MergeResult, error) {
-	existingSections, err := scanSections(existing)
+	existingSections, existingByID, err := readBodies(existing)
 	if err != nil {
 		return MergeResult{}, err
 	}
@@ -38,33 +113,36 @@ func MergeSections(generated, existing string) (MergeResult, error) {
 		return MergeResult{}, err
 	}
 
-	bodies := make(map[string]string, len(existingSections))
-	for _, section := range existingSections {
-		bodies[section.ID] = section.Body
-	}
+	conflicts := []string{}
+	generatedIDs := make(map[string]bool, len(generatedSections))
 
 	text := replaceBodies(generated, generatedSections, func(section scannedSection) string {
-		if body, ok := bodies[section.ID]; ok {
-			return body
+		generatedIDs[section.ID] = true
+
+		known := existingByID[section.ID]
+		if known == nil {
+			return section.Body
 		}
 
-		return section.Body
-	})
+		if len(known.bodies) > 1 {
+			conflicts = append(conflicts, section.ID)
 
-	generatedIDs := make(map[string]bool, len(generatedSections))
-	for _, section := range generatedSections {
-		generatedIDs[section.ID] = true
-	}
+			return section.Body
+		}
+
+		return known.bodies[0]
+	})
 
 	orphans := []string{}
 
 	for _, section := range existingSections {
-		if !generatedIDs[section.ID] && !isBlank(section.Body) {
-			orphans = append(orphans, section.ID)
+		isEdited := slices.ContainsFunc(section.bodies, func(body string) bool { return !isBlank(body) })
+		if !generatedIDs[section.id] && isEdited {
+			orphans = append(orphans, section.id)
 		}
 	}
 
-	return MergeResult{Text: text, Orphans: orphans}, nil
+	return MergeResult{Text: text, Orphans: orphans, Conflicts: conflicts}, nil
 }
 
 // ManualSectionOptions describe a manual section to render.

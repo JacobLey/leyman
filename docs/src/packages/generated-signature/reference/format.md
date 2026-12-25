@@ -35,6 +35,17 @@ A line containing `@manual-start <id>`, and a later line containing `@manual-end
 
 Markers that break these rules make the file `malformed`, with one of the reasons `duplicate-section`, `invalid-section-id`, `nested-section`, `unclosed-section` or `unopened-section`.
 
+## Merge conflicts
+
+A complete merge conflict, as Git leaves it, makes a signed file `malformed` (`merge-conflict`) in either of these places:
+
+- in a manual section, where the hash wouldn't notice it;
+- anywhere else, if both sides are signed. When both have the same signature, one of them must also match it.
+
+Otherwise the conflict changes nothing. A conflict with a handwritten version of the file is an edit like any other, so the file is usually `invalid`. A file that was signed with conflict markers in it, such as a generated page about Git, is `valid`.
+
+A complete conflict is a line starting with `<<<<<<<`, a later `=======` line, and a later line starting with `>>>>>>>`, with an optional `|||||||` part before the `=======` (the `diff3` and `zdiff3` styles). Markers are at the start of a line, and all of the same length: 7 characters, or more when Git makes them longer. To show a conflict in a manual section, indent it.
+
 ## Hash
 
 SHA-256 of the file, truncated to its first 128 bits, after:

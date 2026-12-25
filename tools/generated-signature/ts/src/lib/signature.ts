@@ -1,6 +1,8 @@
 import type { CommentOptions, CommentStyle } from './comment-style.js';
+import type { ConflictSides } from './conflict.js';
 import { createHash } from 'node:crypto';
 import { renderComment, resolveCommentStyle } from './comment-style.js';
+import { splitConflicts } from './conflict.js';
 import { GeneratedSignatureMalformedError } from './errors.js';
 import { replaceBodies, scanSections } from './sections.js';
 
@@ -184,14 +186,12 @@ export type VerifyResult =
       };
 
 /**
- * Check a file's signature. Only needs the file itself, not the generator that wrote it.
- *
- * Does not check that the file is up to date with its generator's inputs.
+ * Check a file's signature, without looking for merge conflicts outside of its manual sections.
  *
  * @param text - file content
  * @returns verification status
  */
-export const verify = (text: string): VerifyResult => {
+export const checkSignature = (text: string): VerifyResult => {
     try {
         const hash = findHash(text.replaceAll('\r\n', '\n'));
         if (hash === null) {
@@ -204,4 +204,65 @@ export const verify = (text: string): VerifyResult => {
         // Reading the token and sections only throws malformed errors.
         return { status: 'malformed', error: err as GeneratedSignatureMalformedError };
     }
+};
+
+/**
+ * Whether both sides of a merge conflict were signed, so everything outside of their manual sections was generated.
+ *
+ * What merged cleanly is in both sides, so with a signature each, usually neither matches its own any more. When they
+ * have the same one, at most one side generated the file since, and that one still matches it.
+ *
+ * @param sides - of the conflict
+ * @returns false if a side has no signature, or one that can't be read, or neither matches the one they share
+ */
+const areSidesSigned = ({ ours, theirs }: ConflictSides): boolean => {
+    try {
+        const [ourHash, theirHash] = [findHash(ours), findHash(theirs)];
+        if (ourHash === null || theirHash === null) {
+            return false;
+        }
+        return (
+            ourHash !== theirHash ||
+            [ours, theirs].some(side => checkSignature(side).status === 'valid')
+        );
+    } catch {
+        return false;
+    }
+};
+
+/**
+ * Check a file's signature. Only needs the file itself, not the generator that wrote it.
+ *
+ * Does not check that the file is up to date with its generator's inputs.
+ *
+ * A merge conflict between two signed versions of the file is `malformed`, with reason `merge-conflict`. With a version
+ * that isn't signed, someone may have written it, so that is an edit like any other.
+ *
+ * @param text - file content
+ * @returns verification status
+ */
+export const verify = (text: string): VerifyResult => {
+    const result = checkSignature(text);
+    if (result.status === 'valid' || result.status === 'unsigned') {
+        return result;
+    }
+    const conflict = splitConflicts(text);
+    if (conflict === null) {
+        return result;
+    }
+
+    const isInSection = result.status === 'malformed' && result.error.reason === 'merge-conflict';
+    if (!areSidesSigned(conflict)) {
+        return isInSection ? { status: 'invalid' } : result;
+    }
+    return isInSection
+        ? result
+        : {
+              status: 'malformed',
+              error: new GeneratedSignatureMalformedError({
+                  reason: 'merge-conflict',
+                  line: conflict.line,
+                  detail: 'the file has an unresolved merge conflict',
+              }),
+          };
 };

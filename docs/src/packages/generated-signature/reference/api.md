@@ -81,15 +81,17 @@ Carries the manual sections of an existing file into freshly generated text, mat
 | `generated` | `string` | Required. New generator output, with default section bodies. |
 | `existing`  | `string` | Required. The file as it is now.                             |
 
-**Returns** `MergeResult`, `{ text: string, orphans: readonly string[] }`. `text` is `generated`, with each section's body taken from `existing` when it has a section with the same id. `orphans` lists the ids of sections only `existing` has, and whose body isn't blank: dropping them would lose someone's edits, so callers should usually fail on them.
+**Returns** `MergeResult`, `{ text: string, orphans: readonly string[], conflicts: readonly string[] }`. `text` is `generated`, with each section's body taken from `existing` when it has a section with the same id. `orphans` lists the ids of sections only `existing` has, and whose body isn't blank: dropping them would lose someone's edits, so callers should usually fail on them. `conflicts` lists the ids of sections that a merge conflict in `existing` left different on each side, for which `text` has the body from `generated`: taking either side would lose the edits of the other. Writing `text` anyway loses both, so check `conflicts` as well as `orphans`.
 
-**Throws** `GeneratedSignatureMalformedError` if either text's sections are malformed.
+`existing` may have merge conflicts, as Git leaves them (`verify()` reports such a file as `'merge-conflict'`, if both sides are signed). Conflicts outside of manual sections don't matter, since that text is generated again. A section is kept when it is the same on both sides, or only one side has it.
+
+**Throws** `GeneratedSignatureMalformedError` if either text's sections are malformed, or those of one side of a merge conflict.
 
 ## `parseSections(text)`
 
 **Returns** `ReadonlyMap<string, ManualSection>` by id, in file order. A `ManualSection` is `{ id, body, startLine, endLine }`: `body` is everything between the marker lines, including its final line break, and lines are 1-indexed.
 
-**Throws** `GeneratedSignatureMalformedError` if markers are unbalanced, nested or duplicated, or have an invalid id.
+**Throws** `GeneratedSignatureMalformedError` if markers are unbalanced, nested or duplicated, or have an invalid id, or a section has a merge conflict.
 
 ## `commentStyle(filePath)`
 
@@ -143,9 +145,9 @@ for (const [path, entry] of Object.entries(files)) {
 
 Every error extends the abstract `GeneratedSignatureError`.
 
-| Error                                 | Properties                                | Thrown when                                                                                                                                                                                                                                           |
-| ------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GeneratedSignatureMalformedError`    | `reason: MalformedReason`, `line: number` | A token or manual section can't be read. `reason` is one of `'duplicate-section'`, `'duplicate-signature'`, `'invalid-section-id'`, `'nested-section'`, `'unclosed-section'`, `'unopened-section'`, `'unsupported-version'`, and `line` is 1-indexed. |
-| `GeneratedSignatureCommentStyleError` | `filePath: string`                        | No comment syntax is known for a file.                                                                                                                                                                                                                |
-| `GeneratedSignatureSectionIdError`    | `id: string`                              | `manualSection()` gets an invalid id.                                                                                                                                                                                                                 |
-| `GeneratedSignatureManifestError`     |                                           | `parseManifest()` gets text that isn't a valid manifest.                                                                                                                                                                                              |
+| Error                                 | Properties                                | Thrown when                                                                                                                                                                                                                                                               |
+| ------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GeneratedSignatureMalformedError`    | `reason: MalformedReason`, `line: number` | A token or manual section can't be read. `reason` is one of `'duplicate-section'`, `'duplicate-signature'`, `'invalid-section-id'`, `'merge-conflict'`, `'nested-section'`, `'unclosed-section'`, `'unopened-section'`, `'unsupported-version'`, and `line` is 1-indexed. |
+| `GeneratedSignatureCommentStyleError` | `filePath: string`                        | No comment syntax is known for a file.                                                                                                                                                                                                                                    |
+| `GeneratedSignatureSectionIdError`    | `id: string`                              | `manualSection()` gets an invalid id.                                                                                                                                                                                                                                     |
+| `GeneratedSignatureManifestError`     |                                           | `parseManifest()` gets text that isn't a valid manifest.                                                                                                                                                                                                                  |

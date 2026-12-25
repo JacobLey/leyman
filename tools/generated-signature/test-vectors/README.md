@@ -20,7 +20,7 @@ Each list's cases have a `description`, and are named after the TypeScript funct
 | `sign`              | `text`, and `options` when given     | `signed`, or `error`                                          |
 | `verify`            | `text`                               | `status`, with `reason` and `line` when `malformed`           |
 | `sections`          | `text`                               | `sections` (`id`, `body`, `startLine`, `endLine`), or `error` |
-| `merge`             | `generated`, `existing`              | `result` (`text`, `orphans`), or `error`                      |
+| `merge`             | `generated`, `existing`              | `result` (`text`, `orphans`, `conflicts`), or `error`         |
 | `manualSection`     | `options`                            | `text`, or `error`                                            |
 | `contentHash`       | `text`                               | `hash`                                                        |
 | `manifestEntries`   | `content` (hashed as UTF-8), `entry` | `status`, as in `verify`                                      |

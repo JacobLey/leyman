@@ -1,3 +1,4 @@
+import { findConflict } from './conflict.js';
 import { GeneratedSignatureMalformedError } from './errors.js';
 
 export interface ManualSection {
@@ -35,10 +36,16 @@ export const isValidSectionId = (id: string): boolean => idPattern.test(id);
  * around them doesn't matter.
  *
  * @param text - file content
+ * @param options - how to read it
+ * @param options.canRepeat - whether an id may be used more than once
  * @returns sections, in file order
- * @throws {GeneratedSignatureMalformedError} if markers are unbalanced, nested or duplicated
+ * @throws {GeneratedSignatureMalformedError} if markers are unbalanced, nested or duplicated, or a body has a merge
+ * conflict
  */
-export const scanSections = (text: string): ScannedSection[] => {
+export const scanSections = (
+    text: string,
+    { canRepeat = false }: { readonly canRepeat?: boolean } = {}
+): ScannedSection[] => {
     const sections: ScannedSection[] = [];
     const seen = new Set<string>();
     let open: { id: string; line: number; bodyStart: number } | null = null;
@@ -68,7 +75,7 @@ export const scanSections = (text: string): ScannedSection[] => {
                         detail: `"${id}" starts inside "${open.id}"`,
                     });
                 }
-                if (seen.has(id)) {
+                if (!canRepeat && seen.has(id)) {
                     throw new GeneratedSignatureMalformedError({
                         reason: 'duplicate-section',
                         line: lineNumber,
@@ -86,9 +93,19 @@ export const scanSections = (text: string): ScannedSection[] => {
                             : `"${id}" ends without a start`,
                     });
                 }
+                const body = text.slice(open.bodyStart, lineStart);
+                const conflictLine = findConflict(body);
+                if (conflictLine !== null) {
+                    // The signature doesn't cover a body, so nothing else would notice
+                    throw new GeneratedSignatureMalformedError({
+                        reason: 'merge-conflict',
+                        line: open.line + conflictLine,
+                        detail: `"${id}" has an unresolved merge conflict`,
+                    });
+                }
                 sections.push({
                     id,
-                    body: text.slice(open.bodyStart, lineStart),
+                    body,
                     startLine: open.line,
                     endLine: lineNumber,
                     bodyStart: open.bodyStart,

@@ -72,8 +72,9 @@ type testVectors struct {
 	} `json:"sections"`
 	Merge []struct {
 		Result *struct {
-			Text    string   `json:"text"`
-			Orphans []string `json:"orphans"`
+			Text      string   `json:"text"`
+			Orphans   []string `json:"orphans"`
+			Conflicts []string `json:"conflicts"`
 		} `json:"result"`
 		Error       *vectorError `json:"error"`
 		Description string       `json:"description"`
@@ -271,8 +272,9 @@ func TestMergeVectors(t *testing.T) {
 			continue
 		}
 
-		if err != nil || result.Text != vector.Result.Text || !slices.Equal(result.Orphans, vector.Result.Orphans) {
-			t.Errorf("%s: got %q, %v, %v", vector.Description, result.Text, result.Orphans, err)
+		if err != nil || result.Text != vector.Result.Text || !slices.Equal(result.Orphans, vector.Result.Orphans) ||
+			!slices.Equal(result.Conflicts, vector.Result.Conflicts) {
+			t.Errorf("%s: got %q, %v, %v, %v", vector.Description, result.Text, result.Orphans, result.Conflicts, err)
 		}
 	}
 }

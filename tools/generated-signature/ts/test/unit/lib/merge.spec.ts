@@ -170,6 +170,7 @@ suite('mergeSections', () => {
                 ''
             ),
             orphans: [],
+            conflicts: [],
         });
     });
 

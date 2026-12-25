@@ -9,6 +9,7 @@ export type MalformedReason =
     | 'duplicate-section'
     | 'duplicate-signature'
     | 'invalid-section-id'
+    | 'merge-conflict'
     | 'nested-section'
     | 'unclosed-section'
     | 'unopened-section'

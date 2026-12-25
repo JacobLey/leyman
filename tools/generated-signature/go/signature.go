@@ -13,6 +13,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -218,8 +219,66 @@ func malformed(err error) VerifyResult {
 	return VerifyResult{Err: malformed, Status: StatusMalformed}
 }
 
+// areSidesSigned reports whether both sides of a merge conflict were signed, so everything outside of their manual
+// sections was generated.
+//
+// What merged cleanly is in both sides, so with a signature each, usually neither matches its own any more. When they
+// have the same one, at most one side generated the file since, and that one still matches it.
+func areSidesSigned(sides []string) bool {
+	hashes := make([]string, len(sides))
+
+	for index, side := range sides {
+		hash, found, err := findHash(side)
+		if err != nil || !found {
+			return false
+		}
+
+		hashes[index] = hash
+	}
+
+	return hashes[0] != hashes[1] || slices.ContainsFunc(sides, func(side string) bool {
+		return checkSignature(side).Status == StatusValid
+	})
+}
+
 // Verify checks a file's signature, ignoring its manual sections, line breaks (CRLF or LF) and byte order mark.
+//
+// A merge conflict between two signed versions of the file is malformed, with ReasonMergeConflict. With a version that
+// isn't signed, someone may have written it, so that is an edit like any other.
 func Verify(text string) VerifyResult {
+	result := checkSignature(text)
+	if result.Status == StatusValid || result.Status == StatusUnsigned {
+		return result
+	}
+
+	line, sides := splitConflicts(text)
+	if sides == nil {
+		return result
+	}
+
+	isInSection := result.Status == StatusMalformed && result.Err.Reason == ReasonMergeConflict
+
+	if !areSidesSigned(sides) {
+		if isInSection {
+			return VerifyResult{Err: nil, Status: StatusInvalid}
+		}
+
+		return result
+	}
+
+	if isInSection {
+		return result
+	}
+
+	return malformed(&MalformedError{
+		Reason: ReasonMergeConflict,
+		Line:   line,
+		Detail: "the file has an unresolved merge conflict",
+	})
+}
+
+// checkSignature checks a file's signature, without looking for merge conflicts outside of its manual sections.
+func checkSignature(text string) VerifyResult {
 	hash, found, err := findHash(strings.ReplaceAll(text, "\r\n", "\n"))
 	if err != nil {
 		return malformed(err)

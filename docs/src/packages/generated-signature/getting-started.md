@@ -91,17 +91,20 @@ import { mergeSections, sign, verify } from 'generated-signature';
 declare const generated: string; // new generator output
 declare const existing: string; // the file as it is now
 // ---cut---
-if (verify(existing).status !== 'valid') {
+const result = verify(existing);
+const isConflicted = result.status === 'malformed' && result.error.reason === 'merge-conflict';
+if (result.status !== 'valid' && !isConflicted) {
     throw new Error('Edited by hand, not overwriting it');
 }
-const { text, orphans } = mergeSections({ generated, existing });
-if (orphans.length > 0) {
-    throw new Error(`Manual sections would be lost: ${orphans.join(', ')}`);
+const { text, orphans, conflicts } = mergeSections({ generated, existing });
+const lost = [...orphans, ...conflicts];
+if (lost.length > 0) {
+    throw new Error(`Manual sections would be lost: ${lost.join(', ')}`);
 }
 const signed = sign(text, { filePath: 'client.ts' });
 ```
 
-Sections are matched by id. `orphans` lists sections that only the existing file has, and that someone wrote something in.
+Sections are matched by id. `orphans` lists sections that only the existing file has, and that someone wrote something in. After a merge conflict, `conflicts` lists sections that differ between the two sides. The rest of a conflicted file doesn't matter, as it is generated again.
 
 ## Verify
 

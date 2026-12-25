@@ -53,14 +53,20 @@ type openSection struct {
 
 // scanner reads the manual sections of a text, a line at a time.
 type scanner struct {
-	open     *openSection
-	text     string
-	sections []scannedSection
+	open      *openSection
+	text      string
+	sections  []scannedSection
+	canRepeat bool
 }
 
 // scanSections finds the manual sections of a text, in order. Each line has at most one marker, its first.
 func scanSections(text string) ([]scannedSection, error) {
-	state := scanner{open: nil, text: text, sections: nil}
+	return scan(scanner{open: nil, text: text, sections: nil, canRepeat: false})
+}
+
+// scan runs a scanner over its text. With canRepeat, an id may be used more than once.
+func scan(state scanner) ([]scannedSection, error) {
+	text := state.text
 	lineNumber := 0
 
 	for lineStart := 0; lineStart < len(text); {
@@ -112,7 +118,7 @@ func (state *scanner) marker(start bool, sectionID string, line, lineStart, line
 			}
 		}
 
-		if slices.ContainsFunc(state.sections, func(section scannedSection) bool { return section.ID == sectionID }) {
+		if !state.canRepeat && slices.ContainsFunc(state.sections, func(section scannedSection) bool { return section.ID == sectionID }) {
 			return &MalformedError{
 				Reason: ReasonDuplicateSection,
 				Line:   line,
@@ -134,10 +140,26 @@ func (state *scanner) marker(start bool, sectionID string, line, lineStart, line
 		return &MalformedError{Reason: ReasonUnopenedSection, Line: line, Detail: detail}
 	}
 
+	return state.closeSection(open, line, lineStart)
+}
+
+// closeSection adds the open section, whose end marker is at a line.
+func (state *scanner) closeSection(open *openSection, line, lineStart int) error {
+	body := state.text[open.bodyStart:lineStart]
+
+	// The signature doesn't cover a body, so nothing else would notice
+	if conflictLine, found := findConflict(body); found {
+		return &MalformedError{
+			Reason: ReasonMergeConflict,
+			Line:   open.line + conflictLine,
+			Detail: fmt.Sprintf(`"%s" has an unresolved merge conflict`, open.id),
+		}
+	}
+
 	state.sections = append(state.sections, scannedSection{
 		ManualSection: ManualSection{
-			ID:        sectionID,
-			Body:      state.text[open.bodyStart:lineStart],
+			ID:        open.id,
+			Body:      body,
 			StartLine: open.line,
 			EndLine:   line,
 		},
