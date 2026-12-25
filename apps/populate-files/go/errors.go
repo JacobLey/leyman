@@ -36,6 +36,9 @@ type OwnershipReason string
 
 // Reasons a file isn't owned.
 const (
+	// OwnershipConflictedSection is a signed file with a merge conflict whose sides have different manual sections with
+	// the same id, or sections that can't be read.
+	OwnershipConflictedSection OwnershipReason = "conflicted-section"
 	// OwnershipEdited is a file edited since it was generated (outside its manual sections, when signed).
 	OwnershipEdited OwnershipReason = "edited"
 	// OwnershipMalformed is a signed file whose signature or manual sections can't be read.
@@ -77,10 +80,11 @@ func (*CheckError) Is(target error) bool {
 
 //nolint:gochecknoglobals // Never changed
 var ownershipMessages = map[OwnershipReason]string{
-	OwnershipEdited:          "was edited since it was generated",
-	OwnershipMalformed:       "has a malformed signature or manual sections",
-	OwnershipNotOwned:        "exists but is not marked as generated",
-	OwnershipOrphanedSection: "has manual sections with content that would be removed",
+	OwnershipConflictedSection: "has a merge conflict in its manual sections",
+	OwnershipEdited:            "was edited since it was generated",
+	OwnershipMalformed:         "has a malformed signature or manual sections",
+	OwnershipNotOwned:          "exists but is not marked as generated",
+	OwnershipOrphanedSection:   "has manual sections with content that would be removed",
 }
 
 // An OwnershipError is an existing file that may not be overwritten or removed without Force.
@@ -99,7 +103,12 @@ func (e *OwnershipError) Error() string {
 		suffix = " (" + e.Detail + ")"
 	}
 
-	return fmt.Sprintf("File %s %s%s. Pass `force` to overwrite it.", e.Path, ownershipMessages[e.Reason], suffix)
+	remedy := "Pass `force` to overwrite it."
+	if e.Reason == OwnershipConflictedSection {
+		remedy = "Resolve it there and try again. Passing `force` would discard what both sides wrote."
+	}
+
+	return fmt.Sprintf("File %s %s%s. %s", e.Path, ownershipMessages[e.Reason], suffix, remedy)
 }
 
 // Is matches ErrOwnership.

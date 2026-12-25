@@ -30,12 +30,13 @@ The first line holds a [`generated-signature`](/packages/generated-signature/) t
 
 Before overwriting a signed file that exists, populate-files checks it was written by populate-files and not changed since:
 
-| The existing file                                         | Result                                                                             |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Has a valid signature                                     | Overwritten, keeping its [manual sections](#manual-sections).                      |
-| Was edited outside its manual sections                    | `PopulateFilesOwnershipError`, reason `'edited'`.                                  |
-| Has no signature                                          | `PopulateFilesOwnershipError`, reason `'not-owned'`: it may be a handwritten file. |
-| Has a broken signature or section markers, or isn't UTF-8 | `PopulateFilesOwnershipError`, reason `'malformed'`.                               |
+| The existing file                                         | Result                                                                                                                                         |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Has a valid signature                                     | Overwritten, keeping its [manual sections](#manual-sections).                                                                                  |
+| Was edited outside its manual sections                    | `PopulateFilesOwnershipError`, reason `'edited'`.                                                                                              |
+| Has no signature                                          | `PopulateFilesOwnershipError`, reason `'not-owned'`: it may be a handwritten file.                                                             |
+| Has [merge conflicts](#merge-conflicts)                   | Overwritten, if both sides are signed. If a manual section differs between them: `PopulateFilesOwnershipError`, reason `'conflicted-section'`. |
+| Has a broken signature or section markers, or isn't UTF-8 | `PopulateFilesOwnershipError`, reason `'malformed'`.                                                                                           |
 
 These fail with or without `check`, so an edit fails locally and in CI instead of being lost. Move the change into the generator, or into a manual section, and regenerate. To discard the edit, pass `force: true` (`--force`) once.
 
@@ -83,6 +84,22 @@ export class Client {
 On each run, each section's content is taken from the existing file, matched by `id`, so the generator can change everything around it. A section the generator no longer writes fails the run with reason `'orphaned-section'` if someone wrote anything in it, so their code isn't dropped. Rename it back, move the code, or pass `force` to drop it.
 
 `check` compares the result after merging, so a file whose manual sections were edited is still up to date.
+
+## Merge conflicts
+
+When a merge or a rebase leaves conflicts in a signed file, resolve the files it is generated from, then generate it again. There is no need to resolve the signed file itself, or to pass `force`:
+
+- Conflicts outside its manual sections go away, since that text is written again.
+- A manual section is kept when it is the same on both sides, or only one side has it.
+- A manual section that differs between the sides fails with reason `'conflicted-section'`, and writes nothing. Resolve the conflict in that section only, and run it again. Passing `force` instead would discard what both sides wrote in it.
+
+Both sides must be signed. When one isn't, such as a handwritten file that another branch started generating, it is refused, with reason `'edited'`, or `'malformed'` when Git also shows the common ancestor (the `diff3` and `zdiff3` styles).
+
+If you already resolved the whole file by hand, its signature may no longer match, which also fails with reason `'edited'`. Then pass `force` once: with no conflicts left, it keeps your manual sections.
+
+An edit outside the manual sections usually can't be told from what the other side generated, so it is overwritten. Checking files on every branch finds such an edit before it is merged.
+
+Only signed files work this way. A conflict in the [manifest](/packages/populate-files/guides/manifest), or in an unsigned file it lists, has to be resolved first.
 
 ## Your own header
 

@@ -83,7 +83,7 @@ Convert the value first, such as a `Map` with `Object.fromEntries(map)`.
 | `targetDir`           | `string`        | `'.'`                            | Directory that `filePath`s are resolved from, relative to `cwd`.                                                                                                                                                                                                                |
 | `clean`               | `boolean`       | `false`                          | `populateFiles` only, and a `TypeError` with `populateFile`. Remove the files the previous `manifest` lists that are no longer generated. Throws a `TypeError` without a `manifest`, unless `unsafeCleanUnlisted`. See [Clean](/packages/populate-files/guides/manifest#clean). |
 | `unsafeCleanUnlisted` | `boolean`       | `false`                          | `populateFiles` only, with `clean` and no `manifest`. Remove every other file in `targetDir`, hand-written or not. Throws a `TypeError` without `clean` or with a `manifest`.                                                                                                   |
-| `force`               | `boolean`       | `false`                          | Overwrite or remove files despite an [ownership error](#errors), and drop orphaned manual sections.                                                                                                                                                                             |
+| `force`               | `boolean`       | `false`                          | Overwrite or remove files despite an [ownership error](#errors), and drop orphaned and conflicted manual sections.                                                                                                                                                              |
 | `manifest`            | `string`        | —                                | Path of a [manifest](/packages/populate-files/guides/manifest) recording the generated files, relative to `cwd`.                                                                                                                                                                |
 
 ## `populateFiles(params, options?)`
@@ -141,12 +141,13 @@ await loadAndPopulateFiles(
 | `filePath` | `string`          | Absolute path of the file. |
 | `reason`   | `OwnershipReason` | Why, below.                |
 
-| `reason`             | Meaning                                                                                                        |
-| -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `'edited'`           | A signed file was edited outside its manual sections, or a file doesn't match its manifest hash.               |
-| `'not-owned'`        | The file exists, but isn't signed (for `signed` files) or isn't listed in the manifest. It may be handwritten. |
-| `'malformed'`        | A signed file's token or manual section markers can't be read, or it isn't UTF-8.                              |
-| `'orphaned-section'` | A signed file has a manual section with content that the new content doesn't have.                             |
+| `reason`               | Meaning                                                                                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `'edited'`             | A signed file was edited outside its manual sections, or a file doesn't match its manifest hash.                                                             |
+| `'not-owned'`          | The file exists, but isn't signed (for `signed` files) or isn't listed in the manifest. It may be handwritten.                                               |
+| `'malformed'`          | A signed file's token or manual section markers can't be read, or it isn't UTF-8.                                                                            |
+| `'orphaned-section'`   | A signed file has a manual section with content that the new content doesn't have.                                                                           |
+| `'conflicted-section'` | A signed file has a [merge conflict](/packages/populate-files/guides/signed-files#merge-conflicts) in its manual sections, which has to be resolved by hand. |
 
 ```ts
 import { populateFile, PopulateFilesOwnershipError } from 'populate-files';

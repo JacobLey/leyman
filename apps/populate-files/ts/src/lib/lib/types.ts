@@ -114,7 +114,7 @@ export interface PopulateOptions {
     unsafeCleanUnlisted?: boolean | null | undefined;
     /**
      * Overwrite a `signed` or manifest-tracked file even if it was edited, isn't signed or listed, or is malformed,
-     * and drop orphaned manual sections.
+     * and drop orphaned and conflicted manual sections.
      *
      * @default false
      */
@@ -153,7 +153,8 @@ export type PopulationResponseUpdateReason = 'content-changed' | 'file-not-exist
 /**
  * Why a signed file was not overwritten.
  */
-export type OwnershipReason = 'edited' | 'malformed' | 'not-owned' | 'orphaned-section';
+export type OwnershipReason =
+    'conflicted-section' | 'edited' | 'malformed' | 'not-owned' | 'orphaned-section';
 export interface AbstractPopulationResponse {
     filePath: string;
 }

@@ -1,28 +1,41 @@
-import type { VerifyResult } from 'generated-signature';
+import type { GeneratedSignatureMalformedError, VerifyResult } from 'generated-signature';
 import { isUtf8 } from 'node:buffer';
 import { uint8ArrayToString } from 'uint8array-extras';
-import { mergeSections, parseSections, sign, verify } from 'generated-signature';
+import { mergeSections, sign, verify } from 'generated-signature';
 import { PopulateFilesOwnershipError } from './lib/errors.js';
 
-const hasValidSections = (text: string): boolean => {
+/**
+ * Try to read the manual sections of a file, on both sides of any merge conflict.
+ *
+ * @param existing - file content
+ * @returns what is wrong with them, or `null` if they can be merged
+ */
+const findMalformed = (existing: string): GeneratedSignatureMalformedError | null => {
     try {
-        parseSections(text);
-        return true;
-    } catch {
-        return false;
+        mergeSections({ generated: '', existing });
+        return null;
+    } catch (err) {
+        // Merging into nothing only throws for the existing file
+        return err as GeneratedSignatureMalformedError;
     }
 };
 
-const assertOwned = (filePath: string, result: VerifyResult): void => {
+const assertOwned = (filePath: string, existing: string, result: VerifyResult): void => {
     if (result.status === 'valid') {
         return;
     }
     if (result.status === 'malformed') {
+        // Both sides of a merge conflict were generated, so only their manual sections matter
+        const isConflict = result.error.reason === 'merge-conflict';
+        const error = isConflict ? findMalformed(existing) : result.error;
+        if (error === null) {
+            return;
+        }
         throw new PopulateFilesOwnershipError({
             filePath,
-            reason: 'malformed',
-            detail: result.error.message,
-            cause: result.error,
+            reason: isConflict ? 'conflicted-section' : 'malformed',
+            detail: error.message,
+            cause: error,
         });
     }
     throw new PopulateFilesOwnershipError(
@@ -39,11 +52,13 @@ const assertOwned = (filePath: string, result: VerifyResult): void => {
  * manual sections, since either could mean overwriting someone's work. So does one that isn't UTF-8:
  * as text, each byte that isn't becomes U+FFFD, in a manual section too.
  *
+ * A signed file with merge conflicts is replaced, as long as no manual section differs between the two sides.
+ *
  * @param params - generated and existing content
  * @param params.filePath - path of the file, for its comment syntax and errors
  * @param params.generated - generator output
  * @param params.existing - current bytes of the file, or `null` if there is none
- * @param params.force - overwrite files that are not ours, and drop orphaned sections
+ * @param params.force - overwrite files that are not ours, and drop orphaned and conflicted sections
  * @returns signed content to write
  * @throws {PopulateFilesOwnershipError} if the existing file may not be overwritten
  */
@@ -65,7 +80,7 @@ export const signContent = ({
     const isText = isUtf8(rawFile);
 
     if (!force) {
-        assertOwned(filePath, verify(existing));
+        assertOwned(filePath, existing, verify(existing));
         if (!isText) {
             throw new PopulateFilesOwnershipError({
                 filePath,
@@ -76,11 +91,18 @@ export const signContent = ({
     }
 
     // When forced, an existing file whose text or markers can't be read has no edits worth keeping.
-    const { text, orphans } =
-        force && !(isText && hasValidSections(existing))
-            ? { text: generated, orphans: [] }
+    const { text, orphans, conflicts } =
+        force && !(isText && findMalformed(existing) === null)
+            ? { text: generated, orphans: [], conflicts: [] }
             : mergeSections({ generated, existing });
 
+    if (!force && conflicts.length > 0) {
+        throw new PopulateFilesOwnershipError({
+            filePath,
+            reason: 'conflicted-section',
+            detail: conflicts.join(', '),
+        });
+    }
     if (!force && orphans.length > 0) {
         throw new PopulateFilesOwnershipError({
             filePath,

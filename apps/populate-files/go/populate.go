@@ -51,7 +51,7 @@ type Options struct {
 	Write bool
 	// DryRun reports what would be written, without writing or failing, even with Write.
 	DryRun bool
-	// Force overwrites and removes files that aren't owned.
+	// Force overwrites and removes files that aren't owned, and drops orphaned and conflicted manual sections.
 	Force bool
 	// Clean removes the files the manifest listed before that are no longer generated. It needs a Manifest, unless
 	// UnsafeCleanUnlisted.

@@ -135,7 +135,7 @@ Typed as `PopulateOptions`.
 | `targetDir`           | `string`        | `'.'`                            | Directory used to resolve relative `filePath`s in params. Resolved relative to `cwd`.                                                                                                                                                                                                                             |
 | `clean`               | `boolean`       | `false`                          | Only for `populateFiles`, and a `TypeError` with `populateFile`. If `true`, removes the files the previous `manifest` lists that are not in the provided params (see [Manifest](#manifest)). In `check` mode, fails instead of removing. Without a `manifest`, throws a `TypeError` unless `unsafeCleanUnlisted`. |
 | `unsafeCleanUnlisted` | `boolean`       | `false`                          | Only for `populateFiles`, with `clean` and no `manifest`. If `true`, `clean` removes every file in `targetDir` that is not in the provided params, hand-written or not, so only use it on a directory that holds nothing else. Throws a `TypeError` without `clean` or with a `manifest`.                         |
-| `force`               | `boolean`       | `false`                          | Applies to `signed` files and the `manifest`. If `true`, overwrites files that were edited (outside manual sections), are not signed or not listed, or are malformed, and drops orphaned manual sections. Use it once when starting to sign an existing file.                                                     |
+| `force`               | `boolean`       | `false`                          | Applies to `signed` files and the `manifest`. If `true`, overwrites files that were edited (outside manual sections), are not signed or not listed, or are malformed, and drops orphaned and conflicted manual sections. Use it once when starting to sign an existing file.                                      |
 | `manifest`            | `string`        | —                                | Path of a manifest file (relative to `cwd`) recording the generated files. See [Manifest](#manifest).                                                                                                                                                                                                             |
 
 ---
@@ -167,12 +167,13 @@ Both errors are exported (`import { PopulateFilesCheckError, PopulateFilesOwners
 
 `PopulateFilesOwnershipError` is thrown when an existing `signed` file, or with a `manifest` an unsigned one, can't be overwritten (or, with `clean`, removed) without `force`. Its `filePath` property is the file, and `reason` is one of:
 
-| `reason`             | Meaning                                                                                                        |
-| -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `'edited'`           | The file was edited outside its manual sections (or, with a `manifest`, doesn't match its hash).               |
-| `'not-owned'`        | The file exists but is not signed (or, with a `manifest`, not listed in it), so nothing marks it as generated. |
-| `'malformed'`        | The file's signature or manual section markers can't be read, or it isn't UTF-8.                               |
-| `'orphaned-section'` | The file has a manual section with content that the new content no longer has.                                 |
+| `reason`               | Meaning                                                                                                        |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `'edited'`             | The file was edited outside its manual sections (or, with a `manifest`, doesn't match its hash).               |
+| `'not-owned'`          | The file exists but is not signed (or, with a `manifest`, not listed in it), so nothing marks it as generated. |
+| `'malformed'`          | The file's signature or manual section markers can't be read, or it isn't UTF-8.                               |
+| `'orphaned-section'`   | The file has a manual section with content that the new content no longer has.                                 |
+| `'conflicted-section'` | The file has a [merge conflict](#merge-conflicts) in its manual sections, which has to be resolved by hand.    |
 
 These are thrown with or without `check`, so CI also fails on hand-edited files. An existing file that can't be read for any reason other than not existing (e.g. `EACCES`) fails with the error from `node:fs`. An invalid manifest throws `GeneratedSignatureManifestError`, and a `signed` file with no known comment syntax (e.g. a new `.json` file) throws `GeneratedSignatureCommentStyleError`, both from [`generated-signature`](https://www.npmjs.com/package/generated-signature). Signed content that isn't a string rejects with a `TypeError` (a type error in TypeScript), and so does an [object](#object-content) that JSON would lose part of.
 
@@ -198,11 +199,27 @@ ${manualSection({ id: 'overrides', body: 'export const timeout = 1000;', filePat
 
 On each write:
 
-1. If the file exists, it must have a valid signature (unless `force`). A file edited outside a manual section, or one that was never signed, fails with a [`PopulateFilesOwnershipError`](#errors), so the edits aren't lost.
+1. If the file exists, it must have a valid signature (unless `force`). A file edited outside a manual section, or one that was never signed, fails with a [`PopulateFilesOwnershipError`](#errors), so the edits aren't lost. One with [merge conflicts](#merge-conflicts) between signed versions is fine.
 2. Each manual section's content is taken from the existing file, matched by id. A section the new content no longer has fails the write if it has content, unless `force`.
 3. The result is signed. A signature line is inserted at the top, using the file's comment syntax, unless the content already contains a token (for example, from `signatureToken()` in a generator's own header).
 
 `check` compares the result, so a file whose manual sections were edited is still up to date. Files without comments, like JSON, can't be signed, so use a [manifest](#manifest) for them instead.
+
+### Merge conflicts
+
+When a merge or a rebase leaves conflicts in a signed file, resolve the files it is generated from, then generate it again. There is no need to resolve the signed file itself, or to pass `force`:
+
+- Conflicts outside its manual sections go away, since that text is written again.
+- A manual section is kept when it is the same on both sides, or only one side has it.
+- A manual section that differs between the sides fails with reason `'conflicted-section'`, and writes nothing. Resolve the conflict in that section only, and run it again. Passing `force` instead would discard what both sides wrote in it.
+
+Both sides must be signed. When one isn't, such as a handwritten file that another branch started generating, it is refused, with reason `'edited'`, or `'malformed'` when Git also shows the common ancestor (the `diff3` and `zdiff3` styles).
+
+If you already resolved the whole file by hand, its signature may no longer match, which also fails with reason `'edited'`. Then pass `force` once: with no conflicts left, it keeps your manual sections.
+
+An edit outside the manual sections usually can't be told from what the other side generated, so it is overwritten. Checking files on every branch finds such an edit before it is merged.
+
+Only signed files work this way. A conflict in the [manifest](#manifest), or in an unsigned file it lists, has to be resolved first.
 
 ## Manifest
 

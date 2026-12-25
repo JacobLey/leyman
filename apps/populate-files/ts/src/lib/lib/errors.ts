@@ -16,6 +16,7 @@ const formatErrorMessage = ({ filePath, reason, difference }: OutdatedFile): str
 };
 
 const ownershipMessages = {
+    'conflicted-section': 'has a merge conflict in its manual sections',
     edited: 'was edited since it was generated',
     malformed: 'has a malformed signature or manual sections',
     'not-owned': 'exists but is not marked as generated',
@@ -50,12 +51,11 @@ export class PopulateFilesOwnershipError extends PopulateFilesError {
         cause?: unknown;
     }) {
         const suffix = detail === undefined ? '' : ` (${detail})`;
-        super(
-            `File ${filePath} ${ownershipMessages[reason]}${suffix}. Pass \`force\` to overwrite it.`,
-            {
-                cause,
-            }
-        );
+        const remedy =
+            reason === 'conflicted-section'
+                ? 'Resolve it there and try again. Passing `force` would discard what both sides wrote.'
+                : 'Pass `force` to overwrite it.';
+        super(`File ${filePath} ${ownershipMessages[reason]}${suffix}. ${remedy}`, { cause });
         this.name = 'PopulateFilesOwnershipError';
         this.filePath = filePath;
         this.reason = reason;

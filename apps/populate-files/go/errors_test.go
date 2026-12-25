@@ -70,6 +70,12 @@ func TestErrorMessages(t *testing.T) {
 	if !strings.HasSuffix(ownershipError.Error(), "generated. Pass `force` to overwrite it.") {
 		t.Error(ownershipError)
 	}
+
+	ownershipError.Reason, ownershipError.Detail = populatefiles.OwnershipConflictedSection, "one, two"
+	if ownershipError.Error() != "File a.ts has a merge conflict in its manual sections (one, two). "+
+		"Resolve it there and try again. Passing `force` would discard what both sides wrote." {
+		t.Error(ownershipError)
+	}
 }
 
 // Only Write writes. Without it a call fails, and a dry run does neither, even with Write.

@@ -185,6 +185,26 @@ suite('Signed files', () => {
             });
     });
 
+    withFile.test('Says how to resolve a merge conflict in a manual section', async ctx => {
+        await editFile(
+            ctx.filePath,
+            'export const custom = 1;',
+            '<<<<<<< HEAD\n// ours\n=======\n// theirs\n>>>>>>> topic'
+        );
+
+        await expect(
+            populateFile(
+                { filePath: ctx.filePath, content: generate(2), signed: true },
+                { check: false }
+            )
+        )
+            .to.be.rejectedWith(PopulateFilesOwnershipError)
+            .and.eventually.include({
+                reason: 'conflicted-section',
+                message: `File ${ctx.filePath} has a merge conflict in its manual sections (custom). Resolve it there and try again. Passing \`force\` would discard what both sides wrote.`,
+            });
+    });
+
     withFile.test('Does not write when refusing', async ctx => {
         await editFile(ctx.filePath, 'generated = 1', 'generated = 3');
         await expect(
