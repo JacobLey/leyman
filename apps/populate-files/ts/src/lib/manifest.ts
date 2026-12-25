@@ -1,18 +1,20 @@
-import type { ManifestEntry } from 'generated-signature';
+import type { Manifest, ManifestEntry } from 'generated-signature';
 import type { NormalizedParams } from './lib/types.js';
 import { realpath } from 'node:fs/promises';
 import Path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { uint8ArrayToString } from 'uint8array-extras';
 import {
     contentHash,
     GeneratedSignatureManifestError,
-    parseManifest,
+    parseManifestSides,
     serializeManifest,
     verifyManifestEntry,
 } from 'generated-signature';
 import { hasCode } from 'unknown-error';
 import { PopulateFilesOwnershipError } from './lib/errors.js';
 import { safeLoadFile } from './loader.js';
+import { settleInOrder } from './settle.js';
 
 /**
  * Manifest entries by absolute file path.
@@ -24,7 +26,15 @@ export type ManifestEntries = ReadonlyMap<string, ManifestEntry>;
  */
 export interface LoadedManifest {
     readonly manifestPath: string;
-    readonly entries: ManifestEntries;
+    /**
+     * The different entries of each file, by absolute path: one, or two when the sides of a merge conflict in the
+     * manifest both list the file, but not the same.
+     */
+    readonly entries: ReadonlyMap<string, readonly ManifestEntry[]>;
+    /**
+     * Absolute paths of the files that a side lists differently than the other, or that only one side lists.
+     */
+    readonly conflicted: ReadonlySet<string>;
     /**
      * The path each entry is listed by in the manifest, by absolute file path.
      */
@@ -47,11 +57,42 @@ export const comparePaths = (a: string, b: string): number =>
     slashed(a) < slashed(b) ? -1 : 1;
 
 /**
+ * Resolve the paths of a manifest's entries.
+ *
+ * @param files - entries by path relative to the manifest's directory
+ * @param manifestPath - absolute path of the manifest
+ * @returns each entry with the path it is listed by, by absolute file path
+ * @throws {GeneratedSignatureManifestError} if two paths are the same file
+ */
+const resolveEntries = (
+    files: Manifest['files'],
+    manifestPath: string
+): ReadonlyMap<string, { readonly relative: string; readonly entry: ManifestEntry }> => {
+    const dir = Path.dirname(manifestPath);
+    const resolved = new Map<string, { relative: string; entry: ManifestEntry }>();
+    // Sorted, so the error names the same pair whatever order the manifest holds them in
+    const sorted = Object.entries(files).toSorted(([a], [b]) => comparePaths(a, b));
+    for (const [relative, entry] of sorted) {
+        const filePath = Path.resolve(dir, relative);
+        const other = resolved.get(filePath);
+        if (other) {
+            throw new GeneratedSignatureManifestError(
+                `${manifestPath} lists ${other.relative} and ${relative}, which are the same file`
+            );
+        }
+        resolved.set(filePath, { relative, entry });
+    }
+    return resolved;
+};
+
+/**
  * Read a manifest, if it exists.
  *
  * Paths are kept exactly as listed, with no Unicode normalization. Two listed paths that resolve
  * to the same file (like `a.json` and `./a.json`) are an error rather than one silently winning:
  * populate-files never writes them, so the manifest was edited by hand.
+ *
+ * A manifest with merge conflicts lists what either side does.
  *
  * @param manifestPath - absolute path of the manifest
  * @returns the manifest, without entries if there is none yet
@@ -60,26 +101,26 @@ export const comparePaths = (a: string, b: string): number =>
 export const loadManifest = async (manifestPath: string): Promise<LoadedManifest> => {
     const raw = await safeLoadFile(manifestPath);
     if (raw === null) {
-        return { manifestPath, entries: new Map(), listedAs: new Map() };
+        return { manifestPath, entries: new Map(), conflicted: new Set(), listedAs: new Map() };
     }
-    const { files } = parseManifest(uint8ArrayToString(raw));
-    const dir = Path.dirname(manifestPath);
-    const entries = new Map<string, ManifestEntry>();
+    const entries = new Map<string, readonly ManifestEntry[]>();
     const listedAs = new Map<string, string>();
-    // Sorted, so the error names the same pair whatever order the manifest holds them in
-    const sorted = Object.entries(files).toSorted(([a], [b]) => comparePaths(a, b));
-    for (const [relative, entry] of sorted) {
-        const filePath = Path.resolve(dir, relative);
-        const other = listedAs.get(filePath);
-        if (other !== undefined) {
-            throw new GeneratedSignatureManifestError(
-                `${manifestPath} lists ${other} and ${relative}, which are the same file`
-            );
+    const sides = parseManifestSides(uint8ArrayToString(raw)).map(({ files }) =>
+        resolveEntries(files, manifestPath)
+    );
+    for (const resolved of sides) {
+        for (const [filePath, { relative, entry }] of resolved) {
+            const others = entries.get(filePath) ?? [];
+            if (others.every(other => !isDeepStrictEqual(other, entry))) {
+                entries.set(filePath, [...others, entry]);
+            }
+            listedAs.set(filePath, listedAs.get(filePath) ?? relative);
         }
-        listedAs.set(filePath, relative);
-        entries.set(filePath, entry);
     }
-    return { manifestPath, entries, listedAs };
+    const isConflicted = (filePath: string): boolean =>
+        entries.get(filePath)!.length > 1 || sides.some(side => !side.has(filePath));
+    const conflicted = new Set(entries.keys().filter(isConflicted));
+    return { manifestPath, entries, conflicted, listedAs };
 };
 
 const realpathIfExists = async (path: string): Promise<string | null> => {
@@ -149,34 +190,116 @@ export const entryFor = (params: NormalizedParams): ManifestEntry => {
 };
 
 /**
+ * Whether the sides of a merge conflict list a file with different hashes. It then holds what Git made of the two
+ * versions, which may match neither hash. It is generated on both sides, so it is the generator's to write again.
+ *
+ * Git can also put an unchanged entry in the conflict of the one beside it. An edit made by hand to that file can't be
+ * told apart, and is overwritten too.
+ *
+ * @param entries - the file's different entries
+ * @returns true if so
+ */
+const hasDifferentHashes = (entries: readonly ManifestEntry[]): boolean => {
+    const hashes = new Set(entries.flatMap(entry => ('hash' in entry ? entry.hash : [])));
+    return hashes.size > 1;
+};
+
+/**
  * Refuse to replace (or delete) an unsigned file that the manifest doesn't say is ours, unchanged.
  * Signed files are checked by their own token instead.
  *
  * @param params - file to check
  * @param params.filePath - absolute path
  * @param params.existing - current content
- * @param params.entry - the file's entry in the previous manifest, if any
+ * @param params.entries - the file's different entries in the previous manifest, if any
  * @throws {PopulateFilesOwnershipError} if the file is not listed, or was edited
  */
 export const assertOwnedByManifest = ({
     filePath,
     existing,
-    entry,
+    entries,
 }: {
-    filePath: string;
-    existing: Uint8Array;
-    entry: ManifestEntry | undefined;
+    readonly filePath: string;
+    readonly existing: Uint8Array;
+    readonly entries: readonly ManifestEntry[] | undefined;
 }): void => {
-    if (!entry) {
+    if (!entries) {
         throw new PopulateFilesOwnershipError({
             filePath,
             reason: 'not-owned',
             detail: 'not listed in the manifest',
         });
     }
-    if (verifyManifestEntry(existing, entry).status !== 'valid') {
+    if (
+        !hasDifferentHashes(entries) &&
+        entries.every(entry => verifyManifestEntry(existing, entry).status !== 'valid')
+    ) {
         throw new PopulateFilesOwnershipError({ filePath, reason: 'edited' });
     }
+};
+
+/**
+ * The entry to keep for a file that the sides of a merge conflict don't list the same, when a call writes another file.
+ *
+ * It has no inputs, since Git may have mixed those of both sides: a generator that compares them then sees that the file
+ * is out of date. A file listed with different hashes is recorded as it is now, so that the call that writes it again
+ * doesn't take it for edited. Any other file that was edited is still refused.
+ *
+ * @param filePath - absolute path
+ * @param entries - the file's different entries
+ * @returns its entry, or `null` if the file is gone
+ */
+const mergeEntries = async (
+    filePath: string,
+    entries: readonly ManifestEntry[]
+): Promise<ManifestEntry | null> => {
+    const existing = await safeLoadFile(filePath);
+    if (existing === null) {
+        return null;
+    }
+    if (hasDifferentHashes(entries)) {
+        return { hash: contentHash(existing) };
+    }
+    const matching = entries.find(entry => verifyManifestEntry(existing, entry).status === 'valid');
+    const { inputs, ...entry } = matching ?? entries[0]!;
+    return entry;
+};
+
+/**
+ * The entries of a manifest with one file's replaced, to keep those of files written by other calls. Only entries in a
+ * merge conflict change (see {@link mergeEntries}).
+ *
+ * @param manifest - previous manifest
+ * @param manifest.entries - its entries
+ * @param manifest.conflicted - which of them are in a merge conflict
+ * @param filePath - absolute path of the file
+ * @param entry - its new entry
+ * @returns entries by absolute path
+ */
+export const replaceEntry = async (
+    { entries, conflicted }: LoadedManifest,
+    filePath: string,
+    entry: ManifestEntry
+): Promise<ManifestEntries> => {
+    const kept = await settleInOrder(
+        entries
+            .entries()
+            .filter(([otherPath]) => otherPath !== filePath)
+            .map(
+                async ([otherPath, others]): Promise<[string, ManifestEntry | null]> => [
+                    otherPath,
+                    conflicted.has(otherPath) ? await mergeEntries(otherPath, others) : others[0]!,
+                ]
+            )
+            .toArray()
+    );
+    const replaced = new Map<string, ManifestEntry>([[filePath, entry]]);
+    for (const [otherPath, other] of kept) {
+        if (other) {
+            replaced.set(otherPath, other);
+        }
+    }
+    return replaced;
 };
 
 /**

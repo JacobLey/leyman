@@ -174,7 +174,7 @@ func prepare(file normalized, force bool, manifest *lookup) (plan, error) {
 	}
 
 	if manifest != nil && !file.signed && !force {
-		if err := assertOwnedByManifest(file.path, existing, manifest.entries, manifest.found(file.path)); err != nil {
+		if err := assertOwnedByManifest(file.path, existing, manifest.entries[file.path]); err != nil {
 			return plan{}, err
 		}
 	}
@@ -233,6 +233,15 @@ func PopulateFile(file File, options Options) (Result, error) {
 		return Result{}, err
 	}
 
+	var entries map[string]generatedsignature.ManifestEntry
+
+	if manifest != nil {
+		entries, err = manifest.replaceEntry(target.path, entryFor(target))
+		if err != nil {
+			return Result{}, err
+		}
+	}
+
 	planned, err := prepare(target, options.Force, manifest)
 	if err != nil {
 		return Result{}, err
@@ -241,8 +250,7 @@ func PopulateFile(file File, options Options) (Result, error) {
 	plans := []plan{planned}
 
 	if manifest != nil {
-		manifest.entries[target.path] = entryFor(target)
-		plans = append(plans, manifest.plan(manifest.entries))
+		plans = append(plans, manifest.plan(entries))
 	}
 
 	if err := finish(plans, options, resolved.manifest, true); err != nil {

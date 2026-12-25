@@ -207,7 +207,7 @@ On each write:
 
 ### Merge conflicts
 
-When a merge or a rebase leaves conflicts in a signed file, resolve the files it is generated from, then generate it again. There is no need to resolve the signed file itself, or to pass `force`:
+When a merge or a rebase leaves conflicts in a signed file, resolve the files it is generated from, generate it again, then `git add` it. There is no need to resolve the signed file itself, or to pass `force`:
 
 - Conflicts outside its manual sections go away, since that text is written again.
 - A manual section is kept when it is the same on both sides, or only one side has it.
@@ -219,7 +219,7 @@ If you already resolved the whole file by hand, its signature may no longer matc
 
 Text outside the manual sections belongs to the generator, so an edit there doesn't survive the conflict. Checking files on every branch finds such an edit before it is merged.
 
-Only signed files work this way. A conflict in the [manifest](#manifest), or in an unsigned file it lists, has to be resolved first.
+A [manifest](#manifest), and the unsigned files it lists, are generated again too. Without a manifest, an unsigned file is always overwritten.
 
 ## Manifest
 
@@ -244,6 +244,7 @@ await populateFiles(
 - `clean` only removes files the manifest lists. Files the previous manifest lists that this run doesn't write are removed (failing with `edited` if they were changed, unless `force`). Nothing else in `targetDir` is touched, so the output can share a directory with other files. If one of those files is outside of both the manifest's directory and `targetDir` (or a link leads out to it), it fails with a `GeneratedSignatureManifestError` that names the entry, even with `force`, and removes nothing: a manifest can be changed by a merge or a pull request, so it isn't trusted to point anywhere. If the file was generated, remove it and its entry by hand.
 - The manifest is a generated file too, and it lists exactly this run's files. `check` fails if it would change, and `dryRun` doesn't write it. `populateFile` updates only its own file's entry, keeping the others. Calls writing the same manifest must not run concurrently, so write those files in one `populateFiles` call instead.
 - Paths are recorded exactly as given, relative to the manifest, with no Unicode normalization. Files named with a decomposed `é` and a precomposed `é` are two files on Linux, so they get two entries. Git on macOS commits names precomposed anyway, and normalizing would rewrite manifests that are already written. A manifest that lists one file by two paths, like `a.json` and `./a.json`, can only come from a hand edit, so it throws `GeneratedSignatureManifestError` naming both.
+- After a merge or a rebase, a manifest with conflicts is generated again, without `force`. An unsigned file that both sides list with different hashes is overwritten, whatever Git made of the two. Otherwise it must match its hash, as always: a handwritten file that only the other branch lists fails with `edited`. Any file that `populateFile` _isn't_ writing, and both sides don't list the same, is recorded as out of date (as generated, but without its `manifestInputs`), so generate that one too, in any order.
 - `manifestInputs` on a file records hashes of what produced it (such as source files and the generator's version), so a generator can tell its output is up to date without regenerating.
 
 ## Also See

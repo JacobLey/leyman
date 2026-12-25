@@ -31,13 +31,13 @@ export interface PopulationPlan {
  *
  * @param params - normalized file params
  * @param params.force - overwrite files that aren't owned
- * @param manifest - with a manifest, the file's entry in it (if any), to check ownership against
+ * @param manifest - with a manifest, the file's different entries in it (if any), to check ownership against
  * @returns the file's result, and its content
  * @rejects {PopulateFilesOwnershipError} if the existing file may not be overwritten
  */
 export const planFile = async (
     params: NormalizedParams & { readonly force: boolean },
-    manifest: { entry: ManifestEntry | undefined } | null = null
+    manifest: { readonly entries: readonly ManifestEntry[] | undefined } | null = null
 ): Promise<PopulationPlan> => {
     const { filePath } = params;
     const rawFile = await safeLoadFile(filePath);
@@ -66,7 +66,7 @@ export const planFile = async (
 
     // Signed files prove ownership with their own token, checked while signing
     if (manifest && !params.signed && !params.force) {
-        assertOwnedByManifest({ filePath, existing: rawFile, entry: manifest.entry });
+        assertOwnedByManifest({ filePath, existing: rawFile, entries: manifest.entries });
     }
 
     return {

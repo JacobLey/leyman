@@ -14,55 +14,94 @@ import (
 
 // A lookup is a manifest, with its entries by absolute path.
 type lookup struct {
-	entries map[string]generatedsignature.ManifestEntry
+	// entries are the different entries of each file: one, or two when the sides of a merge conflict in the manifest both
+	// list the file, but not the same.
+	entries map[string][]generatedsignature.ManifestEntry
+	// listings is how many sides list each file.
+	listings map[string]int
 	// listedAs is the path each entry is listed by, by absolute path.
 	listedAs map[string]string
 	path     string
+	// sides is 2 with merge conflicts, and otherwise 1.
+	sides int
 	// raw is its content, or nil when it doesn't exist.
 	raw []byte
 }
 
-func (manifest *lookup) found(path string) bool {
-	_, ok := manifest.entries[path]
+// add lists the entries of a side of the manifest, by paths resolved against its directory.
+func (manifest *lookup) add(files map[string]generatedsignature.ManifestEntry) error {
+	side := make(map[string]string, len(files))
 
-	return ok
+	// Sorted, so the error names the same pair whatever order the manifest holds them in
+	for _, relative := range sortPaths(slices.Collect(maps.Keys(files))) {
+		path := resolve(filepath.Dir(manifest.path), filepath.FromSlash(relative))
+		if other, ok := side[path]; ok {
+			return fmt.Errorf(
+				"reading %s: %w: lists %s and %s, which are the same file",
+				manifest.path, generatedsignature.ErrManifest, other, relative,
+			)
+		}
+
+		side[path] = relative
+		manifest.listings[path]++
+
+		if _, ok := manifest.listedAs[path]; !ok {
+			manifest.listedAs[path] = relative
+		}
+
+		entry := files[relative]
+		if !slices.ContainsFunc(manifest.entries[path], func(other generatedsignature.ManifestEntry) bool {
+			return isSameEntry(entry, other)
+		}) {
+			manifest.entries[path] = append(manifest.entries[path], entry)
+		}
+	}
+
+	return nil
+}
+
+func isSameEntry(a, b generatedsignature.ManifestEntry) bool {
+	return a.Hash == b.Hash && a.Inline == b.Inline && (a.Inputs == nil) == (b.Inputs == nil) &&
+		maps.Equal(a.Inputs, b.Inputs)
 }
 
 // loadManifest reads a manifest's entries, with its paths resolved against its directory: none when it doesn't exist.
 // Paths are kept exactly as listed, with no Unicode normalization. Two listed paths that resolve to the same file (like
 // a.json and ./a.json) fail with ErrManifest rather than one silently winning: PopulateFiles never writes them, so the
-// manifest was edited by hand.
+// manifest was edited by hand. A manifest with merge conflicts lists what either side does.
 func loadManifest(manifestPath string) (*lookup, error) {
 	raw, err := readIfExists(manifestPath)
 	if err != nil {
 		return nil, err
 	}
 
-	entries := map[string]generatedsignature.ManifestEntry{}
-	listedAs := map[string]string{}
+	manifest := &lookup{
+		entries:  map[string][]generatedsignature.ManifestEntry{},
+		listings: map[string]int{},
+		listedAs: map[string]string{},
+		path:     manifestPath,
+		sides:    1,
+		raw:      raw,
+	}
 
-	if raw != nil {
-		manifest, err := generatedsignature.ParseManifest(raw)
-		if err != nil {
-			return nil, fmt.Errorf("reading %s: %w", manifestPath, err)
-		}
+	if raw == nil {
+		return manifest, nil
+	}
 
-		// Sorted, so the error names the same pair whatever order the manifest holds them in
-		for _, relative := range sortPaths(slices.Collect(maps.Keys(manifest.Files))) {
-			path := resolve(filepath.Dir(manifestPath), filepath.FromSlash(relative))
-			if other, ok := listedAs[path]; ok {
-				return nil, fmt.Errorf(
-					"reading %s: %w: lists %s and %s, which are the same file",
-					manifestPath, generatedsignature.ErrManifest, other, relative,
-				)
-			}
+	sides, err := generatedsignature.ParseManifestSides(raw)
+	if err != nil {
+		return nil, fmt.Errorf("reading %s: %w", manifestPath, err)
+	}
 
-			listedAs[path] = relative
-			entries[path] = manifest.Files[relative]
+	manifest.sides = len(sides)
+
+	for _, side := range sides {
+		if err := manifest.add(side.Files); err != nil {
+			return nil, err
 		}
 	}
 
-	return &lookup{entries: entries, listedAs: listedAs, path: manifestPath, raw: raw}, nil
+	return manifest, nil
 }
 
 // realPath is a path without symbolic links, or empty when it doesn't exist.
@@ -153,19 +192,96 @@ func entryFor(file normalized) generatedsignature.ManifestEntry {
 	}
 }
 
-// assertOwnedByManifest fails unless an existing file is listed in the manifest, and unchanged since.
-func assertOwnedByManifest(
-	path string, existing []byte, entries map[string]generatedsignature.ManifestEntry, listed bool,
-) error {
-	if !listed {
+// hasDifferentHashes is whether the sides of a merge conflict list a file with different hashes. It then holds what Git
+// made of the two versions, which may match neither hash. It is generated on both sides, so it is the generator's to
+// write again.
+//
+// Git can also put an unchanged entry in the conflict of the one beside it. An edit made by hand to that file can't be
+// told apart, and is overwritten too.
+func hasDifferentHashes(entries []generatedsignature.ManifestEntry) bool {
+	return len(entries) > 1 && !entries[0].Inline && !entries[1].Inline && entries[0].Hash != entries[1].Hash
+}
+
+// matching is the index of the first entry that an existing file matches, or -1.
+func matching(existing []byte, entries []generatedsignature.ManifestEntry) int {
+	return slices.IndexFunc(entries, func(entry generatedsignature.ManifestEntry) bool {
+		return generatedsignature.VerifyManifestEntry(existing, entry).Status == generatedsignature.StatusValid
+	})
+}
+
+// assertOwnedByManifest fails unless an existing file has entries in the manifest, and is unchanged since.
+func assertOwnedByManifest(path string, existing []byte, entries []generatedsignature.ManifestEntry) error {
+	if entries == nil {
 		return &OwnershipError{Err: nil, Path: path, Reason: OwnershipNotOwned, Detail: "not listed in the manifest"}
 	}
 
-	if generatedsignature.VerifyManifestEntry(existing, entries[path]).Status != generatedsignature.StatusValid {
+	if !hasDifferentHashes(entries) && matching(existing, entries) < 0 {
 		return &OwnershipError{Err: nil, Path: path, Reason: OwnershipEdited, Detail: ""}
 	}
 
 	return nil
+}
+
+// isConflicted is whether a side of a merge conflict lists a file differently than the other, or only one side lists it.
+func (manifest *lookup) isConflicted(path string) bool {
+	return len(manifest.entries[path]) > 1 || manifest.listings[path] < manifest.sides
+}
+
+// mergeEntries is the entry to keep for a file that the sides of a merge conflict don't list the same, when a call
+// writes another file, or false if the file is gone.
+//
+// It has no inputs, since Git may have mixed those of both sides: a generator that compares them then sees that the file
+// is out of date. A file listed with different hashes is recorded as it is now, so that the call that writes it again
+// doesn't take it for edited. Any other file that was edited is still refused.
+func mergeEntries(
+	path string, entries []generatedsignature.ManifestEntry,
+) (generatedsignature.ManifestEntry, bool, error) {
+	existing, err := readIfExists(path)
+	if err != nil || existing == nil {
+		return generatedsignature.ManifestEntry{}, false, err
+	}
+
+	merged := entries[0]
+
+	if index := matching(existing, entries); index >= 0 {
+		merged = entries[index]
+	} else if hasDifferentHashes(entries) {
+		merged.Hash = generatedsignature.ContentHash(existing)
+	}
+
+	merged.Inputs = nil
+
+	return merged, true, nil
+}
+
+// replaceEntry is the manifest's entries with one file's replaced, to keep those of files written by other calls. Only
+// entries in a merge conflict change (see mergeEntries).
+func (manifest *lookup) replaceEntry(
+	path string, entry generatedsignature.ManifestEntry,
+) (map[string]generatedsignature.ManifestEntry, error) {
+	replaced := make(map[string]generatedsignature.ManifestEntry, len(manifest.entries)+1)
+
+	for _, other := range manifest.sortedPaths() {
+		entries := manifest.entries[other]
+		if other == path || !manifest.isConflicted(other) {
+			replaced[other] = entries[0]
+
+			continue
+		}
+
+		merged, ok, err := mergeEntries(other, entries)
+		if err != nil {
+			return nil, err
+		}
+
+		if ok {
+			replaced[other] = merged
+		}
+	}
+
+	replaced[path] = entry
+
+	return replaced, nil
 }
 
 // relativeTo is a path relative to a directory, or the path itself when it has none (on another Windows volume).

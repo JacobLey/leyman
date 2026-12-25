@@ -4064,6 +4064,906 @@
       ],
       "after": {},
       "manifest": null
+    },
+    {
+      "description": "Regenerates a file and a manifest with merge conflicts",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\"\n=======\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n>>>>>>> topic\n    }\n  }\n}\n",
+        "out/a.json": "{\n<<<<<<< HEAD\n  \"a\": 10,\n=======\n  \"a\": 11,\n>>>>>>> topic\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "results": [
+        {
+          "filePath": "out/a.json",
+          "reason": "content-changed",
+          "updated": true
+        },
+        {
+          "filePath": "manifest.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/a.json": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "manifest": {
+        "out/a.json": {
+          "hash": "v1:f1288fe205333246350e3e401487cad3"
+        }
+      }
+    },
+    {
+      "description": "Regenerates a manifest with a merge conflict that shows the common ancestor",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\"\n||||||| base\n      \"hash\": \"v1:55e0a9f113511360b2a53a4b9a6977ac\"\n=======\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n>>>>>>> topic\n    }\n  }\n}\n",
+        "out/a.json": "{\n<<<<<<< HEAD\n  \"a\": 10,\n||||||| base\n  \"a\": 1,\n=======\n  \"a\": 11,\n>>>>>>> topic\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "results": [
+        {
+          "filePath": "out/a.json",
+          "reason": "content-changed",
+          "updated": true
+        },
+        {
+          "filePath": "manifest.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/a.json": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "manifest": {
+        "out/a.json": {
+          "hash": "v1:f1288fe205333246350e3e401487cad3"
+        }
+      }
+    },
+    {
+      "description": "Regenerates a file merged from what two branches generated",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\"\n=======\n      \"hash\": \"v1:47ee82c6acc297d2d8d08f36fa62006e\"\n>>>>>>> topic\n    }\n  }\n}\n",
+        "out/a.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 50\n}\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "results": [
+        {
+          "filePath": "out/a.json",
+          "reason": "content-changed",
+          "updated": true
+        },
+        {
+          "filePath": "manifest.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/a.json": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "manifest": {
+        "out/a.json": {
+          "hash": "v1:f1288fe205333246350e3e401487cad3"
+        }
+      }
+    },
+    {
+      "description": "Overwrites a file that only their side of a merge conflict lists",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/b.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\"\n=======\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n    },\n    \"out/c.json\": {\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n>>>>>>> topic\n    }\n  }\n}\n",
+        "out/c.json": "{\n  \"a\": 11,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "b.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        },
+        {
+          "filePath": "c.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "results": [
+        {
+          "filePath": "out/b.json",
+          "reason": "content-changed",
+          "updated": true
+        },
+        {
+          "filePath": "out/c.json",
+          "reason": "content-changed",
+          "updated": true
+        },
+        {
+          "filePath": "manifest.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/c.json": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.json": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "manifest": {
+        "out/b.json": {
+          "hash": "v1:f1288fe205333246350e3e401487cad3"
+        },
+        "out/c.json": {
+          "hash": "v1:f1288fe205333246350e3e401487cad3"
+        }
+      }
+    },
+    {
+      "description": "Refuses a handwritten file that only their side of a merge conflict lists",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/b.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\"\n=======\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n    },\n    \"out/c.json\": {\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n>>>>>>> topic\n    }\n  }\n}\n",
+        "out/c.json": "<<<<<<< HEAD\n{\"mine\":true}\n=======\n{\n  \"a\": 11,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n>>>>>>> topic\n",
+        "out/b.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "b.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        },
+        {
+          "filePath": "c.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "error": {
+        "kind": "ownership",
+        "filePath": "out/c.json",
+        "reason": "edited"
+      },
+      "after": {
+        "out/c.json": "<<<<<<< HEAD\n{\"mine\":true}\n=======\n{\n  \"a\": 11,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n>>>>>>> topic\n",
+        "out/b.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      }
+    },
+    {
+      "description": "Refuses an edited file that both sides of a merge conflict list the same",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n      \"hash\": \"v1:55e0a9f113511360b2a53a4b9a6977ac\"\n    },\n    \"out/b.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\"\n=======\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n>>>>>>> topic\n    }\n  }\n}\n",
+        "out/a.json": "{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": \"edited\"\n}\n",
+        "out/b.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        },
+        {
+          "filePath": "b.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "error": {
+        "kind": "ownership",
+        "filePath": "out/a.json",
+        "reason": "edited"
+      },
+      "after": {
+        "out/a.json": "{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": \"edited\"\n}\n",
+        "out/b.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      }
+    },
+    {
+      "description": "Refuses an edited file whose inputs have a merge conflict",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n      \"hash\": \"v1:55e0a9f113511360b2a53a4b9a6977ac\",\n      \"inputs\": {\n<<<<<<< HEAD\n        \"x\": \"1\"\n=======\n        \"x\": \"2\"\n>>>>>>> topic\n      }\n    }\n  }\n}\n",
+        "out/a.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "error": {
+        "kind": "ownership",
+        "filePath": "out/a.json",
+        "reason": "edited"
+      },
+      "after": {
+        "out/a.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      }
+    },
+    {
+      "description": "Overwrites an unedited file whose inputs have a merge conflict",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n      \"hash\": \"v1:55e0a9f113511360b2a53a4b9a6977ac\",\n      \"inputs\": {\n<<<<<<< HEAD\n        \"x\": \"1\"\n=======\n        \"x\": \"2\"\n>>>>>>> topic\n      }\n    }\n  }\n}\n",
+        "out/a.json": "{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "results": [
+        {
+          "filePath": "out/a.json",
+          "reason": "content-changed",
+          "updated": true
+        },
+        {
+          "filePath": "manifest.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/a.json": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "manifest": {
+        "out/a.json": {
+          "hash": "v1:f1288fe205333246350e3e401487cad3"
+        }
+      }
+    },
+    {
+      "description": "Refuses a file that neither side of a merge conflict lists",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\"\n=======\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n>>>>>>> topic\n    }\n  }\n}\n",
+        "out/c.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "c.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "error": {
+        "kind": "ownership",
+        "filePath": "out/c.json",
+        "reason": "not-owned"
+      },
+      "after": {
+        "out/c.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      }
+    },
+    {
+      "description": "Refuses an edited file that one side of a merge conflict signed",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\"\n=======\n      \"signature\": \"inline\"\n>>>>>>> topic\n    }\n  }\n}\n",
+        "out/a.json": "{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "error": {
+        "kind": "ownership",
+        "filePath": "out/a.json",
+        "reason": "edited"
+      },
+      "after": {
+        "out/a.json": "{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      }
+    },
+    {
+      "description": "Regenerates a signed file and its inputs with merge conflicts",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.ts\": {\n      \"signature\": \"inline\",\n      \"inputs\": {\n<<<<<<< HEAD\n        \"x\": \"1\"\n=======\n        \"x\": \"2\"\n>>>>>>> topic\n      }\n    }\n  }\n}\n",
+        "out/a.ts": "<<<<<<< HEAD\n// @generated-signature v1:d3c686fbd7773ea7fb16a7a6d9282736 Generated file. Do not edit outside of manual sections.\nexport const generated = 1;\n=======\n// @generated-signature v1:7d4ca1853a6678eb21227851f4e1b766 Generated file. Do not edit outside of manual sections.\nexport const generated = 2;\n>>>>>>> topic\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "a.ts",
+          "content": "export const generated = 3;\n",
+          "signed": true,
+          "manifestInputs": {
+            "x": "3"
+          }
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "results": [
+        {
+          "filePath": "out/a.ts",
+          "reason": "content-changed",
+          "updated": true
+        },
+        {
+          "filePath": "manifest.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/a.ts": "// @generated-signature v1:3c67fd352f2ccd870bcb1c8369e8c485 Generated file. Do not edit outside of manual sections.\nexport const generated = 3;\n"
+      },
+      "manifest": {
+        "out/a.ts": {
+          "signature": "inline",
+          "inputs": {
+            "x": "3"
+          }
+        }
+      }
+    },
+    {
+      "description": "Check fails on a file and a manifest with merge conflicts",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\"\n=======\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n>>>>>>> topic\n    }\n  }\n}\n",
+        "out/a.json": "{\n<<<<<<< HEAD\n  \"a\": 10,\n=======\n  \"a\": 11,\n>>>>>>> topic\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json",
+        "check": true
+      },
+      "error": {
+        "kind": "check",
+        "files": [
+          {
+            "filePath": "out/a.json",
+            "reason": "content-changed"
+          },
+          {
+            "filePath": "manifest.json",
+            "reason": "content-changed"
+          }
+        ]
+      },
+      "after": {
+        "out/a.json": "{\n<<<<<<< HEAD\n  \"a\": 10,\n=======\n  \"a\": 11,\n>>>>>>> topic\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      }
+    },
+    {
+      "description": "Clean removes a file that only one side of a merge conflict lists",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/b.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\"\n=======\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n    },\n    \"out/c.json\": {\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n>>>>>>> topic\n    }\n  }\n}\n",
+        "out/c.json": "{\n  \"a\": 11,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "b.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json",
+        "clean": true
+      },
+      "results": [
+        {
+          "filePath": "out/b.json",
+          "reason": "content-changed",
+          "updated": true
+        },
+        {
+          "filePath": "manifest.json",
+          "reason": "content-changed",
+          "updated": true
+        },
+        {
+          "filePath": "out/c.json",
+          "reason": "stale-file",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/b.json": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "manifest": {
+        "out/b.json": {
+          "hash": "v1:f1288fe205333246350e3e401487cad3"
+        }
+      }
+    },
+    {
+      "description": "Clean refuses an edited file that only one side of a merge conflict lists",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/b.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\"\n=======\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n    },\n    \"out/c.json\": {\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n>>>>>>> topic\n    }\n  }\n}\n",
+        "out/c.json": "{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "b.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json",
+        "clean": true
+      },
+      "error": {
+        "kind": "ownership",
+        "filePath": "out/c.json",
+        "reason": "edited"
+      },
+      "after": {
+        "out/c.json": "{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      }
+    },
+    {
+      "description": "Clean removes a file that two branches generated",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\"\n=======\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n>>>>>>> topic\n    }\n  }\n}\n",
+        "out/a.json": "{\n<<<<<<< HEAD\n  \"a\": 10,\n=======\n  \"a\": 11,\n>>>>>>> topic\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "c.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json",
+        "clean": true
+      },
+      "results": [
+        {
+          "filePath": "out/c.json",
+          "reason": "file-not-exist",
+          "updated": true
+        },
+        {
+          "filePath": "manifest.json",
+          "reason": "content-changed",
+          "updated": true
+        },
+        {
+          "filePath": "out/a.json",
+          "reason": "stale-file",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/c.json": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "manifest": {
+        "out/c.json": {
+          "hash": "v1:f1288fe205333246350e3e401487cad3"
+        }
+      }
+    },
+    {
+      "description": "Clean refuses a file outside that only one side of a merge conflict lists",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n<<<<<<< HEAD\n    \"out/a.json\": {\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\"\n=======\n    \"../x.json\": {\n      \"hash\": \"v1:55e0a9f113511360b2a53a4b9a6977ac\"\n    },\n    \"out/a.json\": {\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n>>>>>>> topic\n    }\n  }\n}\n",
+        "out/a.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json",
+        "clean": true
+      },
+      "error": {
+        "kind": "manifest"
+      },
+      "after": {
+        "out/a.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      }
+    },
+    {
+      "description": "Rejects a manifest with a merge conflict where a side is invalid",
+      "writes": {
+        "manifest.json": "{\n<<<<<<< HEAD\n=======\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\"\n    }\n  }\n}\n>>>>>>> topic\n",
+        "out/a.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFiles",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "error": {
+        "kind": "manifest"
+      },
+      "after": {
+        "out/a.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      }
+    },
+    {
+      "description": "populateFile regenerates a file and its entry with merge conflicts",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\"\n    },\n    \"out/b.json\": {\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\",\n      \"inputs\": {\n        \"x\": \"1\"\n=======\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n    },\n    \"out/c.json\": {\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\",\n      \"inputs\": {\n        \"x\": \"2\"\n>>>>>>> topic\n      }\n    }\n  }\n}\n",
+        "out/a.json": "{\n<<<<<<< HEAD\n  \"a\": 10,\n=======\n  \"a\": 11,\n>>>>>>> topic\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/c.json": "{\n  \"a\": 11,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFile",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "results": [
+        {
+          "filePath": "out/a.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/a.json": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/c.json": "{\n  \"a\": 11,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "manifest": {
+        "out/a.json": {
+          "hash": "v1:f1288fe205333246350e3e401487cad3"
+        },
+        "out/b.json": {
+          "hash": "v1:55914c320ca9f5746d6f8bc72c4b25c7"
+        },
+        "out/c.json": {
+          "hash": "v1:57a78b6f4f2fbbd4b18770e47979f753"
+        }
+      }
+    },
+    {
+      "description": "populateFile keeps an entry that both sides of a merge conflict list the same",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\"\n=======\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n>>>>>>> topic\n    },\n    \"out/b.json\": {\n      \"hash\": \"v1:55e0a9f113511360b2a53a4b9a6977ac\",\n      \"inputs\": {\n        \"x\": \"1\"\n      }\n    }\n  }\n}\n",
+        "out/a.json": "{\n<<<<<<< HEAD\n  \"a\": 10,\n=======\n  \"a\": 11,\n>>>>>>> topic\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.json": "{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFile",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "results": [
+        {
+          "filePath": "out/a.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/a.json": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.json": "{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "manifest": {
+        "out/a.json": {
+          "hash": "v1:f1288fe205333246350e3e401487cad3"
+        },
+        "out/b.json": {
+          "hash": "v1:55e0a9f113511360b2a53a4b9a6977ac",
+          "inputs": {
+            "x": "1"
+          }
+        }
+      }
+    },
+    {
+      "description": "populateFile records another file that two branches generated as out of date",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n      \"hash\": \"v1:55e0a9f113511360b2a53a4b9a6977ac\"\n    },\n    \"out/b.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\",\n      \"inputs\": {\n        \"x\": \"1\"\n=======\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\",\n      \"inputs\": {\n        \"x\": \"2\"\n>>>>>>> topic\n      }\n    }\n  }\n}\n",
+        "out/a.json": "{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.json": "{\n<<<<<<< HEAD\n  \"a\": 10,\n=======\n  \"a\": 11,\n>>>>>>> topic\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFile",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "results": [
+        {
+          "filePath": "out/a.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/a.json": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.json": "{\n<<<<<<< HEAD\n  \"a\": 10,\n=======\n  \"a\": 11,\n>>>>>>> topic\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "manifest": {
+        "out/a.json": {
+          "hash": "v1:f1288fe205333246350e3e401487cad3"
+        },
+        "out/b.json": {
+          "hash": "v1:fe2baa119c30efe35e48c5ef0a3dcb12"
+        }
+      }
+    },
+    {
+      "description": "populateFile records another file as out of date when it matches a side",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n      \"hash\": \"v1:55e0a9f113511360b2a53a4b9a6977ac\"\n    },\n    \"out/b.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\",\n      \"inputs\": {\n        \"x\": \"1\"\n=======\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\",\n      \"inputs\": {\n        \"x\": \"2\"\n>>>>>>> topic\n      }\n    }\n  }\n}\n",
+        "out/a.json": "{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.json": "{\n  \"a\": 11,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFile",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "results": [
+        {
+          "filePath": "out/a.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/a.json": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.json": "{\n  \"a\": 11,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "manifest": {
+        "out/a.json": {
+          "hash": "v1:f1288fe205333246350e3e401487cad3"
+        },
+        "out/b.json": {
+          "hash": "v1:57a78b6f4f2fbbd4b18770e47979f753"
+        }
+      }
+    },
+    {
+      "description": "populateFile keeps the hash of another file whose inputs have a merge conflict, to refuse it if it was edited",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n      \"hash\": \"v1:55e0a9f113511360b2a53a4b9a6977ac\"\n    },\n    \"out/b.json\": {\n      \"hash\": \"v1:55e0a9f113511360b2a53a4b9a6977ac\",\n      \"inputs\": {\n<<<<<<< HEAD\n        \"x\": \"1\"\n=======\n        \"x\": \"2\"\n>>>>>>> topic\n      }\n    }\n  }\n}\n",
+        "out/a.json": "{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFile",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "results": [
+        {
+          "filePath": "out/a.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/a.json": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.json": "{\n  \"a\": 10,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "manifest": {
+        "out/a.json": {
+          "hash": "v1:f1288fe205333246350e3e401487cad3"
+        },
+        "out/b.json": {
+          "hash": "v1:55e0a9f113511360b2a53a4b9a6977ac"
+        }
+      }
+    },
+    {
+      "description": "populateFile drops the inputs of another signed file when they have a merge conflict",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n      \"hash\": \"v1:55e0a9f113511360b2a53a4b9a6977ac\"\n    },\n    \"out/b.ts\": {\n      \"signature\": \"inline\",\n      \"inputs\": {\n<<<<<<< HEAD\n        \"x\": \"1\"\n=======\n        \"x\": \"2\"\n>>>>>>> topic\n      }\n    }\n  }\n}\n",
+        "out/a.json": "{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.ts": "<<<<<<< HEAD\n// @generated-signature v1:d3c686fbd7773ea7fb16a7a6d9282736 Generated file. Do not edit outside of manual sections.\nexport const generated = 1;\n=======\n// @generated-signature v1:7d4ca1853a6678eb21227851f4e1b766 Generated file. Do not edit outside of manual sections.\nexport const generated = 2;\n>>>>>>> topic\n"
+      },
+      "call": "populateFile",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "results": [
+        {
+          "filePath": "out/a.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/a.json": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.ts": "<<<<<<< HEAD\n// @generated-signature v1:d3c686fbd7773ea7fb16a7a6d9282736 Generated file. Do not edit outside of manual sections.\nexport const generated = 1;\n=======\n// @generated-signature v1:7d4ca1853a6678eb21227851f4e1b766 Generated file. Do not edit outside of manual sections.\nexport const generated = 2;\n>>>>>>> topic\n"
+      },
+      "manifest": {
+        "out/a.json": {
+          "hash": "v1:f1288fe205333246350e3e401487cad3"
+        },
+        "out/b.ts": {
+          "signature": "inline"
+        }
+      }
+    },
+    {
+      "description": "populateFile keeps the entry that matches when only one side signed another file",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n      \"hash\": \"v1:55e0a9f113511360b2a53a4b9a6977ac\"\n    },\n    \"out/b.ts\": {\n<<<<<<< HEAD\n      \"signature\": \"inline\"\n=======\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\"\n>>>>>>> topic\n    }\n  }\n}\n",
+        "out/a.json": "{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.ts": "{\n  \"a\": 11,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFile",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "results": [
+        {
+          "filePath": "out/a.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/a.json": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n",
+        "out/b.ts": "{\n  \"a\": 11,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "manifest": {
+        "out/a.json": {
+          "hash": "v1:f1288fe205333246350e3e401487cad3"
+        },
+        "out/b.ts": {
+          "hash": "v1:57a78b6f4f2fbbd4b18770e47979f753"
+        }
+      }
+    },
+    {
+      "description": "populateFile drops an entry with a merge conflict when its file is gone",
+      "writes": {
+        "manifest.json": "{\n  \"version\": 1,\n  \"files\": {\n    \"out/a.json\": {\n      \"hash\": \"v1:55e0a9f113511360b2a53a4b9a6977ac\"\n    },\n    \"out/b.json\": {\n<<<<<<< HEAD\n      \"hash\": \"v1:55914c320ca9f5746d6f8bc72c4b25c7\",\n      \"inputs\": {\n        \"x\": \"1\"\n=======\n      \"hash\": \"v1:57a78b6f4f2fbbd4b18770e47979f753\",\n      \"inputs\": {\n        \"x\": \"2\"\n>>>>>>> topic\n      }\n    }\n  }\n}\n",
+        "out/a.json": "{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "call": "populateFile",
+      "files": [
+        {
+          "filePath": "a.json",
+          "content": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+        }
+      ],
+      "options": {
+        "targetDir": "out",
+        "manifest": "manifest.json"
+      },
+      "results": [
+        {
+          "filePath": "out/a.json",
+          "reason": "content-changed",
+          "updated": true
+        }
+      ],
+      "after": {
+        "out/a.json": "{\n  \"a\": 12,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5\n}\n"
+      },
+      "manifest": {
+        "out/a.json": {
+          "hash": "v1:f1288fe205333246350e3e401487cad3"
+        }
+      }
     }
   ]
 }

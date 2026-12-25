@@ -19,6 +19,7 @@ import {
     entryFor,
     loadManifest,
     renderManifest,
+    replaceEntry,
 } from './lib/manifest.js';
 import { normalizeFileParams, normalizeFilesParams } from './lib/normalize.js';
 import { applyPlans, planFile } from './lib/populate-file.js';
@@ -41,6 +42,7 @@ import { settleInOrder } from './lib/settle.js';
  * @rejects {TypeError} if `signed` content isn't a string, JSON would lose part of an object, the file is the
  *   `manifest` or has `manifestInputs` without one, `clean` or `unsafeCleanUnlisted` is given, or both `check` and
  *   `unsafeCheckInCi` are
+ * @rejects {GeneratedSignatureManifestError} if the `manifest` is invalid
  */
 export type PopulateFile = (
     params: PopulateFileParams,
@@ -95,15 +97,16 @@ export const populateFile: PopulateFile = async (params, options) => {
     const { manifestPath } = normalized;
     const previous = manifestPath === null ? null : await loadManifest(manifestPath);
 
+    // Files written to the same manifest by other calls stay listed
+    const entries =
+        previous && (await replaceEntry(previous, normalized.filePath, entryFor(normalized)));
+
     const plan = await planFile(
         normalized,
-        previous && { entry: previous.entries.get(normalized.filePath) }
+        previous && { entries: previous.entries.get(normalized.filePath) }
     );
     const plans = [plan];
-    if (manifestPath !== null) {
-        // Only this file's entry changes, so other files written to the same manifest are kept
-        const entries = new Map(previous?.entries);
-        entries.set(normalized.filePath, entryFor(normalized));
+    if (manifestPath !== null && entries) {
         plans.push(await planManifest(manifestPath, entries, normalized.cwd));
     }
 
@@ -182,19 +185,19 @@ const findStalePaths = async ({
         targetDir,
     });
     const listed = await Promise.all(
-        unwritten.map(async ([filePath, entry]) => ({
+        unwritten.map(async ([filePath, entries]) => ({
             filePath,
-            entry,
+            entries,
             existing: await safeLoadFile(filePath),
         }))
     );
     const stale: string[] = [];
-    for (const { filePath, entry, existing } of listed) {
+    for (const { filePath, entries, existing } of listed) {
         if (existing === null) {
             continue;
         }
         if (!force) {
-            assertOwnedByManifest({ filePath, existing, entry });
+            assertOwnedByManifest({ filePath, existing, entries });
         }
         stale.push(filePath);
     }
@@ -208,7 +211,10 @@ export const populateFiles: PopulateFiles = async (params, options) => {
 
     const filePlans = await settleInOrder(
         files.map(async file =>
-            planFile({ ...file, force }, previous && { entry: previous.entries.get(file.filePath) })
+            planFile(
+                { ...file, force },
+                previous && { entries: previous.entries.get(file.filePath) }
+            )
         )
     );
 

@@ -87,7 +87,7 @@ On each run, each section's content is taken from the existing file, matched by 
 
 ## Merge conflicts
 
-When a merge or a rebase leaves conflicts in a signed file, resolve the files it is generated from, then generate it again. There is no need to resolve the signed file itself, or to pass `force`:
+When a merge or a rebase leaves conflicts in a signed file, resolve the files it is generated from, generate it again, then `git add` it. There is no need to resolve the signed file itself, or to pass `force`:
 
 - Conflicts outside its manual sections go away, since that text is written again.
 - A manual section is kept when it is the same on both sides, or only one side has it.
@@ -99,7 +99,7 @@ If you already resolved the whole file by hand, its signature may no longer matc
 
 Text outside the manual sections belongs to the generator, so an edit there doesn't survive the conflict. Checking files on every branch finds such an edit before it is merged.
 
-Only signed files work this way. A conflict in the [manifest](/packages/populate-files/guides/manifest), or in an unsigned file it lists, has to be resolved first.
+A [manifest](/packages/populate-files/guides/manifest#merge-conflicts), and the unsigned files it lists, are generated again too. Without a manifest, an unsigned file is always overwritten.
 
 ## Your own header
 

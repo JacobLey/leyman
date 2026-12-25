@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	generatedsignature "github.com/JacobLey/leyman/tools/generated-signature/go"
@@ -163,4 +164,30 @@ func TestCleanUnresolvable(t *testing.T) {
 
 		expectContent(t, filepath.Join(dir, "project", "a.txt"), "mine\n")
 	}
+}
+
+// Another file that the sides of a merge conflict list differently, and that can't be read, fails the call before it
+// writes anything.
+func TestPopulateFileUnreadableOther(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "other"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	side := `{"version":1,"files":{"other":{"hash":%q}}}`
+	writeTestFile(t, filepath.Join(dir, manifestName), fmt.Sprintf(
+		"<<<<<<< HEAD\n"+side+"\n=======\n"+side+"\n>>>>>>> topic\n", "v1:a", "v1:b",
+	))
+
+	_, err := PopulateFile(File{ManifestInputs: nil, Path: "a.txt", Content: nil, Signed: false}, Options{
+		Cwd: dir, TargetDir: "", Manifest: manifestName, Write: true, DryRun: false, Force: false, Clean: false,
+		UnsafeCleanUnlisted: false,
+	})
+	if err == nil || !strings.Contains(err.Error(), "reading "+filepath.Join(dir, "other")) {
+		t.Errorf("got %v", err)
+	}
+
+	expectNames(t, dir, manifestName, "other")
 }

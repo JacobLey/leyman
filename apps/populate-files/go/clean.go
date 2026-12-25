@@ -48,7 +48,7 @@ func findStale(targets []normalized, resolved paths, manifest *lookup, force boo
 		}
 
 		if !force {
-			if err := assertOwnedByManifest(path, existing, manifest.entries, true); err != nil {
+			if err := assertOwnedByManifest(path, existing, manifest.entries[path]); err != nil {
 				return nil, err
 			}
 		}
