@@ -97,7 +97,7 @@ Both sides must be signed. When one isn't, such as a handwritten file that anoth
 
 If you already resolved the whole file by hand, its signature may no longer match, which also fails with reason `'edited'`. Then pass `force` once: with no conflicts left, it keeps your manual sections.
 
-An edit outside the manual sections usually can't be told from what the other side generated, so it is overwritten. Checking files on every branch finds such an edit before it is merged.
+Text outside the manual sections belongs to the generator, so an edit there doesn't survive the conflict. Checking files on every branch finds such an edit before it is merged.
 
 Only signed files work this way. A conflict in the [manifest](/packages/populate-files/guides/manifest), or in an unsigned file it lists, has to be resolved first.
 
