@@ -1,5 +1,11 @@
 # @leyman/eslint-config
 
+## 0.11.0
+
+### Minor Changes
+
+- 19b8e22: Update dependencies: `eslint-plugin-unicorn@81.0.2`, `typescript-eslint@8.76.0` (its `@typescript-eslint/*` packages), `eslint-plugin-import-x@4.20.3`, `eslint-plugin-jsdoc@65.8.6`. unicorn's new rules are on, except in tests for `unicorn/no-magic-escape-sequences` and `unicorn/no-two-element-array-literal-loop`.
+
 ## 0.10.0
 
 ### Minor Changes

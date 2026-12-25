@@ -1,5 +1,11 @@
 # barrelify
 
+## 3.0.1
+
+### Patch Changes
+
+- d9d2b17: Update dependencies: `ignore@7.0.18`, `fast-equals@6.4.4` (each where the package uses it)
+
 ## 3.0.0
 
 ### Major Changes
