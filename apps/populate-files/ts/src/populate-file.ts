@@ -22,6 +22,7 @@ import {
 } from './lib/manifest.js';
 import { normalizeFileParams, normalizeFilesParams } from './lib/normalize.js';
 import { applyPlans, planFile } from './lib/populate-file.js';
+import { settleInOrder } from './lib/settle.js';
 
 /**
  * @import { GeneratedSignatureManifestError } from 'generated-signature'
@@ -205,7 +206,7 @@ export const populateFiles: PopulateFiles = async (params, options) => {
         await normalizeFilesParams(params, options);
     const previous = manifestPath === null ? null : await loadManifest(manifestPath);
 
-    const filePlans = await Promise.all(
+    const filePlans = await settleInOrder(
         files.map(async file =>
             planFile({ ...file, force }, previous && { entry: previous.entries.get(file.filePath) })
         )
