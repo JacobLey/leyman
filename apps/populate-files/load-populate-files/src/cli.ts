@@ -44,7 +44,9 @@ const toCliError = (error: unknown): unknown => {
     }
     if (error instanceof PopulateFilesOwnershipError) {
         return new ExpectedError(
-            'A file may hold edits, so it was left as it is. Pass --force to overwrite or remove it',
+            error.reason === 'conflicted-section'
+                ? 'A merge conflict in manual sections has to be resolved by hand, so the file was left as it is. Resolve it there, then run the same command again'
+                : 'A file may hold edits, so it was left as it is. Pass --force to overwrite or remove it',
             { cause: error }
         );
     }
@@ -131,7 +133,7 @@ export default class Cli extends EntryScript {
                             },
                             force: {
                                 describe:
-                                    'Overwrite (or with --clean, remove) signed files and files tracked by --manifest even if they were edited, are not signed or not listed, or are malformed, dropping orphaned manual sections',
+                                    'Overwrite (or with --clean, remove) signed files and files tracked by --manifest even if they were edited, are not signed or not listed, or are malformed, dropping orphaned and conflicted manual sections',
                                 type: 'boolean',
                                 default: false,
                             },
