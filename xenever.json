@@ -1,6 +1,6 @@
 {
-  "commit": "9e5cd5e6817a829b922a271928753f556c3aa71b",
-  "generatedAt": "2026-12-24T17:28:16.476Z",
+  "commit": "4cf068d1c979b296f56bb455020fa5a0dda81993",
+  "generatedAt": "2026-12-25T17:24:09.263Z",
   "probes": [
     {
       "feature": "One or many, from maxOccurs",
@@ -774,7 +774,7 @@
         "nodeBuiltins": []
       },
       "parse": {
-        "ms": 16.301692000000003
+        "ms": 21.84139099999993
       }
     },
     {
@@ -1140,13 +1140,13 @@
         ]
       },
       "parse": {
-        "ms": 24.734583999999813
+        "ms": 31.64278400000012
       }
     },
     {
       "name": "xml-xsd-engine",
       "packageName": "xml-xsd-engine",
-      "version": "1.7.3",
+      "version": "1.7.4",
       "errors": [
         {
           "feature": "One or many, from maxOccurs",
@@ -1496,7 +1496,7 @@
         ]
       },
       "parse": {
-        "ms": 14.556879000000208
+        "ms": 19.943318999999974
       }
     },
     {
@@ -1818,7 +1818,7 @@
         "nodeBuiltins": []
       },
       "parse": {
-        "ms": 12.399185000000216
+        "ms": 16.83695499999976
       }
     }
   ]

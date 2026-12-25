@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-24T17:28:13.399Z",
-  "commit": "9e5cd5e6817a829b922a271928753f556c3aa71b",
+  "generatedAt": "2026-12-25T17:24:06.032Z",
+  "commit": "4cf068d1c979b296f56bb455020fa5a0dda81993",
   "settings": {
     "instances": 5,
     "readsPerInstance": 4,
@@ -68,7 +68,7 @@
           "text": "The new row"
         },
         {
-          "text": "Loads 504 ms after the crashed read began, and caches"
+          "text": "Loads 506 ms after the crashed read began, and caches"
         },
         {
           "text": "Loads, and returns the value"
@@ -94,7 +94,7 @@
           "nextRead": "new"
         },
         "crash": {
-          "loadDelayMs": 504,
+          "loadDelayMs": 506,
           "cached": true
         },
         "unavailable": {
@@ -249,7 +249,7 @@
     {
       "name": "cachified",
       "packageName": "@epic-web/cachified",
-      "version": "5.7.3",
+      "version": "5.7.4",
       "with": [
         {
           "packageName": "cachified-redis-adapter",

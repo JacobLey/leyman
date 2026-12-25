@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-24T17:28:20.326Z",
-  "commit": "9e5cd5e6817a829b922a271928753f556c3aa71b",
+  "generatedAt": "2026-12-25T17:24:14.173Z",
+  "commit": "4cf068d1c979b296f56bb455020fa5a0dda81993",
   "settings": {
     "smallDocuments": 1542,
     "scaledDocuments": 250000,
@@ -84,7 +84,7 @@
           "ran": true
         },
         {
-          "text": "2.0 ms median for the page, of which 1.0 ms is the search query with the scope's WHERE; every page matches the gate filtering every match",
+          "text": "2.5 ms median for the page, of which 1.2 ms is the search query with the scope's WHERE; every page matches the gate filtering every match",
           "ran": true
         },
         {
@@ -96,7 +96,7 @@
           "ran": true
         },
         {
-          "text": "184 µs: a new gate, then `filter`",
+          "text": "233 µs: a new gate, then `filter`",
           "ran": true
         }
       ],
@@ -139,8 +139,8 @@
         },
         "search": {
           "searches": 45,
-          "medianPageMs": 2.05,
-          "medianQueryMs": 1.01,
+          "medianPageMs": 2.51,
+          "medianQueryMs": 1.23,
           "mismatches": 0,
           "pages": [
             {
@@ -566,7 +566,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 183.9
+          "microseconds": 233.2
         }
       }
     },
@@ -604,7 +604,7 @@
           "ran": false
         },
         {
-          "text": "35 µs: build the ability, then `can` per row",
+          "text": "44 µs: build the ability, then `can` per row",
           "ran": true
         }
       ],
@@ -625,7 +625,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 35.3
+          "microseconds": 43.9
         }
       }
     },
@@ -640,7 +640,7 @@
         },
         {
           "packageName": "kysely",
-          "version": "0.29.9"
+          "version": "0.29.10"
         },
         {
           "packageName": "pg",
@@ -738,7 +738,7 @@
           "ran": true
         },
         {
-          "text": "186.6 ms median (1.3 ms with the same predicate in the query instead); the same rows",
+          "text": "169.1 ms median (1.5 ms with the same predicate in the query instead); the same rows",
           "ran": true
         },
         {
@@ -774,8 +774,8 @@
         },
         "search": {
           "searches": 45,
-          "medianMs": 186.62,
-          "medianInQueryMs": 1.28,
+          "medianMs": 169.05,
+          "medianInQueryMs": 1.55,
           "mismatches": 0
         },
         "write-hides": {
@@ -790,7 +790,7 @@
     {
       "name": "Cedar",
       "packageName": "@cedar-policy/cedar-wasm",
-      "version": "4.15.0",
+      "version": "4.16.0",
       "with": [],
       "setup": "Every request validated against a schema (`validateRequest: true`), with the entities the app builds from its rows and facts.",
       "server": null,
@@ -821,7 +821,7 @@
           "ran": false
         },
         {
-          "text": "2757 µs: a request per row, on policies and a schema parsed once",
+          "text": "3486 µs: a request per row, on policies and a schema parsed once",
           "ran": true
         }
       ],
@@ -842,7 +842,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 2756.7
+          "microseconds": 3485.9
         }
       }
     },
@@ -880,7 +880,7 @@
           "ran": false
         },
         {
-          "text": "3264 µs: one `CheckResources` call with the 50 rows, to a PDP on the same host",
+          "text": "4149 µs: one `CheckResources` call with the 50 rows, to a PDP on the same host",
           "ran": true
         }
       ],
@@ -906,7 +906,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 3263.5
+          "microseconds": 4149.3
         }
       }
     },
@@ -944,7 +944,7 @@
           "ran": false
         },
         {
-          "text": "8272 µs: one `BatchCheck` call with the 50 rows, to a server on the same host",
+          "text": "10528 µs: one `BatchCheck` call with the 50 rows, to a server on the same host",
           "ran": true
         }
       ],
@@ -972,7 +972,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 8271.7
+          "microseconds": 10527.8
         }
       }
     }

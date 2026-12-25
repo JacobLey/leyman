@@ -1,6 +1,6 @@
 {
-  "commit": "9e5cd5e6817a829b922a271928753f556c3aa71b",
-  "generatedAt": "2026-12-24T17:27:40.932Z",
+  "commit": "4cf068d1c979b296f56bb455020fa5a0dda81993",
+  "generatedAt": "2026-12-25T17:23:24.582Z",
   "suites": {
     "jsonSchema": [
       {
@@ -176,7 +176,7 @@
             true,
             true
           ],
-          "generateMs": 71.34295599999996
+          "generateMs": 100.77133500000014
         },
         "openApi": {
           "typeErrors": [],
@@ -192,7 +192,7 @@
             true,
             true
           ],
-          "generateMs": 91.56736300000011
+          "generateMs": 111.05935399999998
         }
       }
     },
@@ -228,7 +228,7 @@
             true,
             false
           ],
-          "generateMs": 186.13588100000015
+          "generateMs": 241.187586
         }
       }
     },
@@ -264,7 +264,7 @@
             true,
             false
           ],
-          "generateMs": 388.94644800000015
+          "generateMs": 489.9948169999998
         }
       }
     },
@@ -343,7 +343,7 @@
     {
       "name": "TypeBox",
       "packageName": "typebox",
-      "version": "1.4.8",
+      "version": "1.4.10",
       "results": {
         "jsonSchema": {
           "typeErrors": [],
@@ -394,7 +394,7 @@
             true,
             true
           ],
-          "generateMs": 197.70635800000036
+          "generateMs": 253.1123260000004
         }
       }
     }
