@@ -1,5 +1,9 @@
 # populate-files-go
 
+## 0.5.0
+
+- A signed file with merge conflicts is generated again, without `Force`, if both sides are signed. Its manual sections are kept, unless one differs between the sides: that fails with the new `OwnershipConflictedSection`, and writes nothing. Before, it was refused as malformed.
+
 ## 0.4.0
 
 - **Breaking:** files are only written with `Write: true`. A call without it writes nothing, and fails with a `*CheckError` when a file is out of date, as the TypeScript package now does. Add `Write: true` to a call that should write. `Write` replaces `Check`: drop `Check: true`, and turn `Check: isCI` into `Write: !isCI`.

@@ -1,5 +1,9 @@
 # genever-go
 
+## 0.6.0
+
+- An output file with merge conflicts, written with `--signed`, is generated again without `--force`, using [populate-files 0.5.0](../../../apps/populate-files/go/CHANGELOG.md#050).
+
 ## 0.5.0
 
 - **Breaking:** the output file is only written with the new `--write` flag. A command without it used to write on your machine. It now writes nothing there, and fails if the file is out of date, with a message that ends with how to write it. Add `--write` to your commands and `go:generate` lines: `//go:generate go tool genever openapi.yaml --signed --write`.
