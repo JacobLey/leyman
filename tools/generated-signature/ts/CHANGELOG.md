@@ -1,5 +1,16 @@
 # generated-signature
 
+## 0.5.0
+
+### Minor Changes
+
+- f8f567d: `mergeSections()` takes an existing file with merge conflicts, as Git leaves them. It keeps each manual section that is the same on both sides, or that only one side has. The new `conflicts` of its result lists the ids of those that differ, for which the text has the generated body: check it before writing, as you do `orphans`.
+- ed903da: `parseManifestSides()` parses a manifest that may have merge conflicts, as Git leaves them, into both of its sides.
+
+### Patch Changes
+
+- f8f567d: A merge conflict in a manual section makes a file malformed, with reason `'merge-conflict'`. `verify()` said such a file was valid, since manual sections aren't in the hash, and `sign()` signed it. A conflict anywhere else between two signed versions of a file has this reason too, rather than `'duplicate-signature'` or a status of `'invalid'`.
+
 ## 0.4.0
 
 ### Minor Changes

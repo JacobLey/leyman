@@ -1,5 +1,15 @@
 # load-populate-files
 
+## 3.0.1
+
+### Patch Changes
+
+- 2cf0d8e: For a merge conflict in the manual sections of a signed file, the command line says to resolve it there, rather than to pass `--force`, which would discard what both sides wrote.
+- Updated dependencies [df6a09a]
+- Updated dependencies [7b35b27]
+- Updated dependencies [52ded8d]
+  - populate-files@3.1.0
+
 ## 3.0.0
 
 ### Major Changes

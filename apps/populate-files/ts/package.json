@@ -1,6 +1,6 @@
 {
   "name": "populate-files",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Write generated files from code, and fail CI when a committed one is out of date.",
   "engines": {
     "node": ">=24"
