@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-25T17:24:14.173Z",
-  "commit": "4cf068d1c979b296f56bb455020fa5a0dda81993",
+  "generatedAt": "2026-12-26T16:39:18.228Z",
+  "commit": "1cdd3135461ba4d6ae0ffb34bbac60d45038d2a1",
   "settings": {
     "smallDocuments": 1542,
     "scaledDocuments": 250000,
@@ -84,7 +84,7 @@
           "ran": true
         },
         {
-          "text": "2.5 ms median for the page, of which 1.2 ms is the search query with the scope's WHERE; every page matches the gate filtering every match",
+          "text": "1.7 ms median for the page, of which 0.8 ms is the search query with the scope's WHERE; every page matches the gate filtering every match",
           "ran": true
         },
         {
@@ -96,7 +96,7 @@
           "ran": true
         },
         {
-          "text": "233 µs: a new gate, then `filter`",
+          "text": "131 µs: a new gate, then `filter`",
           "ran": true
         }
       ],
@@ -139,8 +139,8 @@
         },
         "search": {
           "searches": 45,
-          "medianPageMs": 2.51,
-          "medianQueryMs": 1.23,
+          "medianPageMs": 1.68,
+          "medianQueryMs": 0.79,
           "mismatches": 0,
           "pages": [
             {
@@ -566,7 +566,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 233.2
+          "microseconds": 131
         }
       }
     },
@@ -604,7 +604,7 @@
           "ran": false
         },
         {
-          "text": "44 µs: build the ability, then `can` per row",
+          "text": "27 µs: build the ability, then `can` per row",
           "ran": true
         }
       ],
@@ -625,7 +625,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 43.9
+          "microseconds": 27.2
         }
       }
     },
@@ -738,7 +738,7 @@
           "ran": true
         },
         {
-          "text": "169.1 ms median (1.5 ms with the same predicate in the query instead); the same rows",
+          "text": "162.5 ms median (1.1 ms with the same predicate in the query instead); the same rows",
           "ran": true
         },
         {
@@ -774,8 +774,8 @@
         },
         "search": {
           "searches": 45,
-          "medianMs": 169.05,
-          "medianInQueryMs": 1.55,
+          "medianMs": 162.45,
+          "medianInQueryMs": 1.06,
           "mismatches": 0
         },
         "write-hides": {
@@ -821,7 +821,7 @@
           "ran": false
         },
         {
-          "text": "3486 µs: a request per row, on policies and a schema parsed once",
+          "text": "2416 µs: a request per row, on policies and a schema parsed once",
           "ran": true
         }
       ],
@@ -842,7 +842,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 3485.9
+          "microseconds": 2415.6
         }
       }
     },
@@ -880,7 +880,7 @@
           "ran": false
         },
         {
-          "text": "4149 µs: one `CheckResources` call with the 50 rows, to a PDP on the same host",
+          "text": "2757 µs: one `CheckResources` call with the 50 rows, to a PDP on the same host",
           "ran": true
         }
       ],
@@ -906,7 +906,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 4149.3
+          "microseconds": 2756.5
         }
       }
     },
@@ -944,7 +944,7 @@
           "ran": false
         },
         {
-          "text": "10528 µs: one `BatchCheck` call with the 50 rows, to a server on the same host",
+          "text": "6619 µs: one `BatchCheck` call with the 50 rows, to a server on the same host",
           "ran": true
         }
       ],
@@ -972,7 +972,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 10527.8
+          "microseconds": 6618.6
         }
       }
     }
