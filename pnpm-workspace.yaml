@@ -192,8 +192,8 @@ catalog:
   semver: ^7.8.6
   '@shikijs/vitepress-twoslash': ^4.6.1
   '@standard-schema/spec': ^1.1.0
-  '@stryker-mutator/core': ^10.1.1
-  '@stryker-mutator/mocha-runner': ^10.1.1
+  '@stryker-mutator/core': ^10.2.0
+  '@stryker-mutator/mocha-runner': ^10.2.0
   '@swc/cli': ^0.8.2
   '@swc/core': ^1.16.31
   '@tanstack/react-query': ^5.108.8
@@ -352,10 +352,6 @@ catalogs:
     ioredis: ^5.11.1
 # Each patch fixes a bug that a release doesn't yet. Delete it once a release with the fix is at least 7 days old.
 patchedDependencies:
-  # Mocha 12 ships its CLI as `.cjs` files, and the runner `require`s `lib/cli/run-helpers`, `options` and
-  # `collect-files` without an extension, so it fails to load. Tries each name, then the name with `.cjs`.
-  # @drop-when released https://github.com/stryker-mutator/stryker-js/pull/6205 tagged v*
-  '@stryker-mutator/mocha-runner@10.1.1': patches/@stryker-mutator__mocha-runner@10.1.1.patch
   # Nx keeps the plans of the up-front hashing pass for the tasks it defers, but leaves a task whose own inputs read its
   # dependencies' outputs out of that pass, so each is planned when it hashes, in a call of its own that sends the whole
   # task graph to native code: 410 planning calls and 8s of a warm `verify` here. Passes those tasks to the up-front
