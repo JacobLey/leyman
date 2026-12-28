@@ -4,6 +4,9 @@ set -e
 
 # CI's `test` and `floors` jobs, one after the other
 
+# From the checkout, as in CI: nothing inside Dagger can reach the engine
+dagger check --generated=true
+
 # `--uncached` runs every task, for a suspected missing Nx input or a last check before a release
 if [ "${1:-}" = "--uncached" ]; then
     dagger api call test

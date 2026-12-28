@@ -642,16 +642,16 @@ const ciCheck: Check = {
     title: 'CI runs through Dagger, the same as locally',
     fix: 'Copy the Dagger module and workflows with the fork manifest (--with ci,dagger)',
     run: async workspace => {
-        // Dagger 1.0 splits `dagger.json` into `dagger-module.toml` and the workspace's `dagger.toml`
+        // Before 1.0 a module had only a `dagger.json`. Since, it has a `dagger-module.toml`, wherever the root's
+        // `dagger.toml` says it is
         const modules = await workspace.glob([
+            'dagger.toml',
             '{,dagger/}dagger-module.toml',
             '{,dagger/}dagger.json',
         ]);
         const workflows = await workspace.glob(['.github/workflows/*.{yml,yaml}']);
         return [
-            ...(modules.length === 0
-                ? ['No Dagger module (dagger-module.toml or dagger.json)']
-                : []),
+            ...(modules.length === 0 ? ['No Dagger module (dagger.toml or dagger.json)'] : []),
             ...(workflows.length === 0 ? ['No GitHub Actions workflow'] : []),
         ];
     },

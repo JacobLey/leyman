@@ -150,10 +150,7 @@ suite('audit', () => {
             inject: ['No pnpm-workspace.yaml: the targets assume pnpm'],
             'project-json': ['.: no targets in project.json'],
             devcontainer: ['No .devcontainer/devcontainer.json'],
-            ci: [
-                'No Dagger module (dagger-module.toml or dagger.json)',
-                'No GitHub Actions workflow',
-            ],
+            ci: ['No Dagger module (dagger.toml or dagger.json)', 'No GitHub Actions workflow'],
             agents: [
                 'No AGENTS.md',
                 "CLAUDE.md isn't a link to AGENTS.md",

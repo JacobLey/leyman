@@ -90,7 +90,7 @@ func New(
 	// Repository root
 	// +defaultPath="/"
 	// Skip uploading the largest ignored paths; .gitignore is applied in full below
-	// +ignore=["/.git", "/.claude-config", "**/node_modules", "/.pnpm-store", "/.nx/*", "!/.nx/installation", "/.coverage", "/.package-surface", "**/dist", "**/dist-test", "**/coverage"]
+	// +ignore=["/.git", "/.claude-config", "**/node_modules", "/.pnpm-store", "/.nx/*", "!/.nx/installation", "/.coverage", "/.package-surface", "/target", "**/.terraform", "**/dist", "**/dist-test", "**/coverage"]
 	source *dagger.Directory,
 	// The devcontainer's Dockerfile, for its `ci` stage (CI's toolchain) and its `node` stage. Passed apart from the
 	// source, which leaves `.devcontainer` out, so editing the rest of that directory never invalidates the cache.
@@ -138,11 +138,12 @@ func (m *Ci) Toolchain() *dagger.Container {
 // Prove the fork manifest by using it: `leyman/main/scripts/audit-fork-manifest.mjs`, from the source `New` leaves
 // the manifest's files out of. It resolves dependencies from the registry, and a passing run has nothing to do with this
 // module's inputs, so every call runs it.
+// +cache="never"
 func (m *Ci) ForkManifestAudit(
 	ctx context.Context,
 	// Repository root
 	// +defaultPath="/"
-	// +ignore=["/.git", "/.claude-config", "**/node_modules", "/.pnpm-store", "/.nx/*", "!/.nx/installation", "/.coverage", "/.package-surface", "**/dist", "**/dist-test", "**/coverage"]
+	// +ignore=["/.git", "/.claude-config", "**/node_modules", "/.pnpm-store", "/.nx/*", "!/.nx/installation", "/.coverage", "/.package-surface", "/target", "**/.terraform", "**/dist", "**/dist-test", "**/coverage"]
 	source *dagger.Directory,
 ) error {
 	_, err := m.base().
@@ -161,11 +162,12 @@ func (m *Ci) ForkManifestAudit(
 // Prove the getting-started page by running it: `leyman/main/scripts/audit-starter.mjs`, which runs the page's commands
 // in a new workspace with the published packages. Like `ForkManifestAudit`, it resolves from the registry, so every call
 // runs it.
+// +cache="never"
 func (m *Ci) StarterAudit(
 	ctx context.Context,
 	// Repository root
 	// +defaultPath="/"
-	// +ignore=["/.git", "/.claude-config", "**/node_modules", "/.pnpm-store", "/.nx/*", "!/.nx/installation", "/.coverage", "/.package-surface", "**/dist", "**/dist-test", "**/coverage"]
+	// +ignore=["/.git", "/.claude-config", "**/node_modules", "/.pnpm-store", "/.nx/*", "!/.nx/installation", "/.coverage", "/.package-surface", "/target", "**/.terraform", "**/dist", "**/dist-test", "**/coverage"]
 	source *dagger.Directory,
 ) error {
 	_, err := m.base().

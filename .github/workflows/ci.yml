@@ -123,6 +123,10 @@ jobs:
           cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
           args: --generated=true
 
+      # Any Dagger command adds what `dagger.lock` is missing, resolved to the newest, and carries on
+      - name: Check Dagger's lockfile
+        run: git diff --exit-code -- dagger.lock
+
       - name: Test
         uses: dagger/dagger-for-github@27b130bf0f79a7f6fbbbe0fbca6760dc9bb40a77 # v8.4.1
         with:

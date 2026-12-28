@@ -24,7 +24,7 @@ ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:62bd423aeee912639ca8ee681c2b762cb3e25
 ARG NODE_IMAGE=node:26.13.0-trixie-slim@sha256:e4db4c914bf8ad241bd24804fc25d272d89bad97e68cdc8a1414862790a02c39
 # fork-manifest:when go
 # fork-manifest:when dagger
-# The same Go minor as the Dagger engine (`GolangVersion` in its `engine/distconsts/consts.go`), which builds the CI
+# The same Go minor as the Dagger engine (`GolangVersion` in its `engine/distconsts/build_settings.gen.go`), which builds the CI
 # module. No check compares them: check it when bumping Dagger
 # fork-manifest:end
 ARG GO_IMAGE=golang:1.27.3-trixie@sha256:fbb7ae40b62ff8afe31662df570d39b4f5052ac32b90dae8e60d7657a20a74f4

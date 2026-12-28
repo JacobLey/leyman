@@ -385,55 +385,57 @@ func invoke(ctx context.Context, parentJSON []byte, parentName string, fnName st
 						dag.Function("ComparisonReport",
 							dag.TypeDef().WithObject("Directory")).
 							WithDescription("Run genever, genever-go, xenever, lease-cache, juniper and lamassu, and the tools each is compared to, through the\nsame probes, scenarios or cases, for the reports on the docs site (`e2e/genever-comparison`,\n`e2e/genever-go-comparison`, `e2e/xenever-comparison`, `e2e/lease-cache-comparison`, `e2e/juniper-comparison`,\n`e2e/lamassu-comparison`): `genever.json`, `genever-go.json`, `xenever.json`, `lease-cache.json`, `juniper.json` and\n`lamassu.json`. lease-cache's scenarios run on Valkey, bound as for `test`. lamassu's cases run on Postgres, as for\n`test`, and on OpenFGA and Cerbos, which only this run starts.\n\nExport them (`comparison-report --commit=<sha> export --path ./reports`) to publish them.").
-							WithSourceMap(dag.SourceMap("main.go", 352, 1)).
-							WithArg("commit", dag.TypeDef().WithKind(dagger.TypeDefKindStringKind), dagger.FunctionWithArgOpts{Description: "Commit being reported on, since the source here has no `.git`", SourceMap: dag.SourceMap("main.go", 354, 2)}).
-							WithArg("nxCache", dag.TypeDef().WithObject("Service").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Nx remote cache server to share task results with, as for `test`. Omitted, every task runs.", SourceMap: dag.SourceMap("main.go", 357, 2)})).
+							WithSourceMap(dag.SourceMap("main.go", 354, 1)).
+							WithArg("commit", dag.TypeDef().WithKind(dagger.TypeDefKindStringKind), dagger.FunctionWithArgOpts{Description: "Commit being reported on, since the source here has no `.git`", SourceMap: dag.SourceMap("main.go", 356, 2)}).
+							WithArg("nxCache", dag.TypeDef().WithObject("Service").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Nx remote cache server to share task results with, as for `test`. Omitted, every task runs.", SourceMap: dag.SourceMap("main.go", 359, 2)})).
 					WithFunction(
 						dag.Function("DeployNxCache",
 							dag.TypeDef().WithKind(dagger.TypeDefKindStringKind)).
 							WithDescription("Deploy the hosted Nx cache's Worker (`infra/nx-cache/worker`) to Cloudflare, with wrangler.\n\nThe token may only deploy Workers (OpenTofu creates it, see `infra/nx-cache/tofu`).").
-							WithSourceMap(dag.SourceMap("main.go", 386, 1)).
-							WithArg("apiToken", dag.TypeDef().WithObject("Secret"), dagger.FunctionWithArgOpts{Description: "Cloudflare API token that may deploy Workers", SourceMap: dag.SourceMap("main.go", 389, 2)}).
-							WithArg("accountID", dag.TypeDef().WithKind(dagger.TypeDefKindStringKind), dagger.FunctionWithArgOpts{Description: "Cloudflare account to deploy to", SourceMap: dag.SourceMap("main.go", 391, 2)})).
+							WithSourceMap(dag.SourceMap("main.go", 388, 1)).
+							WithArg("apiToken", dag.TypeDef().WithObject("Secret"), dagger.FunctionWithArgOpts{Description: "Cloudflare API token that may deploy Workers", SourceMap: dag.SourceMap("main.go", 391, 2)}).
+							WithArg("accountID", dag.TypeDef().WithKind(dagger.TypeDefKindStringKind), dagger.FunctionWithArgOpts{Description: "Cloudflare account to deploy to", SourceMap: dag.SourceMap("main.go", 393, 2)})).
 					WithFunction(
 						dag.Function("Docs",
 							dag.TypeDef().WithObject("Directory")).
 							WithDescription("Build the documentation site (`docs/`), type-checking every example, ready to deploy as static files.\n\nExport it (`docs export --path ./site`) to upload to GitHub Pages.").
-							WithSourceMap(dag.SourceMap("main.go", 334, 1)).
-							WithArg("nxCache", dag.TypeDef().WithObject("Service").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Nx remote cache server to share task results with, as for `test`. Omitted, every task runs.", SourceMap: dag.SourceMap("main.go", 337, 2)})).
+							WithSourceMap(dag.SourceMap("main.go", 336, 1)).
+							WithArg("nxCache", dag.TypeDef().WithObject("Service").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Nx remote cache server to share task results with, as for `test`. Omitted, every task runs.", SourceMap: dag.SourceMap("main.go", 339, 2)})).
 					WithFunction(
 						dag.Function("Floors",
 							dag.TypeDef().WithKind(dagger.TypeDefKindVoidKind).WithOptional(true)).
 							WithDescription("Check that what a release would publish works at the bottom of what it claims to support: install, build, then\nthe published packages on their oldest Node.js and TypeScript and with their lowest dependency versions, and in\nparallel the released Go modules on their oldest Go.\n\nSlower than `Test` and never cached, so CI runs it after `Test` passes, on what has landed since its last run, and\nnothing is versioned or published from a commit it hasn't passed.").
-							WithSourceMap(dag.SourceMap("main.go", 236, 1)).
-							WithArg("nxCache", dag.TypeDef().WithObject("Service").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Nx remote cache server to share task results with (e.g. `tcp://localhost:3000`, see `.devcontainer/nx-cache-server.mjs`).\nOmitted, every task runs.", SourceMap: dag.SourceMap("main.go", 241, 2)})).
+							WithSourceMap(dag.SourceMap("main.go", 238, 1)).
+							WithArg("nxCache", dag.TypeDef().WithObject("Service").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Nx remote cache server to share task results with (e.g. `tcp://localhost:3000`, see `.devcontainer/nx-cache-server.mjs`).\nOmitted, every task runs.", SourceMap: dag.SourceMap("main.go", 243, 2)})).
 					WithFunction(
 						dag.Function("ForkManifestAudit",
 							dag.TypeDef().WithKind(dagger.TypeDefKindVoidKind).WithOptional(true)).
 							WithDescription("Prove the fork manifest by using it: `leyman/main/scripts/audit-fork-manifest.mjs`, from the source `New` leaves\nthe manifest's files out of. It resolves dependencies from the registry, and a passing run has nothing to do with this\nmodule's inputs, so every call runs it.").
-							WithSourceMap(dag.SourceMap("main.go", 141, 1)).
-							WithArg("source", dag.TypeDef().WithObject("Directory").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Repository root", SourceMap: dag.SourceMap("main.go", 146, 2), DefaultPath: "/", Ignore: []string{"/.git", "/.claude-config", "**/node_modules", "/.pnpm-store", "/.nx/*", "!/.nx/installation", "/.coverage", "/.package-surface", "**/dist", "**/dist-test", "**/coverage"}})).
+							WithCachePolicy(dagger.FunctionCachePolicyNever).
+							WithSourceMap(dag.SourceMap("main.go", 142, 1)).
+							WithArg("source", dag.TypeDef().WithObject("Directory").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Repository root", SourceMap: dag.SourceMap("main.go", 147, 2), DefaultPath: "/", Ignore: []string{"/.git", "/.claude-config", "**/node_modules", "/.pnpm-store", "/.nx/*", "!/.nx/installation", "/.coverage", "/.package-surface", "/target", "**/.terraform", "**/dist", "**/dist-test", "**/coverage"}})).
 					WithFunction(
 						dag.Function("Publish",
 							dag.TypeDef().WithKind(dagger.TypeDefKindStringKind)).
 							WithDescription("Publish every public package whose current version is not yet on npm, from a fresh (uncached) build.\n\nReturns a line per package: `on npm <name>@<version>` when npm has the version already, `published <name>@<version>`,\n`already published <name>@<version>` when npm refuses the version because it already has it, or\n`failed <name>@<version>: <error>` for the first one npm rejects otherwise, after which nothing more is published. A\nfailure is in the output, not an error, so the packages published before it are still listed (to be tagged); the\ncaller must fail on a `failed` line.\n\nThe registry's version documents lag behind a publish by minutes, so the check for what to publish can miss a\nversion a run just before this one published. npm's refusal to publish over it is the authoritative answer: that\nversion is done, and was published from the commit of another run, so it is reported apart from `published` and the\npackages after it still publish.\n\nA version below the package's `latest` (a patch to an older major) is published under a `release-<major>` dist-tag,\nso `latest` stays where it is.\n\nNever cached: what needs publishing depends on the registry, not just the inputs.").
 							WithCachePolicy(dagger.FunctionCachePolicyNever).
-							WithSourceMap(dag.SourceMap("main.go", 471, 1)).
-							WithArg("dryRun", dag.TypeDef().WithKind(dagger.TypeDefKindBooleanKind).WithOptional(true), dagger.FunctionWithArgOpts{Description: "Pack and validate with `npm publish --dry-run`, without publishing", SourceMap: dag.SourceMap("main.go", 475, 2)}).
-							WithArg("githubEnv", dag.TypeDef().WithObject("Secret").WithOptional(true), dagger.FunctionWithArgOpts{Description: "GitHub Actions environment (GITHUB_*, RUNNER_*, ACTIONS_ID_TOKEN_REQUEST_*) as a file bash can source.\nLets npm authenticate with trusted publishing (OIDC) and attach provenance.", SourceMap: dag.SourceMap("main.go", 479, 2)})).
+							WithSourceMap(dag.SourceMap("main.go", 473, 1)).
+							WithArg("dryRun", dag.TypeDef().WithKind(dagger.TypeDefKindBooleanKind).WithOptional(true), dagger.FunctionWithArgOpts{Description: "Pack and validate with `npm publish --dry-run`, without publishing", SourceMap: dag.SourceMap("main.go", 477, 2)}).
+							WithArg("githubEnv", dag.TypeDef().WithObject("Secret").WithOptional(true), dagger.FunctionWithArgOpts{Description: "GitHub Actions environment (GITHUB_*, RUNNER_*, ACTIONS_ID_TOKEN_REQUEST_*) as a file bash can source.\nLets npm authenticate with trusted publishing (OIDC) and attach provenance.", SourceMap: dag.SourceMap("main.go", 481, 2)})).
 					WithFunction(
 						dag.Function("StarterAudit",
 							dag.TypeDef().WithKind(dagger.TypeDefKindVoidKind).WithOptional(true)).
 							WithDescription("Prove the getting-started page by running it: `leyman/main/scripts/audit-starter.mjs`, which runs the page's commands\nin a new workspace with the published packages. Like `ForkManifestAudit`, it resolves from the registry, so every call\nruns it.").
-							WithSourceMap(dag.SourceMap("main.go", 164, 1)).
-							WithArg("source", dag.TypeDef().WithObject("Directory").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Repository root", SourceMap: dag.SourceMap("main.go", 169, 2), DefaultPath: "/", Ignore: []string{"/.git", "/.claude-config", "**/node_modules", "/.pnpm-store", "/.nx/*", "!/.nx/installation", "/.coverage", "/.package-surface", "**/dist", "**/dist-test", "**/coverage"}})).
+							WithCachePolicy(dagger.FunctionCachePolicyNever).
+							WithSourceMap(dag.SourceMap("main.go", 166, 1)).
+							WithArg("source", dag.TypeDef().WithObject("Directory").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Repository root", SourceMap: dag.SourceMap("main.go", 171, 2), DefaultPath: "/", Ignore: []string{"/.git", "/.claude-config", "**/node_modules", "/.pnpm-store", "/.nx/*", "!/.nx/installation", "/.coverage", "/.package-surface", "/target", "**/.terraform", "**/dist", "**/dist-test", "**/coverage"}})).
 					WithFunction(
 						dag.Function("Test",
 							dag.TypeDef().WithKind(dagger.TypeDefKindVoidKind).WithOptional(true)).
 							WithDescription("Run the tests: install, build, then every project's `test-ci` (lint, tests and coverage), and in parallel verify the\ngenerated files `New` leaves out of the source are up to date and the Nx commands the skills name exist. `verify`,\nwhich `test-ci` runs, checks the generated lifecycle config.\n\nWhat every change is held to. The slower checks that a release is safe run in `Floors`.").
-							WithSourceMap(dag.SourceMap("main.go", 189, 1)).
-							WithArg("nxCache", dag.TypeDef().WithObject("Service").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Nx remote cache server to share task results with (e.g. `tcp://localhost:3000`, see `.devcontainer/nx-cache-server.mjs`).\nOmitted, every task runs.", SourceMap: dag.SourceMap("main.go", 194, 2)}).
-							WithArg("generated", dag.TypeDef().WithObject("Directory").WithOptional(true), dagger.FunctionWithArgOpts{Description: "The files `docs/scripts/populate-docs.mjs` generates in the paths `New` leaves out of the source (its\n`ciExcluded`), and the skills `AGENTS.md`'s table is generated from (whose Nx commands are checked too), and only\nthose, so editing anything else there never invalidates this call. A file it generates there that is missing from\nthis list fails the check as out of date, as does a missing skill, so the list can't fall behind silently.", SourceMap: dag.SourceMap("main.go", 201, 2), DefaultPath: "/", Ignore: []string{"*", "!AGENTS.md", "!README.md", "!.agents/skills/*/SKILL.md", "!.github/ISSUE_TEMPLATE/bug_report.yml", "!.github/ISSUE_TEMPLATE/feature_request.yml"}})).
+							WithSourceMap(dag.SourceMap("main.go", 191, 1)).
+							WithArg("nxCache", dag.TypeDef().WithObject("Service").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Nx remote cache server to share task results with (e.g. `tcp://localhost:3000`, see `.devcontainer/nx-cache-server.mjs`).\nOmitted, every task runs.", SourceMap: dag.SourceMap("main.go", 196, 2)}).
+							WithArg("generated", dag.TypeDef().WithObject("Directory").WithOptional(true), dagger.FunctionWithArgOpts{Description: "The files `docs/scripts/populate-docs.mjs` generates in the paths `New` leaves out of the source (its\n`ciExcluded`), and the skills `AGENTS.md`'s table is generated from (whose Nx commands are checked too), and only\nthose, so editing anything else there never invalidates this call. A file it generates there that is missing from\nthis list fails the check as out of date, as does a missing skill, so the list can't fall behind silently.", SourceMap: dag.SourceMap("main.go", 203, 2), DefaultPath: "/", Ignore: []string{"*", "!AGENTS.md", "!README.md", "!.agents/skills/*/SKILL.md", "!.github/ISSUE_TEMPLATE/bug_report.yml", "!.github/ISSUE_TEMPLATE/feature_request.yml"}})).
 					WithFunction(
 						dag.Function("Toolchain",
 							dag.TypeDef().WithObject("Container")).
@@ -443,21 +445,21 @@ func invoke(ctx context.Context, parentJSON []byte, parentName string, fnName st
 						dag.Function("Version",
 							dag.TypeDef().WithObject("Changeset")).
 							WithDescription("Apply the committed changesets at HEAD: bump package versions and write changelogs.\n\nExport the result over a checkout of HEAD (`version export --path .`) to open a version PR.").
-							WithSourceMap(dag.SourceMap("main.go", 406, 1)).
-							WithArg("repo", dag.TypeDef().WithObject("GitRepository").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Repository with full history; changelogs reference the commit that added each changeset", SourceMap: dag.SourceMap("main.go", 409, 2), DefaultPath: "/"})).
+							WithSourceMap(dag.SourceMap("main.go", 408, 1)).
+							WithArg("repo", dag.TypeDef().WithObject("GitRepository").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Repository with full history; changelogs reference the commit that added each changeset", SourceMap: dag.SourceMap("main.go", 411, 2), DefaultPath: "/"})).
 					WithFunction(
 						dag.Function("VersionNotes",
 							dag.TypeDef().WithKind(dagger.TypeDefKindStringKind)).
 							WithDescription("Describe what `version` would release, as the body of a version PR: each public package's version bump,\nthen the changelog section added for it.").
-							WithSourceMap(dag.SourceMap("main.go", 431, 1)).
-							WithArg("repo", dag.TypeDef().WithObject("GitRepository").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Repository with full history, as for `version`", SourceMap: dag.SourceMap("main.go", 435, 2), DefaultPath: "/"})).
+							WithSourceMap(dag.SourceMap("main.go", 433, 1)).
+							WithArg("repo", dag.TypeDef().WithObject("GitRepository").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Repository with full history, as for `version`", SourceMap: dag.SourceMap("main.go", 437, 2), DefaultPath: "/"})).
 					WithField("Source", dag.TypeDef().WithObject("Directory"), dagger.TypeDefWithFieldOpts{Description: "Repository source, filtered by .gitignore", SourceMap: dag.SourceMap("main.go", 84, 2)}).
 					WithField("Dockerfile", dag.TypeDef().WithObject("File"), dagger.TypeDefWithFieldOpts{Description: "The devcontainer's Dockerfile, whose `ci` stage is CI's toolchain", SourceMap: dag.SourceMap("main.go", 86, 2)}).
 					WithConstructor(
 						dag.Function("New",
 							dag.TypeDef().WithObject("Ci")).
 							WithSourceMap(dag.SourceMap("main.go", 89, 1)).
-							WithArg("source", dag.TypeDef().WithObject("Directory").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Repository root\nSkip uploading the largest ignored paths; .gitignore is applied in full below", SourceMap: dag.SourceMap("main.go", 94, 2), DefaultPath: "/", Ignore: []string{"/.git", "/.claude-config", "**/node_modules", "/.pnpm-store", "/.nx/*", "!/.nx/installation", "/.coverage", "/.package-surface", "**/dist", "**/dist-test", "**/coverage"}}).
+							WithArg("source", dag.TypeDef().WithObject("Directory").WithOptional(true), dagger.FunctionWithArgOpts{Description: "Repository root\nSkip uploading the largest ignored paths; .gitignore is applied in full below", SourceMap: dag.SourceMap("main.go", 94, 2), DefaultPath: "/", Ignore: []string{"/.git", "/.claude-config", "**/node_modules", "/.pnpm-store", "/.nx/*", "!/.nx/installation", "/.coverage", "/.package-surface", "/target", "**/.terraform", "**/dist", "**/dist-test", "**/coverage"}}).
 							WithArg("dockerfile", dag.TypeDef().WithObject("File").WithOptional(true), dagger.FunctionWithArgOpts{Description: "The devcontainer's Dockerfile, for its `ci` stage (CI's toolchain) and its `node` stage. Passed apart from the\nsource, which leaves `.devcontainer` out, so editing the rest of that directory never invalidates the cache.", SourceMap: dag.SourceMap("main.go", 98, 2), DefaultPath: "/.devcontainer/Dockerfile"}))), nil
 	default:
 		return nil, fmt.Errorf("unknown object %s", parentName)
