@@ -113,20 +113,6 @@ jobs:
           echo "$!" > "$RUNNER_TEMP/nx-cache-server.pid"
           curl --silent --retry 10 --retry-connrefused --retry-delay 1 http://localhost:3000/ > /dev/null
 
-      # Here because nothing inside Dagger can reach the engine. The code Dagger generates for the module is committed, and
-      # stale code would leave out a new function, or fail to compile
-      - name: Check Dagger's generated code
-        uses: dagger/dagger-for-github@27b130bf0f79a7f6fbbbe0fbca6760dc9bb40a77 # v8.4.1
-        with:
-          version: ${{ env.DAGGER_VERSION }}
-          verb: check
-          cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
-          args: --generated=true
-
-      # Any Dagger command adds what `dagger.lock` is missing, resolved to the newest, and carries on
-      - name: Check Dagger's lockfile
-        run: git diff --exit-code -- dagger.lock
-
       - name: Test
         uses: dagger/dagger-for-github@27b130bf0f79a7f6fbbbe0fbca6760dc9bb40a77 # v8.4.1
         with:

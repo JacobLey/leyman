@@ -46,6 +46,7 @@ const versions = [
             // fork-manifest:end
             // fork-manifest:repo-only
             workflow('adoption-audits.yml'),
+            workflow('dagger-generated.yml'),
             workflow('comparison-report.yml'),
             // fork-manifest:end
         ],

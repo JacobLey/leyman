@@ -158,6 +158,11 @@
       "why": "the CI workflow"
     },
     {
+      "path": ".github/workflows/dagger-generated.yml",
+      "when": "ci",
+      "why": "fails on stale Dagger generated code, when a Dagger file changes"
+    },
+    {
       "path": ".github/workflows/test-uncached.yml",
       "when": "ci",
       "why": "the weekly CI run with no Nx cache, which catches inputs Nx doesn't hash"

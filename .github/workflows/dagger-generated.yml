@@ -1,0 +1,48 @@
+name: Dagger generated code
+
+# Whether the code Dagger generates for the module, which is committed, is up to date. Stale code can leave out a new
+# function, or an annotation such as `+ignore`; `ci.yml` fails by itself on code that no longer compiles. Apart from
+# `ci.yml`, whose cold engine would download and build the generator on every run: only these files change its output
+on:
+  pull_request:
+    paths: &paths
+      - dagger/**
+      - dagger.lock
+      - dagger.toml
+      - .github/workflows/dagger-generated.yml
+  push:
+    branches:
+      - main
+      - release/*
+    paths: *paths
+
+permissions:
+  contents: read
+
+env:
+  # `engineVersion` in `dagger/dagger-module.toml`, written by `populate-versions`
+  DAGGER_VERSION: 1.0.0
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    # A cold run takes well under this; fail a hung pipeline instead of waiting out the 6 hour default
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check generated code
+        uses: dagger/dagger-for-github@27b130bf0f79a7f6fbbbe0fbca6760dc9bb40a77 # v8.4.1
+        with:
+          version: ${{ env.DAGGER_VERSION }}
+          verb: check
+          # Only for Dagger Cloud traces, as in `ci.yml`
+          cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
+          args: --generated=true
+
+      # Any Dagger command adds what the lockfile is missing, resolved to the newest, and carries on
+      - name: Check lockfile
+        run: git diff --exit-code -- dagger.lock

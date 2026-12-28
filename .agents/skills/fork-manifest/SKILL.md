@@ -136,6 +136,7 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 |------|-----|
 | `.github/pull_request_template.md` | the PR checklist |
 | `.github/workflows/ci.yml` | the CI workflow |
+| `.github/workflows/dagger-generated.yml` | fails on stale Dagger generated code, when a Dagger file changes |
 | `.github/workflows/test-uncached.yml` | the weekly CI run with no Nx cache, which catches inputs Nx doesn't hash |
 | `leyman/main/scripts/report-scheduled-run.sh` | keeps an issue open while a scheduled workflow fails, run by the last job of each |
 | `leyman/main/test/report-scheduled-run.test.mjs` | tests report-scheduled-run.sh against a stand-in for gh |

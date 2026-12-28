@@ -2,9 +2,7 @@
 
 set -e
 
-# CI's `test` and `floors` jobs, one after the other
-
-# From the checkout, as in CI: nothing inside Dagger can reach the engine
+# CI's check of the module's generated code, then its `test` and `floors` jobs, one after the other
 dagger check --generated=true
 
 # `--uncached` runs every task, for a suspected missing Nx input or a last check before a release
