@@ -115,7 +115,7 @@ suite('LeaseCache', () => {
         test('Rejects a prefix with "{", which would change the hash tag', () => {
             expect(() => new LeaseCache({ ...options, prefix: 'users{v2}' }))
                 .to.throw(LeaseCachePrefixError, 'Invalid prefix "users{v2}"')
-                .with.property('prefix', 'users{v2}');
+                .that.includes({ name: 'LeaseCachePrefixError', prefix: 'users{v2}' });
         });
 
         for (const key of ['', '}id']) {
@@ -123,10 +123,10 @@ suite('LeaseCache', () => {
                 scripts.length = 0;
                 const cache = new LeaseCache(options);
 
-                await expect(cache.get(key, async () => 'value')).to.be.rejectedWith(
-                    LeaseCacheKeyError,
-                    `Invalid key ${JSON.stringify(key)}`
-                );
+                const error: unknown = await expect(
+                    cache.get(key, async () => 'value')
+                ).to.be.rejectedWith(LeaseCacheKeyError, `Invalid key ${JSON.stringify(key)}`);
+                expect(error).to.include({ name: 'LeaseCacheKeyError', key });
                 await expect(cache.invalidate(key)).to.be.rejectedWith(LeaseCacheKeyError);
                 expect(scripts).to.deep.equal([]);
             });
@@ -180,8 +180,12 @@ suite('LeaseCache', () => {
 
             const error: unknown = await expect(
                 cache.get('key', async () => 'value')
-            ).to.be.rejectedWith(LeaseCacheUnavailableError);
-            expect(error).to.include({ key: 'key', cause: down });
+            ).to.be.rejectedWith(LeaseCacheUnavailableError, 'Valkey failed for key "key"');
+            expect(error).to.include({
+                name: 'LeaseCacheUnavailableError',
+                key: 'key',
+                cause: down,
+            });
         });
 
         test('Loads without caching, with onUnavailable', async () => {
@@ -620,7 +624,7 @@ suite('LeaseCache', () => {
                         const cache = instance();
                         await expect(
                             cache.get('key', async () => 'value', { ttlMs: () => 0 })
-                        ).to.be.rejectedWith(LeaseCacheDurationError);
+                        ).to.be.rejectedWith(LeaseCacheDurationError, 'Invalid ttlMs: 0.');
 
                         // Loads right away, rather than wait on the lease for waitMs
                         expect(await cache.get('key', async () => 'next')).to.equal('next');
@@ -631,9 +635,13 @@ suite('LeaseCache', () => {
                     'Rejects a value JSON cannot store, caching nothing',
                     async ({ instance }) => {
                         const cache = instance();
-                        await expect(
+                        const error: unknown = await expect(
                             cache.get('key', async () => undefined as unknown as Json)
-                        ).to.be.rejectedWith(LeaseCacheValueError);
+                        ).to.be.rejectedWith(
+                            LeaseCacheValueError,
+                            'Loaded value for "key" is not JSON'
+                        );
+                        expect(error).to.include({ name: 'LeaseCacheValueError', key: 'key' });
 
                         expect(await cache.get('key', async () => 'next')).to.equal('next');
                     }
@@ -651,7 +659,7 @@ suite('LeaseCache', () => {
                             LeaseCacheEntryError,
                             'The value stored for key "key" isn\'t JSON'
                         );
-                        expect(error).to.include({ key: 'key' });
+                        expect(error).to.include({ name: 'LeaseCacheEntryError', key: 'key' });
                         expect(error).to.have.property('cause').that.is.an.instanceOf(SyntaxError);
                     }
                 );
