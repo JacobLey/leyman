@@ -1,6 +1,6 @@
 // Writes each version that is pinned in several files from its one source, so a bump is one edit, then this script
 // (the `populate-versions` target, which `verify` runs). The Dagger version comes from `engineVersion` in
-// `dagger/dagger.json`, the file the Dagger CLI itself reads.
+// `dagger/dagger-module.toml`, the file the Dagger CLI itself reads.
 //
 //   node populate-versions.mjs
 //
@@ -32,10 +32,10 @@ const workflow = name => ({
 const versions = [
     {
         name: 'Dagger',
-        source: 'dagger/dagger.json',
-        // `v0.21.11` in `dagger.json`, `0.21.11` everywhere else
+        source: 'dagger/dagger-module.toml',
+        // `v1.0.0` in `dagger-module.toml`, `1.0.0` everywhere else
         read: text =>
-            /^v(?<version>\d+\.\d+\.\d+)$/v.exec(JSON.parse(text).engineVersion)?.groups?.version,
+            /^engineVersion = "v(?<version>\d+\.\d+\.\d+)"$/mv.exec(text)?.groups?.version,
         variable: 'DAGGER_VERSION',
         copies: [
             // The `ARG` in the Dockerfile, and the `env` entry in each workflow

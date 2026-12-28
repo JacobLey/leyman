@@ -118,15 +118,19 @@ func New(
 				"CLAUDE.md",
 				"README.md",
 			},
-		}).
-			// With the code `dagger develop` generates, which is gitignored, so `verify` can compile this module
-			WithDirectory("dagger", dag.CurrentModule().Source()),
+		}),
 	}
 }
 
+// Options for every exec: without access to the engine, which a container has unless told otherwise. What runs here
+// includes code from the registry, and none of it needs to start containers or read this session.
+func sealed() dagger.ContainerWithExecOpts {
+	return dagger.ContainerWithExecOpts{DisableDaggerInDagger: true}
+}
+
 // CI's environment, to inspect it: the toolchain (the `ci` stage of `.devcontainer/Dockerfile`) with this pipeline's
-// settings, before any source is added. For example `dagger call --mod ./dagger toolchain terminal`, or
-// `dagger call --mod ./dagger toolchain with-exec --args=node,--version stdout`.
+// settings, before any source is added. For example `dagger api call toolchain terminal`, or
+// `dagger api call toolchain with-exec --args=node,--version stdout`.
 func (m *Ci) Toolchain() *dagger.Container {
 	return m.base()
 }
@@ -144,11 +148,11 @@ func (m *Ci) ForkManifestAudit(
 	_, err := m.base().
 		// In a worktree, `.git` is a file that the ignore above doesn't reach, naming a directory that isn't here
 		WithDirectory(workdir, source.Filter(dagger.DirectoryFilterOpts{Gitignore: true, Exclude: []string{".git"}})).
-		WithExec([]string{"sh", "-c", "apt-get update && apt-get install --yes --no-install-recommends git"}).
+		WithExec([]string{"sh", "-c", "apt-get update && apt-get install --yes --no-install-recommends git"}, sealed()).
 		// The script lists what Git would commit, which only needs the ignore rules, and records the commit it copied from
-		WithExec([]string{"sh", "-c", "git init --quiet && git add --all && git -c user.name=audit -c user.email=audit@localhost commit --quiet --message snapshot"}).
+		WithExec([]string{"sh", "-c", "git init --quiet && git add --all && git -c user.name=audit -c user.email=audit@localhost commit --quiet --message snapshot"}, sealed()).
 		WithEnvVariable("CACHE_BUSTER", time.Now().String()).
-		WithExec([]string{"node", "leyman/main/scripts/audit-fork-manifest.mjs"}).
+		WithExec([]string{"node", "leyman/main/scripts/audit-fork-manifest.mjs"}, sealed()).
 		Sync(ctx)
 
 	return err
@@ -169,9 +173,9 @@ func (m *Ci) StarterAudit(
 		WithFile(workdir+"/docs/src/framework/getting-started.md", source.File("docs/src/framework/getting-started.md")).
 		WithFile(workdir+"/leyman/main/scripts/audit-starter.mjs", source.File("leyman/main/scripts/audit-starter.mjs")).
 		// The page starts with `git init`
-		WithExec([]string{"sh", "-c", "apt-get update && apt-get install --yes --no-install-recommends git"}).
+		WithExec([]string{"sh", "-c", "apt-get update && apt-get install --yes --no-install-recommends git"}, sealed()).
 		WithEnvVariable("CACHE_BUSTER", time.Now().String()).
-		WithExec([]string{"node", "leyman/main/scripts/audit-starter.mjs"}).
+		WithExec([]string{"node", "leyman/main/scripts/audit-starter.mjs"}, sealed()).
 		Sync(ctx)
 
 	return err
@@ -201,7 +205,7 @@ func (m *Ci) Test(
 	group, ctx := errgroup.WithContext(ctx)
 	group.Go(func() error {
 		_, err := withTestServices(built).
-			WithExec([]string{"test-ci"}).
+			WithExec([]string{"test-ci"}, sealed()).
 			Sync(ctx)
 
 		return err
@@ -213,8 +217,8 @@ func (m *Ci) Test(
 		// before Dagger, from the checkout, as this source has no `.git`
 		_, err := built.
 			WithDirectory(workdir, generated).
-			WithExec([]string{"node", "docs/scripts/populate-docs.mjs"}).
-			WithExec([]string{"node", "leyman/main/scripts/check-skill-references.mjs", "--only-nx-targets"}).
+			WithExec([]string{"node", "docs/scripts/populate-docs.mjs"}, sealed()).
+			WithExec([]string{"node", "leyman/main/scripts/check-skill-references.mjs", "--only-nx-targets"}, sealed()).
 			Sync(ctx)
 
 		return err
@@ -244,14 +248,14 @@ func (m *Ci) Floors(
 		// timeouts. Everything but the code under test, Nx and pnpm included, stays on the toolchain's Node.js.
 		_, err := withTestServices(withNodeFloors(built)).
 			// Imports each published package's entry points on the exact oldest Node.js its `engines` allows
-			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:floor-test"}).
+			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:floor-test"}, sealed()).
 			// Checks their declarations and type tests on the TypeScript floor (and the declarations on the newest)
-			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:floor-types"}).
+			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:floor-types"}, sealed()).
 			// Runs each one's test suites on that oldest Node.js, without coverage
-			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:floor-suites"}).
+			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:floor-suites"}, sealed()).
 			// Runs them again with the lowest version of each third-party dependency and peer its ranges allow. It
 			// reinstalls with overrides, from the registry, and restores the lockfile's install afterwards
-			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:lowest-suites"}).
+			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:lowest-suites"}, sealed()).
 			Sync(ctx)
 
 		return err
@@ -261,7 +265,7 @@ func (m *Ci) Floors(
 		// toolchain's Go. Some modules' tests run against Valkey, as in `Test` (Postgres is already bound)
 		_, err := withGoFloors(built).
 			WithServiceBinding("valkey", valkeyService()).
-			WithExec([]string{"sh", "-c", goFloorTest}).
+			WithExec([]string{"sh", "-c", goFloorTest}, sealed()).
 			Sync(ctx)
 
 		return err
@@ -333,7 +337,7 @@ func (m *Ci) Docs(
 	nxCache *dagger.Service,
 ) *dagger.Directory {
 	return withPostgres(withNxCache(m.installed(m.Source.WithoutDirectory(".changeset")), nxCache)).
-		WithExec([]string{"nx", "run", "@leyman/docs:build"}).
+		WithExec([]string{"nx", "run", "@leyman/docs:build"}, sealed()).
 		Directory(workdir + "/docs/dist")
 }
 
@@ -365,7 +369,7 @@ func (m *Ci) ComparisonReport(
 			"nx", "run-many", "-t", "comparison-report", "--parallel=1", "-p",
 			"@leyman/e2e-genever-comparison", "@leyman/e2e-genever-go-comparison", "@leyman/e2e-xenever-comparison",
 			"@leyman/e2e-lease-cache-comparison", "@leyman/e2e-juniper-comparison", "@leyman/e2e-lamassu-comparison",
-		})
+		}, sealed())
 
 	return dag.Directory().
 		WithFile("genever.json", ran.File(workdir+"/e2e/genever-comparison/report/genever.json")).
@@ -387,12 +391,12 @@ func (m *Ci) DeployNxCache(
 	accountID string,
 ) (string, error) {
 	return m.installed(m.Source.WithoutDirectory(".changeset")).
-		WithExec([]string{"nx", "run", "@leyman/nx-cache-worker:build"}).
+		WithExec([]string{"nx", "run", "@leyman/nx-cache-worker:build"}, sealed()).
 		WithWorkdir(workdir+"/infra/nx-cache/worker").
 		WithSecretVariable("CLOUDFLARE_API_TOKEN", apiToken).
 		WithEnvVariable("CLOUDFLARE_ACCOUNT_ID", accountID).
 		WithEnvVariable("WRANGLER_SEND_METRICS", "false").
-		WithExec([]string{"node_modules/.bin/wrangler", "deploy"}).
+		WithExec([]string{"node_modules/.bin/wrangler", "deploy"}, sealed()).
 		Stdout(ctx)
 }
 
@@ -408,11 +412,11 @@ func (m *Ci) Version(
 	source := tree.WithoutDirectory(".git")
 
 	versioned := m.installed(source).
-		WithExec([]string{"sh", "-c", "apt-get update && apt-get install --yes --no-install-recommends git"}).
-		WithExec([]string{"git", "config", "--global", "--add", "safe.directory", workdir}).
+		WithExec([]string{"sh", "-c", "apt-get update && apt-get install --yes --no-install-recommends git"}, sealed()).
+		WithExec([]string{"git", "config", "--global", "--add", "safe.directory", workdir}, sealed()).
 		WithDirectory(workdir+"/.git", tree.Directory(".git")).
 		// `changeset version` fails without pending changesets, which leaves nothing to change (and no version PR)
-		WithExec([]string{"sh", "-c", "if ls .changeset/*.md >/dev/null 2>&1; then changeset version; fi"}).
+		WithExec([]string{"sh", "-c", "if ls .changeset/*.md >/dev/null 2>&1; then changeset version; fi"}, sealed()).
 		Directory(workdir).
 		Filter(dagger.DirectoryFilterOpts{
 			Gitignore: true,
@@ -492,7 +496,7 @@ func (m *Ci) Publish(
 		return release.Publish(ctx, npm, versions, nil, nil), nil
 	}
 
-	built := withPostgres(installed).WithExec(append(buildPackages(), "--skip-nx-cache"))
+	built := withPostgres(installed).WithExec(append(buildPackages(), "--skip-nx-cache"), sealed())
 
 	// pnpm resolves `workspace:` and `catalog:` specifiers while packing. Each package gets its own directory, so
 	// its tarball is known by package rather than by file name.
@@ -500,7 +504,7 @@ func (m *Ci) Publish(
 	for i, pkg := range versions.Unpublished {
 		packer = packer.
 			WithWorkdir(pkg.Path).
-			WithExec([]string{"pnpm", "pack", "--pack-destination", tarballPath(i)})
+			WithExec([]string{"pnpm", "pack", "--pack-destination", tarballPath(i)}, sealed())
 	}
 
 	return publishTarballs(ctx, m.Dockerfile, npm, versions, packer.Directory(tarballDir), dryRun, githubEnv), nil
@@ -531,7 +535,7 @@ func publishTarballs(
 	}
 
 	publish := func(ctx context.Context, i int, _ release.Package, distTag string) error {
-		_, err := publisher.WithExec([]string{"bash", "-c", publishCmd, "bash", tarballPath(i), distTag}).Sync(ctx)
+		_, err := publisher.WithExec([]string{"bash", "-c", publishCmd, "bash", tarballPath(i), distTag}, sealed()).Sync(ctx)
 
 		return err
 	}
@@ -559,7 +563,7 @@ func (m *Ci) built(nxCache *dagger.Service) *dagger.Container {
 	ctr := withNxCache(m.installed(m.Source.WithoutDirectory(".changeset")), nxCache)
 
 	// Some targets run against real services, at the same hostnames as the devcontainer's sidecars
-	return withPostgres(ctr).WithExec(buildPackages())
+	return withPostgres(ctr).WithExec(buildPackages(), sealed())
 }
 
 // The command that builds every project but the docs site. The site takes minutes, after everything else since it reads
@@ -571,7 +575,7 @@ func buildPackages() []string {
 
 // The public workspace packages at their current versions, by whether the registry has that version.
 func packageVersions(ctx context.Context, registry release.Registry, ctr *dagger.Container) (release.Versions, error) {
-	out, err := ctr.WithExec([]string{"pnpm", "ls", "--recursive", "--depth", "-1", "--json"}).Stdout(ctx)
+	out, err := ctr.WithExec([]string{"pnpm", "ls", "--recursive", "--depth", "-1", "--json"}, sealed()).Stdout(ctx)
 	if err != nil {
 		return release.Versions{}, err
 	}
@@ -600,7 +604,8 @@ func valkeyService() *dagger.Service {
 		From(valkeyImage).
 		WithExposedPort(6379).
 		AsService(dagger.ContainerAsServiceOpts{
-			Args: []string{"valkey-server", "--save", "", "--appendonly", "no"},
+			DisableDaggerInDagger: true,
+			Args:                  []string{"valkey-server", "--save", "", "--appendonly", "no"},
 		})
 }
 
@@ -611,8 +616,9 @@ func openfgaService() *dagger.Service {
 		From(openfgaImage).
 		WithExposedPort(8080).
 		AsService(dagger.ContainerAsServiceOpts{
-			UseEntrypoint: true,
-			Args:          []string{"run", "--datastore-engine", "memory"},
+			DisableDaggerInDagger: true,
+			UseEntrypoint:         true,
+			Args:                  []string{"run", "--datastore-engine", "memory"},
 		})
 }
 
@@ -624,7 +630,8 @@ func cerbosService(policies *dagger.Directory) *dagger.Service {
 		WithDirectory("/policies", policies).
 		WithExposedPort(3592).
 		AsService(dagger.ContainerAsServiceOpts{
-			UseEntrypoint: true,
+			DisableDaggerInDagger: true,
+			UseEntrypoint:         true,
 			Args: []string{
 				"server",
 				"--set=storage.driver=disk",
@@ -644,6 +651,7 @@ func playwrightService() *dagger.Service {
 		WithWorkdir("/home/pwuser").
 		WithExposedPort(3000).
 		AsService(dagger.ContainerAsServiceOpts{
+			DisableDaggerInDagger: true,
 			// The server exits once its stdin closes, and a service's is closed from the start, so it reads a FIFO that it
 			// also holds open for writing, which never ends:
 			// https://github.com/microsoft/playwright/blob/v1.66.0/packages/playwright-core/src/cli/driver.ts#L89-L90
@@ -660,6 +668,7 @@ func postgresService() *dagger.Service {
 		WithMountedTemp("/var/lib/postgresql").
 		WithExposedPort(5432).
 		AsService(dagger.ContainerAsServiceOpts{
+			DisableDaggerInDagger: true,
 			// The image's entrypoint creates the cluster before starting the server
 			UseEntrypoint: true,
 			Args: []string{
@@ -726,8 +735,8 @@ func (m *Ci) installed(source *dagger.Directory) *dagger.Container {
 	// nothing to download for them. Empty directories satisfy it, keeping this layer independent of the source.
 	fetched := m.base().
 		WithDirectory(workdir, lockfiles).
-		WithExec([]string{"sh", "-c", `grep -oE 'resolution: \{directory: [^,]+' pnpm-lock.yaml | cut -d ' ' -f 3 | xargs -r mkdir -p`}).
-		WithExec([]string{"pnpm", "fetch"})
+		WithExec([]string{"sh", "-c", `grep -oE 'resolution: \{directory: [^,]+' pnpm-lock.yaml | cut -d ' ' -f 3 | xargs -r mkdir -p`}, sealed()).
+		WithExec([]string{"pnpm", "fetch"}, sealed())
 
 	// As with pnpm, crates are fetched from the lockfile alone. Cargo also reads every manifest of the workspace, each of
 	// which needs a library to be valid: empty files satisfy it, keeping this layer independent of the source.
@@ -737,8 +746,8 @@ func (m *Ci) installed(source *dagger.Directory) *dagger.Container {
 	crates := m.base().
 		WithDirectory(workdir, cargoFiles).
 		WithEnvVariable("CARGO_NET_OFFLINE", "false").
-		WithExec([]string{"sh", "-c", `find . -mindepth 2 -name Cargo.toml -execdir sh -c 'mkdir -p src && touch src/lib.rs' \;`}).
-		WithExec([]string{"cargo", "fetch", "--locked"})
+		WithExec([]string{"sh", "-c", `find . -mindepth 2 -name Cargo.toml -execdir sh -c 'mkdir -p src && touch src/lib.rs' \;`}, sealed()).
+		WithExec([]string{"cargo", "fetch", "--locked"}, sealed())
 
 	// And Go modules, for each module with a `go.sum` (the others download nothing). Every `go.mod` is kept, for the
 	// `replace` directives that point at sibling modules.
@@ -748,7 +757,7 @@ func (m *Ci) installed(source *dagger.Directory) *dagger.Container {
 			Exclude: []string{"**/node_modules/**"},
 		})).
 		WithEnvVariable("GOPROXY", "https://proxy.golang.org,direct").
-		WithExec([]string{"sh", "-c", `find . -name go.sum -execdir go mod download \;`})
+		WithExec([]string{"sh", "-c", `find . -name go.sum -execdir go mod download \;`}, sealed())
 
 	return m.base().
 		WithDirectory(goModCache, goModules.Directory(goModCache)).
@@ -756,7 +765,7 @@ func (m *Ci) installed(source *dagger.Directory) *dagger.Container {
 		WithDirectory(cacheDir, fetched.Directory(cacheDir)).
 		WithDirectory(cargoHome+"/registry", crates.Directory(cargoHome+"/registry")).
 		WithDirectory(workdir, source).
-		WithExec([]string{"pnpm", "install", "--frozen-lockfile", "--offline"}).
+		WithExec([]string{"pnpm", "install", "--frozen-lockfile", "--offline"}, sealed()).
 		WithEnvVariable("PATH", "${PATH}:"+workdir+"/leyman/main/node_modules/.bin:"+workdir+"/scripts/commands", dagger.ContainerWithEnvVariableOpts{Expand: true}).
 		// One Nx task per CPU. More runs `verify` faster (6 was 14% ahead of Nx's default of 3), but on a cold run starves
 		// tests past their timeouts

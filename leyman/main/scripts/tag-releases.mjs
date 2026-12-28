@@ -1,7 +1,7 @@
 // Tags each version npm holds, `<name>@<version>`, at the commit it was published from:
 //   node leyman/main/scripts/tag-releases.mjs <remote>
 //
-// Run by the `publish` job from the checkout after `dagger call publish`, whose output (`RESULTS`) lists each public
+// Run by the `publish` job from the checkout after `dagger api call publish`, whose output (`RESULTS`) lists each public
 // package's version as `published`, `on npm`, `already published` or `failed`.
 //
 // - One this run published is tagged at the checked out commit.

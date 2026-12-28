@@ -29,7 +29,7 @@ CI runs them as two jobs with different roles ([`ci.yml`](../../../.github/workf
 
 `test` is the bar for a change, so it stays fast. `floors` is the bar for a release: slower, and only a release needs it. It runs one at a time per branch, and only the newest commit waits for it, so a run covers everything that landed during the one before (the commits it skipped show `floors`, `version` and `publish` as canceled; the newer commit's run does them). While it fails, the "Version Packages" PR stops updating and nothing is published, until a later commit passes. `docs` and `nx-cache` don't wait for it. The nightly run repeats both, which catches a floor broken from outside the repository (a new release of a dependency or peer within a range).
 
-Since a pull request doesn't run `floors`, run it locally (`dagger call --mod ./dagger floors`, or `dagger-test` for both) before pushing a change to what it checks: an `engines` range, a dependency or peer range of a published package, a test runner or its configuration, or code that picks an API by runtime version.
+Since a pull request doesn't run `floors`, run it locally (`dagger api call floors`, or `dagger-test` for both) before pushing a change to what it checks: an `engines` range, a dependency or peer range of a published package, a test runner or its configuration, or code that picks an API by runtime version.
 
 **If Dagger passes, CI passes.**
 
@@ -39,12 +39,12 @@ Since a pull request doesn't run `floors`, run it locally (`dagger call --mod ./
 # Full CI simulation (same pipeline as GitHub Actions)
 dagger-test
 
-# Regenerate Dagger Go SDK bindings for editors (run on container creation, and by `prepare` for `@leyman/dagger-ci`)
-dagger-develop
+# Regenerate the code the module compiles against, after changing `dagger/main.go`'s functions (`prepare` runs it too)
+dagger generate --auto-apply
 
 # CI's environment before any source is added (the Dockerfile's `ci` stage and the pipeline's settings), to look around
-dagger call --mod ./dagger toolchain terminal
-dagger call --mod ./dagger toolchain with-exec --args=node,--version stdout
+dagger api call toolchain terminal
+dagger api call toolchain with-exec --args=node,--version stdout
 ```
 
 Run `test-ci` first; it is much faster. Use Dagger to confirm before pushing. Dagger needs Docker (available in the devcontainer via docker-outside-of-docker). The first run is slow while layers are cached.
@@ -105,30 +105,30 @@ The weekly `Adoption audits` workflow (`adoption-audits.yml`) runs two Dagger fu
 
 Every push to `main` runs, after `test` passes (`version` and `publish` also wait for `floors`). What `version-notes` and `publish` decide below is made in `dagger/release`, tested against a fake registry; `main.go` reads the files and runs `pnpm` and `npm` for it.
 
-- **`version`**: `dagger call version` applies pending changesets (bumps versions, writes changelogs), and the workflow opens or updates a "Version Packages" PR from the result. `dagger call version-notes` writes the PR body: each public package's version bump and its new changelog section. It needs full git history, which Dagger loads from the checkout as a `GitRepository`, so changelogs can cite the commit that added each changeset.
-- **`publish`**: `dagger call publish` builds from scratch (no Nx cache, and not the docs site), finds every public package whose version is not on npm, `pnpm pack`s it (resolving `workspace:`/`catalog:`), and publishes the tarball with `npm` using trusted publishing (OIDC) with provenance. A package not yet on npm can't be published this way (`ENEEDAUTH`): its name is set up by hand first, see [create-package](../create-package/SKILL.md#then). A version below the package's `latest` goes under a `release-<major>` dist-tag ([patching an older major](#patching-an-older-major)). It publishes one package at a time, each after the packages it depends on (all but `devDependencies`), and stops at the first that npm rejects, so nothing is published while a dependency it needs isn't. It prints `on npm <name>@<version>` for each version npm has already (but the `0.0.0` a new name is set up with), `published <name>@<version>` for each package it publishes, and `failed <name>@<version>: <error>` for the one that failed (a failure is in the output, not the exit code). npm's version documents lag a publish by minutes, so a push soon after a release can find a version missing that the run before it published; npm then refuses to publish over it, and that package prints `already published <name>@<version>` instead, and doesn't stop the packages after it. With nothing new to publish it only prints what is on npm, so merging a version PR is what triggers a release.
+- **`version`**: `dagger api call version` applies pending changesets (bumps versions, writes changelogs), and the workflow opens or updates a "Version Packages" PR from the result. `dagger api call version-notes` writes the PR body: each public package's version bump and its new changelog section. It needs full git history, which Dagger loads from the checkout as a `GitRepository`, so changelogs can cite the commit that added each changeset.
+- **`publish`**: `dagger api call publish` builds from scratch (no Nx cache, and not the docs site), finds every public package whose version is not on npm, `pnpm pack`s it (resolving `workspace:`/`catalog:`), and publishes the tarball with `npm` using trusted publishing (OIDC) with provenance. A package not yet on npm can't be published this way (`ENEEDAUTH`): its name is set up by hand first, see [create-package](../create-package/SKILL.md#then). A version below the package's `latest` goes under a `release-<major>` dist-tag ([patching an older major](#patching-an-older-major)). It publishes one package at a time, each after the packages it depends on (all but `devDependencies`), and stops at the first that npm rejects, so nothing is published while a dependency it needs isn't. It prints `on npm <name>@<version>` for each version npm has already (but the `0.0.0` a new name is set up with), `published <name>@<version>` for each package it publishes, and `failed <name>@<version>: <error>` for the one that failed (a failure is in the output, not the exit code). npm's version documents lag a publish by minutes, so a push soon after a release can find a version missing that the run before it published; npm then refuses to publish over it, and that package prints `already published <name>@<version>` instead, and doesn't stop the packages after it. With nothing new to publish it only prints what is on npm, so merging a version PR is what triggers a release.
 - **Tags**: `Tag releases` runs [`tag-releases.mjs`](../../../leyman/main/scripts/tag-releases.mjs) on that output, which pushes a `name@version` tag at the run's commit for each one published (with the `RELEASE_TAG_TOKEN` fine-grained PAT in the `npm` environment, since `GITHUB_TOKEN` can't push a tag whose commit's workflows differ from main's), then fails if one didn't. A version that was on npm already and has no tag was published by a run that stopped before tagging it: the next run, or a rerun, tags it at the commit its [provenance](https://docs.npmjs.com/viewing-package-provenance) on npm names, not at its own. It fails, naming the package, when npm has no provenance for the version, or it names another repository or workflow, or a commit outside the branch's history: tag that one by hand (`git push origin <commit>:refs/tags/<name>@<version>`), or rerun the job if it was published minutes before, as npm may not serve the provenance yet. Each branch only tags its own: `main` leaves what a `release/*` branch published, and a release branch what it carries from `main`.
 - **GitHub release**: a run that tagged anything then creates one (`Create GitHub release`), tagged `published-<date>-<commit>` (and the attempt, for a rerun), listing each package it tagged, a late one included, and its changelog section, rather than a release per package, which would notify watchers once per package of the same merge. Only `main`'s releases are marked latest.
 <!-- fork-manifest:when go -->
-- **Go modules**: changesets doesn't do Go, and a Go module is released by a git tag, `<directory>/v<version>` (e.g. `apps/genever/go/v0.1.0`<!-- not a path -->), which the Go proxy caches for good. A released module has a `VERSION` file and a `CHANGELOG.md`, bumped by hand in a commit (see the [versioning skill](../versioning/SKILL.md#go-modules)). [`scripts/go-release.sh`](../../../scripts/go-release.sh) does both halves. In `test`, `go-release.sh check origin` fails a pull request that changes what consumers build of a released module (anything but its tests, Markdown, `LICENSE` and `project.json`, since `go:embed` can read any file) since its tag without bumping its `VERSION`, since consumers would get the tagged code while CI tested other code, and a module with a `VERSION` but no `check-go-release` target. After `dagger call publish` (and even when it failed), the `publish` job's `Tag Go modules` step runs `go-release.sh tag`: the same checks, then every module whose tag doesn't exist yet is tagged in one atomic push with `RELEASE_TAG_TOKEN`, printing `tagged <tag>` for each. So merging a `VERSION` bump to `main` is what releases a module. `check-go-release` (in `test`) has already made sure each requires its workspace dependencies at their `VERSION`s, so a dependency bumped in the same commit is tagged in the same push.
+- **Go modules**: changesets doesn't do Go, and a Go module is released by a git tag, `<directory>/v<version>` (e.g. `apps/genever/go/v0.1.0`<!-- not a path -->), which the Go proxy caches for good. A released module has a `VERSION` file and a `CHANGELOG.md`, bumped by hand in a commit (see the [versioning skill](../versioning/SKILL.md#go-modules)). [`scripts/go-release.sh`](../../../scripts/go-release.sh) does both halves. In `test`, `go-release.sh check origin` fails a pull request that changes what consumers build of a released module (anything but its tests, Markdown, `LICENSE` and `project.json`, since `go:embed` can read any file) since its tag without bumping its `VERSION`, since consumers would get the tagged code while CI tested other code, and a module with a `VERSION` but no `check-go-release` target. After `dagger api call publish` (and even when it failed), the `publish` job's `Tag Go modules` step runs `go-release.sh tag`: the same checks, then every module whose tag doesn't exist yet is tagged in one atomic push with `RELEASE_TAG_TOKEN`, printing `tagged <tag>` for each. So merging a `VERSION` bump to `main` is what releases a module. `check-go-release` (in `test`) has already made sure each requires its workspace dependencies at their `VERSION`s, so a dependency bumped in the same commit is tagged in the same push.
 <!-- fork-manifest:end -->
-- **`docs`**: `dagger call docs --nx-cache=tcp://localhost:3000 export --path ./site` builds the [docs site](../../../docs/README.md), and the workflow deploys it to GitHub Pages (`actions/deploy-pages`, authenticated with OIDC). Requires Pages to be set to deploy from GitHub Actions in the repo settings.
+- **`docs`**: `dagger api call docs --nx-cache=tcp://localhost:3000 export --path ./site` builds the [docs site](../../../docs/README.md), and the workflow deploys it to GitHub Pages (`actions/deploy-pages`, authenticated with OIDC). Requires Pages to be set to deploy from GitHub Actions in the repo settings.
 
 Rehearse locally:
 
 ```bash
 # What would be published, validated with `npm publish --dry-run`
-dagger call --mod ./dagger publish --dry-run
+dagger api call publish --dry-run
 
 # The docs site that would be deployed (add --nx-cache=tcp://dagger-nx-cache:3000 after `docs` to reuse dagger-test's results)
-dagger call --mod ./dagger docs export --path ./site
+dagger api call docs export --path ./site
 
 # What a version PR would change. A worktree's `.git` points outside it, so pass a normal clone
 # (or a remote URL such as https://github.com/JacobLey/leyman); it versions that repo's HEAD.
-dagger call --mod ./dagger version --repo=<clone> as-patch contents
+dagger api call version --repo=<clone> as-patch contents
 
 # The body of that version PR
-dagger call --mod ./dagger version-notes --repo=<clone>
+dagger api call version-notes --repo=<clone>
 ```
 
 ## Patching an older major
@@ -154,7 +154,7 @@ First check who it would help (npm's per-version downloads). If almost nobody is
      -f name='release/<package>-<major>.x' -f type=branch
    ```
 
-7. Run `test-ci`, `dagger-test` and `dagger call --mod ./dagger publish --dry-run`, then push the branch, or open a PR into it to have the change reviewed. Any push to the branch runs `test`, then `floors`, then `publish`.
+7. Run `test-ci`, `dagger-test` and `dagger api call publish --dry-run`, then push the branch, or open a PR into it to have the change reviewed. Any push to the branch runs `test`, then `floors`, then `publish`.
 8. Once CI passes, `publish` uses the `release-<major>` dist-tag and pushes the release tag. Check that the output says `published` for what you expected and nothing else. The version can take a minute or two to appear on npm. `version`, `docs` and `nx-cache` stay `main` only, so the docs site is untouched.
 9. Remove the branch from the environment, and delete the branch; its release tag keeps the code. Don't merge it into `main`.
 
@@ -175,13 +175,16 @@ The Go module `ci`, with the module `release` nested in it:
 dagger/
 ├── main.go        ← pipeline definition
 ├── release/       ← `@leyman/dagger-release`: what a release decides, tested apart from the engine
-├── dagger.json
+├── dagger-module.toml  ← the module's name, and the engine version everything else is written from
+├── dagger.gen.go, internal/  ← generated by Dagger, and committed
 ├── project.json   ← `@leyman/dagger-ci`, so `verify` formats, lints and compiles it
 └── go.mod
 ```
 
+Two files at the repository's root belong to it: `dagger.toml` makes `ci` the module `dagger api call` runs, and names the Go SDK that generates its code, and `dagger.lock` holds the commits those resolved to.
+
 The toolchain isn't defined here: `New` takes `.devcontainer/Dockerfile` as an argument of its own (the source leaves `.devcontainer` out), and `base` builds its `ci` stage with a build context of only that file. So a tool's version, checksum or install changes in the Dockerfile, for both images at once, and an edit anywhere in the Dockerfile reruns every function. `publishTarballs` builds the `node` stage too, for npm. `main.go` pins only what the devcontainer has no stage for: the services, the Playwright server and the support floors' images. Dagger's `DockerBuild` keeps an `ARG` a `RUN` of the stage saw in the container's environment, where `docker build` doesn't, so the toolchain has `POSTGRES_MAJOR` set.
 
-`verify` catches a mistake in `main.go` before the next CI run. It has no tests or coverage gate, since unit tests of pipeline wiring would test the Dagger SDK and every CI run exercises it. `release` has both: it takes file contents and functions rather than Dagger types, so its tests run with `go test` and a `net/http/httptest` registry, and its `verify` holds it to 100% coverage. `go.mod` requires it through a local `replace`, and `dagger/.gitignore` lists its files. The code `dagger develop` generates is gitignored: the `dagger-develop` target writes it locally, and `New` overlays the engine's copy on the source in CI, since nothing inside Dagger can reach the engine. Its modules come from `go mod download` in a layer of their own, and `GOPROXY=off` keeps everything after it from reaching the network.
+`verify` catches a mistake in `main.go` before the next CI run. It has no tests or coverage gate, since unit tests of pipeline wiring would test the Dagger SDK and every CI run exercises it. `release` has both: it takes file contents and functions rather than Dagger types, so its tests run with `go test` and a `net/http/httptest` registry, and its `verify` holds it to 100% coverage. `go.mod` requires it through a local `replace`, The code Dagger generates (`dagger.gen.go` and `internal/`) is committed, because the engine doesn't load a module without it: the [`dagger-generate`](../nx-tasks-reference/checks.md#dagger-generate) target writes it locally, and CI's `test` job runs `dagger check --generated=true` from the checkout, which fails when it is stale. Every exec and service in `main.go` sets `DisableDaggerInDagger`, since a container can otherwise call the engine, and what runs in them includes code from the registry. Its modules come from `go mod download` in a layer of their own, and `GOPROXY=off` keeps everything after it from reaching the network.
 
 If Dagger fails but `test-ci` passes locally, suspect an environment difference: a file that is gitignored or untracked, a file in a directory `New` excludes from the source (`.claude`, `.devcontainer`, `.github`, `.vscode`), or a service setting that differs from the devcontainer's sidecar. Changing that exclude list means updating `ciExcluded` in `docs/.vitepress/config.ts` and `docs/scripts/populate-docs.mjs` too, and the `generated` argument of `Test`. What can't run inside Dagger runs from the checkout first, in the `test` job: `check-parity`, `populate-versions.mjs` (which only checks with `CI` set), `check-fork-manifest` and `link-skills.mjs --check`.

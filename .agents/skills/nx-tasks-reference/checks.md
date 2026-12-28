@@ -10,9 +10,9 @@ Formats with Biome ([`biome-format.sh`](../../../leyman/nx-plugin/scripts/biome-
 
 <!-- fork-manifest:when dagger -->
 
-### `dagger-develop`
+### `dagger-generate`
 
-Runs `dagger develop` (`scripts/nx/dagger-develop.sh`), writing the gitignored code the Dagger module compiles against. Takes a few seconds, so it runs every time, and needs the engine. Does nothing in CI, where `New` in `dagger/main.go` overlays the same code.
+Runs `dagger generate` (`scripts/nx/dagger-generate.sh`), writing the committed code the Dagger module compiles against. Takes about a second when nothing changed, so it runs every time, and needs the engine. Does nothing in CI, where the `test` job runs `dagger check --generated=true` from the checkout instead.
 
 **Add when:** Only `dagger/`.
 

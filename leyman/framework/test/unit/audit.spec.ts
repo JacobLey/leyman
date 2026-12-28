@@ -150,7 +150,10 @@ suite('audit', () => {
             inject: ['No pnpm-workspace.yaml: the targets assume pnpm'],
             'project-json': ['.: no targets in project.json'],
             devcontainer: ['No .devcontainer/devcontainer.json'],
-            ci: ['No Dagger module (dagger.json)', 'No GitHub Actions workflow'],
+            ci: [
+                'No Dagger module (dagger-module.toml or dagger.json)',
+                'No GitHub Actions workflow',
+            ],
             agents: [
                 'No AGENTS.md',
                 "CLAUDE.md isn't a link to AGENTS.md",
@@ -624,12 +627,12 @@ suite('audit', () => {
         expect(problemsOf(report)).to.deep.equal({});
     });
 
-    test('Finds lifecycle.json and dagger.json at the root, but not in node_modules', async () => {
+    test('Finds lifecycle.json and a Dagger module at the root, but not in node_modules', async () => {
         const nxJson = { plugins: ['@leyman/nx-plugin'] };
         const root = await auditRepo({
             'nx.json': nxJson,
             'lifecycle.json': {},
-            'dagger/dagger.json': null,
+            'dagger/dagger-module.toml': null,
             'dagger.json': {},
         });
         const installed = await auditRepo({

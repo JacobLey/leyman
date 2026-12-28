@@ -36,7 +36,7 @@ The search row is where the policy's place matters most. With the policy in row-
 To run the comparison yourself, from a checkout of the repository, with [Dagger](https://dagger.io):
 
 ```sh
-dagger call --mod ./dagger comparison-report --commit=local export --path ./reports
+dagger api call comparison-report --commit=local export --path ./reports
 ```
 
 It starts Postgres, OpenFGA and Cerbos, runs every package's comparison, and writes `reports/lamassu.json` with the others. In the devcontainer, `nx run @leyman/e2e-lamassu-comparison:comparison-report` runs the cases that need only Postgres and marks Cerbos and OpenFGA as not run. The comparison can't run in the browser, since it needs those services.

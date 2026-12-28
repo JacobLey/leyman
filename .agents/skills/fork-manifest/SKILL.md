@@ -47,7 +47,7 @@ The audit installs a fork without any optional condition. With each one alone an
 
 A relative Markdown link in a copied file to something the fork doesn't take (a package's source, a skill of an unrequested condition, a page of `docs/`) is rewritten by `apply` to this repository on GitHub, at `main`, following symlinks to the committed source. The link here stays relative. So a copied file may link to anything committed here; `check-fork-manifest` fails only on a link that is broken here too, naming the file and the link. When an example only makes sense in this repo, say so in the prose ("e.g. leyman's `juniper`"), since the link alone won't.
 
-To try a fork by hand, `node leyman/main/scripts/fork-manifest.mjs apply --to <dir> --with go,rust --package tools/parse-cwd` prints what it skipped and why. To audit from CI, run the `Adoption audits` workflow. To audit in Dagger, `dagger call --mod ./dagger fork-manifest-audit`.
+To try a fork by hand, `node leyman/main/scripts/fork-manifest.mjs apply --to <dir> --with go,rust --package tools/parse-cwd` prints what it skipped and why. To audit from CI, run the `Adoption audits` workflow. To audit in Dagger, `dagger api call fork-manifest-audit`.
 
 ## Keeping a fork current
 
@@ -154,12 +154,13 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | Path | Why |
 |------|-----|
 | `.agents/skills/dagger-ci` | running CI locally and releasing |
-| `scripts/commands/dagger-develop` | regenerates the Dagger module's code |
 | `scripts/commands/dagger-test` | runs CI locally |
-| `scripts/nx/dagger-develop.sh` | the dagger-develop target |
-| `leyman/main/scripts/populate-versions.mjs` | the populate-versions target, which writes the Dagger version from dagger/dagger.json into the Dockerfile and workflows |
+| `scripts/nx/dagger-generate.sh` | the dagger-generate target |
+| `leyman/main/scripts/populate-versions.mjs` | the populate-versions target, which writes the Dagger version from dagger/dagger-module.toml into the Dockerfile and workflows |
 | `leyman/main/scripts/dagger-source.mjs` | tells populate-versions it runs in the source Dagger tests, which has nothing to write |
 | `dagger` | the CI module, to copy and adapt |
+| `dagger.lock` | the versions dagger.toml's modules resolved to |
+| `dagger.toml` | makes the CI module the one `dagger api call` runs, and names the SDK that generates its code |
 
 ### `drizzle`: has packages with Drizzle migrations
 

@@ -6,7 +6,7 @@
   },
   "targets": {
     "biome": {},
-    "dagger-develop": {},
+    "dagger-generate": {},
     "gofmt": {},
     "install:_": {},
     "install": {},

@@ -60,7 +60,7 @@
     "schema-snapshot": "prepare:generate",
     "genever-go": "prepare:generate",
     "biome": "prepare:format",
-    "dagger-develop": "prepare:generate",
+    "dagger-generate": "prepare:generate",
     "populate-docs": "prepare:generate",
     "populate-versions": "prepare:generate",
     "lifecycle": "prepare:generate",

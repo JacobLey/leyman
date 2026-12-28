@@ -1,0 +1,13 @@
+[modules.ci]
+source = "dagger"
+main = true
+
+[modules.go-sdk]
+source = "github.com/dagger/go-sdk"
+
+[sdks.go]
+module = "go-sdk"
+
+[sdks.go.scopes.dagger]
+is-module = true
+name = "ci"

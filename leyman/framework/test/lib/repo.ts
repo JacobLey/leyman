@@ -93,7 +93,7 @@ FROM scratch
   db:
     image: "postgres:18@sha256:123"
 `,
-    'dagger/dagger.json': {},
+    'dagger/dagger-module.toml': 'name = "ci"\n',
     '.github/workflows/ci.yml': 'on: push\n',
     'AGENTS.md': '# Agents\n',
     '.agents/skills/principles/SKILL.md': '# Principles\n',

@@ -44,6 +44,7 @@ linters:
         # fork-manifest:when dagger
         # The engine's errors already name the query that failed
         - dagger/ci/internal/dagger
+        - dagger/ci/internal/dagger/core
         # Its errors already say what failed, and the CLI prints them as they are
         - github.com/JacobLey/leyman/dagger/release
         # fork-manifest:end
@@ -64,7 +65,7 @@ linters:
     # fork-manifest:end
     rules:
       # fork-manifest:when dagger
-      # Its doc comments are the CLI's help text (`dagger call --help`), not godoc
+      # Its doc comments are the CLI's help text (`dagger api call --help`), not godoc
       - path: dagger/main\.go
         linters:
           - godoclint
@@ -84,7 +85,7 @@ linters:
       - source: WithExposedPort
         linters:
           - mnd
-      # `dagger develop` writes these `replace` directives
+      # The `release` module beside it is a workspace project, never fetched
       - path: dagger/go\.mod
         linters:
           - gomoddirectives

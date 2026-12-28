@@ -18,9 +18,6 @@
 
   "postCreateCommand": {
     "pnpm": "pnpm install --frozen-lockfile --config.confirmModulesPurge=false",
-    // fork-manifest:when dagger
-    "dagger": "scripts/commands/dagger-develop || echo 'warning: Dagger bindings not generated, so editors flag dagger/main.go (only editors: dagger generates its own). Run dagger-develop once Docker is up.' >&2",
-    // fork-manifest:end
     "tag-images": "sh .devcontainer/tag-pinned-images.sh"
   },
 

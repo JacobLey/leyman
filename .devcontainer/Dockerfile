@@ -301,10 +301,10 @@ RUN arch="$(dpkg --print-architecture)" \
 # The Dagger CLI, checked against a pinned checksum for each architecture, from
 # https://dl.dagger.io/dagger/releases/<version>/checksums.txt
 FROM base AS dagger
-# `engineVersion` in `dagger/dagger.json`, written by `populate-versions`, which leaves the checksums to change by hand
-ARG DAGGER_VERSION=0.21.12
-ARG DAGGER_AMD64_SHA256=1c8a2949b461c488506e5e668d6e3a0ff3b90ad588fb151f9a8fe77845bc9d7f
-ARG DAGGER_ARM64_SHA256=922a6644d91f1e0db6d86bd3ffd6d4ffe9624c1b776d780198dbd5f4fcb2cf9f
+# `engineVersion` in `dagger/dagger-module.toml`, written by `populate-versions`, which leaves the checksums to change by hand
+ARG DAGGER_VERSION=1.0.0
+ARG DAGGER_AMD64_SHA256=c904337c5b2bb118dfbb56531a36e927bc32310211a13550c2c23bcb2de7db9d
+ARG DAGGER_ARM64_SHA256=3bd21392876d756babee16db158187a142f774a9c30f74a6cd04f4c5994053b0
 RUN arch="$(dpkg --print-architecture)" \
     && case "$arch" in \
         amd64) sha256=${DAGGER_AMD64_SHA256} ;; \

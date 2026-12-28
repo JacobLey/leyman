@@ -12,8 +12,8 @@ permissions:
   contents: read
 
 env:
-  # `engineVersion` in `dagger/dagger.json`, written by `populate-versions`
-  DAGGER_VERSION: 0.21.12
+  # `engineVersion` in `dagger/dagger-module.toml`, written by `populate-versions`
+  DAGGER_VERSION: 1.0.0
   # Keep in sync with `ci.yml`
   NODE_VERSION: 26.13.0
   NX_CACHE_DIR: /tmp/nx-cache
@@ -52,7 +52,6 @@ jobs:
         with:
           version: ${{ env.DAGGER_VERSION }}
           verb: call
-          module: ./dagger
           args: comparison-report --commit=${{ github.sha }} --nx-cache=tcp://localhost:3000 export --path ./reports
 
       - name: Upload report

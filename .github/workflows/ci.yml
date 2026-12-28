@@ -27,8 +27,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # `engineVersion` in `dagger/dagger.json`, written by `populate-versions`
-  DAGGER_VERSION: 0.21.12
+  # `engineVersion` in `dagger/dagger-module.toml`, written by `populate-versions`
+  DAGGER_VERSION: 1.0.0
   # For the scripts jobs run from the checkout around Dagger (some need Node.js 22 or later), rather than whichever
   # Node.js the runner image has. The version of `NODE_IMAGE` in `.devcontainer/Dockerfile`, which `check-parity` checks
   NODE_VERSION: 26.13.0
@@ -113,12 +113,21 @@ jobs:
           echo "$!" > "$RUNNER_TEMP/nx-cache-server.pid"
           curl --silent --retry 10 --retry-connrefused --retry-delay 1 http://localhost:3000/ > /dev/null
 
+      # Here because nothing inside Dagger can reach the engine. The code Dagger generates for the module is committed, and
+      # stale code would leave out a new function, or fail to compile
+      - name: Check Dagger's generated code
+        uses: dagger/dagger-for-github@27b130bf0f79a7f6fbbbe0fbca6760dc9bb40a77 # v8.4.1
+        with:
+          version: ${{ env.DAGGER_VERSION }}
+          verb: check
+          cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
+          args: --generated=true
+
       - name: Test
         uses: dagger/dagger-for-github@27b130bf0f79a7f6fbbbe0fbca6760dc9bb40a77 # v8.4.1
         with:
           version: ${{ env.DAGGER_VERSION }}
           verb: call
-          module: ./dagger
           # Only for Dagger Cloud traces when debugging. PR runs get this token too, so never
           # enable Dagger Cloud caching on it: that cache isn't scoped by branch, so a PR could write
           # results that main's runs then trust.
@@ -195,7 +204,6 @@ jobs:
         with:
           version: ${{ env.DAGGER_VERSION }}
           verb: call
-          module: ./dagger
           # Only for Dagger Cloud traces, as in `test`
           cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
           args: floors --nx-cache=tcp://localhost:3000
@@ -281,7 +289,6 @@ jobs:
         with:
           version: ${{ env.DAGGER_VERSION }}
           verb: call
-          module: ./dagger
           cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
           args: version export --path .
 
@@ -293,7 +300,6 @@ jobs:
         with:
           version: ${{ env.DAGGER_VERSION }}
           verb: call
-          module: ./dagger
           cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
           args: version-notes
 
@@ -351,7 +357,6 @@ jobs:
         with:
           version: ${{ env.DAGGER_VERSION }}
           verb: call
-          module: ./dagger
           cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
           args: publish --github-env=file://${{ runner.temp }}/github-env
 
@@ -487,7 +492,6 @@ jobs:
         with:
           version: ${{ env.DAGGER_VERSION }}
           verb: call
-          module: ./dagger
           cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
           args: docs --nx-cache=tcp://localhost:3000 export --path ./site
 
@@ -570,6 +574,5 @@ jobs:
         with:
           version: ${{ env.DAGGER_VERSION }}
           verb: call
-          module: ./dagger
           cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
           args: deploy-nx-cache --api-token=env://CLOUDFLARE_API_TOKEN --account-id=${{ vars.CLOUDFLARE_ACCOUNT_ID }}

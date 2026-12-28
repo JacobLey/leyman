@@ -119,7 +119,7 @@ const daggerServiceArgs = name => ({
     what: `the \`Args\` of \`${name}\``,
     read: text => {
         const body = block(text, `\nfunc ${name}() *dagger.Service {\n`);
-        const args = /Args: \[\]string\{(?<args>[^\}]*)\}/v.exec(body)?.groups.args;
+        const args = /Args:\s+\[\]string\{(?<args>[^\}]*)\}/v.exec(body)?.groups.args;
         return args === undefined
             ? undefined
             : JSON.stringify(

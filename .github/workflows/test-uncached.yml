@@ -13,8 +13,8 @@ permissions:
   contents: read
 
 env:
-  # `engineVersion` in `dagger/dagger.json`, written by `populate-versions`
-  DAGGER_VERSION: 0.21.12
+  # `engineVersion` in `dagger/dagger-module.toml`, written by `populate-versions`
+  DAGGER_VERSION: 1.0.0
 
 jobs:
   # `test` and `floors` on separate runners, as in the jobs of those names in `ci.yml`
@@ -37,7 +37,6 @@ jobs:
         with:
           version: ${{ env.DAGGER_VERSION }}
           verb: call
-          module: ./dagger
           # Only for Dagger Cloud traces, as in `ci.yml`
           cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
           args: ${{ matrix.pipeline }}

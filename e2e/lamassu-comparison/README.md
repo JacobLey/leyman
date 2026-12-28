@@ -31,7 +31,7 @@ Tests only assert lamassu's own results, and none of its times: another tool's r
 The report needs OpenFGA and Cerbos, which only its Dagger run starts, beside Postgres and Valkey. From a checkout of the repository, with Dagger:
 
 ```sh
-dagger call --mod ./dagger comparison-report --commit=local export --path ./reports
+dagger api call comparison-report --commit=local export --path ./reports
 ```
 
 This writes `reports/lamassu.json`, with the other packages' reports. A nightly workflow runs the same and publishes it. It never gates anything: it isn't part of `verify`, and doesn't run on pull requests or pushes.

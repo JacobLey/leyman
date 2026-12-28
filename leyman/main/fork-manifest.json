@@ -250,24 +250,19 @@
       "why": "the agent without prompts, in the container"
     },
     {
-      "path": "scripts/commands/dagger-develop",
-      "when": "dagger",
-      "why": "regenerates the Dagger module's code"
-    },
-    {
       "path": "scripts/commands/dagger-test",
       "when": "dagger",
       "why": "runs CI locally"
     },
     {
-      "path": "scripts/nx/dagger-develop.sh",
+      "path": "scripts/nx/dagger-generate.sh",
       "when": "dagger",
-      "why": "the dagger-develop target"
+      "why": "the dagger-generate target"
     },
     {
       "path": "leyman/main/scripts/populate-versions.mjs",
       "when": "dagger",
-      "why": "the populate-versions target, which writes the Dagger version from dagger/dagger.json into the Dockerfile and workflows"
+      "why": "the populate-versions target, which writes the Dagger version from dagger/dagger-module.toml into the Dockerfile and workflows"
     },
     {
       "path": "scripts/nx/drizzle-kit-check.sh",
@@ -426,6 +421,16 @@
       "path": "dagger",
       "when": "dagger",
       "why": "the CI module, to copy and adapt"
+    },
+    {
+      "path": "dagger.lock",
+      "when": "dagger",
+      "why": "the versions dagger.toml's modules resolved to"
+    },
+    {
+      "path": "dagger.toml",
+      "when": "dagger",
+      "why": "makes the CI module the one `dagger api call` runs, and names the SDK that generates its code"
     },
     {
       "path": "nx.json",
@@ -665,7 +670,7 @@
     },
     "targets": {
       "dagger": [
-        "dagger-develop",
+        "dagger-generate",
         "populate-versions"
       ],
       "docs-site": [

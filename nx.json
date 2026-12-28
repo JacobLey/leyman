@@ -185,11 +185,11 @@
         "prepare:generate"
       ]
     },
-    "dagger-develop": {
+    "dagger-generate": {
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "${NX_WORKSPACE_ROOT}/scripts/nx/dagger-develop.sh"
+          "${NX_WORKSPACE_ROOT}/scripts/nx/dagger-generate.sh"
         ],
         "color": true,
         "cwd": "{projectRoot}"
@@ -1390,7 +1390,7 @@
         "update-ts-references",
         "schema-snapshot",
         "genever-go",
-        "dagger-develop",
+        "dagger-generate",
         "populate-docs",
         "populate-versions",
         "lifecycle"
