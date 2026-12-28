@@ -267,6 +267,27 @@ suite('dispose', () => {
             await container.disposeAsync();
             expect(log).to.deep.equal(['custom resource']);
         });
+
+        test('Is disposed only as an alias declares, when the binding it is from declares nothing', async () => {
+            const { log, createResource } = makeLog();
+            const resourceBinding = bind(resourceId)
+                .withFactory(() => createResource('resource'))
+                .scoped(singletonScope);
+            for (const disposer of [
+                ({ name }: Resource) => {
+                    log.push(`custom ${name}`);
+                },
+                null,
+            ]) {
+                const container = createContainer(
+                    createModule(aliasBinding.withDisposer(disposer)).addBinding(resourceBinding)
+                );
+                container.get(aliasId);
+                await container.disposeAsync();
+            }
+
+            expect(log).to.deep.equal(['custom resource']);
+        });
     });
 
     test('Prefers Symbol.asyncDispose, and supports `await using`', async () => {
@@ -454,6 +475,38 @@ suite('dispose', () => {
         const disposed2 = container2.disposeAsync();
         await Promise.all([request, disposed2]);
         expect(log).to.deep.equal(['dispose eager', 'dispose lazy']);
+    });
+
+    test('Waits for the rest of a preload that failed', async () => {
+        const { log, createResource } = makeLog();
+        const slowId = identifier<Resource>().named('slow');
+        const released = Promise.withResolvers<void>();
+        const container = createContainer(
+            createModule(
+                bind(identifier<Resource>().named('failed'))
+                    .withAsyncFactory(async () => {
+                        throw new Error('<FAIL>');
+                    })
+                    .scoped(eagerSingletonScope)
+            ).addBinding(
+                bind(slowId)
+                    .withAsyncFactory(async () => {
+                        await released.promise;
+                        return createResource('slow');
+                    })
+                    .scoped(eagerSingletonScope)
+            )
+        );
+
+        const preloadFailed = expect(container.preloadAsync()).to.be.rejectedWith('<FAIL>');
+        const disposed = container.disposeAsync();
+        // Long enough for the failure to reach both, if they didn't wait for the other singleton
+        await setTimeout(0);
+        released.resolve();
+
+        await preloadFailed;
+        await disposed;
+        expect(log).to.deep.equal(['dispose slow']);
     });
 
     test('Leaves request instances of async providers to whoever requested them', async () => {

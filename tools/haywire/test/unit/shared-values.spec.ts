@@ -247,6 +247,96 @@ suite('A value with a deferred dependency, shared', () => {
             expect(() => container.get(firstId)).to.throw('<ERROR>');
             expect(container.get(firstId).database).to.equal(database);
         });
+
+        test('Keeps a value it created, none of whose deferred dependencies failed', () => {
+            const created: Database[] = [];
+            const otherMetricsId = metricsId.named('other');
+            const container = createContainer(
+                buildModule(metrics => {
+                    const database = { metrics };
+                    created.push(database);
+                    return database;
+                })
+                    .addBinding(bind(metricsId).withFactory(createMetrics))
+                    .addBinding(
+                        bind(firstId)
+                            .withDependencies([databaseId, otherMetricsId.deferred()])
+                            .withProvider(database => ({ database }))
+                    )
+                    .addBinding(bind(otherMetricsId).withFactory(failOnce(createMetrics)))
+            );
+
+            expect(() => container.get(firstId)).to.throw('<ERROR>');
+            expect(container.get(firstId).database).to.equal(created[0]);
+        });
+
+        test('Creates a singleton again that was given a broken value on a cycle', async () => {
+            interface Member {
+                readonly group: Group;
+            }
+            interface Group {
+                readonly member: Promise<Member>;
+                readonly metrics: Promise<Metrics>;
+            }
+            const memberId = identifier<Member>().named('member');
+            const groupId = identifier<Group>().named('group');
+            const container = createContainer(
+                createModule(
+                    bind(groupId)
+                        .withDependencies([memberId.deferred(), metricsId.deferred()])
+                        .withProvider((member, metrics) => ({ member, metrics }))
+                )
+                    .addBinding(
+                        bind(memberId)
+                            .withDependencies([groupId])
+                            .withProvider(group => ({ group }))
+                            .scoped(singletonScope)
+                    )
+                    .addBinding(bind(metricsId).withFactory(failOnce(createMetrics)))
+            );
+
+            // The member is complete by the time the metrics fail
+            expect(() => container.get(groupId)).to.throw('<ERROR>');
+            const { group } = container.get(memberId);
+            expect(await group.metrics).to.deep.equal({ name: 'metrics' });
+        });
+
+        test('Keeps a value created again before that request is over', async () => {
+            const serverId = identifier<{ readonly database: Promise<Database> }>().named('server');
+            const slowId = metricsId.named('slow');
+            const released = Promise.withResolvers<void>();
+            let slowCalls = 0;
+            const container = createContainer(
+                createModule(
+                    bind(serverId)
+                        .withDependencies([databaseId.deferred(), slowId.deferred()])
+                        .withProvider(database => ({ database }))
+                        .scoped(singletonScope)
+                )
+                    .addBinding(
+                        bind(databaseId)
+                            .withDependencies([metricsId.deferred()])
+                            .withProvider(metrics => ({ metrics }))
+                    )
+                    .addBinding(bind(metricsId).withFactory(failOnce(createMetrics)))
+                    .addBinding(
+                        bind(slowId).withAsyncFactory(async () => {
+                            ++slowCalls;
+                            if (slowCalls === 1) {
+                                await released.promise;
+                            }
+                            return createMetrics();
+                        })
+                    )
+            );
+            const failed = expect(container.getAsync(serverId)).to.be.rejectedWith('<ERROR>');
+            await setTimeout(0);
+
+            const server = await container.getAsync(serverId);
+            released.resolve();
+            await failed;
+            expect(await container.getAsync(serverId)).to.equal(server);
+        });
     });
 
     suite('With a request that takes it while its deferred dependency is created', () => {
@@ -304,6 +394,83 @@ suite('A value with a deferred dependency, shared', () => {
             const { database } = await container.getAsync(firstId);
             expect(database).to.equal(await container.getAsync(databaseId));
             expect(await database.metrics).to.deep.equal({ name: 'metrics' });
+        });
+
+        test('Fails with it when taken by a deferred dependency', async () => {
+            interface Server {
+                readonly repository: Promise<Repository>;
+            }
+            const serverId = identifier<Server>().named('server');
+            const started = Promise.withResolvers<void>();
+            const released = Promise.withResolvers<void>();
+            const createOrFail = failOnce(createMetrics);
+            const container = createContainer(
+                createModule(
+                    bind(serverId)
+                        .withDependencies([firstId.deferred()])
+                        .withProvider(repository => ({ repository }))
+                        .scoped(singletonScope)
+                )
+                    .addBinding(
+                        bind(firstId)
+                            .withDependencies([databaseId])
+                            .withProvider(database => ({ database }))
+                    )
+                    .addBinding(
+                        bind(databaseId)
+                            .withDependencies([metricsId.deferred()])
+                            .withProvider(metrics => ({ metrics }))
+                            .scoped(singletonScope)
+                    )
+                    .addBinding(
+                        bind(metricsId).withAsyncFactory(async () => {
+                            started.resolve();
+                            await released.promise;
+                            return createOrFail();
+                        })
+                    )
+            );
+            const creating = container.getAsync(databaseId);
+            await started.promise;
+            const taking = container.getAsync(serverId);
+            await setTimeout(0);
+            released.resolve();
+
+            await Promise.all([
+                expect(creating).to.be.rejectedWith('<ERROR>'),
+                expect(taking).to.be.rejectedWith('<ERROR>'),
+            ]);
+            const { repository } = await container.getAsync(serverId);
+            const { database } = await repository;
+            expect(await database.metrics).to.deep.equal({ name: 'metrics' });
+        });
+
+        test('Waits for each of its deferred dependencies', async () => {
+            const slowId = metricsId.named('slow');
+            const fast = Promise.withResolvers<Metrics>();
+            const slow = Promise.withResolvers<Metrics>();
+            const container = createContainer(
+                createModule(
+                    bind(databaseId)
+                        .withDependencies([metricsId.deferred(), slowId.deferred()])
+                        .withProvider(metrics => ({ metrics }))
+                        .scoped(singletonScope)
+                )
+                    .addBinding(bind(metricsId).withAsyncFactory(async () => fast.promise))
+                    .addBinding(bind(slowId).withAsyncFactory(async () => slow.promise))
+            );
+            const creating = container.getAsync(databaseId);
+            await setTimeout(0);
+            const taking = container.getAsync(databaseId);
+            await setTimeout(0);
+
+            fast.resolve(createMetrics());
+            await setTimeout(0);
+            slow.reject(new Error('<ERROR>'));
+            await Promise.all([
+                expect(creating).to.be.rejectedWith('<ERROR>'),
+                expect(taking).to.be.rejectedWith('<ERROR>'),
+            ]);
         });
 
         test('Is not kept waiting by a supplier, so its promise may still reject', async () => {
@@ -448,6 +615,96 @@ suite('An async eager value taken before it is created', () => {
 
         const supplyPage = await container.getAsync(rootId);
         expect(await supplyPage()).to.deep.equal({ session: { user: '<user>' } });
+    });
+
+    test('In the request of a sync supplier, along with values that are there', async () => {
+        interface Settings {
+            readonly theme: string;
+        }
+        interface Dashboard {
+            readonly settings: Settings;
+            readonly sessions: readonly Session[];
+        }
+        const settingsId = identifier<Settings>().named('settings');
+        const sessionsId = sessionId.list();
+        const dashboardId = identifier<Dashboard>().named('dashboard');
+        const supplyDashboardId = identifier<() => Promise<Dashboard>>().named('supplyDashboard');
+        const rootId = identifier<() => Promise<Dashboard>>().named('root');
+        const container = createContainer(
+            createModule(
+                bind(rootId)
+                    .withDependencies([supplyDashboardId.supplier()])
+                    .withProvider(supplier => supplier())
+            )
+                .addBinding(
+                    bind(supplyDashboardId)
+                        .withDependencies([
+                            dashboardId.supplier({ sync: false, propagateScope: true }),
+                        ])
+                        .withProvider(supplyDashboard => supplyDashboard)
+                )
+                .addBinding(
+                    bind(dashboardId)
+                        .withDependencies([settingsId, sessionsId])
+                        .withProvider((settings, sessions) => ({ settings, sessions }))
+                        .scoped(eagerRequestScope)
+                )
+                .addBinding(bind(settingsId).withInstance({ theme: '<theme>' }))
+                .addBinding(bind(sessionsId).withInstance({ user: '<first>' }))
+                .addBinding(
+                    bind(sessionsId)
+                        .withAsyncFactory(async () => ({ user: '<second>' }))
+                        .scoped(eagerRequestScope)
+                )
+        );
+
+        const supplyDashboard = await container.getAsync(rootId);
+        expect(await supplyDashboard()).to.deep.equal({
+            settings: { theme: '<theme>' },
+            sessions: [{ user: '<first>' }, { user: '<second>' }],
+        });
+    });
+
+    test('Not by a supplier that continues a request without needing it', async () => {
+        const supplySessionId = identifier<() => Promise<Session>>().named('supplySession');
+        const middleId = identifier<() => Promise<() => Promise<Session>>>().named('middle');
+        const rootId = identifier<() => Promise<() => Promise<Session>>>().named('root');
+        let created = 0;
+        const container = createContainer(
+            createModule(
+                bind(rootId)
+                    .withDependencies([middleId.supplier()])
+                    .withProvider(supplier => supplier())
+            )
+                .addBinding(
+                    bind(middleId)
+                        .withDependencies([
+                            supplySessionId.supplier({ sync: false, propagateScope: true }),
+                        ])
+                        .withProvider(supplier => supplier)
+                )
+                .addBinding(
+                    bind(supplySessionId)
+                        .withDependencies([
+                            sessionId.supplier({ sync: false, propagateScope: true }),
+                        ])
+                        .withProvider(supplySession => supplySession)
+                )
+                .addBinding(
+                    bind(sessionId)
+                        .withAsyncFactory(async () => {
+                            ++created;
+                            return { user: '<user>' };
+                        })
+                        .scoped(eagerRequestScope)
+                )
+        );
+
+        const supplySupplier = await container.getAsync(rootId);
+        const supplySession = await supplySupplier();
+        expect(created).to.equal(0);
+        expect(await supplySession()).to.deep.equal({ user: '<user>' });
+        expect(created).to.equal(1);
     });
 
     test('Late in the request of a sync supplier, once, with isolated values of its own', async () => {
@@ -713,6 +970,53 @@ suite('A value whose provider calls a supplier that leads back to it', () => {
             expect(plugins).to.have.length(1);
         });
     }
+
+    test('Fails an async supplier that needs it after its async provider failed', async () => {
+        const createHost = failOnce((plugin: Promise<Plugin>): Host => ({ plugin }));
+        const plugins: Promise<Plugin>[] = [];
+        const released = Promise.withResolvers<void>();
+        const container = createContainer(
+            createModule(
+                bind(hostId)
+                    .withDependencies([pluginId.supplier('async')])
+                    .withAsyncProvider(async getPlugin => {
+                        const plugin = getPlugin();
+                        plugins.push(plugin);
+                        return createHost(plugin);
+                    })
+                    .scoped(singletonScope)
+            ).addBinding(
+                bind(pluginId)
+                    .withDependencies([hostId.deferred()])
+                    .withAsyncProvider(async host => {
+                        await released.promise;
+                        return { host };
+                    })
+            )
+        );
+        container.check();
+
+        await expect(container.getAsync(hostId)).to.be.rejectedWith(HaywireProviderError);
+        released.resolve();
+        await expect(plugins[0]).to.be.rejectedWith(HaywireProviderError, '<ERROR>');
+    });
+
+    test('Leaves alone an async supplier that does not need it when its provider fails', async () => {
+        const supplied: Promise<Metrics>[] = [];
+        const container = createContainer(
+            createModule(
+                bind(hostId)
+                    .withDependencies([metricsId.supplier(continued)])
+                    .withProvider((getMetrics): Host => {
+                        supplied.push(getMetrics());
+                        throw new Error('<ERROR>');
+                    })
+            ).addBinding(bind(metricsId).withFactory(createMetrics))
+        );
+
+        expect(() => container.get(hostId)).to.throw(HaywireProviderError);
+        expect(await supplied[0]).to.deep.equal({ name: 'metrics' });
+    });
 
     test('Is created again by a later call, once its provider failed', async () => {
         const createHost = failOnce(() => ({ plugin: { host: new Promise<Host>(() => {}) } }));

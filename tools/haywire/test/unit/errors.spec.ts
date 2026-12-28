@@ -60,6 +60,7 @@ suite('errors', () => {
             new errors.HaywireInstanceOfResponseError(id, 1, path),
             new errors.HaywireListResponseError(id, 1, path),
             new errors.HaywireProviderError(id, 1, path),
+            new errors.HaywireNotCreatedYetError(id, path),
         ]) {
             expect(error.requestPath).to.equal(path);
             expect(Object.keys(error)).to.not.include('requestPath');
@@ -74,6 +75,7 @@ suite('errors', () => {
             new errors.HaywireInstanceOfResponseError(id, 1),
             new errors.HaywireListResponseError(id, 1),
             new errors.HaywireProviderError(id, 1),
+            new errors.HaywireNotCreatedYetError(id),
         ]) {
             expect(error.requestPath).to.deep.equal([]);
         }

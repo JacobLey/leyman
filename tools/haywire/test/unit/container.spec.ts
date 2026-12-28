@@ -1187,6 +1187,25 @@ suite('container', () => {
                 ).to.be.rejectedWith('(only bound as count(nullable, undefinable))');
             });
 
+            test('Only some elements of a list allow more than was requested', () => {
+                const id = identifier<number>('count').list();
+                const container = createContainer(
+                    createModule(bind(id).withInstance(1))
+                        .addBinding(bind(id.nullable()).withInstance(null))
+                        .addBinding(bind(id.undefinable()).withInstance(undefined))
+                );
+
+                expect(() => {
+                    // @ts-expect-error
+                    container.get(id);
+                })
+                    .to.throw(HaywireProviderMissingError)
+                    .that.contains({
+                        message:
+                            'Providers missing for container: count(list) (only bound as count(list, nullable), count(list, undefinable))',
+                    });
+            });
+
             test('Binding does not exist', async () => {
                 const container = createContainer(
                     createModule(bind(identifier<123>()).withInstance(123))
@@ -1200,6 +1219,9 @@ suite('container', () => {
                 await expect(container.getAsync(identifier<123>())).to.be.rejectedWith(
                     HaywireProviderMissingError
                 );
+
+                const error = await catchThrown(() => container.get(identifier<123>()));
+                expect((error as HaywireProviderMissingError).laxerIds).to.deep.equal(new Map());
             });
 
             suite('Provider errors', () => {
@@ -3093,6 +3115,29 @@ suite('container', () => {
                 expect(b.params[0]).to.be.an.instanceOf(C);
             });
 
+            test('Eager singleton waits for an eager singleton its transient dependency is supplied with', async () => {
+                const container = createContainer(
+                    createModule(makeAsyncEager(eagerSingletonScope))
+                        .addBinding(
+                            bind(B)
+                                .withDependencies([identifier(C).supplier()])
+                                .withProvider(supplyC => new B(supplyC()))
+                        )
+                        .addBinding(
+                            bind(A)
+                                .withDependencies([B])
+                                .withConstructorProvider()
+                                .scoped(eagerSingletonScope)
+                        )
+                );
+
+                await container.preloadAsync();
+
+                const a = await container.getAsync(A);
+                const b = a.params[0] as B;
+                expect(b.params[0]).to.equal(await container.getAsync(C));
+            });
+
             test('Non-propagating supplier creates eager request values in its own request', () => {
                 let created = 0;
                 const container = createContainer(
@@ -4221,6 +4266,42 @@ suite('container', () => {
             const a = await container.getAsync(A);
             expect(a.params[0]).to.be.an.instanceOf(B);
             expect(a.params[1]).to.deep.equal([1, 2]);
+        });
+
+        // Unlike a dependency, which is awaited where it is needed, a supplier can only return what is already there
+        test('Still wait for async eager singletons a sync supplier returns', async () => {
+            const factory = createContainerFactory(
+                createModule(
+                    bind(A)
+                        .withDependencies([identifier(B).supplier(), C])
+                        .withProvider((supplyB, c) => new A(supplyB(), c))
+                        .scoped(eagerSingletonScope)
+                ).addBinding(asyncEager)
+            );
+            factory.wire();
+
+            const container = factory.bindInstance(C, new C()).toContainer();
+
+            const a = await container.getAsync(A);
+            expect(a.params[0]).to.equal(await container.getAsync(B));
+        });
+
+        test('Still wait for async eager singletons a sync supplier returns, with a list', async () => {
+            const numId = identifier<number>().named('nums').list();
+            const factory = createContainerFactory(
+                createModule(
+                    bind(A)
+                        .withDependencies([identifier(B).supplier(), numId])
+                        .withProvider((supplyB, nums) => new A(supplyB(), nums))
+                        .scoped(eagerSingletonScope)
+                ).addBinding(asyncEager)
+            );
+            factory.wire();
+
+            const container = factory.bindInstance(numId, 1).toContainer();
+
+            const a = await container.getAsync(A);
+            expect(a.params[0]).to.equal(await container.getAsync(B));
         });
     });
 

@@ -84,6 +84,43 @@ suite('Wiring', () => {
 
             expect(created[0]).to.equal('firstEager');
         });
+
+        test('An eager binding of an async singleton comes first in the request of a sync supplier', async () => {
+            const { created, create } = recorder();
+            const settings = identifier<string>().named('settings');
+            const slow = identifier<string>().named('slow');
+            const supplyRoot = identifier<() => string>().named('supplyRoot');
+
+            const container = createContainer(
+                createModule(
+                    bind(supplyRoot)
+                        .withDependencies([root.supplier()])
+                        .withProvider(supply => supply)
+                )
+                    .addBinding(
+                        bind(root).withDependencies([a, firstEager]).withProvider(create('root'))
+                    )
+                    .addBinding(bind(a).withFactory(create('a')))
+                    .addBinding(
+                        bind(firstEager)
+                            // Created by the time of the request, and by a call that may never come
+                            .withDependencies([settings, slow.supplier('async')])
+                            .withProvider(create('firstEager'))
+                            .scoped(eagerRequestScope)
+                    )
+                    .addBinding(
+                        bind(settings)
+                            .withAsyncFactory(async () => 'settings')
+                            .scoped(eagerSingletonScope)
+                    )
+                    .addBinding(bind(slow).withAsyncFactory(async () => 'slow'))
+            );
+
+            const supply = await container.getAsync(supplyRoot);
+            supply();
+
+            expect(created).to.deep.equal(['firstEager', 'a', 'root']);
+        });
     });
 
     /**
