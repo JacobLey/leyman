@@ -3138,6 +3138,45 @@ suite('container', () => {
                 expect(b.params[0]).to.equal(await container.getAsync(C));
             });
 
+            for (const scope of [eagerRequestScope, eagerSingletonScope] as const) {
+                test(`Behind a later element of a list that an ${scope.description!} element reaches`, async () => {
+                    const listId = identifier<B | C>().named('list').list();
+                    const container = createContainer(
+                        createModule(makeAsyncEager(eagerRequestScope))
+                            .addBinding(
+                                bind(listId)
+                                    .withDependencies([B])
+                                    .withProvider(b => b)
+                                    .scoped(scope)
+                            )
+                            .addBinding(
+                                bind(listId)
+                                    .withDependencies([
+                                        identifier(C).supplier({
+                                            sync: true,
+                                            propagateScope: true,
+                                        }),
+                                    ])
+                                    .withProvider(supplyC => supplyC())
+                            )
+                            .addBinding(
+                                bind(B)
+                                    .withDependencies([listId.deferred()])
+                                    .withConstructorProvider()
+                            )
+                            .addBinding(
+                                bind(A).withDependencies([listId]).withConstructorProvider()
+                            )
+                    );
+                    container.check();
+
+                    const a = await container.getAsync(A);
+                    const [b, c] = a.params[0] as [B, C];
+                    expect(b).to.be.an.instanceOf(B);
+                    expect(c).to.be.an.instanceOf(C);
+                });
+            }
+
             test('Non-propagating supplier creates eager request values in its own request', () => {
                 let created = 0;
                 const container = createContainer(

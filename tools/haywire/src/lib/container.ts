@@ -1606,22 +1606,18 @@ export class Container<Outputs extends [Extendable]> {
      * Does not actually perform the instantiations.
      */
     #wireRequests(): void {
-        // `stack` holds the base ids being walked, so a cycle (or a list element reaching its own list) stops there.
-        // `visited` holds the bindings walked from this root, so each is walked once however many routes reach it.
-        // A second route can't collect more: whatever `stack` hid then, it still hides or has since been walked.
-        // Keyed by binding since list elements share a base id, so one being walked doesn't mean its siblings have been.
+        // `visited` holds the bindings walked from this root, so each is walked once however many routes reach it, and a
+        // cycle stops there. Keyed by binding since list elements share a base id, so one that reaches its own list still
+        // reaches its siblings.
         const collectBindings = (
             binding: GenericBinding,
-            stack: Set<GenericBaseHaywireId>,
             visited: Set<GenericBinding>,
             collected: Set<GenericBinding>
         ): void => {
-            const baseId = binding.outputId.baseId();
-            if (stack.has(baseId) || visited.has(binding)) {
+            if (visited.has(binding)) {
                 return;
             }
             visited.add(binding);
-            stack.add(baseId);
             for (const dependencyId of binding.dependencyIds) {
                 const { supplier } = dependencyId.annotations;
                 if (typeof supplier === 'object' && !supplier.propagateScope) {
@@ -1635,15 +1631,14 @@ export class Container<Outputs extends [Extendable]> {
                     if (dependencyBinding.scope === eagerRequestScope) {
                         collected.add(dependencyBinding);
                     } else {
-                        collectBindings(dependencyBinding, stack, visited, collected);
+                        collectBindings(dependencyBinding, visited, collected);
                     }
                 }
             }
-            stack.delete(baseId);
         };
         for (const binding of this.#bindings) {
             const eagerBindings = new Set<GenericBinding>();
-            collectBindings(binding, new Set(), new Set(), eagerBindings);
+            collectBindings(binding, new Set(), eagerBindings);
             this.#requestMap.set(binding, [...eagerBindings]);
         }
     }
