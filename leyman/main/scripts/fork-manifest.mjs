@@ -254,7 +254,14 @@ const stripNxJson = ({ nx }, requested, to) => {
 
     const lifecycleFile = path.join(to, 'leyman/main/lifecycle.json');
     const lifecycle = readJson(lifecycleFile);
-    writeJson(lifecycleFile, { ...lifecycle, bindings: without(lifecycle.bindings, targets) });
+    // A fork keeps the target defaults its packages opt into later (`"barrelify": {}`), and `check-nx-targets` has
+    // `lifecycle.json` bind each of them, so most bindings start with no project. Here every binding has one, and an
+    // unused one stays an error
+    writeJson(lifecycleFile, {
+        ...lifecycle,
+        bindings: without(lifecycle.bindings, targets),
+        allowUnusedBindings: true,
+    });
 
     // The plugin writes the targets it infers back into nx.json, so a cut one must be off there too
     const pluginFile = path.join(to, 'leyman/main/nx-plugin.json');
