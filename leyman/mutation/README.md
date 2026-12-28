@@ -80,7 +80,7 @@ To re-check after a fix, run only that file with `--mutate`.
 
 ### Why the score isn't a gate
 
-A score could fail a build below some threshold, but equivalent mutants make any threshold arbitrary. They are a part of every codebase that varies by package (memo flags, guards and cleanup that tests can't observe): haywire stays at 96% with each of its 53 survivors judged equivalent, while lease-cache reaches 100%. Raising a score past the equivalent mutants means testing internals or deleting useful guards, which makes the code worse. So the number is for comparing a package with itself between runs, and each survivor is read, not counted.
+A score could fail a build below some threshold, but equivalent mutants make any threshold arbitrary. They are a part of every codebase that varies by package (memo flags, guards and cleanup that tests can't observe): haywire stays at 97% with each of its 40 survivors judged equivalent, and lease-cache at 99% with 3. Raising a score past the equivalent mutants means testing internals or deleting useful guards, which makes the code worse. So the number is for comparing a package with itself between runs, and each survivor is read, not counted.
 
 ## Limits
 
