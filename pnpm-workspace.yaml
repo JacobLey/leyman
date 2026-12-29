@@ -190,7 +190,7 @@ catalog:
   openapi-typescript: ^7.13.0
   quicktype-core: ^26.0.0
   semver: ^7.8.6
-  '@shikijs/vitepress-twoslash': ^4.6.1
+  '@shikijs/vitepress-twoslash': ^4.8.2
   '@standard-schema/spec': ^1.1.0
   '@stryker-mutator/core': ^10.2.0
   '@stryker-mutator/mocha-runner': ^10.2.0
@@ -310,7 +310,7 @@ catalog:
   vitepress: 2.0.0-alpha.21
   vitest: ^5.1.2
   # The docs theme's components import it; the version VitePress itself depends on.
-  vue: ^3.5.47
+  vue: ^3.5.48
   whatwg-url: ^17.3.2
   wrangler: ^4.176.0
   xml-xsd-engine: ^1.7.4
