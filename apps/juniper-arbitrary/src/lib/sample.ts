@@ -21,8 +21,7 @@ import { xorshift128plus } from 'pure-rand/generator/xorshift128plus';
 export const drawSample = <T>(arbitrary: fc.Arbitrary<T>, numRuns: number, seed: number): T[] => {
     const property = fc.property<[T]>(
         arbitrary,
-        // Never runs: only the property's generate is called
-        /* c8 ignore next */
+        /* c8 ignore next -- never runs: only the property's generate is called */
         () => true
     );
     const rng = xorshift128plus(seed);
