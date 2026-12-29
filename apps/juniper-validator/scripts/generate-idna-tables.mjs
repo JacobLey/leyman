@@ -1,4 +1,4 @@
-/* c8 ignore start */ // eslint-disable-line capitalized-comments -- c8 reads its directive lowercase. Run by hand, as it downloads from unicode.org, so no test runs it
+/* c8 ignore start -- run by hand, as it downloads from unicode.org, so no test runs it */
 // Writes `src/idna-tables.ts`, the Unicode data the `idn-hostname` and `idn-email` formats need, from one pinned version
 // of the Unicode Character Database and of UTS #46's mapping table.
 //
@@ -501,4 +501,4 @@ export const mapping: string =
 `;
 
 await writeFile(outputPath, sign(content));
-/* c8 ignore stop */ // eslint-disable-line capitalized-comments -- c8 reads its directive lowercase
+/* c8 ignore stop */

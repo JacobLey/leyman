@@ -262,6 +262,8 @@ suite('configGenerator per file', function (this: Suite) {
                     '// biome-ignore lint/suspicious/noDebugger: example\n// biome-ignore-all format: example\nexport const d = 1;\n',
                 'src/g.js':
                     '// fork-manifest:when ci\nexport const g = 1;\n// fork-manifest:end\n// fork-manifest:repo-only\nexport const h = 2;\n// fork-manifest:end\n',
+                'src/k.js':
+                    '/* c8 ignore next -- example */\nexport const k = () => 1;\n/* c8 ignore start */\nexport const l = 2;\n/* c8 ignore stop */\n',
                 'src/h.js':
                     "import { readFileSync } from 'node:fs';\n\n/**\n * Reads a file.\n *\n * @param file - its path\n * @returns its text\n */\nexport const read = file => readFileSync(file, 'utf8');\n",
                 'src/i.ts':
@@ -397,6 +399,10 @@ suite('configGenerator per file', function (this: Suite) {
 
     test("Doesn't capitalize Biome suppressions", async () => {
         expect(await eslint.reported('src/d.js')).to.deep.equal([]);
+    });
+
+    test("Doesn't capitalize c8 coverage hints", async () => {
+        expect(await eslint.reported('src/k.js')).to.deep.equal([]);
     });
 
     test('Leaves fork manifest region markers as written', async () => {
