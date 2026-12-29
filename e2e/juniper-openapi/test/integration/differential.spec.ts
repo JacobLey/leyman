@@ -84,9 +84,12 @@ const outputs: readonly (readonly [
  * @param isExact - whether the schemas have only keywords that every output can express
  * @param makeAccepts - makes the validator of the output
  */
-const compareOutput = (isExact: boolean, makeAccepts: (recipe: SchemaRecipe) => Accepts): void => {
-    fc.assert(
-        fc.property(schemaRecipe(isExact), recipe => {
+const compareOutput = async (
+    isExact: boolean,
+    makeAccepts: (recipe: SchemaRecipe) => Accepts
+): Promise<void> => {
+    await fc.assert(
+        fc.asyncProperty(schemaRecipe(isExact), recipe => {
             const schema = buildDefined(recipe);
             const isValid = accepts202012(schema);
             const isValidOutput = makeAccepts(recipe);
@@ -104,16 +107,16 @@ const compareOutput = (isExact: boolean, makeAccepts: (recipe: SchemaRecipe) => 
 suite('Outputs of generated schemas, compared with 2020-12', () => {
     suite('Accept the same values, when they have every keyword', () => {
         for (const [name, makeAccepts] of outputs) {
-            test(name, () => {
-                compareOutput(true, makeAccepts);
+            test(name, async () => {
+                await compareOutput(true, makeAccepts);
             });
         }
     });
 
     suite('Never accept less, when they lack a keyword', () => {
         for (const [name, makeAccepts] of outputs) {
-            test(name, () => {
-                compareOutput(false, makeAccepts);
+            test(name, async () => {
+                await compareOutput(false, makeAccepts);
             });
         }
     });

@@ -275,7 +275,7 @@ suite('checkShape of writes', () => {
         expect(validate(document)).to.equal(true);
     });
 
-    test('Agrees with the JSON Schema on any one change to the writes of a valid document', function (this: Context) {
+    test('Agrees with the JSON Schema on any one change to the writes of a valid document', async function (this: Context) {
         // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
         this.timeout(10_000);
         const names = ['id', 'title', 'content', 'envelope', 'draft', '1x', '', ' \u{85}'];
@@ -316,8 +316,8 @@ suite('checkShape of writes', () => {
             ),
         })).value;
         const all = pointers(writesDocument).filter(pointer => pointer.includes('/writes'));
-        fc.assert(
-            fc.property(
+        await fc.assert(
+            fc.asyncProperty(
                 fc.constantFrom(...all),
                 fc.option(value, { nil: undefined }),
                 (pointer, replacement) => {

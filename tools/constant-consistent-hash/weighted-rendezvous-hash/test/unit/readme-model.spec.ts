@@ -316,9 +316,9 @@ const checkRendezvous = (input: RendezvousInput): void => {
 };
 
 suite('README model', () => {
-    test('Assigns keys and rejects inputs as its README says', () => {
+    test('Assigns keys and rejects inputs as its README says', async () => {
         for (const seed of [1, 2]) {
-            fc.assert(fc.property(rendezvousInputArbitrary, checkRendezvous), {
+            await fc.assert(fc.asyncProperty(rendezvousInputArbitrary, checkRendezvous), {
                 numRuns: 300,
                 seed,
             });

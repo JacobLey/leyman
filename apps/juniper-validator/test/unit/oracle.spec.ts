@@ -111,11 +111,11 @@ const isStrictModeError = (error: unknown): boolean =>
     error instanceof Error && error.message.startsWith('strict mode: ');
 
 suite('Oracle', () => {
-    test('Agrees with Ajv on generated schemas and values', function (this: Context) {
+    test('Agrees with Ajv on generated schemas and values', async function (this: Context) {
         this.timeout(30_000);
         const counts = { schemas: 0, conflicting: 0, strict: 0, draft07: 0, values: 0 };
-        fc.assert(
-            fc.property(
+        await fc.assert(
+            fc.asyncProperty(
                 generatedSchema,
                 fc.array(randomValue, { maxLength: 8 }),
                 (schema, randomValues) => {

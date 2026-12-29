@@ -66,10 +66,10 @@ const schemas: Readonly<Record<string, Schema<unknown>>> = {
 
 suite('Generated values', () => {
     for (const [name, schema] of Object.entries(schemas)) {
-        test(`Accepts every value of ${name}`, () => {
+        test(`Accepts every value of ${name}`, async () => {
             const validator = makeValidator(schema);
-            fc.assert(
-                fc.property(makeArbitrary(schema), value => validator.is(value)),
+            await fc.assert(
+                fc.asyncProperty(makeArbitrary(schema), value => validator.is(value)),
                 options
             );
         });
@@ -98,20 +98,20 @@ suite('Generated values', () => {
         });
     }
 
-    test('Validating returns the value it was given', () => {
+    test('Validating returns the value it was given', async () => {
         const validator = makeValidator(user);
-        fc.assert(
-            fc.property(makeArbitrary(user), value => {
+        await fc.assert(
+            fc.asyncProperty(makeArbitrary(user), value => {
                 expect(validator.validate(value)).to.deep.equal({ value });
             }),
             options
         );
     });
 
-    test('Assigns a missing property its own path, on any value', () => {
+    test('Assigns a missing property its own path, on any value', async () => {
         const validator = makeValidator(user);
-        fc.assert(
-            fc.property(makeArbitrary(user), ({ email: _email, ...value }) => {
+        await fc.assert(
+            fc.asyncProperty(makeArbitrary(user), ({ email: _email, ...value }) => {
                 const issues = validator.validate(value).issues ?? [];
                 expect(issues.map(issue => issue.path)).to.deep.equal([['email']]);
             }),

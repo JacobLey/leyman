@@ -128,14 +128,14 @@ suite('Pre-built validators', () => {
 
     withValidators.test(
         'Have the same results and issues as makeValidator',
-        function (this: Context, { prebuilt, prebuiltAllErrors, runtime, values }) {
+        async function (this: Context, { prebuilt, prebuiltAllErrors, runtime, values }) {
             this.timeout(30_000);
             const keys = Object.keys(runtime);
             // Enough schemas pass strict mode to compare on
             expect(keys.length).to.be.greaterThan(50);
             const counts = { accepted: 0, rejected: 0 };
-            fc.assert(
-                fc.property(
+            await fc.assert(
+                fc.asyncProperty(
                     fc.constantFrom(...keys).chain(key => fc.tuple(fc.constant(key), values[key]!)),
                     ([key, value]) => {
                         const [validator, allErrors] = runtime[key]!;

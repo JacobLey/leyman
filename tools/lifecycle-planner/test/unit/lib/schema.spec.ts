@@ -239,12 +239,12 @@ suite('Schemas', () => {
         });
     });
 
-    test('Plans any stages the schema allows', () => {
+    test('Plans any stages the schema allows', async () => {
         const stagesSchema = customSchema<LifecycleConfig<string>['stages']>(
             render(makeStagesSchema(dependsOnSchema), 'draft-2020-12').input
         );
-        fc.assert(
-            fc.property(makeArbitrary(stagesSchema), stages => {
+        await fc.assert(
+            fc.asyncProperty(makeArbitrary(stagesSchema), stages => {
                 planLifecycle({ stages, bindings: {} }, turboFormat);
             }),
             { seed: 42 }

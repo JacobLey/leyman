@@ -210,9 +210,9 @@ const privateKey = fc
     });
 
 suite('Oracle', () => {
-    test('Encodings match Buffer', () => {
-        fc.assert(
-            fc.property(bytes, fc.string({ unit: 'binary', maxLength: 40 }), (data, text) => {
+    test('Encodings match Buffer', async () => {
+        await fc.assert(
+            fc.asyncProperty(bytes, fc.string({ unit: 'binary', maxLength: 40 }), (data, text) => {
                 const buffer = Buffer.from(data);
                 for (const encoding of ['hex', 'base64', 'base64url'] as const) {
                     expect(encode(data, encoding)).to.equal(buffer.toString(encoding));
@@ -481,8 +481,8 @@ suite('Oracle', () => {
             });
 
             test('ECC public keys', async () => {
-                fc.assert(
-                    fc.property(privateKey, ({ curve, key }) => {
+                await fc.assert(
+                    fc.asyncProperty(privateKey, ({ curve, key }) => {
                         const ecdh = createECDH(curves[curve].openssl);
                         ecdh.setPrivateKey(keyBytes(key, curve));
                         const compressed = ecdh.getPublicKey(null, 'compressed');
@@ -623,7 +623,7 @@ suite('Oracle', () => {
         });
     }
 
-    test('Compressing and decompressing ECC public keys, whole or damaged', () => {
+    test('Compressing and decompressing ECC public keys, whole or damaged', async () => {
         const convert = (key: Uint8Array, curve: CurveName, form: 'compressed' | 'uncompressed') =>
             // Typed as text too, for the encoding it isn't given
             hex(
@@ -644,8 +644,8 @@ suite('Oracle', () => {
                 return 'refused';
             }
         };
-        fc.assert(
-            fc.property(
+        await fc.assert(
+            fc.asyncProperty(
                 privateKey,
                 fc.nat(),
                 fc.integer({ min: 0, max: 255 }),

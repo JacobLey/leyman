@@ -77,9 +77,12 @@ const shared: Readonly<Record<string, Schema<unknown>>> = {
 };
 
 // A target can only drop or widen what it lacks, so whatever the original accepts it must accept
-const acceptsAllValues = (schema: Schema<unknown>, validate: (value: unknown) => boolean): void => {
-    fc.assert(
-        fc.property(makeArbitrary(schema), value => validate(value)),
+const acceptsAllValues = async (
+    schema: Schema<unknown>,
+    validate: (value: unknown) => boolean
+): Promise<void> => {
+    await fc.assert(
+        fc.asyncProperty(makeArbitrary(schema), value => validate(value)),
         options
     );
 };
@@ -87,12 +90,12 @@ const acceptsAllValues = (schema: Schema<unknown>, validate: (value: unknown) =>
 suite('Targets accept every value the 2020-12 schema does', () => {
     suite('draft-07', () => {
         for (const [name, schema] of Object.entries(shared)) {
-            test(name, () => {
+            test(name, async () => {
                 const draft07 = schema['~standard'].jsonSchema.input({ target: 'draft-07' });
                 const validate = addFormats(new Ajv({ logger: false, strict: false })).compile(
                     draft07
                 );
-                acceptsAllValues(schema, value => validate(value));
+                await acceptsAllValues(schema, value => validate(value));
             });
         }
     });
@@ -123,13 +126,13 @@ suite('Targets accept every value the 2020-12 schema does', () => {
             ]),
         };
         for (const [name, schema] of Object.entries(openApi30)) {
-            test(name, () => {
+            test(name, async () => {
                 // `nullable` is read as OpenAPI 3.0.3 does: Ajv refuses it without a `type` beside it
                 const validate = addFormats(new Draft04({ logger: false, strict: false })).compile({
                     ...schema.toJSON({ openApi30: true }),
                     components: { schemas: components([schema], { openApi30: true }) },
                 });
-                acceptsAllValues(schema, value => validate(value));
+                await acceptsAllValues(schema, value => validate(value));
             });
         }
     });

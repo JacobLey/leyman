@@ -727,11 +727,14 @@ suite('Test kit', () => {
         );
     });
 
-    test('Draws principals of every kind that a gate accepts', () => {
-        fc.assert(
-            fc.property(arbitraryPrincipal(policy, fc.integer({ min: 1, max: 3 })), principal => {
-                expect(() => gateFor(principal)).not.to.throw();
-            }),
+    test('Draws principals of every kind that a gate accepts', async () => {
+        await fc.assert(
+            fc.asyncProperty(
+                arbitraryPrincipal(policy, fc.integer({ min: 1, max: 3 })),
+                principal => {
+                    expect(() => gateFor(principal)).not.to.throw();
+                }
+            ),
             { seed: 20_261_350 }
         );
         const kinds = fc

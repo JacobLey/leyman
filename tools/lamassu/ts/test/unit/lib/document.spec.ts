@@ -268,7 +268,7 @@ suite('checkShape', () => {
         });
     }
 
-    test('Agrees with the JSON Schema on any one change to a valid document', function (this: Context) {
+    test('Agrees with the JSON Schema on any one change to a valid document', async function (this: Context) {
         // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
         this.timeout(10_000);
         const names = [
@@ -340,8 +340,8 @@ suite('checkShape', () => {
             ),
         })).value;
         const all = pointers(domainDocument);
-        fc.assert(
-            fc.property(
+        await fc.assert(
+            fc.asyncProperty(
                 fc.constantFrom(...all),
                 fc.option(value, { nil: undefined }),
                 (pointer, replacement) => {

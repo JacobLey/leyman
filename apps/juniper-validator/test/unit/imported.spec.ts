@@ -330,15 +330,15 @@ const differentials: Readonly<Record<string, Differential>> = {
 
 suite('Imported schemas', () => {
     for (const [name, { schema, accepts }] of Object.entries(imports)) {
-        test(`Accepts what ${name} accepts, nested in a Juniper schema`, () => {
+        test(`Accepts what ${name} accepts, nested in a Juniper schema`, async () => {
             const document = objectSchema({
                 properties: { item: schema, list: arraySchema(schema) },
                 required: ['item', 'list'],
             });
             const validator = makeValidator(document);
 
-            fc.assert(
-                fc.property(makeArbitrary(document), value => {
+            await fc.assert(
+                fc.asyncProperty(makeArbitrary(document), value => {
                     expect(validator.is(value)).to.equal(true);
                     expect([value.item, ...value.list].map(item => accepts(item))).to.not.include(
                         false
@@ -359,9 +359,9 @@ suite('Imported schemas', () => {
             const isNestedValid = compileAlone(nested.toJSON());
             const isValidNested = (value: unknown): boolean => isNestedValid({ item: value });
 
-            test(`${name}: values of the nested schema`, () => {
-                fc.assert(
-                    fc.property(makeArbitrary(nested), ({ item }) => {
+            test(`${name}: values of the nested schema`, async () => {
+                await fc.assert(
+                    fc.asyncProperty(makeArbitrary(nested), ({ item }) => {
                         expect(isOriginalValid(item)).to.equal(true);
                         expect(isValidNested(item)).to.equal(true);
                     }),
@@ -369,9 +369,9 @@ suite('Imported schemas', () => {
                 );
             });
 
-            test(`${name}: values of the original document`, () => {
-                fc.assert(
-                    fc.property(makeArbitrary(customSchema(document)), value => {
+            test(`${name}: values of the original document`, async () => {
+                await fc.assert(
+                    fc.asyncProperty(makeArbitrary(customSchema(document)), value => {
                         expect(isOriginalValid(value)).to.equal(true);
                         expect(isValidNested(value)).to.equal(true);
                     }),

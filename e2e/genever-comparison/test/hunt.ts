@@ -3,6 +3,7 @@
  * after `nx run @leyman/e2e-genever-comparison:tsc-test`, giving each seed an equal share of the time. It prints each
  * discrepancy (shrunk) once per signature, progress to stderr, and the counts.
  */
+import type { GenerateCase } from '#test/lib/schema-arbitrary.js';
 import * as fc from 'fast-check';
 import {
     buildGoHelper,
@@ -38,7 +39,8 @@ const huntGenerate = async (go: GoGenerator, seed: number): Promise<void> => {
     const started = performance.now();
     let cases = 0;
     while (performance.now() - started < msPerSeed) {
-        const result = await fc.check(
+        let counterexample: GenerateCase | undefined;
+        await fc.assert(
             fc.asyncProperty(generateCaseArbitrary, async item => {
                 const total = count('cases');
                 if (total % progressEvery === 0) {
@@ -57,12 +59,25 @@ const huntGenerate = async (go: GoGenerator, seed: number): Promise<void> => {
                 }
                 return known !== null;
             }),
-            { seed: seed + cases, numRuns: 20_000, endOnFailure: false }
+            {
+                seed: seed + cases,
+                numRuns: 20_000,
+                endOnFailure: false,
+                // Without the default reporter, a discrepancy is read here rather than thrown
+                noDefaultPlugins: true,
+                plugins: [
+                    () => ({
+                        onAllRunsComplete: details => {
+                            counterexample = details.counterexample?.[0];
+                        },
+                    }),
+                ],
+            }
         );
-        if (!result.failed) {
+        if (counterexample === undefined) {
             continue;
         }
-        const [item] = result.counterexample!;
+        const item = counterexample;
         const signature = generateDifference(tsGenerate(item), await go.generate(item))!;
         process.stdout.write(`DISCREPANCY seed=${seed}\n${JSON.stringify(item)}\n${signature}\n\n`);
         count(`new: ${signature}`);

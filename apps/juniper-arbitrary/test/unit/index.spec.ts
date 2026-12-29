@@ -761,9 +761,9 @@ suite('makeArbitrary', () => {
             });
         }
 
-        test('numbers at any magnitude', () => {
-            fc.assert(
-                fc.property(
+        test('numbers at any magnitude', async () => {
+            await fc.assert(
+                fc.asyncProperty(
                     fc.double({ min: -1e30, max: 1e30, noNaN: true }),
                     fc.constantFrom(null, 1, 3, 0.5, 1e20),
                     fc.boolean(),
@@ -1990,13 +1990,41 @@ suite('makeArbitrary', () => {
     });
 
     suite('Shrinks', () => {
-        test('to a smaller value that still validates', () => {
-            const schema = arraySchema(numberSchema().minimum(5)).minItems(1);
-            const failure = fc.check(
-                fc.property(makeArbitrary(schema), value => value.length < 3),
-                { seed: 42 }
+        /**
+         * The value fast-check shrinks the first value failing a check to.
+         *
+         * @param arbitrary - source of values
+         * @param isValid - the check, failing on some of them
+         * @returns the shrunk counterexample, or undefined if every value passed
+         */
+        const shrunk = async <T>(
+            arbitrary: fc.Arbitrary<T>,
+            isValid: (value: T) => boolean
+        ): Promise<T | undefined> => {
+            let counterexample: T | undefined;
+            await fc.assert(
+                fc.asyncProperty(arbitrary, value => isValid(value)),
+                {
+                    seed: 42,
+                    // Without the default reporter, a failure is read here rather than thrown
+                    noDefaultPlugins: true,
+                    plugins: [
+                        () => ({
+                            onAllRunsComplete: details => {
+                                counterexample = details.counterexample?.[0];
+                            },
+                        }),
+                    ],
+                }
             );
-            expect(failure.counterexample?.[0]).to.have.length(3);
+            return counterexample;
+        };
+
+        test('to a smaller value that still validates', async () => {
+            const schema = arraySchema(numberSchema().minimum(5)).minItems(1);
+            expect(await shrunk(makeArbitrary(schema), value => value.length < 3)).to.have.length(
+                3
+            );
         });
 
         test('values given rather than generated', () => {
@@ -2006,26 +2034,24 @@ suite('makeArbitrary', () => {
             expect(arbitrary.canShrinkWithoutContext('aaaa')).to.equal(false);
         });
 
-        test('through recursion', () => {
-            const failure = fc.check(
-                fc.property(makeArbitrary(tree), value => value.children.length === 0),
-                { seed: 42 }
+        test('through recursion', async () => {
+            const counterexample = await shrunk(
+                makeArbitrary(tree),
+                value => value.children.length === 0
             );
-            expect(failure.counterexample?.[0]?.children).to.have.length(1);
+            expect(counterexample?.children).to.have.length(1);
         });
 
-        test('only to values that pass the filter', () => {
+        test('only to values that pass the filter', async () => {
             const arbitrary = filtered(
                 fc.integer({ min: 0, max: 100 }),
                 value => value % 2 === 1,
                 '#'
             );
-            const failure = fc.check(
-                fc.property(arbitrary, value => value < 50),
-                { seed: 42 }
-            );
             // Unfiltered, it would shrink to 50
-            expect(failure.counterexample?.[0]).to.satisfy((value: number) => value % 2 === 1);
+            expect(await shrunk(arbitrary, value => value < 50)).to.satisfy(
+                (value: number) => value % 2 === 1
+            );
         });
 
         test('values given rather than generated, through a lazy arbitrary', () => {
@@ -2033,15 +2059,11 @@ suite('makeArbitrary', () => {
             expect(arbitrary.canShrinkWithoutContext(1)).to.equal(true);
         });
 
-        test('unique items to a smaller array still without duplicates', () => {
+        test('unique items to a smaller array still without duplicates', async () => {
             const schema = arraySchema(numberSchema().type('integer'))
                 .uniqueItems(true)
                 .minItems(2);
-            const failure = fc.check(
-                fc.property(makeArbitrary(schema), value => value.length < 4),
-                { seed: 42 }
-            );
-            const [counterexample] = failure.counterexample ?? [];
+            const counterexample = await shrunk(makeArbitrary(schema), value => value.length < 4);
             expect(counterexample).to.have.length(4);
             const distinct = new Set(counterexample);
             expect(distinct.size).to.equal(4);
