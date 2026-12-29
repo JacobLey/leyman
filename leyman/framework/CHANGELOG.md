@@ -1,5 +1,11 @@
 # @leyman/framework
 
+## 0.4.1
+
+### Patch Changes
+
+- a4f8517: The `ci` check finds a module of Dagger 1.0, whose config is `dagger.toml` and `dagger-module.toml` rather than `dagger.json`.
+
 ## 0.4.0
 
 ### Minor Changes

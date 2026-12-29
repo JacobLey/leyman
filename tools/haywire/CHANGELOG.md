@@ -1,5 +1,12 @@
 # haywire
 
+## 2.1.1
+
+### Patch Changes
+
+- bd120fd: `HaywireCircularDependencyError` names every cycle that goes through a list. Before, it stopped at the first element of the list with one, so fixing that cycle could reveal another.
+- 27e0076: A list with an eager element that reaches the same list again, through a deferred dependency, creates the eager request values its other elements need first. Before, `check()` accepted such a container, and requesting the list or preloading it threw `HaywireNotCreatedYetError`.
+
 ## 2.1.0
 
 ### Minor Changes

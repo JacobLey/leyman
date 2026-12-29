@@ -1,5 +1,11 @@
 # @leyman/eslint-config
 
+## 0.11.1
+
+### Patch Changes
+
+- db5d26c: `capitalized-comments` leaves c8's coverage hints as written (`/* c8 ignore next -- reason */`), as it does Biome's suppressions.
+
 ## 0.11.0
 
 ### Minor Changes
