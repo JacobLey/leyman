@@ -200,7 +200,7 @@ const checkCompiled = (label: () => string, json: unknown, isUsingDefaults: bool
         }
         // Ajv inserts the defaults of `properties` (and of a list of `items`, which Ajv2020 refuses)
         // https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/compile/validate/defaults.ts#L5-L14
-        // @drop-when released https://github.com/ajv-validator/ajv/issues/2679
+        // @drop-when released https://github.com/ajv-validator/ajv/pull/2793
         if (
             isUsingDefaults &&
             isSchemaObject(schema.properties) &&

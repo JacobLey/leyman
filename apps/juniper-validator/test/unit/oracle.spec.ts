@@ -258,7 +258,7 @@ suite('Oracle', () => {
         });
 
         // https://github.com/ajv-validator/ajv/issues/2685
-        // @drop-when released https://github.com/ajv-validator/ajv/pull/2686
+        // @drop-when released https://github.com/ajv-validator/ajv/pull/2766
         test('unevaluatedProperties takes properties Object.prototype has as evaluated', () => {
             // Ajv records evaluated properties in a plain object, so `props.constructor` is always set
             const schema = objectSchema()

@@ -257,7 +257,7 @@ const checkOptions = (
 const checkContents = (label: string, json: unknown, idKeyword: string): void => {
     for (const value of nestedObjects(json)) {
         checkId(value, idKeyword, label, "standaloneModule can't write into the module");
-        // @drop-when released https://github.com/ajv-validator/ajv/issues/2679
+        // @drop-when released https://github.com/ajv-validator/ajv/pull/2793
         if (Object.hasOwn(value, '__proto__')) {
             throw new Error(
                 `${label} has a "__proto__" key, which standaloneModule can't write into the module: Ajv writes values such as a \`const\` into an object literal, where "__proto__" sets the prototype instead (ajv-validator/ajv#2679)`
