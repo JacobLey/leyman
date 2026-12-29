@@ -186,7 +186,7 @@ A reference model is a function you write from what the policy should mean, not 
 import type { Sources, TypesOfPolicy } from 'lamassu';
 import { buildPolicy, createGate, defineSchema } from 'lamassu';
 import { arbitraryPrincipal } from 'lamassu/testing/arbitrary';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 const policy = buildPolicy(
     defineSchema({
@@ -202,7 +202,7 @@ declare const sources: Sources<Types>;
 declare const rows: Types['resources']['document']['row'][];
 // ---cut---
 await fc.assert(
-    fc.asyncProperty(arbitraryPrincipal(policy, fc.constantFrom('ada', 'bob')), async principal => {
+    fc.property(arbitraryPrincipal(policy, fc.constantFrom('ada', 'bob')), async principal => {
         if (principal.kind !== 'delegated') {
             return;
         }

@@ -23,7 +23,7 @@ const user = objectSchema({
     required: ['email'],
 });
 
-fc.assert(
+await fc.assert(
     fc.property(makeArbitrary(user), value => {
         console.log(value);
         //          ^?

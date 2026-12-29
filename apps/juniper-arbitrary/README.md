@@ -33,7 +33,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 npm i --save-dev juniper-arbitrary fast-check juniper
 ```
 
-`fast-check` (`^4.9.0`) and `juniper` (`^2.6.0`) are required peer dependencies. Requires Node.js 22.13 or later. `ajv` and `ajv-formats` are installed with this package.
+`fast-check` (`^4.11.0 || ^5.0.0`) and `juniper` (`^2.6.0`) are required peer dependencies. Requires Node.js 22.13 or later. `ajv`, `ajv-formats` and `pure-rand` are installed with this package.
 
 ## Example
 
@@ -54,7 +54,7 @@ const user = objectSchema({
     required: ['email'],
 });
 
-fc.assert(
+await fc.assert(
     fc.property(makeArbitrary(user), value => {
         // value is typed { email: string; age?: number }
         return decode(encode(value)).email === value.email;

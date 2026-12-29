@@ -39,7 +39,7 @@ import { makeArbitrary } from 'juniper-arbitrary';
 
 const tags = arraySchema(stringSchema().minLength(1)).uniqueItems(true);
 
-fc.assert(
+await fc.assert(
     fc.property(makeArbitrary(tags), value => {
         // Sorting keeps every tag
         return value.toSorted().length === value.length;
@@ -62,7 +62,7 @@ import { makeValidator } from 'juniper-validator';
 const score = numberSchema().minimum(0).maximum(100);
 const validator = makeValidator(score);
 
-fc.assert(fc.property(makeArbitrary(score), value => validator.is(value)));
+await fc.assert(fc.property(makeArbitrary(score), value => validator.is(value)));
 ```
 
 ## Next steps
