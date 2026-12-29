@@ -282,16 +282,13 @@ jobs:
           cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
           args: version export --path .
 
-      # Reuses the versioned result from the previous step
+      # Reuses the versioned result from the previous step, with the CLI its action installed. The action only works once
+      # a job: where it finds a CLI, it runs `dagger --silent version`, a flag that command rejects
       - name: Describe releases
         if: ${{ steps.tip.outputs.current == 'true' }}
-        id: notes
-        uses: dagger/dagger-for-github@27b130bf0f79a7f6fbbbe0fbca6760dc9bb40a77 # v8.4.1
-        with:
-          version: ${{ env.DAGGER_VERSION }}
-          verb: call
-          cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
-          args: version-notes
+        env:
+          DAGGER_CLOUD_TOKEN: ${{ secrets.DAGGER_CLOUD_TOKEN }}
+        run: dagger --progress plain call version-notes > "$RUNNER_TEMP/version-notes.md"
 
       # Does nothing when there are no pending changesets
       - name: Open version PR
@@ -302,7 +299,7 @@ jobs:
           delete-branch: true
           title: Version Packages
           commit-message: Version Packages
-          body: ${{ steps.notes.outputs.output }}
+          body-path: ${{ runner.temp }}/version-notes.md
 
   # Publishes every package whose version is not yet on npm (i.e. after a version PR merges), from a commit that passed
   # `floors`
