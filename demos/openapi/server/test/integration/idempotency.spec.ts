@@ -156,7 +156,7 @@ for (const implementation of implementations) {
 
         withServer.test('Takes any key the document allows', async ({ post }) => {
             await fc.assert(
-                fc.asyncProperty(makeArbitrary(documentedKey), async key => {
+                fc.property(makeArbitrary(documentedKey), async key => {
                     const first = await post({ key });
                     const retry = await post({ key });
 

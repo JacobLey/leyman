@@ -12,7 +12,7 @@ import { suite, test } from 'mocha-chain';
 import {
     buildDefined,
     buildInline,
-    jsonValues,
+    sampleJsonValues,
     schemaRecipe,
 } from '#test/helpers/generated-schemas.js';
 
@@ -88,8 +88,9 @@ const compareOutput = async (
     isExact: boolean,
     makeAccepts: (recipe: SchemaRecipe) => Accepts
 ): Promise<void> => {
+    const jsonValues = await sampleJsonValues();
     await fc.assert(
-        fc.asyncProperty(schemaRecipe(isExact), recipe => {
+        fc.property(schemaRecipe(isExact), recipe => {
             const schema = buildDefined(recipe);
             const isValid = accepts202012(schema);
             const isValidOutput = makeAccepts(recipe);

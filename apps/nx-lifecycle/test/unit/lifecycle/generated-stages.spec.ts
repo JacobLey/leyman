@@ -7,7 +7,7 @@ import { stagesSchema } from '#internal/lifecycle/schema.js';
 suite('Generated stages', () => {
     test('Plans any stages the schema allows', async () => {
         await fc.assert(
-            fc.asyncProperty(makeArbitrary(stagesSchema), stages => {
+            fc.property(makeArbitrary(stagesSchema), stages => {
                 planLifecycle({ stages, bindings: {} });
             }),
             { seed: 42 }

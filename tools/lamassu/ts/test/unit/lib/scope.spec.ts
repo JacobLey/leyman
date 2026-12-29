@@ -136,7 +136,7 @@ suite('Scope', () => {
         this.timeout(10_000);
         const counts = { runs: 0, exact: 0 };
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 policies,
                 randomWorld,
                 randomPrincipal,
@@ -177,7 +177,7 @@ suite('Scope', () => {
         this.timeout(10_000);
         const counts = { runs: 0, exact: 0 };
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 scopeLabPolicy,
                 scopeLabWorld,
                 scopeLabPrincipal,

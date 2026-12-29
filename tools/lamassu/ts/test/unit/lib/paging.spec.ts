@@ -88,7 +88,7 @@ suite('Paging', () => {
         // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
         this.timeout(10_000);
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 scopeLabPolicy,
                 scopeLabWorld,
                 scopeLabPrincipal,
@@ -230,7 +230,7 @@ suite('Paging', () => {
             audit: () => {},
         });
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 scopeLabWorld,
                 fc.integer({ min: 1, max: 4 }),
                 fc.shuffledSubarray(['level', 'flag', 'dueAt'], { minLength: 1 }),

@@ -203,7 +203,7 @@ suite('createPostgresTranslator', () => {
         async ({ client }) => {
             const counts = { runs: 0, exact: 0 };
             await fc.assert(
-                fc.asyncProperty(
+                fc.property(
                     scopeLabPolicy,
                     scopeLabWorld,
                     scopeLabPrincipal,
@@ -354,7 +354,7 @@ suite('createPostgresTranslator', () => {
             const time = fc.option(fc.constantFrom(-1, 0, 1, 1_800_000_000_000), { nil: null });
             const ids = [1, 2, 3, 4];
             await fc.assert(
-                fc.asyncProperty(
+                fc.property(
                     fc.constantFrom('eq', 'ne', 'lt', 'le', 'gt', 'ge'),
                     fc.constantFrom(...operands),
                     fc.constantFrom(...operands),
@@ -630,7 +630,7 @@ suite('createPostgresTranslator, with composite keys', () => {
             const policy = definePolicy(compositeDocument);
             const translator = createPostgresTranslator(policy, compositeBindings);
             await fc.assert(
-                fc.asyncProperty(
+                fc.property(
                     compositeWorld,
                     fc.integer({ min: 1, max: 3 }),
                     fc.constantFrom('asc' as const, 'desc' as const),

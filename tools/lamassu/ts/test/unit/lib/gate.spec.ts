@@ -3360,7 +3360,7 @@ suite('gate', () => {
 
         test('Explain mode decides as normal mode does, and leaves no rule unevaluated', async () => {
             await fc.assert(
-                fc.asyncProperty(
+                fc.property(
                     randomWorld,
                     randomPrincipal,
                     randomRequest,
@@ -3478,7 +3478,7 @@ suite('gate', () => {
 
         test('Gives results that never depend on what the gate was asked before', async () => {
             await fc.assert(
-                fc.asyncProperty(
+                fc.property(
                     randomWorld,
                     randomPrincipal,
                     fc.array(randomCall, { minLength: 1, maxLength: 4 }),

@@ -156,7 +156,7 @@ suite('Oracle', () => {
     suite('punycode.js', () => {
         test('encode, decode and ucs2', async () => {
             await fc.assert(
-                fc.asyncProperty(text, punycodeText, (input, encoded) => {
+                fc.property(text, punycodeText, (input, encoded) => {
                     expect(outcome(() => Punycode.encode(input))).to.deep.equal(
                         outcome(() => reference.encode(input))
                     );
@@ -175,7 +175,7 @@ suite('Oracle', () => {
 
         test('toASCII and toUnicode', async () => {
             await fc.assert(
-                fc.asyncProperty(text, punycodeText, (input, encoded) => {
+                fc.property(text, punycodeText, (input, encoded) => {
                     for (const domain of [input, `xn--${encoded}`, `${encoded}.xn--${encoded}`]) {
                         for (const method of ['toASCII', 'toUnicode'] as const) {
                             const isEmail = (domain.match(/@/gv) ?? []).length > 1;
@@ -194,7 +194,7 @@ suite('Oracle', () => {
 
         test('Email addresses with several @s keep everything after the first', async () => {
             await fc.assert(
-                fc.asyncProperty(text, text, text, (local, first, second) => {
+                fc.property(text, text, text, (local, first, second) => {
                     const email = `${local.replaceAll('@', '')}@${first}@${second}`;
                     for (const method of ['toASCII', 'toUnicode'] as const) {
                         expect(outcome(() => Punycode[method](email))).to.deep.equal(
@@ -218,7 +218,7 @@ suite('Oracle', () => {
     suite('Node.js punycode', () => {
         test('encode and decode', async () => {
             await fc.assert(
-                fc.asyncProperty(text, punycodeText, (input, encoded) => {
+                fc.property(text, punycodeText, (input, encoded) => {
                     const ascii = Punycode.encode(input);
                     expect(ascii).to.equal(legacy.encode(input));
                     for (const decodable of [ascii, encoded, input]) {
@@ -239,7 +239,7 @@ suite('Oracle', () => {
     suite('node:url (UTS 46)', () => {
         test('Converts a domain in its canonical form the same way', async () => {
             await fc.assert(
-                fc.asyncProperty(text, punycodeText, (input, encoded) => {
+                fc.property(text, punycodeText, (input, encoded) => {
                     for (const domain of [input, `xn--${encoded}`, `${input}.${encoded}`]) {
                         const ascii = domainToASCII(domain);
                         const unicode = domainToUnicode(ascii);

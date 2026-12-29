@@ -184,7 +184,9 @@ export const { schema: generatedSchema } = fc.letrec<{
     }),
     object: fc
         .record({
-            properties: fc.dictionary(propertyName, tie('schema'), { maxKeys: 3 }),
+            properties: fc.dictionary<string, AnySchema>(propertyName, tie('schema'), {
+                maxKeys: 3,
+            }),
             required: fc.subarray(['a', 'b', 'c', 'a/b', 'constructor']),
             additionalProperties: fc.option(fc.oneof(fc.boolean(), tie('schema'))),
             patternProperties: fc.option(fc.tuple(pattern, tie('schema'))),

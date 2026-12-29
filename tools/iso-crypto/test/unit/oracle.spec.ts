@@ -212,7 +212,7 @@ const privateKey = fc
 suite('Oracle', () => {
     test('Encodings match Buffer', async () => {
         await fc.assert(
-            fc.asyncProperty(bytes, fc.string({ unit: 'binary', maxLength: 40 }), (data, text) => {
+            fc.property(bytes, fc.string({ unit: 'binary', maxLength: 40 }), (data, text) => {
                 const buffer = Buffer.from(data);
                 for (const encoding of ['hex', 'base64', 'base64url'] as const) {
                     expect(encode(data, encoding)).to.equal(buffer.toString(encoding));
@@ -233,7 +233,7 @@ suite('Oracle', () => {
             test('hash', async function (this: Context) {
                 this.timeout(10_000);
                 await fc.assert(
-                    fc.asyncProperty(bytes, async data => {
+                    fc.property(bytes, async data => {
                         for (const { option, node, web, noble } of hashes) {
                             const hashed = hex(await build.hash.hash(data, option));
                             expect(hashed).to.equal(createHash(node).update(data).digest('hex'));
@@ -250,7 +250,7 @@ suite('Oracle', () => {
             test('hmac and verifyHmac', async function (this: Context) {
                 this.timeout(10_000);
                 await fc.assert(
-                    fc.asyncProperty(
+                    fc.property(
                         bytes,
                         fc.uint8Array({ minLength: 1, maxLength: 200 }),
                         fc.nat(),
@@ -292,7 +292,7 @@ suite('Oracle', () => {
 
             test('Bytes backed by a SharedArrayBuffer throw, which node:crypto hashes and Web Crypto refuses', async () => {
                 await fc.assert(
-                    fc.asyncProperty(bytes, async data => {
+                    fc.property(bytes, async data => {
                         const shared = new Uint8Array(new SharedArrayBuffer(data.length));
                         shared.set(data);
                         expect(createHash('sha256').update(shared).digest('hex')).to.equal(
@@ -315,7 +315,7 @@ suite('Oracle', () => {
             test('PBKDF2', async function (this: Context) {
                 this.timeout(10_000);
                 await fc.assert(
-                    fc.asyncProperty(
+                    fc.property(
                         fc.uint8Array({ maxLength: 150 }),
                         fc.uint8Array({ maxLength: 40 }),
                         fc.integer({ min: 1, max: 20 }),
@@ -356,7 +356,7 @@ suite('Oracle', () => {
             test('HKDF', async function (this: Context) {
                 this.timeout(10_000);
                 await fc.assert(
-                    fc.asyncProperty(
+                    fc.property(
                         fc.uint8Array({ maxLength: 150 }),
                         fc.uint8Array({ maxLength: 150 }),
                         fc.uint8Array({ maxLength: 300 }),
@@ -422,7 +422,7 @@ suite('Oracle', () => {
             test('encrypt and decrypt', async function (this: Context) {
                 this.timeout(10_000);
                 await fc.assert(
-                    fc.asyncProperty(
+                    fc.property(
                         bytes,
                         fc.uint8Array({ maxLength: 80 }),
                         fc.constantFrom(...encryptions),
@@ -482,7 +482,7 @@ suite('Oracle', () => {
 
             test('ECC public keys', async () => {
                 await fc.assert(
-                    fc.asyncProperty(privateKey, ({ curve, key }) => {
+                    fc.property(privateKey, ({ curve, key }) => {
                         const ecdh = createECDH(curves[curve].openssl);
                         ecdh.setPrivateKey(keyBytes(key, curve));
                         const compressed = ecdh.getPublicKey(null, 'compressed');
@@ -501,7 +501,7 @@ suite('Oracle', () => {
 
             test('ECC public keys in hybrid form throw, which node:crypto accepts', async () => {
                 await fc.assert(
-                    fc.asyncProperty(privateKey, async ({ curve, key }) => {
+                    fc.property(privateKey, async ({ curve, key }) => {
                         const ecdh = createECDH(curves[curve].openssl);
                         ecdh.setPrivateKey(keyBytes(key, curve));
                         const hybrid = new Uint8Array(ecdh.getPublicKey(null, 'hybrid'));
@@ -569,7 +569,7 @@ suite('Oracle', () => {
             test('eccEncrypt agrees with node:crypto ECDH', async function (this: Context) {
                 this.timeout(10_000);
                 await fc.assert(
-                    fc.asyncProperty(
+                    fc.property(
                         privateKey,
                         fc.constantFrom(...encryptions),
                         fc.uint8Array({ maxLength: 100 }),
@@ -645,7 +645,7 @@ suite('Oracle', () => {
             }
         };
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 privateKey,
                 fc.nat(),
                 fc.integer({ min: 0, max: 255 }),

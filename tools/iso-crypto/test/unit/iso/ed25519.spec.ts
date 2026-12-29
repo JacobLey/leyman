@@ -220,7 +220,7 @@ suite('Ed25519', () => {
                 const bytes = (length: number) =>
                     fc.uint8Array({ minLength: length, maxLength: length });
                 await fc.assert(
-                    fc.asyncProperty(
+                    fc.property(
                         bytes(32),
                         fc.uint8Array({ maxLength: 200 }),
                         async (seed, generated) => {

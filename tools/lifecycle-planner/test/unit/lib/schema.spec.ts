@@ -244,7 +244,7 @@ suite('Schemas', () => {
             render(makeStagesSchema(dependsOnSchema), 'draft-2020-12').input
         );
         await fc.assert(
-            fc.asyncProperty(makeArbitrary(stagesSchema), stages => {
+            fc.property(makeArbitrary(stagesSchema), stages => {
                 planLifecycle({ stages, bindings: {} }, turboFormat);
             }),
             { seed: 42 }

@@ -98,7 +98,7 @@ suite('Pre-built validators', () => {
             readonly [JuniperValidator<unknown>, JuniperValidator<unknown>]
         > = {};
         const values: Record<string, fc.Arbitrary<unknown>> = {};
-        const sampled = fc.sample(generatedSchema, { numRuns: 150, seed: 20_261_205 });
+        const sampled = await fc.sample(generatedSchema, { numRuns: 150, seed: 20_261_205 });
         for (const [index, schema] of sampled.entries()) {
             const key = `schema${index}`;
             try {
@@ -111,7 +111,7 @@ suite('Pre-built validators', () => {
             try {
                 // Drawn up front: for a schema few values match, juniper-arbitrary may only find some of the time
                 const valid = fc.constantFrom(
-                    ...fc.sample(makeArbitrary(schema), { numRuns: 10, seed: index })
+                    ...(await fc.sample(makeArbitrary(schema), { numRuns: 10, seed: index }))
                 );
                 values[key] = fc.oneof(valid, changed(valid), randomValue);
             } catch {
@@ -135,7 +135,7 @@ suite('Pre-built validators', () => {
             expect(keys.length).to.be.greaterThan(50);
             const counts = { accepted: 0, rejected: 0 };
             await fc.assert(
-                fc.asyncProperty(
+                fc.property(
                     fc.constantFrom(...keys).chain(key => fc.tuple(fc.constant(key), values[key]!)),
                     ([key, value]) => {
                         const [validator, allErrors] = runtime[key]!;

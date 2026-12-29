@@ -70,7 +70,7 @@ const property = async <T>(
     numRuns: number
 ): Promise<void> =>
     fc.assert(
-        fc.asyncProperty(arbitrary, async input => {
+        fc.property(arbitrary, async input => {
             expect(await check(input)).to.deep.equal({});
         }),
         { seed, numRuns }

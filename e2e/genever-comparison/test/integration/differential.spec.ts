@@ -125,7 +125,7 @@ suite('differential', () => {
             test(`generated schemas, seed ${seed}`, async function (this: Context) {
                 this.timeout(120_000);
                 await fc.assert(
-                    fc.asyncProperty(generateCaseArbitrary, async item => {
+                    fc.property(generateCaseArbitrary, async item => {
                         const ts = tsGenerate(item);
                         const goResult = await go.generate(item);
                         const difference = generateDifference(ts, goResult);
@@ -351,9 +351,9 @@ suite('differential', () => {
             );
         });
 
-        test('values a schema with a key of Object.prototype accepts', () => {
+        test('values a schema with a key of Object.prototype accepts', async () => {
             // The validator reads own properties only, so `{}` lacks `toString`
-            const item = valueCase({ type: 'object', required: ['toString'] }, 1, 20);
+            const item = await valueCase({ type: 'object', required: ['toString'] }, 1, 20);
             expect(item!.rejected).to.deep.include({});
             for (const value of item!.accepted) {
                 expect(Object.hasOwn(value as object, 'toString')).to.equal(true);

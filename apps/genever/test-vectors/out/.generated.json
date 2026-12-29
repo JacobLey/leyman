@@ -5,16 +5,16 @@
       "hash": "v1:795445442c704045fb8da260c23c598c"
     },
     "fixtures/allOf.json": {
-      "hash": "v1:f61432f51eb474d0215c8bec544b1cf5"
+      "hash": "v1:f36e906a0fc424f96081ea525d1b6632"
     },
     "fixtures/annotated.json": {
-      "hash": "v1:65ea3870e85433c8f26a51d8927c0d58"
+      "hash": "v1:fd92f0b6afe684d9a5ee1e89b81ffe89"
     },
     "fixtures/anyOf.json": {
       "hash": "v1:e3e6c959d3e7c3f0d9df917dca82b714"
     },
     "fixtures/anything.json": {
-      "hash": "v1:68b7b03ec269ab71055f38568761a0c4"
+      "hash": "v1:595d15c7c661507ee2d9b2f11ba74bc8"
     },
     "fixtures/array.json": {
       "hash": "v1:cf47ec3dd2a39b1c6a2f02503167952f"
@@ -29,19 +29,19 @@
       "hash": "v1:3c7ba6c13582201baaa8b321b41db67c"
     },
     "fixtures/definitions.json": {
-      "hash": "v1:9e9c41e986fd254acab02911818cefe4"
+      "hash": "v1:1baf61558d4f69cdaf8eb25a4a8feb13"
     },
     "fixtures/dependentRequired.json": {
-      "hash": "v1:778c650eef49ab835ab90dcc0b2246b8"
+      "hash": "v1:c7d060c8f83aa79f66fb7896c982267e"
     },
     "fixtures/dependentSchemas.json": {
-      "hash": "v1:e072df763a2e70022d5a7bf0d037baa5"
+      "hash": "v1:7b8f2762761a678d35f5629cbcfe6414"
     },
     "fixtures/describedReference.json": {
-      "hash": "v1:37e3116445d7765bbd447ecb022f2ef2"
+      "hash": "v1:4eaa18fbb8386fe51be573f517a16ab6"
     },
     "fixtures/discriminatedOneOf.json": {
-      "hash": "v1:9ed6b7096d14fc8a74e0db9cdb8ca82a"
+      "hash": "v1:714473acfa1797f3410e8840d097f788"
     },
     "fixtures/endsWith.json": {
       "hash": "v1:e4c4daedacf4f170a854b7d3bb78cc8b"
@@ -62,7 +62,7 @@
       "hash": "v1:339c48c250e8139936aca8ed1934eccd"
     },
     "fixtures/nestedArray.json": {
-      "hash": "v1:e07bb4b71e5020784143da345b1f2302"
+      "hash": "v1:c84caf7108ef398486aea0f14d703441"
     },
     "fixtures/never.json": {
       "hash": "v1:11523b21f5fb31d977cf1b137503225a"
@@ -98,10 +98,10 @@
       "hash": "v1:22e6dc15b26063817f0cd832bed89fac"
     },
     "fixtures/oneOf.json": {
-      "hash": "v1:2b9d326bea6b2c1ba9a84a19c842c856"
+      "hash": "v1:b7064ef6a689ffc589fc867de5bfb8ce"
     },
     "fixtures/openObject.json": {
-      "hash": "v1:7192161689a1475e877d485d2c2ec3a1"
+      "hash": "v1:1f31bff03e30b124e0a929f042dba157"
     },
     "fixtures/optionalPrefixItems.json": {
       "hash": "v1:f8d764c70725d54cbea1202c512ec3c7"
@@ -125,7 +125,7 @@
       "hash": "v1:bdc18e65b2274851c092fbfcd704af2b"
     },
     "fixtures/recursive.json": {
-      "hash": "v1:b34fadfc41e36e75d5a417aed0e80c67"
+      "hash": "v1:fa06cdd94de75608ea59eecfe8f3113e"
     },
     "fixtures/singleEnum.json": {
       "hash": "v1:86f2a5d97f176c4f94d72d12385f84d0"
@@ -146,16 +146,16 @@
       "hash": "v1:3bc1a72b92b9f59ab69f10d4a88bd82c"
     },
     "fixtures/unevaluated.json": {
-      "hash": "v1:e5125c9b9841e5cb218c1744b7fb4ff8"
+      "hash": "v1:f0a395f1d963b5948c615d25600985a1"
     },
     "fixtures/unusualKeys.json": {
-      "hash": "v1:38ed1bb304fd364f1677b55a530f3923"
+      "hash": "v1:23977a404a09ee0fe963ea87fd3ab8cc"
     },
     "openapi/3.0.3.json": {
-      "hash": "v1:f2d7101d75b105f2fc37054659b1fd23"
+      "hash": "v1:9e3a7600555ca8f2f8c458aa83dc2a32"
     },
     "openapi/3.1.0.json": {
-      "hash": "v1:5978204f8e9a605ca00a4116d7baf81c"
+      "hash": "v1:6b2bd0bf2076c9664e901c34d8bf71d2"
     },
     "samples/additionalPropertiesNotEmpty.json": {
       "hash": "v1:8c49d979303c1e50c89163ef57395c07"

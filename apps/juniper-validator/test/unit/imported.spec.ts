@@ -338,7 +338,7 @@ suite('Imported schemas', () => {
             const validator = makeValidator(document);
 
             await fc.assert(
-                fc.asyncProperty(makeArbitrary(document), value => {
+                fc.property(makeArbitrary(document), value => {
                     expect(validator.is(value)).to.equal(true);
                     expect([value.item, ...value.list].map(item => accepts(item))).to.not.include(
                         false
@@ -361,7 +361,7 @@ suite('Imported schemas', () => {
 
             test(`${name}: values of the nested schema`, async () => {
                 await fc.assert(
-                    fc.asyncProperty(makeArbitrary(nested), ({ item }) => {
+                    fc.property(makeArbitrary(nested), ({ item }) => {
                         expect(isOriginalValid(item)).to.equal(true);
                         expect(isValidNested(item)).to.equal(true);
                     }),
@@ -371,7 +371,7 @@ suite('Imported schemas', () => {
 
             test(`${name}: values of the original document`, async () => {
                 await fc.assert(
-                    fc.asyncProperty(makeArbitrary(customSchema(document)), value => {
+                    fc.property(makeArbitrary(customSchema(document)), value => {
                         expect(isOriginalValid(value)).to.equal(true);
                         expect(isValidNested(value)).to.equal(true);
                     }),

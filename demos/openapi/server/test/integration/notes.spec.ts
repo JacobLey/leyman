@@ -105,7 +105,7 @@ for (const implementation of implementations) {
                 async ({ client }) => {
                     // Text is where a server and a database disagree: Unicode, quotes, the limits of a length
                     await fc.assert(
-                        fc.asyncProperty(makeArbitrary(newNote), async note => {
+                        fc.property(makeArbitrary(newNote), async note => {
                             const created = await client.call('createNote', { body: note });
 
                             expect(created.status).to.equal(201);

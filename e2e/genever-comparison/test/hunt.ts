@@ -41,7 +41,7 @@ const huntGenerate = async (go: GoGenerator, seed: number): Promise<void> => {
     while (performance.now() - started < msPerSeed) {
         let counterexample: GenerateCase | undefined;
         await fc.assert(
-            fc.asyncProperty(generateCaseArbitrary, async item => {
+            fc.property(generateCaseArbitrary, async item => {
                 const total = count('cases');
                 if (total % progressEvery === 0) {
                     process.stderr.write(`${total} cases, ${elapsed(started)}\n`);

@@ -35,7 +35,7 @@ import { canonicalJson, isJsonEqual } from '#internal/lib/json.js';
 import { SchemaIndex } from '#internal/lib/refs.js';
 import { scalarValue, stringUnit } from '#internal/lib/strings.js';
 
-const sample = <T>(schema: Schema<T>): T[] =>
+const sample = async <T>(schema: Schema<T>): Promise<T[]> =>
     fc.sample(makeArbitrary(schema), { numRuns: 200, seed: 42 });
 
 const addFormats = defaultImport(ajvFormats);
@@ -56,9 +56,10 @@ const compile = (schema: Schema<unknown>): ((value: unknown) => boolean) => {
     return value => validate(value);
 };
 
-const expectAllValid = (schema: Schema<unknown>): void => {
+const expectAllValid = async (schema: Schema<unknown>): Promise<void> => {
     const validate = compile(schema);
-    for (const value of sample(schema)) {
+    const values = await sample(schema);
+    for (const value of values) {
         expect(validate(value), JSON.stringify(value)).to.equal(true);
     }
 };
@@ -666,8 +667,8 @@ suite('makeArbitrary', () => {
         };
 
         for (const [name, schema] of Object.entries(cases)) {
-            test(name, () => {
-                expectAllValid(schema);
+            test(name, async () => {
+                await expectAllValid(schema);
             });
         }
 
@@ -696,8 +697,8 @@ suite('makeArbitrary', () => {
             'uuid',
         ];
         for (const format of formats) {
-            test(`format ${format}`, () => {
-                expectAllValid(stringSchema().format(format));
+            test(`format ${format}`, async () => {
+                await expectAllValid(stringSchema().format(format));
             });
         }
 
@@ -709,21 +710,21 @@ suite('makeArbitrary', () => {
         };
         for (const format of lengthenedFormats) {
             for (const [name, [minLength, maxLength]] of Object.entries(lengthWindows)) {
-                test(`format ${format} of ${name}`, () => {
-                    expectAllValid(
+                test(`format ${format} of ${name}`, async () => {
+                    await expectAllValid(
                         stringSchema().format(format).minLength(minLength).maxLength(maxLength)
                     );
                 });
             }
         }
-        test('format hostname one character longer than drawn', () => {
-            expectAllValid(stringSchema().format('hostname').minLength(6).maxLength(6));
+        test('format hostname one character longer than drawn', async () => {
+            await expectAllValid(stringSchema().format('hostname').minLength(6).maxLength(6));
         });
-        test('format hostname near its longest', () => {
-            expectAllValid(stringSchema().format('hostname').minLength(250));
+        test('format hostname near its longest', async () => {
+            await expectAllValid(stringSchema().format('hostname').minLength(250));
         });
-        test('format email past its longest local part', () => {
-            expectAllValid(stringSchema().format('email').minLength(300));
+        test('format email past its longest local part', async () => {
+            await expectAllValid(stringSchema().format('email').minLength(300));
         });
 
         // A hyphen 3rd and 4th marks an A-label (`xn--`), which RFC 5891 §4.2.3.1 keeps out of
@@ -733,12 +734,12 @@ suite('makeArbitrary', () => {
             ['idn-email', value => value.slice(value.lastIndexOf('@') + 1)],
         ];
         for (const [format, domainOf] of domainsOf) {
-            test(`format ${format} without hyphens 3rd and 4th in a label`, function (this: Context) {
+            test(`format ${format} without hyphens 3rd and 4th in a label`, async function (this: Context) {
                 // Thousands of values, as about 1 in 1000 drawn has them
                 this.timeout(10_000);
                 const schema = stringSchema().format(format);
                 // A seed whose values have some, both hostnames and email addresses
-                const values = fc.sample(makeArbitrary(schema), { numRuns: 5000, seed: 42 });
+                const values = await fc.sample(makeArbitrary(schema), { numRuns: 5000, seed: 42 });
                 for (const value of values) {
                     const labels = domainOf(value).split('.');
                     expect(
@@ -747,10 +748,10 @@ suite('makeArbitrary', () => {
                     ).to.deep.equal([]);
                 }
             });
-            test(`format ${format} lengthened without hyphens 3rd and 4th in a label`, function (this: Context) {
+            test(`format ${format} lengthened without hyphens 3rd and 4th in a label`, async function (this: Context) {
                 this.timeout(10_000);
                 const schema = stringSchema().format(format).minLength(6).maxLength(100);
-                const values = fc.sample(makeArbitrary(schema), { numRuns: 1000, seed: 7 });
+                const values = await fc.sample(makeArbitrary(schema), { numRuns: 1000, seed: 7 });
                 for (const value of values) {
                     const labels = domainOf(value).split('.');
                     expect(
@@ -763,13 +764,13 @@ suite('makeArbitrary', () => {
 
         test('numbers at any magnitude', async () => {
             await fc.assert(
-                fc.asyncProperty(
+                fc.property(
                     fc.double({ min: -1e30, max: 1e30, noNaN: true }),
                     fc.constantFrom(null, 1, 3, 0.5, 1e20),
                     fc.boolean(),
                     // Else the values differ on every run, and a failure can't be replayed
                     fc.integer(),
-                    (minimum, multipleOf, isInteger, seed) => {
+                    async (minimum, multipleOf, isInteger, seed) => {
                         let schema = numberSchema().minimum(minimum);
                         if (multipleOf !== null) {
                             schema = schema.multipleOf(multipleOf);
@@ -783,7 +784,10 @@ suite('makeArbitrary', () => {
                             return;
                         }
                         const validate = compile(schema);
-                        const values = fc.sample(makeArbitrary(schema), { numRuns: 20, seed });
+                        const values = await fc.sample(makeArbitrary(schema), {
+                            numRuns: 20,
+                            seed,
+                        });
                         for (const value of values) {
                             expect(validate(value), JSON.stringify(value)).to.equal(true);
                         }
@@ -1068,12 +1072,12 @@ suite('makeArbitrary', () => {
             }),
         };
         for (const [name, schema] of Object.entries(cases)) {
-            test(name, () => {
+            test(name, async () => {
                 const root = schema.toJSON() as SchemaNode;
                 const builder = new Builder({ root, validatorFor: () => () => true });
                 const arbitrary = builder.build(root, '#');
                 const validate = compile(schema);
-                const values = fc.sample(arbitrary, { numRuns: 200, seed: 42 });
+                const values = await fc.sample(arbitrary, { numRuns: 200, seed: 42 });
                 for (const value of values) {
                     expect(validate(value), JSON.stringify(value)).to.equal(true);
                     // Not `Infinity`, which JSON writes as `null`
@@ -1285,7 +1289,7 @@ suite('makeArbitrary', () => {
             ],
         };
         for (const [name, [schema, paths]] of Object.entries(checkedParts)) {
-            test(`checks only what it cannot aim true at: ${name}`, () => {
+            test(`checks only what it cannot aim true at: ${name}`, async () => {
                 const root = schema.toJSON() as SchemaNode;
                 const checked = new Set<string>();
                 const builder = new Builder({
@@ -1295,12 +1299,12 @@ suite('makeArbitrary', () => {
                         return () => true;
                     },
                 });
-                fc.sample(builder.build(root, '#'), { numRuns: 50, seed: 42 });
+                await fc.sample(builder.build(root, '#'), { numRuns: 50, seed: 42 });
                 expect([...checked]).to.have.members(paths);
             });
         }
 
-        test('declared keys are checked against propertyNames while building', () => {
+        test('declared keys are checked against propertyNames while building', async () => {
             const schema = customSchema({
                 type: 'object',
                 properties: { a: { type: 'number' }, kb: { type: 'number' } },
@@ -1317,7 +1321,7 @@ suite('makeArbitrary', () => {
                     return compile(customSchema(node as Record<string, unknown>));
                 },
             });
-            const values = fc.sample(builder.build(root, '#'), { numRuns: 200, seed: 42 });
+            const values = await fc.sample(builder.build(root, '#'), { numRuns: 200, seed: 42 });
             for (const value of values) {
                 expect(validate(value), JSON.stringify(value)).to.equal(true);
             }
@@ -1435,36 +1439,35 @@ suite('makeArbitrary', () => {
             expect(index.baseOf(true, 'https://example.com/')).to.equal('https://example.com/');
         });
 
-        test('anything for a reference the validator found some other way', () => {
+        test('anything for a reference the validator found some other way', async () => {
             const builder = new Builder({
                 root: { $ref: 'https://example.com/elsewhere.json' },
                 validatorFor: () => () => true,
             });
             const arbitrary = builder.build({ $ref: 'https://example.com/elsewhere.json' }, '#');
-            const types = new Set(
-                fc.sample(arbitrary, { numRuns: 200, seed: 42 }).map(value => typeof value)
-            );
+            const values = await fc.sample(arbitrary, { numRuns: 200, seed: 42 });
+            const types = new Set(values.map(value => typeof value));
             expect(types.size).to.be.greaterThan(2);
         });
     });
 
     suite('Reaches what the schema allows', () => {
-        test('optional properties are both present and absent', () => {
-            const values = sample(objectSchema().properties({ a: numberSchema() }));
+        test('optional properties are both present and absent', async () => {
+            const values = await sample(objectSchema().properties({ a: numberSchema() }));
             expect(new Set(values.map(value => Object.hasOwn(value, 'a')))).to.deep.equal(
                 new Set([true, false])
             );
         });
 
-        test('open objects get undeclared properties', () => {
-            const values = sample(objectSchema().properties({ a: numberSchema() }));
+        test('open objects get undeclared properties', async () => {
+            const values = await sample(objectSchema().properties({ a: numberSchema() }));
             expect(values.some(value => Object.keys(value).some(key => key !== 'a'))).to.equal(
                 true
             );
         });
 
-        test('closed objects do not', () => {
-            const values = sample(
+        test('closed objects do not', async () => {
+            const values = await sample(
                 objectSchema().properties({ a: numberSchema() }).additionalProperties(false)
             );
             expect(values.every(value => Object.keys(value).every(key => key === 'a'))).to.equal(
@@ -1472,8 +1475,8 @@ suite('makeArbitrary', () => {
             );
         });
 
-        test('every property count maxProperties allows', () => {
-            const values = sample(
+        test('every property count maxProperties allows', async () => {
+            const values = await sample(
                 objectSchema()
                     .properties({ a: numberSchema(), b: numberSchema(), c: numberSchema() })
                     .additionalProperties(false)
@@ -1484,8 +1487,8 @@ suite('makeArbitrary', () => {
             );
         });
 
-        test('keys a closed allOf branch covers by pattern, and no others', () => {
-            const values = sample(
+        test('keys a closed allOf branch covers by pattern, and no others', async () => {
+            const values = await sample(
                 customSchema({
                     type: 'object',
                     allOf: [
@@ -1498,13 +1501,13 @@ suite('makeArbitrary', () => {
             expect(values.some(value => Object.hasOwn(value, 'b'))).to.equal(false);
         });
 
-        test('lengths across the bounds of a format', () => {
-            const values = sample(stringSchema().format('uri').minLength(30).maxLength(40));
+        test('lengths across the bounds of a format', async () => {
+            const values = await sample(stringSchema().format('uri').minLength(30).maxLength(40));
             const lengths = new Set(values.map(value => value.length));
             expect(lengths.size).to.be.greaterThan(8);
         });
 
-        test('unbounded formats as fast-check generates them', () => {
+        test('unbounded formats as fast-check generates them', async () => {
             const plain: Readonly<Record<string, fc.Arbitrary<string>>> = {
                 byte: fc.base64String(),
                 email: fc.emailAddress(),
@@ -1513,27 +1516,27 @@ suite('makeArbitrary', () => {
                 'uri-reference': fc.oneof(fc.webUrl(), fc.webPath()),
             };
             for (const [format, arbitrary] of Object.entries(plain)) {
-                expect(sample(stringSchema().format(format)), format).to.deep.equal(
-                    fc.sample(arbitrary, { numRuns: 200, seed: 42 })
+                expect(await sample(stringSchema().format(format)), format).to.deep.equal(
+                    await fc.sample(arbitrary, { numRuns: 200, seed: 42 })
                 );
             }
         });
 
-        test('every anyOf branch', () => {
-            const values = sample(mergeSchema().anyOf([numberSchema(), stringSchema()]));
+        test('every anyOf branch', async () => {
+            const values = await sample(mergeSchema().anyOf([numberSchema(), stringSchema()]));
             expect(new Set(values.map(value => typeof value))).to.deep.equal(
                 new Set(['number', 'string'])
             );
         });
 
-        test('numbers include everyday integers', () => {
-            const values = sample(numberSchema());
+        test('numbers include everyday integers', async () => {
+            const values = await sample(numberSchema());
             expect(
                 values.some(value => Number.isSafeInteger(value) && Math.abs(value) < 100)
             ).to.equal(true);
         });
 
-        test('optional properties nested deeper than recursion stops', () => {
+        test('optional properties nested deeper than recursion stops', async () => {
             // Seven levels of `{ p?: ... }` around a number
             let nested: Record<string, unknown> = { type: 'number' };
             for (let level = 0; level < 7; level++) {
@@ -1543,22 +1546,22 @@ suite('makeArbitrary', () => {
                 typeof value === 'object' && value !== null && 'p' in value
                     ? 1 + depthOf(value.p)
                     : 0;
-            const values = fc.sample(makeArbitrary(customSchema(nested)), {
+            const values = await fc.sample(makeArbitrary(customSchema(nested)), {
                 numRuns: 500,
                 seed: 42,
             });
             expect(Math.max(...values.map(value => depthOf(value)))).to.equal(7);
         });
 
-        test('recursion goes more than one level', () => {
-            const values = sample(tree);
+        test('recursion goes more than one level', async () => {
+            const values = await sample(tree);
             expect(
                 values.some(value => value.children.some(child => child.children.length > 0))
             ).to.equal(true);
         });
 
-        test('recursion through prefix items goes more than one level', () => {
-            const values = sample(
+        test('recursion through prefix items goes more than one level', async () => {
+            const values = await sample(
                 customSchema({
                     type: 'array',
                     prefixItems: [{ $ref: '#' }, { type: 'number' }],
@@ -1570,27 +1573,25 @@ suite('makeArbitrary', () => {
             );
         });
 
-        test('prefix items may stop short, as their type says', () => {
+        test('prefix items may stop short, as their type says', async () => {
             const schema = arraySchema(ArraySchema.falseItems)
                 .prefixItem(numberSchema())
                 .prefixItem(numberSchema());
             expectTypeOf<SchemaType<typeof schema>>().toEqualTypeOf<[number?, number?]>();
-            expect(new Set(sample(schema).map(value => value.length))).to.deep.equal(
-                new Set([0, 1, 2])
-            );
+            const values = await sample(schema);
+            expect(new Set(values.map(value => value.length))).to.deep.equal(new Set([0, 1, 2]));
         });
 
-        test('down to minItems', () => {
+        test('down to minItems', async () => {
             const schema = arraySchema(ArraySchema.falseItems)
                 .prefixItem(numberSchema())
                 .prefixItem(numberSchema())
                 .minItems(1);
-            expect(new Set(sample(schema).map(value => value.length))).to.deep.equal(
-                new Set([1, 2])
-            );
+            const values = await sample(schema);
+            expect(new Set(values.map(value => value.length))).to.deep.equal(new Set([1, 2]));
         });
 
-        test('both ends of a range of integers or multiples', () => {
+        test('both ends of a range of integers or multiples', async () => {
             const ranges: readonly (readonly [Schema<number>, readonly number[]])[] = [
                 [numberSchema().type('integer').exclusiveMinimum(0.5).maximum(3.5), [1, 3]],
                 [numberSchema().type('integer').minimum(0.5).exclusiveMaximum(3.5), [1, 3]],
@@ -1602,11 +1603,11 @@ suite('makeArbitrary', () => {
                 ],
             ];
             for (const [schema, ends] of ranges) {
-                expect(sample(schema), JSON.stringify(schema)).to.include.members(ends);
+                expect(await sample(schema), JSON.stringify(schema)).to.include.members(ends);
             }
         });
 
-        test('every type when untyped', () => {
+        test('every type when untyped', async () => {
             const typeOf = (value: unknown): string => {
                 if (value === null) {
                     return 'null';
@@ -1615,7 +1616,7 @@ suite('makeArbitrary', () => {
             };
             // Anything, and anything merged with `true`
             for (const schema of [mergeSchema(), customSchema({ anyOf: [true] })]) {
-                const values = sample(schema);
+                const values = await sample(schema);
                 expect(new Set(values.map(value => typeOf(value)))).to.deep.equal(
                     new Set(['array', 'boolean', 'null', 'number', 'object', 'string'])
                 );
@@ -1623,8 +1624,8 @@ suite('makeArbitrary', () => {
             }
         });
 
-        test('repeated items without uniqueItems', () => {
-            const values = sample(
+        test('repeated items without uniqueItems', async () => {
+            const values = await sample(
                 customSchema({
                     type: 'array',
                     items: { type: 'boolean' },
@@ -1638,7 +1639,7 @@ suite('makeArbitrary', () => {
             expect(values.some(value => hasRepeats(value))).to.equal(true);
         });
 
-        test('unions deep in nested arrays take every type', () => {
+        test('unions deep in nested arrays take every type', async () => {
             // Six levels of arrays, the depth at which recursion would stop
             let nested: Record<string, unknown> = { type: ['null', 'boolean', 'number'] };
             for (let level = 0; level < 6; level++) {
@@ -1646,41 +1647,47 @@ suite('makeArbitrary', () => {
             }
             const leaves = (value: unknown): unknown[] =>
                 Array.isArray(value) ? value.flatMap(item => leaves(item)) : [value];
+            const values = await sample(customSchema(nested));
             const types = new Set(
-                sample(customSchema(nested)).flatMap(value =>
+                values.flatMap(value =>
                     leaves(value).map(leaf => (leaf === null ? 'null' : typeof leaf))
                 )
             );
             expect(types).to.deep.equal(new Set(['boolean', 'null', 'number']));
         });
 
-        test('a few undeclared properties in open objects, more where they are typed', () => {
-            const undeclaredCounts = (schema: Schema<object>): Set<number> =>
-                new Set(sample(schema).map(value => Object.keys(value).length));
-            expect(Math.max(...undeclaredCounts(objectSchema()))).to.equal(3);
+        test('a few undeclared properties in open objects, more where they are typed', async () => {
+            const undeclaredCounts = async (schema: Schema<object>): Promise<Set<number>> => {
+                const values = await sample(schema);
+                return new Set(values.map(value => Object.keys(value).length));
+            };
+            expect(Math.max(...(await undeclaredCounts(objectSchema())))).to.equal(3);
             expect(
-                Math.max(...undeclaredCounts(objectSchema().additionalProperties(numberSchema())))
+                Math.max(
+                    ...(await undeclaredCounts(objectSchema().additionalProperties(numberSchema())))
+                )
             ).to.be.greaterThan(3);
             expect(
                 Math.max(
-                    ...undeclaredCounts(
+                    ...(await undeclaredCounts(
                         customSchema({
                             type: 'object',
                             patternProperties: { '^x': { type: 'number' } },
                             additionalProperties: false,
                         })
-                    )
+                    ))
                 )
             ).to.equal(3);
         });
 
-        test('undeclared keys of any kind', () => {
-            const keys = sample(objectSchema()).flatMap(value => Object.keys(value));
+        test('undeclared keys of any kind', async () => {
+            const values = await sample(objectSchema());
+            const keys = values.flatMap(value => Object.keys(value));
             expect(keys.some(key => Number.isNaN(Number(key)))).to.equal(true);
         });
 
-        test("enum values of the schema's types, and only those", () => {
-            const values = sample(
+        test("enum values of the schema's types, and only those", async () => {
+            const values = await sample(
                 customSchema({
                     enum: [null, 1, 1.5, 'a', [], {}, true],
                     type: ['null', 'integer', 'array'],
@@ -1691,33 +1698,34 @@ suite('makeArbitrary', () => {
             );
         });
 
-        test('both sides of an if without then or else', () => {
-            const typesOf = (schema: Schema<unknown>): Set<string> =>
-                new Set(sample(schema).map(value => typeof value));
+        test('both sides of an if without then or else', async () => {
+            const typesOf = async (schema: Schema<unknown>): Promise<Set<string>> => {
+                const values = await sample(schema);
+                return new Set(values.map(value => typeof value));
+            };
             expect(
-                typesOf(customSchema({ if: { type: 'number' }, else: { type: 'string' } }))
+                await typesOf(customSchema({ if: { type: 'number' }, else: { type: 'string' } }))
             ).to.deep.equal(new Set(['number', 'string']));
             expect(
                 // eslint-disable-next-line unicorn/no-thenable -- JSON Schema's `if` keyword
-                typesOf(customSchema({ if: { type: 'number' }, then: { minimum: 5 } }))
+                await typesOf(customSchema({ if: { type: 'number' }, then: { minimum: 5 } }))
             ).to.include('string');
         });
 
-        test('recursion through optional properties stops at the depth limit', () => {
+        test('recursion through optional properties stops at the depth limit', async () => {
             const schema = defineRecursive<object>('Pair', self =>
                 objectSchema().properties({ left: self, right: self }).additionalProperties(false)
             );
             const depthOf = (value: object): number =>
                 1 + Math.max(0, ...Object.values(value).map(child => depthOf(child as object)));
-            const depths = fc
-                .sample(makeArbitrary(schema), { numRuns: 500, seed: 42 })
-                .map(value => depthOf(value));
+            const values = await fc.sample(makeArbitrary(schema), { numRuns: 500, seed: 42 });
+            const depths = values.map(value => depthOf(value));
             // Four levels of optional properties, then the object without them
             expect(Math.max(...depths)).to.equal(5);
         });
 
-        test('a key with dependent schemas both present and absent', () => {
-            const values = sample(
+        test('a key with dependent schemas both present and absent', async () => {
+            const values = await sample(
                 customSchema({
                     type: 'object',
                     properties: { a: { type: 'number' } },
@@ -1729,24 +1737,24 @@ suite('makeArbitrary', () => {
             );
         });
 
-        test('lengths across a minLength and twice it, for a format with no maxLength', () => {
-            const values = sample(stringSchema().format('hostname').minLength(20));
+        test('lengths across a minLength and twice it, for a format with no maxLength', async () => {
+            const values = await sample(stringSchema().format('hostname').minLength(20));
             const lengths = new Set(
                 values.map(value => value.length).filter(length => length <= 40)
             );
             expect(lengths.size).to.be.greaterThan(8);
         });
 
-        test('dates and times across the years written with four digits', () => {
-            const years = sample(stringSchema().format('date-time')).map(value =>
-                Number(value.slice(0, 4))
-            );
+        test('dates and times across the years written with four digits', async () => {
+            const values = await sample(stringSchema().format('date-time'));
+            const years = values.map(value => Number(value.slice(0, 4)));
             expect(Math.min(...years)).to.be.lessThan(1000);
             expect(Math.max(...years)).to.be.greaterThan(9000);
         });
 
-        test('durations of everyday sizes', () => {
-            const parts = sample(stringSchema().format('duration')).map(value =>
+        test('durations of everyday sizes', async () => {
+            const values = await sample(stringSchema().format('duration'));
+            const parts = values.map(value =>
                 /^P(?<days>\d+)DT(?<hours>\d+)H(?<minutes>\d+)M$/v.exec(value)!.slice(1).map(Number)
             );
             const most = [0, 1, 2].map(index => Math.max(...parts.map(part => part[index]!)));
@@ -1755,24 +1763,24 @@ suite('makeArbitrary', () => {
             expect(most[2]).to.equal(59);
         });
 
-        test('values of the formats the validator does not check', () => {
+        test('values of the formats the validator does not check', async () => {
             const kinds: Readonly<Record<string, RegExp>> = {
                 'idn-hostname': /^[\da-z][\d\-.a-z]*$/iv,
                 'idn-email': /^[^@]+@[\da-z][\d\-.a-z]*$/iv,
                 iri: /^https?:\/\//v,
             };
             for (const [format, kind] of Object.entries(kinds)) {
-                const values = sample(stringSchema().format(format));
+                const values = await sample(stringSchema().format(format));
                 for (const value of values) {
                     expect(value, format).to.match(kind);
                 }
             }
         });
 
-        test('lengthened email addresses within the limits of RFC 5321', () => {
+        test('lengthened email addresses within the limits of RFC 5321', async () => {
             const values = [
-                ...sample(stringSchema().format('email').minLength(300)),
-                ...sample(stringSchema().format('email').minLength(80).maxLength(80)),
+                ...(await sample(stringSchema().format('email').minLength(300))),
+                ...(await sample(stringSchema().format('email').minLength(80).maxLength(80))),
             ];
             for (const value of values) {
                 const at = value.lastIndexOf('@');
@@ -1785,14 +1793,14 @@ suite('makeArbitrary', () => {
             }
         });
 
-        test('JSON pointers with escaped ~ and /', () => {
-            const values = sample(stringSchema().format('json-pointer'));
+        test('JSON pointers with escaped ~ and /', async () => {
+            const values = await sample(stringSchema().format('json-pointer'));
             expect(values.some(value => value.includes('~0'))).to.equal(true);
             expect(values.some(value => value.includes('~1'))).to.equal(true);
         });
 
-        test('base64 for a base64 content encoding', () => {
-            const values = sample(stringSchema().contentEncoding('base64'));
+        test('base64 for a base64 content encoding', async () => {
+            const values = await sample(stringSchema().contentEncoding('base64'));
             for (const value of values) {
                 expect(value).to.match(
                     /^(?:[\d+\/A-Za-z]{4})*(?:[\d+\/A-Za-z]{2}==|[\d+\/A-Za-z]{3}=)?$/v
@@ -1803,7 +1811,7 @@ suite('makeArbitrary', () => {
 
     suite('Aims at what it can only check', () => {
         // How many values the generators offer, on average, for each one a validator accepts
-        const attemptsPerValue = (schema: Schema<unknown>): number => {
+        const attemptsPerValue = async (schema: Schema<unknown>): Promise<number> => {
             const root = schema.toJSON() as SchemaNode;
             let attempts = 0;
             const builder = new Builder({
@@ -1817,7 +1825,7 @@ suite('makeArbitrary', () => {
                 },
             });
             const numRuns = 100;
-            fc.sample(builder.build(root, '#'), { numRuns, seed: 42 });
+            await fc.sample(builder.build(root, '#'), { numRuns, seed: 42 });
             return attempts / numRuns;
         };
 
@@ -1919,20 +1927,20 @@ suite('makeArbitrary', () => {
             ],
         };
         for (const [name, [schema, most]] of Object.entries(cases)) {
-            test(name, () => {
-                expect(attemptsPerValue(schema)).to.be.at.most(most);
+            test(name, async () => {
+                expect(await attemptsPerValue(schema)).to.be.at.most(most);
             });
         }
 
-        test('the same values from a seed, however many times the schema is built', () => {
+        test('the same values from a seed, however many times the schema is built', async () => {
             // Each aimed by a fixed-seed sample of its candidates
             for (const schema of [
                 stringSchema().format('email').maxLength(12),
                 stringSchema().startsWith('C-').pattern('^C-[A-Z]{3}[0-9]{2}$'),
             ]) {
                 const settings = { numRuns: 50, seed: 42 };
-                expect(fc.sample(makeArbitrary(schema), settings)).to.deep.equal(
-                    fc.sample(makeArbitrary(schema), settings)
+                expect(await fc.sample(makeArbitrary(schema), settings)).to.deep.equal(
+                    await fc.sample(makeArbitrary(schema), settings)
                 );
             }
         });
@@ -1945,7 +1953,7 @@ suite('makeArbitrary', () => {
             required: ['valueOf'],
         });
 
-        test('uniqueItems', () => {
+        test('uniqueItems', async () => {
             // After a prefix, so the validator is what drops the duplicates
             const schema = customSchema<{ valueOf: number }[]>({
                 type: 'array',
@@ -1954,7 +1962,7 @@ suite('makeArbitrary', () => {
                 maxItems: 3,
                 uniqueItems: true,
             });
-            const values = sample(schema);
+            const values = await sample(schema);
 
             expect(values.some(value => value.length === 3)).to.equal(true);
             for (const value of values) {
@@ -1965,8 +1973,8 @@ suite('makeArbitrary', () => {
             }
         });
 
-        test('const', () => {
-            const values = sample(
+        test('const', async () => {
+            const values = await sample(
                 customSchema<object>({ ...named.toJSON(), not: { const: { valueOf: 1 } } })
             );
 
@@ -1976,16 +1984,18 @@ suite('makeArbitrary', () => {
     });
 
     suite('Values are plain JSON', () => {
-        test('survive a round trip', () => {
-            for (const value of sample(mergeSchema())) {
+        test('survive a round trip', async () => {
+            const values = await sample(mergeSchema());
+            for (const value of values) {
                 // eslint-disable-next-line unicorn/prefer-structured-clone -- JSON is the point
                 expect(JSON.parse(JSON.stringify(value))).to.deep.equal(value);
             }
         });
 
-        test('no negative zero', () => {
+        test('no negative zero', async () => {
             const schema = numberSchema().multipleOf(2).minimum(-2).maximum(2);
-            expect(sample(schema).some(value => Object.is(value, -0))).to.equal(false);
+            const values = await sample(schema);
+            expect(values.some(value => Object.is(value, -0))).to.equal(false);
         });
     });
 
@@ -2003,7 +2013,7 @@ suite('makeArbitrary', () => {
         ): Promise<T | undefined> => {
             let counterexample: T | undefined;
             await fc.assert(
-                fc.asyncProperty(arbitrary, value => isValid(value)),
+                fc.property(arbitrary, value => isValid(value)),
                 {
                     seed: 42,
                     // Without the default reporter, a failure is read here rather than thrown
@@ -2228,19 +2238,19 @@ suite('makeArbitrary', () => {
             });
         }
 
-        test('a value at the size limit', () => {
+        test('a value at the size limit', async () => {
             const arbitrary = makeArbitrary(stringSchema().minLength(100_000));
-            const [value] = fc.sample(arbitrary, { numRuns: 1, seed: 42 });
+            const [value] = await fc.sample(arbitrary, { numRuns: 1, seed: 42 });
             expect(value?.length).to.be.at.least(100_000);
         });
 
-        test('a minimum of a type no value has', () => {
+        test('a minimum of a type no value has', async () => {
             for (const schema of [
                 customSchema({ type: ['null', 'string'], minProperties: 1e20, minItems: 1e20 }),
                 customSchema({ type: ['null', 'number'], minLength: 1e20 }),
             ]) {
                 const arbitrary = makeArbitrary(schema);
-                expect(fc.sample(arbitrary, { numRuns: 5, seed: 42 })).to.include(null);
+                expect(await fc.sample(arbitrary, { numRuns: 5, seed: 42 })).to.include(null);
             }
         });
 
@@ -2292,9 +2302,9 @@ suite('makeArbitrary', () => {
             }),
         };
         for (const [name, schema] of Object.entries(rarelyMatches)) {
-            test(`when generating: ${name}`, () => {
+            test(`when generating: ${name}`, async () => {
                 const arbitrary = makeArbitrary(schema);
-                expect(() => fc.sample(arbitrary, { numRuns: 1, seed: 42 })).to.throw(
+                await expect(fc.sample(arbitrary, { numRuns: 1, seed: 42 })).to.be.rejectedWith(
                     UnsatisfiableSchemaError
                 );
             });
@@ -2310,7 +2320,7 @@ suite('makeArbitrary', () => {
             expect(() => makeArbitrary(schema)).to.throw(UnsatisfiableSchemaError);
         });
 
-        test('a definition that only matches nothing once built', () => {
+        test('a definition that only matches nothing once built', async () => {
             // `a` holds a reference to `b` before it is known that `b` matches nothing
             const schema = customSchema({
                 type: 'object',
@@ -2329,24 +2339,27 @@ suite('makeArbitrary', () => {
                     },
                 },
             });
-            expect(() => fc.sample(makeArbitrary(schema), { numRuns: 200, seed: 42 }))
-                .to.throw(
-                    UnsatisfiableSchemaError,
-                    /^Recursion never bottoms out \(at #\/properties\/b\//v
-                )
-                .with.property('path')
+            const thrown: unknown = await expect(
+                fc.sample(makeArbitrary(schema), { numRuns: 200, seed: 42 })
+            ).to.be.rejectedWith(
+                UnsatisfiableSchemaError,
+                /^Recursion never bottoms out \(at #\/properties\/b\//v
+            );
+            expect(thrown)
+                .to.have.property('path')
                 .that.matches(/^#\/properties\/b\//v);
         });
 
-        test('error names the part of the schema', () => {
+        test('error names the part of the schema', async () => {
             const schema = objectSchema({
                 properties: { a: stringSchema().pattern('^a$').pattern('^b$') },
                 required: ['a'],
             });
             const arbitrary = makeArbitrary(schema);
-            expect(() => fc.sample(arbitrary, { numRuns: 1, seed: 42 }))
-                .to.throw(UnsatisfiableSchemaError)
-                .with.property('path', '#/properties/a');
+            const thrown: unknown = await expect(
+                fc.sample(arbitrary, { numRuns: 1, seed: 42 })
+            ).to.be.rejectedWith(UnsatisfiableSchemaError);
+            expect(thrown).to.have.property('path', '#/properties/a');
         });
 
         const responsibleParts: Readonly<Record<string, readonly [Schema<unknown>, string]>> = {
@@ -2459,43 +2472,43 @@ suite('makeArbitrary', () => {
                 .with.property('path', '#/properties/a/uniqueItems');
         });
 
-        test('too few distinct items found says how many draws found them', () => {
+        test('too few distinct items found says how many draws found them', async () => {
             const schema = objectSchema({
                 properties: {
                     a: arraySchema(stringSchema().pattern('^[ab]$')).uniqueItems(true).minItems(3),
                 },
                 required: ['a'],
             });
-            const sampling = (): unknown =>
-                fc.sample(makeArbitrary(schema), { numRuns: 1, seed: 42 });
-            expect(sampling)
-                .to.throw(
-                    UnsatisfiableSchemaError,
-                    /^Found 2 distinct items in \d+ draws, 3 needed: the last 1000 found nothing new \(at #\/properties\/a\/uniqueItems\)$/v
-                )
-                .with.property('path', '#/properties/a/uniqueItems');
+            const thrown: unknown = await expect(
+                fc.sample(makeArbitrary(schema), { numRuns: 1, seed: 42 })
+            ).to.be.rejectedWith(
+                UnsatisfiableSchemaError,
+                /^Found 2 distinct items in \d+ draws, 3 needed: the last 1000 found nothing new \(at #\/properties\/a\/uniqueItems\)$/v
+            );
+            expect(thrown).to.have.property('path', '#/properties/a/uniqueItems');
             // Both items first, then the 1000 that found nothing new
-            expect(sampling)
-                .to.throw()
-                .with.property('message')
+            expect(thrown)
+                .to.have.property('message')
                 .that.satisfies(
                     (message: string) =>
                         Number(/in (?<draws>\d+) draws/v.exec(message)?.groups?.draws) >= 1002
                 );
         });
 
-        test('too few distinct items among many gives up after more draws', () => {
+        test('too few distinct items among many gives up after more draws', async () => {
             const schema = arraySchema(stringSchema().pattern('^[a-z]{2}$'))
                 .uniqueItems(true)
                 .minItems(677);
-            expect(() => fc.sample(makeArbitrary(schema), { numRuns: 1, seed: 42 })).to.throw(
+            await expect(
+                fc.sample(makeArbitrary(schema), { numRuns: 1, seed: 42 })
+            ).to.be.rejectedWith(
                 UnsatisfiableSchemaError,
                 // 16 times as many draws in a row as items found, plus one
                 /^Found 676 distinct items in \d+ draws, 677 needed: the last 10832 found nothing new/v
             );
         });
 
-        test('every value of a range as unique items, whatever the seed', function (this: Context) {
+        test('every value of a range as unique items, whatever the seed', async function (this: Context) {
             // 50 arrays of 1001 items
             this.timeout(10_000);
             // Finding the last few of 1001 values takes over 1000 draws for some seeds
@@ -2503,44 +2516,47 @@ suite('makeArbitrary', () => {
                 .uniqueItems(true)
                 .minItems(1001);
             for (let seed = 1; seed <= 50; seed++) {
-                const [value] = fc.sample(makeArbitrary(schema), { numRuns: 1, seed });
+                const [value] = await fc.sample(makeArbitrary(schema), { numRuns: 1, seed });
                 const distinct = new Set(value);
                 expect(distinct.size, `seed ${seed}`).to.equal(1001);
             }
         });
 
-        test('as many unique items as a union of types has values', () => {
+        test('as many unique items as a union of types has values', async () => {
             const schema = arraySchema(customSchema({ type: ['null', 'boolean'] }))
                 .uniqueItems(true)
                 .minItems(3);
-            for (const value of sample(schema)) {
+            const values = await sample(schema);
+            for (const value of values) {
                 expect(value).to.have.members([null, false, true]);
             }
         });
 
-        test('unique items of a branch with too few values come from another', () => {
+        test('unique items of a branch with too few values come from another', async () => {
             const schema = mergeSchema().anyOf([
                 arraySchema(booleanSchema()).uniqueItems(true).minItems(3),
                 stringSchema(),
             ]);
-            for (const value of sample(schema)) {
+            const values = await sample(schema);
+            for (const value of values) {
                 expect(value).to.be.a('string');
             }
         });
 
-        test('unique items with no static count of values', () => {
+        test('unique items with no static count of values', async () => {
             const schema = arraySchema(customSchema({ type: ['boolean', 'string'] }))
                 .uniqueItems(true)
                 .minItems(3);
-            for (const value of sample(schema)) {
+            const values = await sample(schema);
+            for (const value of values) {
                 const distinct = new Set(value);
                 expect(distinct.size).to.equal(value.length);
             }
         });
 
-        test('just enough distinct items', () => {
+        test('just enough distinct items', async () => {
             const schema = arraySchema(booleanSchema()).uniqueItems(true).minItems(2);
-            const values = fc.sample(makeArbitrary(schema), { numRuns: 20, seed: 42 });
+            const values = await fc.sample(makeArbitrary(schema), { numRuns: 20, seed: 42 });
             for (const value of values) {
                 expect(value).to.have.members([false, true]);
             }
@@ -2558,16 +2574,17 @@ suite('makeArbitrary', () => {
             ).to.throw(UnsatisfiableSchemaError, 'Nothing can match this schema (at #)');
         });
 
-        test('undeclared keys propertyNames leaves no room for', () => {
+        test('undeclared keys propertyNames leaves no room for', async () => {
             const schema = customSchema({
                 type: 'object',
                 properties: { a: {} },
                 propertyNames: { enum: ['a'] },
                 minProperties: 2,
             });
-            expect(() => fc.sample(makeArbitrary(schema), { numRuns: 1, seed: 42 }))
-                .to.throw(UnsatisfiableSchemaError)
-                .with.property('path', '#/propertyNames');
+            const thrown: unknown = await expect(
+                fc.sample(makeArbitrary(schema), { numRuns: 1, seed: 42 })
+            ).to.be.rejectedWith(UnsatisfiableSchemaError);
+            expect(thrown).to.have.property('path', '#/propertyNames');
         });
 
         test('a reference outside the schema', () => {
@@ -2576,7 +2593,7 @@ suite('makeArbitrary', () => {
                 .with.property('name', 'UnsupportedSchemaError');
         });
 
-        test('gives up after 1000 rejected values in a row', () => {
+        test('gives up after 1000 rejected values in a row', async () => {
             let attempts = 0;
             const arbitrary = filtered(
                 fc.constant(1),
@@ -2586,27 +2603,32 @@ suite('makeArbitrary', () => {
                 },
                 '#/a'
             );
-            expect(() => fc.sample(arbitrary, { numRuns: 1, seed: 42 }))
-                .to.throw(UnsatisfiableSchemaError)
-                .with.property('message', 'No valid value found in 1000 attempts (at #/a)');
+            const thrown: unknown = await expect(
+                fc.sample(arbitrary, { numRuns: 1, seed: 42 })
+            ).to.be.rejectedWith(UnsatisfiableSchemaError);
+            expect(thrown).to.have.property(
+                'message',
+                'No valid value found in 1000 attempts (at #/a)'
+            );
             expect(attempts).to.equal(1000);
         });
 
-        test('recursion that never bottoms out', () => {
+        test('recursion that never bottoms out', async () => {
             const arbitrary = new LazyArbitrary(() => {
                 throw new RangeError('Maximum call stack size exceeded');
             }, '#/a');
-            expect(() => fc.sample(arbitrary, { numRuns: 1, seed: 42 }))
-                .to.throw(UnsatisfiableSchemaError)
-                .with.property('message', 'Recursion never bottoms out (at #/a)');
+            const thrown: unknown = await expect(
+                fc.sample(arbitrary, { numRuns: 1, seed: 42 })
+            ).to.be.rejectedWith(UnsatisfiableSchemaError);
+            expect(thrown).to.have.property('message', 'Recursion never bottoms out (at #/a)');
         });
 
-        test('other errors pass through a lazy arbitrary as they are', () => {
+        test('other errors pass through a lazy arbitrary as they are', async () => {
             const error = new UnsupportedSchemaError('inner', '#/b');
             const arbitrary = new LazyArbitrary(() => {
                 throw error;
             }, '#/a');
-            expect(() => fc.sample(arbitrary, { numRuns: 1, seed: 42 })).to.throw(error);
+            await expect(fc.sample(arbitrary, { numRuns: 1, seed: 42 })).to.be.rejectedWith(error);
         });
 
         test('a schema the meta-schema rejects', () => {
@@ -2669,10 +2691,10 @@ suite('makeArbitrary', () => {
     });
 
     suite('Scalar values', () => {
-        test('generate as fast-check binary strings do', () => {
+        test('generate as fast-check binary strings do', async () => {
             const settings = { numRuns: 200, seed: 42 };
-            expect(fc.sample(fc.string({ unit: scalarValue }), settings)).to.deep.equal(
-                fc.sample(fc.string({ unit: 'binary' }), settings)
+            expect(await fc.sample(fc.string({ unit: scalarValue }), settings)).to.deep.equal(
+                await fc.sample(fc.string({ unit: 'binary' }), settings)
             );
         });
 
@@ -2696,17 +2718,20 @@ suite('makeArbitrary', () => {
 
     suite('Unconstrained strings', () => {
         // The share of a fixed sample of strings matching a pattern
-        const share = (pattern: RegExp): number => {
-            const values = fc.sample(makeArbitrary(stringSchema()), { numRuns: 1000, seed: 42 });
+        const share = async (pattern: RegExp): Promise<number> => {
+            const values = await fc.sample(makeArbitrary(stringSchema()), {
+                numRuns: 1000,
+                seed: 42,
+            });
             return values.filter(value => pattern.test(value)).length / values.length;
         };
 
-        test('often hold punctuation that escaping trips on', () => {
-            expect(share(/[",]/v)).to.be.greaterThan(0.03);
+        test('often hold punctuation that escaping trips on', async () => {
+            expect(await share(/[",]/v)).to.be.greaterThan(0.03);
         });
 
-        test('are six in ten printable ASCII characters and one in ten control characters', () => {
-            const characters = fc.sample(stringUnit, { numRuns: 10_000, seed: 42 });
+        test('are six in ten printable ASCII characters and one in ten control characters', async () => {
+            const characters = await fc.sample(stringUnit, { numRuns: 10_000, seed: 42 });
             const shareOf = (pattern: RegExp): number =>
                 characters.filter(character => pattern.test(character)).length / characters.length;
             expect(shareOf(/^[\u{20}-\u{7E}]$/v)).to.be.within(0.55, 0.65);
@@ -2739,12 +2764,12 @@ suite('makeArbitrary', () => {
             }
         });
 
-        test('hold control characters', () => {
-            expect(share(/\p{Cc}/v)).to.be.greaterThan(0.1);
+        test('hold control characters', async () => {
+            expect(await share(/\p{Cc}/v)).to.be.greaterThan(0.1);
         });
 
-        test('still reach past the Basic Multilingual Plane', () => {
-            expect(share(/[\u{10000}-\u{10FFFF}]/v)).to.be.greaterThan(0.3);
+        test('still reach past the Basic Multilingual Plane', async () => {
+            expect(await share(/[\u{10000}-\u{10FFFF}]/v)).to.be.greaterThan(0.3);
         });
 
         test('unmap every kind of character', () => {

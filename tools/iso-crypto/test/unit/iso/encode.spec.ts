@@ -31,7 +31,7 @@ suite('Encode', () => {
         for (const encoding of ['base64', 'base64url', 'hex'] as const) {
             test(`Any bytes come back from ${encoding}`, async () => {
                 await fc.assert(
-                    fc.asyncProperty(fc.uint8Array({ size: 'medium' }), bytes => {
+                    fc.property(fc.uint8Array({ size: 'medium' }), bytes => {
                         const text = Encode.encode(new Uint8Array(bytes), encoding);
                         expect([...Encode.decode({ text, encoding })]).to.deep.equal([...bytes]);
                     }),
@@ -43,7 +43,7 @@ suite('Encode', () => {
         for (const encoding of ['utf8', 'unsafe-lossy-utf8'] as const) {
             test(`Any UTF-8 bytes come back from ${encoding}`, async () => {
                 await fc.assert(
-                    fc.asyncProperty(utf8Bytes, bytes => {
+                    fc.property(utf8Bytes, bytes => {
                         const text = Encode.encode(bytes, encoding);
                         expect([...Encode.decode({ text, encoding })]).to.deep.equal([...bytes]);
                     }),
@@ -61,7 +61,7 @@ suite('Encode', () => {
                 }
             };
             await fc.assert(
-                fc.asyncProperty(
+                fc.property(
                     // Mostly short, or nearly every one would have a byte that isn't UTF-8
                     fc.uint8Array({ maxLength: 4 }).map(bytes => new Uint8Array(bytes)),
                     bytes => {
@@ -78,7 +78,7 @@ suite('Encode', () => {
 
     test('Text reads as Buffer reads it, and utf8 refuses only text with a lone surrogate', async () => {
         await fc.assert(
-            fc.asyncProperty(anyText, text => {
+            fc.property(anyText, text => {
                 const bytes = [...Buffer.from(text, 'utf8')];
                 expect([...Encode.decode({ text, encoding: 'unsafe-lossy-utf8' })]).to.deep.equal(
                     bytes
@@ -151,7 +151,7 @@ suite('Encode', () => {
         test('No two texts without whitespace or padding, in one alphabet, are the same bytes', async () => {
             const character = fc.constantFrom(...base64urlCharacters);
             await fc.assert(
-                fc.asyncProperty(
+                fc.property(
                     fc.string({ unit: character, maxLength: 12 }),
                     character,
                     character,
@@ -170,7 +170,7 @@ suite('Encode', () => {
 
         test('Accepts what encode writes, with its padding or without, and refuses anything else', async () => {
             await fc.assert(
-                fc.asyncProperty(
+                fc.property(
                     fc.string({
                         unit: fc.constantFrom(
                             'A',
@@ -362,7 +362,7 @@ suite('Encode', () => {
 
         test('Hex of even length reads the same with hex and unsafe-loose-hex', async () => {
             await fc.assert(
-                fc.asyncProperty(fc.uint8Array(), bytes => {
+                fc.property(fc.uint8Array(), bytes => {
                     const text = Encode.encode(bytes, 'hex');
                     for (const cased of [text, text.toUpperCase()]) {
                         for (const encoding of ['hex', 'unsafe-loose-hex'] as const) {

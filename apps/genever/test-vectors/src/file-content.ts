@@ -24,7 +24,7 @@ const seed = 42;
  * @param schema - Juniper schema
  * @returns samples, the same for the same schema
  */
-const samplesOf = (schema: Schema<unknown>): unknown[] =>
+const samplesOf = async (schema: Schema<unknown>): Promise<unknown[]> =>
     fc.sample(makeArbitrary(schema), { numRuns: sampleCount, seed });
 
 const ajv = new Ajv2020({
@@ -93,17 +93,27 @@ const openApiVersions = [
     { openapi: '3.1.0', options: { definitionsPath: '#/components/schemas/' } },
 ] as const;
 
-export default [
-    ...Object.entries(juniperSchemas).map(([name, juniperSchema]) => {
+const fixtures = await Promise.all(
+    Object.entries(juniperSchemas).map(async ([name, juniperSchema]) => {
         const schema = juniperSchema as Schema<unknown>;
         return {
             filePath: `./fixtures/${name}.json`,
             content: {
                 schema: schema.toJSON(),
-                samples: withoutSamples.has(name) ? [] : samplesOf(schema),
+                samples: withoutSamples.has(name) ? [] : await samplesOf(schema),
             },
         };
-    }),
+    })
+);
+
+const openApiSamples = {
+    Address: await samplesOf(openApiSchemas.address),
+    User: await samplesOf(openApiSchemas.user),
+    TreeNode: await samplesOf(openApiSchemas.tree),
+};
+
+export default [
+    ...fixtures,
     ...openApiVersions.map(({ openapi, options }) => ({
         filePath: `./openapi/${openapi}.json`,
         content: {
@@ -115,11 +125,7 @@ export default [
                     schemas: components([openApiSchemas.user, openApiSchemas.tree], options),
                 },
             },
-            samples: {
-                Address: samplesOf(openApiSchemas.address),
-                User: samplesOf(openApiSchemas.user),
-                TreeNode: samplesOf(openApiSchemas.tree),
-            },
+            samples: openApiSamples,
         },
     })),
     ...Object.entries(sampleSchemas).map(([name, { schema, samples, rejected }]) => ({

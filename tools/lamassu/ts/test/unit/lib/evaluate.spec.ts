@@ -354,7 +354,7 @@ const everyFact: readonly FactName[] = [
 suite('evaluate', () => {
     test('Agrees with the reference interpreter once every fact is known', async () => {
         await fc.assert(
-            fc.asyncProperty(conditions, worlds, (condition, world) => {
+            fc.property(conditions, worlds, (condition, world) => {
                 const { node, resource } = compile(condition);
                 expect(
                     asRef(evaluate(node, envOf(resource, world, new Set(everyFact))), resource)
@@ -366,7 +366,7 @@ suite('evaluate', () => {
 
     test('Decides early only when the facts still to load cannot change the answer', async () => {
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 conditions,
                 worlds,
                 fc.subarray([...everyFact]),

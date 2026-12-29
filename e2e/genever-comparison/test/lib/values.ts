@@ -168,7 +168,11 @@ const isDraft2020 = (schema: Json): boolean =>
  * @param count - how many values of each kind, at most
  * @returns the schema, with values it accepts and rejects
  */
-export const valueCase = (schema: Json, seed: number, count: number): ValueCase | null => {
+export const valueCase = async (
+    schema: Json,
+    seed: number,
+    count: number
+): Promise<ValueCase | null> => {
     if (!isDraft2020(schema)) {
         return null;
     }
@@ -183,14 +187,17 @@ export const valueCase = (schema: Json, seed: number, count: number): ValueCase 
     }
     let accepted: Json[] = [];
     try {
-        accepted = fc.sample(makeArbitrary(customSchema<Json>(schema as Record<string, unknown>)), {
-            seed,
-            numRuns: count,
-        });
+        accepted = await fc.sample(
+            makeArbitrary(customSchema<Json>(schema as Record<string, unknown>)),
+            {
+                seed,
+                numRuns: count,
+            }
+        );
     } catch {
         // Nothing (or nothing found in time) matches it, or a match is too large to generate
     }
-    const candidates = fc.sample(
+    const candidates = await fc.sample(
         fc.oneof(
             smallJson,
             accepted.length > 0
@@ -379,17 +386,21 @@ export const checkValueCases = async (cases: readonly ValueCase[]): Promise<Batc
  * @param valuesPerKind - values the schema accepts, and values it rejects, at most, per schema
  * @returns their cases
  */
-const usableCases = (seed: number, count: number, valuesPerKind: number): ValueCase[] => {
+const usableCases = async (
+    seed: number,
+    count: number,
+    valuesPerKind: number
+): Promise<ValueCase[]> => {
     const cases: ValueCase[] = [];
     let offset = 0;
     while (cases.length < count) {
-        const schemas = fc.sample(rootSchemaArbitrary, {
+        const schemas = await fc.sample(rootSchemaArbitrary, {
             seed: seed * 1000 + offset,
             numRuns: count * 4,
         });
         offset++;
         for (const [index, schema] of schemas.entries()) {
-            const item = valueCase(schema, seed + index, valuesPerKind);
+            const item = await valueCase(schema, seed + index, valuesPerKind);
             if (!item) {
                 continue;
             }
@@ -415,4 +426,4 @@ export const decodeBatch = async (
     seed: number,
     count: number,
     valuesPerKind = 6
-): Promise<BatchReport> => checkValueCases(usableCases(seed, count, valuesPerKind));
+): Promise<BatchReport> => checkValueCases(await usableCases(seed, count, valuesPerKind));

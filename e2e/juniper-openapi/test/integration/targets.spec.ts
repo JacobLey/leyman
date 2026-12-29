@@ -82,7 +82,7 @@ const acceptsAllValues = async (
     validate: (value: unknown) => boolean
 ): Promise<void> => {
     await fc.assert(
-        fc.asyncProperty(makeArbitrary(schema), value => validate(value)),
+        fc.property(makeArbitrary(schema), value => validate(value)),
         options
     );
 };

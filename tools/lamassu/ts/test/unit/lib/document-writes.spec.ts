@@ -317,7 +317,7 @@ suite('checkShape of writes', () => {
         })).value;
         const all = pointers(writesDocument).filter(pointer => pointer.includes('/writes'));
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 fc.constantFrom(...all),
                 fc.option(value, { nil: undefined }),
                 (pointer, replacement) => {

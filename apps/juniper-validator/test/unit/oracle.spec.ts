@@ -115,10 +115,10 @@ suite('Oracle', () => {
         this.timeout(30_000);
         const counts = { schemas: 0, conflicting: 0, strict: 0, draft07: 0, values: 0 };
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 generatedSchema,
                 fc.array(randomValue, { maxLength: 8 }),
-                (schema, randomValues) => {
+                async (schema, randomValues) => {
                     counts.schemas++;
                     try {
                         schema.toJSON();
@@ -155,9 +155,9 @@ suite('Oracle', () => {
                         // Keywords draft-07 has no exact form for
                         expect((error as Error).message).to.match(/does not support/v);
                     }
-                    const generated = (() => {
+                    const generated = await (async () => {
                         try {
-                            return fc.sample(makeArbitrary(schema), {
+                            return await fc.sample(makeArbitrary(schema), {
                                 numRuns: 5,
                                 seed: counts.schemas,
                             });

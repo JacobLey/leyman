@@ -69,7 +69,7 @@ suite('Generated values', () => {
         test(`Accepts every value of ${name}`, async () => {
             const validator = makeValidator(schema);
             await fc.assert(
-                fc.asyncProperty(makeArbitrary(schema), value => validator.is(value)),
+                fc.property(makeArbitrary(schema), value => validator.is(value)),
                 options
             );
         });
@@ -90,10 +90,10 @@ suite('Generated values', () => {
         ],
     };
     for (const [name, [schema, numRuns]] of Object.entries(idnSchemas)) {
-        test(`Accepts every value of ${name}, out of thousands`, function (this: Context) {
+        test(`Accepts every value of ${name}, out of thousands`, async function (this: Context) {
             this.timeout(10_000);
             const validator = makeValidator(schema, { formats: idnFormats });
-            const values = fc.sample(makeArbitrary(schema), { numRuns, seed: 7 });
+            const values = await fc.sample(makeArbitrary(schema), { numRuns, seed: 7 });
             expect(values.filter(value => !validator.is(value))).to.deep.equal([]);
         });
     }
@@ -101,7 +101,7 @@ suite('Generated values', () => {
     test('Validating returns the value it was given', async () => {
         const validator = makeValidator(user);
         await fc.assert(
-            fc.asyncProperty(makeArbitrary(user), value => {
+            fc.property(makeArbitrary(user), value => {
                 expect(validator.validate(value)).to.deep.equal({ value });
             }),
             options
@@ -111,7 +111,7 @@ suite('Generated values', () => {
     test('Assigns a missing property its own path, on any value', async () => {
         const validator = makeValidator(user);
         await fc.assert(
-            fc.asyncProperty(makeArbitrary(user), ({ email: _email, ...value }) => {
+            fc.property(makeArbitrary(user), ({ email: _email, ...value }) => {
                 const issues = validator.validate(value).issues ?? [];
                 expect(issues.map(issue => issue.path)).to.deep.equal([['email']]);
             }),

@@ -729,17 +729,16 @@ suite('Test kit', () => {
 
     test('Draws principals of every kind that a gate accepts', async () => {
         await fc.assert(
-            fc.asyncProperty(
-                arbitraryPrincipal(policy, fc.integer({ min: 1, max: 3 })),
-                principal => {
-                    expect(() => gateFor(principal)).not.to.throw();
-                }
-            ),
+            fc.property(arbitraryPrincipal(policy, fc.integer({ min: 1, max: 3 })), principal => {
+                expect(() => gateFor(principal)).not.to.throw();
+            }),
             { seed: 20_261_350 }
         );
-        const kinds = fc
-            .sample(arbitraryPrincipal(policy, fc.constant(1)), { numRuns: 200, seed: 20_261_351 })
-            .map(principal => principal.kind);
+        const principals = await fc.sample(arbitraryPrincipal(policy, fc.constant(1)), {
+            numRuns: 200,
+            seed: 20_261_351,
+        });
+        const kinds = principals.map(principal => principal.kind);
         expect(new Set(kinds)).to.deep.equal(
             new Set(['user', 'delegated', 'service', 'unbounded-service'])
         );

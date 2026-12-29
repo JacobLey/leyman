@@ -349,18 +349,21 @@ const scalar = fc.constantFrom(null, true, 0, 1, 1.5, 2, 3, '', 'a', 'b', 'ab');
 /**
  * JSON values made of the few keys and scalars that the generated schemas tell apart. Checking a value costs far less
  * than compiling a schema, so every schema is checked against all of them.
+ *
+ * @returns the same values on every call
  */
-export const jsonValues: readonly unknown[] = fc.sample(
-    fc.letrec<{ value: unknown }>(tie => ({
-        value: fc.oneof(
-            { maxDepth: 3 },
-            scalar,
-            fc.dictionary(fc.constantFrom(...keys), tie('value'), {
-                maxKeys: 3,
-                noNullPrototype: true,
-            }),
-            fc.array(tie('value'), { maxLength: 3 })
-        ),
-    })).value,
-    { numRuns: 1000, seed: 42 }
-);
+export const sampleJsonValues = async (): Promise<readonly unknown[]> =>
+    fc.sample(
+        fc.letrec<{ value: unknown }>(tie => ({
+            value: fc.oneof(
+                { maxDepth: 3 },
+                scalar,
+                fc.dictionary(fc.constantFrom(...keys), tie('value'), {
+                    maxKeys: 3,
+                    noNullPrototype: true,
+                }),
+                fc.array(tie('value'), { maxLength: 3 })
+            ),
+        })).value,
+        { numRuns: 1000, seed: 42 }
+    );

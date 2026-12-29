@@ -248,8 +248,8 @@ catalogs:
       specifier: ^5.3.0
       version: 5.3.0
     fast-check:
-      specifier: ^4.11.1
-      version: 4.11.1
+      specifier: ^5.0.1
+      version: 5.0.1
     fast-equals:
       specifier: ^6.4.4
       version: 6.4.4
@@ -860,10 +860,10 @@ importers:
         version: 10.17.0(supports-color@10.2.2)
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       juniper-arbitrary:
         specifier: workspace:^
-        version: file:apps/juniper-arbitrary(fast-check@4.11.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@10.2.2)))
+        version: file:apps/juniper-arbitrary(fast-check@5.0.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@10.2.2)))
       load-populate-files:
         specifier: workspace:^
         version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.11)(eslint@10.17.0(supports-color@10.2.2))(prettier@3.10.3)
@@ -939,13 +939,13 @@ importers:
         version: 1.4.0
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       juniper:
         specifier: workspace:^
         version: file:apps/juniper(eslint@10.17.0(supports-color@10.2.2))
       juniper-arbitrary:
         specifier: workspace:^
-        version: file:apps/juniper-arbitrary(fast-check@4.11.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@10.2.2)))
+        version: file:apps/juniper-arbitrary(fast-check@5.0.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@10.2.2)))
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -1076,7 +1076,7 @@ importers:
         version: 1.4.0
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       juniper:
         specifier: workspace:^
         version: file:apps/juniper(eslint@10.17.0(supports-color@8.1.1))
@@ -1146,7 +1146,7 @@ importers:
         version: 1.4.0
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       generated-signature:
         specifier: workspace:^
         version: file:tools/generated-signature/ts(eslint@10.17.0(supports-color@8.1.1))
@@ -1155,7 +1155,7 @@ importers:
         version: file:apps/juniper(eslint@10.17.0(supports-color@8.1.1))
       juniper-arbitrary:
         specifier: workspace:^
-        version: file:apps/juniper-arbitrary(fast-check@4.11.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
+        version: file:apps/juniper-arbitrary(fast-check@5.0.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -1261,10 +1261,10 @@ importers:
         version: 1.4.0
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       juniper-arbitrary:
         specifier: workspace:^
-        version: file:apps/juniper-arbitrary(fast-check@4.11.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
+        version: file:apps/juniper-arbitrary(fast-check@5.0.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
       load-populate-files:
         specifier: workspace:^
         version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.11)(eslint@10.17.0(supports-color@8.1.1))(prettier@3.10.3)
@@ -2053,7 +2053,7 @@ importers:
         version: 0.45.4(@cloudflare/workers-types@5.20261216.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1)
       lamassu:
         specifier: workspace:^
-        version: file:tools/lamassu/ts(fast-check@4.11.1)
+        version: file:tools/lamassu/ts(fast-check@5.0.1)
       pg:
         specifier: 'catalog:'
         version: 8.23.1
@@ -2096,7 +2096,7 @@ importers:
         version: 10.17.0(supports-color@10.2.2)
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -2367,7 +2367,7 @@ importers:
         version: 10.17.0(supports-color@8.1.1)
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       genever-content-mapper:
         specifier: workspace:^
         version: file:apps/genever-content-mapper(@biomejs/biome@2.6.11)(eslint@10.17.0(supports-color@8.1.1))(prettier@3.10.3)
@@ -2376,7 +2376,7 @@ importers:
         version: file:apps/juniper(eslint@10.17.0(supports-color@8.1.1))
       juniper-arbitrary:
         specifier: workspace:^
-        version: file:apps/juniper-arbitrary(fast-check@4.11.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
+        version: file:apps/juniper-arbitrary(fast-check@5.0.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -2831,7 +2831,7 @@ importers:
         version: file:tools/enum-to-array
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       fastify:
         specifier: 'catalog:'
         version: 5.12.10
@@ -2867,13 +2867,13 @@ importers:
         version: file:apps/juniper(eslint@10.17.0(supports-color@8.1.1))
       juniper-arbitrary:
         specifier: workspace:^
-        version: file:apps/juniper-arbitrary(fast-check@4.11.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
+        version: file:apps/juniper-arbitrary(fast-check@5.0.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
       juniper-validator:
         specifier: workspace:^
         version: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
       lamassu:
         specifier: workspace:^
-        version: file:tools/lamassu/ts(fast-check@4.11.1)
+        version: file:tools/lamassu/ts(fast-check@5.0.1)
       lease-cache:
         specifier: workspace:^
         version: file:tools/lease-cache
@@ -3177,13 +3177,13 @@ importers:
         version: 10.17.0(supports-color@8.1.1)
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       juniper:
         specifier: workspace:^
         version: file:apps/juniper(eslint@10.17.0(supports-color@8.1.1))
       juniper-arbitrary:
         specifier: workspace:^
-        version: file:apps/juniper-arbitrary(fast-check@4.11.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
+        version: file:apps/juniper-arbitrary(fast-check@5.0.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
       load-populate-files:
         specifier: workspace:^
         version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.11)(eslint@10.17.0(supports-color@8.1.1))(prettier@3.10.3)
@@ -3246,7 +3246,7 @@ importers:
         version: 10.17.0(supports-color@10.2.2)
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       idempotency-keys:
         specifier: workspace:^
         version: file:tools/idempotency-keys/ts
@@ -3460,7 +3460,7 @@ importers:
         version: 1.4.0
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       genever:
         specifier: workspace:^
         version: file:apps/genever/ts(@biomejs/biome@2.6.11)(eslint@10.17.0(supports-color@8.1.1))(prettier@3.10.3)
@@ -3469,7 +3469,7 @@ importers:
         version: file:apps/juniper(eslint@10.17.0(supports-color@8.1.1))
       juniper-arbitrary:
         specifier: workspace:^
-        version: file:apps/juniper-arbitrary(fast-check@4.11.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
+        version: file:apps/juniper-arbitrary(fast-check@5.0.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
       juniper-validator:
         specifier: workspace:^
         version: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
@@ -3568,7 +3568,7 @@ importers:
         version: 0.30.3(@bufbuild/protobuf@2.17.0)(@cerbos/api@0.11.3)
       '@leyman/demo-lamassu-documents':
         specifier: workspace:^
-        version: file:demos/lamassu-documents(@cloudflare/workers-types@5.20261216.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(fast-check@4.11.1)(kysely@0.29.10)
+        version: file:demos/lamassu-documents(@cloudflare/workers-types@5.20261216.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(fast-check@5.0.1)(kysely@0.29.10)
       '@openfga/sdk':
         specifier: 'catalog:'
         version: 0.9.8(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
@@ -3586,7 +3586,7 @@ importers:
         version: 0.29.10
       lamassu:
         specifier: workspace:^
-        version: file:tools/lamassu/ts(fast-check@4.11.1)
+        version: file:tools/lamassu/ts(fast-check@5.0.1)
       pg:
         specifier: 'catalog:'
         version: 8.23.1
@@ -3689,7 +3689,7 @@ importers:
         version: 10.17.0(supports-color@10.2.2)
       lamassu:
         specifier: workspace:^
-        version: file:tools/lamassu/ts(fast-check@4.11.1)
+        version: file:tools/lamassu/ts(fast-check@5.0.1)
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -3942,13 +3942,13 @@ importers:
         version: file:apps/juniper(eslint@10.17.0(supports-color@8.1.1))
       juniper-arbitrary:
         specifier: workspace:^
-        version: file:apps/juniper-arbitrary(fast-check@4.11.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
+        version: file:apps/juniper-arbitrary(fast-check@5.0.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
       juniper-validator:
         specifier: workspace:^
         version: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1)))
       lamassu:
         specifier: workspace:^
-        version: file:tools/lamassu/ts(fast-check@4.11.1)
+        version: file:tools/lamassu/ts(fast-check@5.0.1)
       lease-cache:
         specifier: workspace:^
         version: file:tools/lease-cache
@@ -5125,7 +5125,7 @@ importers:
         version: 1.4.0
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -5720,7 +5720,7 @@ importers:
         version: 1.4.0
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -5844,7 +5844,7 @@ importers:
         version: 1.4.0
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       juniper:
         specifier: workspace:^
         version: file:apps/juniper(eslint@10.17.0(supports-color@10.2.2))
@@ -5977,13 +5977,13 @@ importers:
         version: 1.4.0
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       juniper:
         specifier: workspace:^
         version: file:apps/juniper(eslint@10.17.0(supports-color@10.2.2))
       juniper-arbitrary:
         specifier: workspace:^
-        version: file:apps/juniper-arbitrary(fast-check@4.11.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@10.2.2)))
+        version: file:apps/juniper-arbitrary(fast-check@5.0.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@10.2.2)))
       juniper-validator:
         specifier: workspace:^
         version: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.17.0(supports-color@10.2.2)))
@@ -6276,7 +6276,7 @@ importers:
         version: 10.17.0(supports-color@8.1.1)
       fast-check:
         specifier: 'catalog:'
-        version: 4.11.1
+        version: 5.0.1
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -11548,9 +11548,9 @@ packages:
     resolution: {integrity: sha512-yblEwXAbGv1VQDmow7s38W77hzAgJAO50ztBLMcUyUBfxv1HC+LGwtiEN+Co6LtlqT/5uwVOxsD4TNIilWhwdQ==}
     engines: {node: '>=4'}
 
-  fast-check@4.11.1:
-    resolution: {integrity: sha512-Kj5b8mS4aSm19XLX0jMewF+uixh57G8Uw2kE5vhjXETUuJzAQ6r3j3c3intUplKjbw4q8nq9UkBHeSHw4gw5tA==}
-    engines: {node: '>=12.17.0'}
+  fast-check@5.0.1:
+    resolution: {integrity: sha512-QhqzI5HwDBlYie0+RelgFvb/M8vadSaq23nAGsVU8KDYrVAog+2xMJ7OOLLhQEsCR4hjQ+UMSNMXaBBnKjZ7fA==}
+    engines: {node: '>=22.12.0'}
 
   fast-decode-uri-component@1.0.1:
     resolution: {integrity: sha512-WKgKWg5eUxvRZGwW8FvfbaH7AXSh2cL+3j5fMGzUMCxWBJ3dV3a7Wz8y2f/uQ0e3B6WmodD3oS54jTQ9HVTIIg==}
@@ -17592,10 +17592,10 @@ snapshots:
     dependencies:
       ky: 2.3.0
 
-  '@leyman/demo-lamassu-documents@file:demos/lamassu-documents(@cloudflare/workers-types@5.20261216.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(fast-check@4.11.1)(kysely@0.29.10)':
+  '@leyman/demo-lamassu-documents@file:demos/lamassu-documents(@cloudflare/workers-types@5.20261216.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(fast-check@5.0.1)(kysely@0.29.10)':
     dependencies:
       drizzle-orm: 0.45.4(@cloudflare/workers-types@5.20261216.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1)
-      lamassu: file:tools/lamassu/ts(fast-check@4.11.1)
+      lamassu: file:tools/lamassu/ts(fast-check@5.0.1)
       pg: 8.23.1
     transitivePeerDependencies:
       - '@aws-sdk/client-rds-data'
@@ -21409,7 +21409,7 @@ snapshots:
       ext-list: 2.2.2
       sort-keys-length: 1.0.1
 
-  fast-check@4.11.1:
+  fast-check@5.0.1:
     dependencies:
       pure-rand: 8.4.2
 
@@ -22288,21 +22288,21 @@ snapshots:
       object.assign: 4.1.7
       object.values: 1.2.1
 
-  juniper-arbitrary@file:apps/juniper-arbitrary(fast-check@4.11.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@10.2.2))):
+  juniper-arbitrary@file:apps/juniper-arbitrary(fast-check@5.0.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@10.2.2))):
     dependencies:
       ajv: 8.20.0
       ajv-formats: 3.0.1(ajv@8.20.0)
       default-import: file:tools/default-import
-      fast-check: 4.11.1
+      fast-check: 5.0.1
       juniper: file:apps/juniper(eslint@10.17.0(supports-color@10.2.2))
       pure-rand: 8.4.2
 
-  juniper-arbitrary@file:apps/juniper-arbitrary(fast-check@4.11.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1))):
+  juniper-arbitrary@file:apps/juniper-arbitrary(fast-check@5.0.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1))):
     dependencies:
       ajv: 8.20.0
       ajv-formats: 3.0.1(ajv@8.20.0)
       default-import: file:tools/default-import
-      fast-check: 4.11.1
+      fast-check: 5.0.1
       juniper: file:apps/juniper(eslint@10.17.0(supports-color@8.1.1))
       pure-rand: 8.4.2
 
@@ -22377,9 +22377,9 @@ snapshots:
 
   kysely@0.29.10: {}
 
-  lamassu@file:tools/lamassu/ts(fast-check@4.11.1):
+  lamassu@file:tools/lamassu/ts(fast-check@5.0.1):
     optionalDependencies:
-      fast-check: 4.11.1
+      fast-check: 5.0.1
 
   langium@4.2.4:
     dependencies:

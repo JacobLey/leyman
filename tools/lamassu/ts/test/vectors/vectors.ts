@@ -686,7 +686,7 @@ const summarize = (call: CallVector): unknown => {
 
 const isSameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-const generatedCases = (): VectorCase[] => {
+const generatedCases = async (): Promise<VectorCase[]> => {
     const maybe = <T>(arbitrary: fc.Arbitrary<T>): fc.Arbitrary<T | null> =>
         fc.option(arbitrary, { nil: null });
     const ids = ['d1', 'd2', 'd3', 'd4'];
@@ -752,71 +752,70 @@ const generatedCases = (): VectorCase[] => {
         facts: Record<string, unknown>;
         resources: { document: { facts: Record<string, unknown> } };
     };
-    return fc
-        .sample(fc.tuple(world, principal, fc.constantFrom(1000, 2000)), {
-            seed: 20_261_210,
-            numRuns: 12,
-        })
-        .map(([values, who, now], index): VectorCase => {
-            const caseWorld = structuredClone(base);
-            caseWorld.facts = {
-                memberWorkspaces: values.memberWorkspaces,
-                adminOrgs: values.adminOrgs,
-                suspended: values.suspended,
-            };
-            caseWorld.resources.document.facts.legalHold = ids.map((id, at) => ({
+    const samples = await fc.sample(fc.tuple(world, principal, fc.constantFrom(1000, 2000)), {
+        seed: 20_261_210,
+        numRuns: 12,
+    });
+    return samples.map(([values, who, now], index): VectorCase => {
+        const caseWorld = structuredClone(base);
+        caseWorld.facts = {
+            memberWorkspaces: values.memberWorkspaces,
+            adminOrgs: values.adminOrgs,
+            suspended: values.suspended,
+        };
+        caseWorld.resources.document.facts.legalHold = ids.map((id, at) => ({
+            key: { id },
+            value: values.holds[at],
+        }));
+        if (values.withShare) {
+            caseWorld.resources.document.facts.share = ids.map((id, at) => ({
                 key: { id },
-                value: values.holds[at],
+                value: values.shares[at],
             }));
-            if (values.withShare) {
-                caseWorld.resources.document.facts.share = ids.map((id, at) => ({
-                    key: { id },
-                    value: values.shares[at],
-                }));
-            } else {
-                delete caseWorld.resources.document.facts.share;
-            }
-            const rows = domainWorld.resources.document.rows;
-            const attachments = domainWorld.resources.attachment.rows;
-            return {
-                now,
-                name: `Generated ${index + 1}`,
-                policy: 'domain',
-                world: caseWorld as MemoryWorld,
-                principal: who,
-                calls: [
-                    {
-                        rows,
-                        call: 'explain',
-                        resource: 'document',
-                        views: ['envelope', 'body'],
-                        expect: [],
-                    },
-                    {
-                        rows,
-                        call: 'filter',
-                        resource: 'document',
-                        views: ['envelope'],
-                        optional: ['body'],
-                        expect: [],
-                    },
-                    {
-                        call: 'explain',
-                        resource: 'attachment',
-                        rows: attachments,
-                        views: ['content'],
-                        expect: [],
-                    },
-                    {
-                        rows,
-                        call: 'fromCopies',
-                        resource: 'document',
-                        views: ['envelope'],
-                        expect: [],
-                    },
-                ],
-            };
-        });
+        } else {
+            delete caseWorld.resources.document.facts.share;
+        }
+        const rows = domainWorld.resources.document.rows;
+        const attachments = domainWorld.resources.attachment.rows;
+        return {
+            now,
+            name: `Generated ${index + 1}`,
+            policy: 'domain',
+            world: caseWorld as MemoryWorld,
+            principal: who,
+            calls: [
+                {
+                    rows,
+                    call: 'explain',
+                    resource: 'document',
+                    views: ['envelope', 'body'],
+                    expect: [],
+                },
+                {
+                    rows,
+                    call: 'filter',
+                    resource: 'document',
+                    views: ['envelope'],
+                    optional: ['body'],
+                    expect: [],
+                },
+                {
+                    call: 'explain',
+                    resource: 'attachment',
+                    rows: attachments,
+                    views: ['content'],
+                    expect: [],
+                },
+                {
+                    rows,
+                    call: 'fromCopies',
+                    resource: 'document',
+                    views: ['envelope'],
+                    expect: [],
+                },
+            ],
+        };
+    });
 };
 
 /**
@@ -825,11 +824,11 @@ const generatedCases = (): VectorCase[] => {
  *
  * @returns the policies by id, and the cases using them
  */
-const randomPolicyCases = (): {
+const randomPolicyCases = async (): Promise<{
     readonly policies: Readonly<Record<string, PolicyDocument>>;
     readonly cases: readonly (VectorCase & { readonly withoutLoad: readonly string[] })[];
-} => {
-    const samples = fc.sample(
+}> => {
+    const samples = await fc.sample(
         fc.tuple(randomPolicy, randomWorld, randomPrincipal, fc.constantFrom(1000, 2000)),
         { seed: 20_261_211, numRuns: 6 }
     );
@@ -893,13 +892,13 @@ const labPrincipal = fc.oneof(
     scopeLabPrincipal
 );
 
-const scopeLabCases = (): {
+const scopeLabCases = async (): Promise<{
     readonly policies: Readonly<Record<string, PolicyDocument>>;
     readonly cases: readonly (VectorCase & {
         readonly rows: readonly Readonly<Record<string, unknown>>[];
     })[];
-} => {
-    const samples = fc.sample(
+}> => {
+    const samples = await fc.sample(
         fc.tuple(
             scopeLabPolicy,
             fc.array(fc.tuple(scopeLabWorld, labPrincipal, fc.integer({ min: 0, max: 4 })), {
@@ -1015,10 +1014,11 @@ export const computeVectors = async (specVersion: string): Promise<AllVectors> =
     if (mismatches.length > 0) {
         throw new Error(mismatches.join('\n'));
     }
-    for (const vectorCase of generatedCases()) {
+    const generatedVectorCases = await generatedCases();
+    for (const vectorCase of generatedVectorCases) {
         computed.push(await runCase(compiled[vectorCase.policy]!, vectorCase));
     }
-    const random = randomPolicyCases();
+    const random = await randomPolicyCases();
     for (const [id, document] of Object.entries(random.policies)) {
         compiled[id] = definePolicy(document);
     }
@@ -1063,7 +1063,7 @@ export const computeVectors = async (specVersion: string): Promise<AllVectors> =
         }
         computed.push(result);
     }
-    const lab = scopeLabCases();
+    const lab = await scopeLabCases();
     for (const [id, document] of Object.entries(lab.policies)) {
         compiled[id] = definePolicy(document, { code: implementationsOf(scopeLabCodeMap) });
     }

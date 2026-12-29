@@ -99,7 +99,7 @@ suite('Reference model', () => {
         // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
         this.timeout(10_000);
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 policies,
                 randomWorld,
                 randomPrincipal,
@@ -142,7 +142,7 @@ suite('Reference model', () => {
         // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
         this.timeout(10_000);
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 policies,
                 randomWorld,
                 fc.constantFrom(...users),
@@ -183,7 +183,7 @@ suite('Reference model', () => {
             loads: fc.subarray(['folder', 'document'] as const),
         });
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 policies,
                 randomWorld,
                 optional,
@@ -238,7 +238,7 @@ suite('Reference model', () => {
         // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
         this.timeout(10_000);
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 policies,
                 randomWorld,
                 fc.constantFrom('delegated', 'service', 'unbounded-service'),

@@ -39,11 +39,11 @@ const withoutValues = new Set(['never']);
  * @param name - name of the schema exported by the fixtures
  * @returns diagnostics
  */
-const typeCheckValues = (name: string): string[] => {
+const typeCheckValues = async (name: string): Promise<string[]> => {
     const schema = fixtures[name as keyof typeof fixtures] as Schema<unknown>;
     // eslint-disable-next-line unicorn/prefer-structured-clone -- Only the serialized text survives, as if read from a file
     const json: unknown = JSON.parse(JSON.stringify(schema.toJSON()));
-    const values = fc.sample(makeArbitrary(schema), { numRuns: 25, seed: 42 });
+    const values = await fc.sample(makeArbitrary(schema), { numRuns: 25, seed: 42 });
 
     return typeCheck({
         'generated.ts': genever(json, { strict: false }),
@@ -66,8 +66,8 @@ const typeCheckValues = (name: string): string[] => {
 suite('Generated types accept every value the schema accepts', () => {
     const names = Object.keys(fixtures).filter(name => !withoutValues.has(name));
     for (const name of names) {
-        test(name, () => {
-            expect(assignability(typeCheckValues(name))).to.deep.equal([]);
+        test(name, async () => {
+            expect(assignability(await typeCheckValues(name))).to.deep.equal([]);
         });
     }
 });

@@ -240,7 +240,7 @@ catalog:
   eslint-config-prettier: ^10.2.0
   expect-type: ^1.4.0
   fast-xml-parser: ^5.12.1
-  fast-check: ^4.11.1
+  fast-check: ^5.0.1
   fast-equals: ^6.4.4
   fastify: ^5.12.10
   find-up: ^8.0.0

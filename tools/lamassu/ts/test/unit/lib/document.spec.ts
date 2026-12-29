@@ -341,7 +341,7 @@ suite('checkShape', () => {
         })).value;
         const all = pointers(domainDocument);
         await fc.assert(
-            fc.asyncProperty(
+            fc.property(
                 fc.constantFrom(...all),
                 fc.option(value, { nil: undefined }),
                 (pointer, replacement) => {
