@@ -578,6 +578,32 @@ suite('container', () => {
                         message: `Circular dependencies detected in container: A->haywire-id(named: list, list). ${cycleHint}`,
                     });
             });
+
+            test('Through several elements of a list', () => {
+                const listId = identifier<number>().named('list').list();
+                const container = createContainer(
+                    createModule(
+                        bind(listId)
+                            .withDependencies([A])
+                            .withProvider(() => 1)
+                    )
+                        .addBinding(
+                            bind(listId)
+                                .withDependencies([D])
+                                .withProvider(() => 2)
+                        )
+                        .addBinding(bind(A).withDependencies([listId]).withConstructorProvider())
+                        .addBinding(bind(D).withDependencies([listId]).withConstructorProvider())
+                );
+
+                expect(() => {
+                    container.check();
+                })
+                    .to.throw(HaywireCircularDependencyError)
+                    .that.contains({
+                        message: `Circular dependencies detected in container: A->haywire-id(named: list, list), D->haywire-id(named: list, list). ${cycleHint}`,
+                    });
+            });
         });
 
         suite('Sync providers', () => {

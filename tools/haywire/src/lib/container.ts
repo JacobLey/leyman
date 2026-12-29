@@ -1273,9 +1273,8 @@ export class Container<Outputs extends [Extendable]> {
      *              If never crossed a non-propagating supplier boundary, it is safe
      *              else flag this is as circular
      *
-     * We can optimize the _safe_ paths a bit.
-     * If we know `A` is not flagged as a circular, then any time `A` comes up in the check, we can immediately declare the chain safe.
-     * However we cannot do the same for _unsafe_ paths (which matters less, since performance in the case that eventually throws an error is less important).
+     * Once every route from `A` has been checked, every circular chain it can reach has been found, so any time `A` comes up
+     * again there is nothing left to find that way.
      *
      * example: `A` depends on `B`, `B` depends on `C`, and `C` depends on `B`.
      * Both `B` and `C` are unsafe circulars. However this is not `A`'s fault, and should be excluded from the reporting.
@@ -1283,7 +1282,7 @@ export class Container<Outputs extends [Extendable]> {
      * @throws {HaywireCircularDependencyError} when dependencies found to be circularly dependent on themselves. The chains provided are unique.
      */
     #checkForCircular(): void {
-        const safeOutputs = new Set<GenericBaseHaywireId>();
+        const finishedOutputs = new Set<GenericBaseHaywireId>();
         const circularPaths: GenericHaywireId[][] = [];
         const singletonScopes = new Set([eagerSingletonScope, singletonScope]);
         const requestScopes = new Set([eagerRequestScope, requestScope]);
@@ -1326,22 +1325,21 @@ export class Container<Outputs extends [Extendable]> {
             return false;
         };
 
-        // How many cycles the walk has reached so far. An output safe with none below it stays safe on any other route,
-        // since reaching a cycle from there would mean reaching one from here. One with a cycle below it isn't recorded,
-        // since whether a cycle is safe depends on the chain that closes it.
+        // How many cycles the walk has reached so far. An output with none below it is finished, whichever route led to it,
+        // since reaching a cycle from there would mean reaching one from here. One with a cycle below it is only finished
+        // when the walk started from it, since the route here ends early at the outputs already on it.
         let cyclesReached = 0;
 
-        const isOutputSafe = (
+        // Walks every route from an output, never stopping at a circular one, so that all circular paths are collected
+        const collectCircularPaths = (
             dependencyId: GenericHaywireId,
             evaluatedOutputIds: Set<GenericBaseHaywireId>,
             dependencyChain: ChainLink[]
-        ): boolean => {
+        ): void => {
             const baseId = dependencyId.baseId();
-            if (safeOutputs.has(baseId)) {
-                return true;
+            if (finishedOutputs.has(baseId)) {
+                return;
             }
-
-            const bindings = this.#bindingsOf(baseId);
 
             if (evaluatedOutputIds.has(baseId)) {
                 ++cyclesReached;
@@ -1356,46 +1354,31 @@ export class Container<Outputs extends [Extendable]> {
                     }
                     return isFoundCircular;
                 });
-                if (isChainSafe(circularChain)) {
-                    return true;
+                if (!isChainSafe(circularChain)) {
+                    circularPaths.push(circularChain.map(link => link.outgoing));
                 }
-                circularPaths.push(circularChain.map(link => link.outgoing));
-                return false;
+                return;
             }
 
             const cyclesBefore = cyclesReached;
-            const isEveryBindingSafe = bindings.every(binding => {
-                const evaluatedOutputIdsForBinding = new Set(evaluatedOutputIds);
-                evaluatedOutputIdsForBinding.add(baseId);
-                let isSafe = true;
+            const evaluatedOutputIdsForBindings = new Set([...evaluatedOutputIds, baseId]);
+            for (const binding of this.#bindingsOf(baseId)) {
                 for (const nextDependencyId of binding.dependencyIds) {
-                    const dependencyChainForBinding = [
+                    collectCircularPaths(nextDependencyId, evaluatedOutputIdsForBindings, [
                         ...dependencyChain,
                         { binding, outgoing: nextDependencyId },
-                    ];
-                    // Evaluate the recursion first (never short-circuit) so that every
-                    // dependency is explored and all circular paths are collected, not just
-                    // the first unsafe one.
-                    isSafe =
-                        isOutputSafe(
-                            nextDependencyId,
-                            evaluatedOutputIdsForBinding,
-                            dependencyChainForBinding
-                        ) && isSafe;
+                    ]);
                 }
-                return isSafe;
-            });
-            if (isEveryBindingSafe && cyclesReached === cyclesBefore) {
-                safeOutputs.add(baseId);
             }
-            return isEveryBindingSafe;
+            if (cyclesReached === cyclesBefore) {
+                finishedOutputs.add(baseId);
+            }
         };
 
         for (const binding of this.#bindings) {
             const baseId = binding.outputId.baseId();
-            if (isOutputSafe(baseId, new Set(), [])) {
-                safeOutputs.add(baseId);
-            }
+            collectCircularPaths(baseId, new Set(), []);
+            finishedOutputs.add(baseId);
         }
 
         if (circularPaths.length > 0) {
