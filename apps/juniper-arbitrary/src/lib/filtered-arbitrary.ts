@@ -10,6 +10,15 @@ import { UnsatisfiableSchemaError } from './errors.js';
 const maxAttempts = 1000;
 
 /**
+ * What `shrink` returns: a `Stream` in fast-check 4 and a native iterator in 5. Both have the
+ * `filter` used here, so one source supports either major
+ * ([migration guide](https://fast-check.dev/docs/migration-guide/from-4.x-to-5.x/#replace-stream)).
+ *
+ * @template T type of the values
+ */
+type Shrinks<T> = ReturnType<fc.Arbitrary<T>['shrink']>;
+
+/**
  * `.filter()` for a predicate that may never pass. fast-check's retries forever, so a schema
  * nothing can satisfy would hang the test run rather than fail it.
  *
@@ -44,7 +53,7 @@ class FilteredArbitrary<T> extends fc.Arbitrary<T> {
         return this.#arbitrary.canShrinkWithoutContext(value) && this.#isValid(value);
     }
 
-    public override shrink(value: T, context: unknown): fc.Stream<fc.Value<T>> {
+    public override shrink(value: T, context: unknown): Shrinks<T> {
         return this.#arbitrary.shrink(value, context).filter(shrunk => this.#isValid(shrunk.value));
     }
 }
@@ -94,7 +103,7 @@ export class LazyArbitrary<T> extends fc.Arbitrary<T> {
         return this.#resolve().canShrinkWithoutContext(value);
     }
 
-    public override shrink(value: T, context: unknown): fc.Stream<fc.Value<T>> {
+    public override shrink(value: T, context: unknown): Shrinks<T> {
         return this.#resolve().shrink(value, context);
     }
 }
@@ -173,7 +182,7 @@ class UniqueArrayArbitrary<T> extends fc.Arbitrary<T[]> {
         return this.#arrays.canShrinkWithoutContext(value);
     }
 
-    public override shrink(value: T[], context: unknown): fc.Stream<fc.Value<T[]>> {
+    public override shrink(value: T[], context: unknown): Shrinks<T[]> {
         return this.#arrays.shrink(value, context);
     }
 
