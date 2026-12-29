@@ -60,10 +60,10 @@ jobs:
           args: starter-audit
 
   # Opens an issue when a scheduled run fails, comments on it for each one that fails after, and closes it once one
-  # passes. A run started by hand reports nothing: whoever started it is watching
+  # passes. A run of main started by hand closes it too, but never reports a failure: whoever started it is watching
   report-failure:
     needs: [fork-manifest, starter]
-    if: ${{ !cancelled() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

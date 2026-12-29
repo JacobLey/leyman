@@ -88,7 +88,7 @@ Measured during the 2026-11-01 CI audit (60 runs; `test` on a `main` push had a 
 
 ## Scheduled runs
 
-Nobody watches a scheduled run, so each scheduled workflow ends in a `report-failure` job, which needs the jobs the run is judged by and runs [`report-scheduled-run.sh`](../../../leyman/main/scripts/report-scheduled-run.sh). It opens an issue when a run on `main` fails, comments on it for each one that fails after, and closes it once one passes, so a workflow never has more than one open. The issue is found by its title, so give each workflow its own (`TITLE`). A canceled run reports nothing, nor does a push, a pull request or a run started by hand. A new scheduled workflow copies the job, which alone has `issues: write`.
+Nobody watches a scheduled run, so each scheduled workflow ends in a `report-failure` job, which needs the jobs the run is judged by and runs [`report-scheduled-run.sh`](../../../leyman/main/scripts/report-scheduled-run.sh). It opens an issue when a run on `main` fails, comments on it for each one that fails after, and closes it once one passes, so a workflow never has more than one open. The issue is found by its title, so give each workflow its own (`TITLE`). A run of `main` started by hand closes the issue when it passes, so a fix needn't wait for the next scheduled run, but doesn't report a failure. A canceled run reports nothing, nor does a push or a pull request. A new scheduled workflow copies the job, which alone has `issues: write`: from `ci.yml` if it also runs on a push or a pull request, since the job's `if` is what keeps those from closing the issue.
 
 <!-- fork-manifest:repo-only -->
 

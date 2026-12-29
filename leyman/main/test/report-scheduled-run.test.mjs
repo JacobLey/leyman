@@ -53,7 +53,7 @@ suite('report-scheduled-run', options, () => {
 
     afterEach(() => rm(directory, { recursive: true, force: true }));
 
-    const report = async (results, { pages = [[]], status = '0' } = {}) => {
+    const report = async (results, { event = 'schedule', pages = [[]], status = '0' } = {}) => {
         await writeFile(
             path.join(directory, 'pages'),
             pages.map(page => JSON.stringify(page)).join('\n')
@@ -70,6 +70,7 @@ suite('report-scheduled-run', options, () => {
                 GITHUB_SERVER_URL: 'https://github.com',
                 GITHUB_REPOSITORY: 'owner/repo',
                 GITHUB_RUN_ID: '42',
+                GITHUB_EVENT_NAME: event,
                 TITLE: title,
                 NEEDS: JSON.stringify(needs),
             },
@@ -141,6 +142,31 @@ suite('report-scheduled-run', options, () => {
             `[This run](${runUrl}) passed.`,
         ]);
     });
+
+    test('Closes the open issue once a run started by hand passes', async () => {
+        const { status, call } = await report(
+            { test: 'success' },
+            { event: 'workflow_dispatch', pages: [[{ number: 7, title }]] }
+        );
+
+        assert.equal(status, 0);
+        assert.deepEqual(call.slice(0, 3), ['issue', 'close', '7']);
+    });
+
+    for (const [state, issues] of [
+        ['no issue', []],
+        ['an issue', [{ number: 7, title }]],
+    ]) {
+        test(`Reports no failure of a run started by hand with ${state} open`, async () => {
+            const { status, call } = await report(
+                { test: 'failure' },
+                { event: 'workflow_dispatch', pages: [issues] }
+            );
+
+            assert.equal(status, 0);
+            assert.deepEqual(call, []);
+        });
+    }
 
     test('Does nothing when a run passes with no issue open', async () => {
         const { status, call } = await report(
