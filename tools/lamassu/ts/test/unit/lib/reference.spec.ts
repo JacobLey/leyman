@@ -8,6 +8,7 @@ import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { LamassuUsageError } from '#internal/lib/errors.js';
 import { createGate, definePolicy, memorySources } from '#internal/lib/policy.js';
+import { asyncProperty } from '#test/helpers/async-property.js';
 import { domainDocument } from '#test/helpers/domain.js';
 import { isMissingRequired, randomPolicy, referenceVerdicts } from '#test/helpers/reference.js';
 import { pickRows, randomPrincipal, randomRequest, randomWorld } from '#test/helpers/world.js';
@@ -99,7 +100,7 @@ suite('Reference model', () => {
         // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
         this.timeout(10_000);
         await fc.assert(
-            fc.property(
+            asyncProperty(
                 policies,
                 randomWorld,
                 randomPrincipal,
@@ -142,7 +143,7 @@ suite('Reference model', () => {
         // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
         this.timeout(10_000);
         await fc.assert(
-            fc.property(
+            asyncProperty(
                 policies,
                 randomWorld,
                 fc.constantFrom(...users),
@@ -183,7 +184,7 @@ suite('Reference model', () => {
             loads: fc.subarray(['folder', 'document'] as const),
         });
         await fc.assert(
-            fc.property(
+            asyncProperty(
                 policies,
                 randomWorld,
                 optional,
@@ -238,7 +239,7 @@ suite('Reference model', () => {
         // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
         this.timeout(10_000);
         await fc.assert(
-            fc.property(
+            asyncProperty(
                 policies,
                 randomWorld,
                 fc.constantFrom('delegated', 'service', 'unbounded-service'),

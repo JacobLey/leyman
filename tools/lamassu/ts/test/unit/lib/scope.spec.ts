@@ -16,6 +16,7 @@ import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { LamassuUsageError } from '#internal/lib/errors.js';
 import { createGate, definePolicy, describePolicy, memorySources } from '#internal/lib/policy.js';
+import { asyncProperty } from '#test/helpers/async-property.js';
 import { domainDocument } from '#test/helpers/domain.js';
 import { isMissingRequired, randomPolicy, subjectOf } from '#test/helpers/reference.js';
 import {
@@ -136,7 +137,7 @@ suite('Scope', () => {
         this.timeout(10_000);
         const counts = { runs: 0, exact: 0 };
         await fc.assert(
-            fc.property(
+            asyncProperty(
                 policies,
                 randomWorld,
                 randomPrincipal,
@@ -177,7 +178,7 @@ suite('Scope', () => {
         this.timeout(10_000);
         const counts = { runs: 0, exact: 0 };
         await fc.assert(
-            fc.property(
+            asyncProperty(
                 scopeLabPolicy,
                 scopeLabWorld,
                 scopeLabPrincipal,

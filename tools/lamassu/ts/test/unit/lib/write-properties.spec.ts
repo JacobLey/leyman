@@ -8,6 +8,7 @@ import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { LamassuApplyError, LamassuUsageError } from '#internal/lib/errors.js';
 import { createGate, definePolicy, memorySources } from '#internal/lib/policy.js';
+import { asyncProperty } from '#test/helpers/async-property.js';
 import { writesDocument, writesWorld } from '#test/helpers/writes-domain.js';
 
 type Row = Readonly<Record<string, unknown>>;
@@ -187,7 +188,7 @@ suite('Write properties', () => {
         // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
         this.timeout(10_000);
         await fc.assert(
-            fc.property(
+            asyncProperty(
                 world,
                 fc.constantFrom(...users),
                 scope,
@@ -214,7 +215,7 @@ suite('Write properties', () => {
 
     test('A service writing about a user writes nothing the user could not, and only ops in its scope', async () => {
         await fc.assert(
-            fc.property(
+            asyncProperty(
                 world,
                 fc.constantFrom(...users),
                 scope,
@@ -241,7 +242,7 @@ suite('Write properties', () => {
 
     test('A scope that lists everything writes exactly what its user writes', async () => {
         await fc.assert(
-            fc.property(
+            asyncProperty(
                 world,
                 fc.constantFrom(...users),
                 request,
@@ -314,7 +315,7 @@ suite('Write properties', () => {
 
         test('Any column written otherwise fails the apply', async () => {
             await fc.assert(
-                fc.property(
+                asyncProperty(
                     approvable,
                     fc.constantFrom(
                         'id',
@@ -346,7 +347,7 @@ suite('Write properties', () => {
 
         test('The row exactly as approved applies, once, and only on the gate that approved it', async () => {
             await fc.assert(
-                fc.property(approvable, async ({ request: given, written }) => {
+                asyncProperty(approvable, async ({ request: given, written }) => {
                     const gate = gateOf(writesWorld, ada);
                     const other = gateOf(writesWorld, ada);
                     const decided = await gate.authorize('document', given);

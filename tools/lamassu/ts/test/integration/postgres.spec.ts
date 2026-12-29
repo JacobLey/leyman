@@ -9,6 +9,7 @@ import { suite } from 'mocha-chain';
 import { LamassuUsageError } from '#internal/lib/errors.js';
 import { createGate, definePolicy, memorySources } from '#internal/lib/policy.js';
 import { createPostgresTranslator } from '#internal/lib/postgres.js';
+import { asyncProperty } from '#test/helpers/async-property.js';
 import { withDatabase } from '#test/helpers/database.js';
 import { compareBy } from '#test/helpers/order.js';
 import { subjectOf } from '#test/helpers/reference.js';
@@ -203,7 +204,7 @@ suite('createPostgresTranslator', () => {
         async ({ client }) => {
             const counts = { runs: 0, exact: 0 };
             await fc.assert(
-                fc.property(
+                asyncProperty(
                     scopeLabPolicy,
                     scopeLabWorld,
                     scopeLabPrincipal,
@@ -354,7 +355,7 @@ suite('createPostgresTranslator', () => {
             const time = fc.option(fc.constantFrom(-1, 0, 1, 1_800_000_000_000), { nil: null });
             const ids = [1, 2, 3, 4];
             await fc.assert(
-                fc.property(
+                asyncProperty(
                     fc.constantFrom('eq', 'ne', 'lt', 'le', 'gt', 'ge'),
                     fc.constantFrom(...operands),
                     fc.constantFrom(...operands),
@@ -630,7 +631,7 @@ suite('createPostgresTranslator, with composite keys', () => {
             const policy = definePolicy(compositeDocument);
             const translator = createPostgresTranslator(policy, compositeBindings);
             await fc.assert(
-                fc.property(
+                asyncProperty(
                     compositeWorld,
                     fc.integer({ min: 1, max: 3 }),
                     fc.constantFrom('asc' as const, 'desc' as const),

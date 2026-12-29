@@ -16,6 +16,7 @@ import {
     LamassuUsageError,
 } from '#internal/lib/errors.js';
 import { createGate, definePolicy, memorySources } from '#internal/lib/policy.js';
+import { asyncProperty } from '#test/helpers/async-property.js';
 import { domainDocument } from '#test/helpers/domain.js';
 import { isOpen, labDocument, labItems, labPolicy, labWorld } from '#test/helpers/lab.js';
 import {
@@ -3360,7 +3361,7 @@ suite('gate', () => {
 
         test('Explain mode decides as normal mode does, and leaves no rule unevaluated', async () => {
             await fc.assert(
-                fc.property(
+                asyncProperty(
                     randomWorld,
                     randomPrincipal,
                     randomRequest,
@@ -3478,7 +3479,7 @@ suite('gate', () => {
 
         test('Gives results that never depend on what the gate was asked before', async () => {
             await fc.assert(
-                fc.property(
+                asyncProperty(
                     randomWorld,
                     randomPrincipal,
                     fc.array(randomCall, { minLength: 1, maxLength: 4 }),

@@ -11,6 +11,7 @@ import { suite, test } from 'mocha-chain';
 import { LamassuDeniedError, LamassuLoaderError, LamassuUsageError } from '#internal/lib/errors.js';
 import { createGate, definePolicy, describePolicy, memorySources } from '#internal/lib/policy.js';
 import { unchecked } from '#internal/lib/unchecked.js';
+import { asyncProperty } from '#test/helpers/async-property.js';
 import { domainDocument } from '#test/helpers/domain.js';
 import { compareBy, rowsAfter } from '#test/helpers/order.js';
 import { subjectOf } from '#test/helpers/reference.js';
@@ -88,7 +89,7 @@ suite('Paging', () => {
         // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
         this.timeout(10_000);
         await fc.assert(
-            fc.property(
+            asyncProperty(
                 scopeLabPolicy,
                 scopeLabWorld,
                 scopeLabPrincipal,
@@ -230,7 +231,7 @@ suite('Paging', () => {
             audit: () => {},
         });
         await fc.assert(
-            fc.property(
+            asyncProperty(
                 scopeLabWorld,
                 fc.integer({ min: 1, max: 4 }),
                 fc.shuffledSubarray(['level', 'flag', 'dueAt'], { minLength: 1 }),
