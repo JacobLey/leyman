@@ -35,8 +35,14 @@ import { canonicalJson, isJsonEqual } from '#internal/lib/json.js';
 import { SchemaIndex } from '#internal/lib/refs.js';
 import { scalarValue, stringUnit } from '#internal/lib/strings.js';
 
+// Rejects when drawing fails, on every fast-check the peer range allows: 5's `sample` rejects, while 4's throws
+const draw = async <T>(
+    arbitrary: fc.Arbitrary<T>,
+    settings: { readonly numRuns: number; readonly seed: number }
+): Promise<T[]> => fc.sample(arbitrary, settings);
+
 const sample = async <T>(schema: Schema<T>): Promise<T[]> =>
-    fc.sample(makeArbitrary(schema), { numRuns: 200, seed: 42 });
+    draw(makeArbitrary(schema), { numRuns: 200, seed: 42 });
 
 const addFormats = defaultImport(ajvFormats);
 
@@ -764,7 +770,8 @@ suite('makeArbitrary', () => {
 
         test('numbers at any magnitude', async () => {
             await fc.assert(
-                fc.property(
+                // eslint-disable-next-line @typescript-eslint/no-deprecated -- the only name that awaits its predicate on fast-check 4
+                fc.asyncProperty(
                     fc.double({ min: -1e30, max: 1e30, noNaN: true }),
                     fc.constantFrom(null, 1, 3, 0.5, 1e20),
                     fc.boolean(),
@@ -2304,7 +2311,7 @@ suite('makeArbitrary', () => {
         for (const [name, schema] of Object.entries(rarelyMatches)) {
             test(`when generating: ${name}`, async () => {
                 const arbitrary = makeArbitrary(schema);
-                await expect(fc.sample(arbitrary, { numRuns: 1, seed: 42 })).to.be.rejectedWith(
+                await expect(draw(arbitrary, { numRuns: 1, seed: 42 })).to.be.rejectedWith(
                     UnsatisfiableSchemaError
                 );
             });
@@ -2340,7 +2347,7 @@ suite('makeArbitrary', () => {
                 },
             });
             const thrown: unknown = await expect(
-                fc.sample(makeArbitrary(schema), { numRuns: 200, seed: 42 })
+                draw(makeArbitrary(schema), { numRuns: 200, seed: 42 })
             ).to.be.rejectedWith(
                 UnsatisfiableSchemaError,
                 /^Recursion never bottoms out \(at #\/properties\/b\//v
@@ -2357,7 +2364,7 @@ suite('makeArbitrary', () => {
             });
             const arbitrary = makeArbitrary(schema);
             const thrown: unknown = await expect(
-                fc.sample(arbitrary, { numRuns: 1, seed: 42 })
+                draw(arbitrary, { numRuns: 1, seed: 42 })
             ).to.be.rejectedWith(UnsatisfiableSchemaError);
             expect(thrown).to.have.property('path', '#/properties/a');
         });
@@ -2480,7 +2487,7 @@ suite('makeArbitrary', () => {
                 required: ['a'],
             });
             const thrown: unknown = await expect(
-                fc.sample(makeArbitrary(schema), { numRuns: 1, seed: 42 })
+                draw(makeArbitrary(schema), { numRuns: 1, seed: 42 })
             ).to.be.rejectedWith(
                 UnsatisfiableSchemaError,
                 /^Found 2 distinct items in \d+ draws, 3 needed: the last 1000 found nothing new \(at #\/properties\/a\/uniqueItems\)$/v
@@ -2499,9 +2506,7 @@ suite('makeArbitrary', () => {
             const schema = arraySchema(stringSchema().pattern('^[a-z]{2}$'))
                 .uniqueItems(true)
                 .minItems(677);
-            await expect(
-                fc.sample(makeArbitrary(schema), { numRuns: 1, seed: 42 })
-            ).to.be.rejectedWith(
+            await expect(draw(makeArbitrary(schema), { numRuns: 1, seed: 42 })).to.be.rejectedWith(
                 UnsatisfiableSchemaError,
                 // 16 times as many draws in a row as items found, plus one
                 /^Found 676 distinct items in \d+ draws, 677 needed: the last 10832 found nothing new/v
@@ -2582,7 +2587,7 @@ suite('makeArbitrary', () => {
                 minProperties: 2,
             });
             const thrown: unknown = await expect(
-                fc.sample(makeArbitrary(schema), { numRuns: 1, seed: 42 })
+                draw(makeArbitrary(schema), { numRuns: 1, seed: 42 })
             ).to.be.rejectedWith(UnsatisfiableSchemaError);
             expect(thrown).to.have.property('path', '#/propertyNames');
         });
@@ -2604,7 +2609,7 @@ suite('makeArbitrary', () => {
                 '#/a'
             );
             const thrown: unknown = await expect(
-                fc.sample(arbitrary, { numRuns: 1, seed: 42 })
+                draw(arbitrary, { numRuns: 1, seed: 42 })
             ).to.be.rejectedWith(UnsatisfiableSchemaError);
             expect(thrown).to.have.property(
                 'message',
@@ -2618,7 +2623,7 @@ suite('makeArbitrary', () => {
                 throw new RangeError('Maximum call stack size exceeded');
             }, '#/a');
             const thrown: unknown = await expect(
-                fc.sample(arbitrary, { numRuns: 1, seed: 42 })
+                draw(arbitrary, { numRuns: 1, seed: 42 })
             ).to.be.rejectedWith(UnsatisfiableSchemaError);
             expect(thrown).to.have.property('message', 'Recursion never bottoms out (at #/a)');
         });
@@ -2628,7 +2633,7 @@ suite('makeArbitrary', () => {
             const arbitrary = new LazyArbitrary(() => {
                 throw error;
             }, '#/a');
-            await expect(fc.sample(arbitrary, { numRuns: 1, seed: 42 })).to.be.rejectedWith(error);
+            await expect(draw(arbitrary, { numRuns: 1, seed: 42 })).to.be.rejectedWith(error);
         });
 
         test('a schema the meta-schema rejects', () => {
