@@ -695,9 +695,9 @@ export class Container<Outputs extends [Extendable]> {
                         replaceInPlace(cloned.#bindings, existingListBinding, binding);
 
                         if (cloned.#wired) {
+                            // Preloading walks this map. The others are only read by binding, and nothing leads to
+                            // the placeholder anymore, so what they hold for it can stay.
                             cloned.#singletonMap.delete(existingListBinding);
-                            cloned.#requestMap.delete(existingListBinding);
-                            cloned.#asyncReach.delete(existingListBinding);
 
                             const upstreamDependents =
                                 cloned.#upstreamDependents.get(existingListBinding)!;
@@ -712,16 +712,13 @@ export class Container<Outputs extends [Extendable]> {
                                 );
                             }
                         }
-
-                        cloned.#upstreamDependents.delete(existingListBinding);
                     }
 
                     const existingListBindings = cloned.#baseIdToListBindings.get(
                         binding.outputId.baseId()
                     )!;
-                    // A temp binding is a placeholder for a missing provider; it has already been
-                    // pruned from `#bindings`/`#requestMap` above, so it must not linger in the
-                    // resolved list (otherwise resolution dereferences a binding with no request map).
+                    // A temp binding is a placeholder for a missing provider, which throws when called, so it must
+                    // not linger in the resolved list.
                     cloned.#baseIdToListBindings.set(binding.outputId.baseId(), [
                         ...existingListBindings.filter(
                             existing => !(existing instanceof TempBinding)
@@ -738,8 +735,8 @@ export class Container<Outputs extends [Extendable]> {
                         replaceInPlace(cloned.#bindings, existingBinding, binding);
 
                         if (cloned.#wired) {
+                            // As for a list, the only map to clear
                             cloned.#singletonMap.delete(existingBinding);
-                            cloned.#asyncReach.delete(existingBinding);
 
                             const upstreamDependents =
                                 cloned.#upstreamDependents.get(existingBinding)!;
@@ -753,7 +750,6 @@ export class Container<Outputs extends [Extendable]> {
                                     replaceBinding(cloned.#singletonMap.get(dependent)!)
                                 );
                             }
-                            cloned.#upstreamDependents.delete(existingBinding);
                         }
                     } else {
                         // Non-list cannot have overlapping implementations
@@ -924,12 +920,10 @@ export class Container<Outputs extends [Extendable]> {
                 continue;
             }
             // The bindings of a list share its id, so each is numbered in list order to tell them apart
-            const listBindings = isListId(binding.outputId)
-                ? this.#bindingsOf(binding.outputId)
-                : [];
+            const sharedBindings = this.#bindingsOf(binding.outputId);
             const details = [
-                listBindings.length > 1 &&
-                    `binding ${listBindings.indexOf(binding) + 1} of ${listBindings.length}`,
+                sharedBindings.length > 1 &&
+                    `binding ${sharedBindings.indexOf(binding) + 1} of ${sharedBindings.length}`,
                 binding.scope.description,
                 binding.isAsync && 'async',
             ]
