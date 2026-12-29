@@ -196,8 +196,14 @@ func declaresItself(schema *jsonv.Object, property string) bool {
 	}
 
 	value, _ := schema.Get("patternProperties")
-	if patterns, ok := value.(*jsonv.Object); ok &&
-		slices.ContainsFunc(patterns.Keys(), func(pattern string) bool { return canMatchKey(keyExpression(pattern), property) }) {
+	if patterns, ok := value.(*jsonv.Object); ok && slices.ContainsFunc(patterns.Keys(), func(pattern string) bool {
+		// A key no dialect reads matches no property; converting `patternProperties` reports it, where it applies
+		if _, err := readPattern(pattern, ""); err != nil {
+			return false
+		}
+
+		return canMatchKey(keyExpression(pattern), property)
+	}) {
 		return true
 	}
 

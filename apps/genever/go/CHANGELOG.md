@@ -1,5 +1,9 @@
 # genever-go
 
+## 0.7.1
+
+- In strict mode, a required property that only a `patternProperties` key no regular expression dialect reads, such as `(`, could declare is reported as not in `"properties"`, as genever reports it. Such a key used to count as possibly matching every property, like one only ECMAScript reads.
+
 ## 0.7.0
 
 - An output file and a `--manifest` with merge conflicts are generated again without `--force`, using [populate-files 0.6.0](../../../apps/populate-files/go/CHANGELOG.md#060). Outputs that share a manifest can be generated in any order.

@@ -406,6 +406,15 @@ export const strictSchemas: Readonly<Record<string, ErrorCase>> = {
         schema: { type: 'object', not: { properties: { b: {} } }, required: ['b'] },
         pointer: '#/required',
     },
+    // The pattern is never read where `patternProperties` doesn't apply
+    'required property only a pattern no dialect reads declares': {
+        schema: {
+            type: 'object',
+            required: ['b'],
+            anyOf: [{ type: 'array', patternProperties: { '(': true } }],
+        },
+        pointer: '#/required',
+    },
     'format of a type without formats': {
         schema: { type: 'boolean', format: 'int64' },
         pointer: '#/format',

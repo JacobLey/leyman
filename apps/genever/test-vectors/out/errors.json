@@ -1118,6 +1118,23 @@
       },
       "pointer": "#/required"
     },
+    "required property only a pattern no dialect reads declares": {
+      "schema": {
+        "type": "object",
+        "required": [
+          "b"
+        ],
+        "anyOf": [
+          {
+            "type": "array",
+            "patternProperties": {
+              "(": true
+            }
+          }
+        ]
+      },
+      "pointer": "#/required"
+    },
     "format of a type without formats": {
       "schema": {
         "type": "boolean",

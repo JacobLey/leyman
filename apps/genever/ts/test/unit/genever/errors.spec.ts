@@ -694,6 +694,8 @@ suite('errors', () => {
                 'Required property "b" is not in "properties" (at #/required)',
             'required property only a not declares':
                 'Required property "b" is not in "properties" (at #/required)',
+            'required property only a pattern no dialect reads declares':
+                'Required property "b" is not in "properties" (at #/required)',
             'format of a type without formats':
                 '"format" only applies to type "string" or "number", not "boolean" (at #/format)',
             'nullable beside an enum without null':
@@ -768,6 +770,9 @@ suite('errors', () => {
             ],
             'dependents of a closed object in code unit order': [
                 'Property "c" is never valid, as it requires "x", which the object doesn\'t allow (at #/dependentRequired/c)',
+            ],
+            'required property only a pattern no dialect reads declares': [
+                '"patternProperties" only applies to type "object", not "array" (at #/anyOf/0/patternProperties)',
             ],
             'parameter schema, before components': [
                 'Unknown keyword "foo" (at #/components/schemas/A/foo)',

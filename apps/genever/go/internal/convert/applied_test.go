@@ -64,6 +64,8 @@ func TestRequiredUndeclared(t *testing.T) {
 		`"anyOf": [{ "$ref": "#/$defs/Loop" }]`,
 		// What would declare it is invalid
 		`"allOf": [{ "$ref": "#/$defs/Missing" }]`,
+		// A pattern no dialect reads, never read where `patternProperties` doesn't apply
+		`"anyOf": [{ "type": "array", "patternProperties": { "(": true } }]`,
 	} {
 		schema := withDefinitions(`"type": "object", "required": ["b"], `+keywords,
 			`, "Loop": { "anyOf": [{ "$ref": "#/$defs/Loop" }, { "$ref": "#/$defs/Base" }] }`)
