@@ -2,6 +2,7 @@ import type { Format } from 'ajv';
 import type { Branch } from './flatten.js';
 import { fullFormats } from 'ajv-formats/dist/formats.js';
 import * as fc from 'fast-check';
+import { drawSample } from './sample.js';
 
 // The years `toISOString()` writes with four digits, in milliseconds since the epoch
 const minDate = -62_167_219_200_000;
@@ -177,9 +178,7 @@ const atSizes = (
     const weighted: { readonly arbitrary: fc.Arbitrary<string>; readonly weight: number }[] = [];
     for (const size of boundSizes) {
         const arbitrary = make(size);
-        const lengths = fc
-            .sample(arbitrary, { numRuns: sizeProbes, seed: 0 })
-            .map(value => codePoints(value));
+        const lengths = drawSample(arbitrary, sizeProbes, 0).map(value => codePoints(value));
         weighted.push({
             arbitrary,
             weight: lengths.filter(
@@ -628,9 +627,7 @@ const mostFitting = (
     }
     const weighted = candidates.map(arbitrary => ({
         arbitrary,
-        weight: fc
-            .sample(arbitrary, { numRuns: fitProbes, seed: 0 })
-            .filter(value => isFitting(value)).length,
+        weight: drawSample(arbitrary, fitProbes, 0).filter(value => isFitting(value)).length,
     }));
     const fitting = weighted.filter(({ weight }) => weight > 0);
     return fitting.length > 0 ? fc.oneof(...fitting) : fc.oneof(...candidates);

@@ -39,10 +39,11 @@
   "dependencies": {
     "ajv": "catalog:",
     "ajv-formats": "catalog:",
-    "default-import": "workspace:^"
+    "default-import": "workspace:^",
+    "pure-rand": "catalog:"
   },
   "peerDependencies": {
-    "fast-check": "^4.9.0",
+    "fast-check": "^4.11.0 || ^5.0.0",
     "juniper": "workspace:^2.6.0"
   },
   "devDependencies": {

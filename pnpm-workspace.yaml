@@ -280,6 +280,7 @@ catalog:
   pony-cause: ^2.1.11
   prettier: ^3.10.3
   publint: ^0.3.25
+  pure-rand: ^8.4.2
   # Pinned: the version punycode-esm ports, which its tests compare against. Move both together.
   punycode.js: 2.3.1
   react: ^19.3.1

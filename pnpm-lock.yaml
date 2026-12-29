@@ -373,6 +373,9 @@ catalogs:
     punycode.js:
       specifier: 2.3.1
       version: 2.3.1
+    pure-rand:
+      specifier: ^8.4.2
+      version: 8.4.2
     quicktype-core:
       specifier: ^26.0.0
       version: 26.0.0
@@ -1031,6 +1034,9 @@ importers:
       default-import:
         specifier: workspace:^
         version: file:tools/default-import
+      pure-rand:
+        specifier: 'catalog:'
+        version: 8.4.2
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
@@ -12346,7 +12352,7 @@ packages:
     resolution: {directory: apps/juniper-arbitrary, type: directory}
     engines: {node: '>=22.13.0'}
     peerDependencies:
-      fast-check: ^4.9.0
+      fast-check: ^4.11.0 || ^5.0.0
       juniper: workspace:^2.6.0
 
   juniper-validator@file:apps/juniper-validator:
@@ -22289,6 +22295,7 @@ snapshots:
       default-import: file:tools/default-import
       fast-check: 4.11.1
       juniper: file:apps/juniper(eslint@10.17.0(supports-color@10.2.2))
+      pure-rand: 8.4.2
 
   juniper-arbitrary@file:apps/juniper-arbitrary(fast-check@4.11.1)(juniper@file:apps/juniper(eslint@10.17.0(supports-color@8.1.1))):
     dependencies:
@@ -22297,6 +22304,7 @@ snapshots:
       default-import: file:tools/default-import
       fast-check: 4.11.1
       juniper: file:apps/juniper(eslint@10.17.0(supports-color@8.1.1))
+      pure-rand: 8.4.2
 
   juniper-validator@file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.17.0(supports-color@10.2.2))):
     dependencies:
