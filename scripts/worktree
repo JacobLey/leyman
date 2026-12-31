@@ -24,12 +24,21 @@ Commands:
         CLI: npm install -g @devcontainers/cli).
   shell <branch|path> [command...]
         Run a shell (or command) in a worktree's devcontainer, starting it if needed.
+  stop <branch|path> [--force]
+        Stop the worktree's containers, and keep both them and the worktree. Ends
+        every process in them, and empties what they hold in memory: /tmp and the
+        test databases. Refuses while a Claude session runs there, unless --force
+        ends it.
   rm <branch|path> [--delete-branch] [--force]
-        Stop the worktree's devcontainer, remove the worktree, and optionally
-        delete its branch. Refuses, before stopping anything, a worktree with
+        Remove the worktree's containers and the worktree, and optionally delete
+        its branch. Refuses, before stopping anything, a worktree with
         uncommitted changes, unless --force discards them.
   list
-        List worktrees.
+        List this repository's worktrees, with their containers, the memory those
+        use, the Claude sessions running in them, commits ahead of and behind main
+        (origin/main for the main checkout), and the number of uncommitted files.
+
+`main` names the main checkout. `stop` and `rm` refuse the containers they run in.
 
 Editor (WORKTREE_EDITOR env var):
   vscode (default)  Print a Cmd+clickable vscode:// link and open it via the OS
@@ -102,13 +111,17 @@ open_url() {
     fi
 }
 
-# Resolves <branch|path> to an existing worktree directory
+# Resolves <branch|path> to an existing worktree directory, without a trailing slash, as Docker's labels have it
 existing_worktree() {
     [ -n "$1" ] || die 'missing <branch|path>'
     local path
-    path="$(worktree_path "$1")"
+    if [ "$1" = main ]; then
+        path="$main_checkout"
+    else
+        path="$(worktree_path "$1")"
+    fi
     [ -d "$path" ] || die "$path does not exist"
-    echo "$path"
+    (cd "$path" && pwd -P)
 }
 
 require_devcontainer_cli() {
@@ -137,6 +150,7 @@ cmd_new() {
 
     local path
     path="$(worktree_path "$branch")"
+    [ "$path" != "$worktrees_dir/main" ] || die "'main' names the main checkout"
     [ ! -e "$path" ] || die "$path already exists"
 
     if git show-ref --verify --quiet "refs/heads/$branch"; then
@@ -158,7 +172,7 @@ cmd_open() {
         --local) local_only=true; shift ;;
         --print) launch=false; shift ;;
         -*) die "unknown option $1" ;;
-        *) target="$1"; shift ;;
+        *) [ -z "$target" ] || die 'only one worktree allowed'; target="$1"; shift ;;
         esac
     done
     local path
@@ -204,20 +218,88 @@ cmd_shell() {
     devcontainer exec --workspace-folder "$path" "$@"
 }
 
-stop_devcontainer() {
-    local path="$1"
+# Every container on this machine, a line each: ID, state, compose project, the project's folder, and the folder a dev
+# container was opened on, separated by tabs. A worktree's containers all have `<worktree>/.devcontainer` as their
+# project's folder. Only the one its editor and shells run in, its workspace container, was opened on a folder.
+all_containers() {
+    local label='{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.project.working_dir"}}'
+    docker ps -a --no-trunc --format "{{.ID}}\t{{.State}}\t$label\t{{.Label \"devcontainer.local_folder\"}}"
+}
+
+# Prints the lines of `all_containers` (stdin) that belong to the worktree $1
+containers_of() {
+    dir="$1/.devcontainer" awk -F '\t' '$4 == ENVIRON["dir"]'
+}
+
+# How many Claude sessions run in the container $1. A session's subagents are part of its process, so aren't counted.
+# Its program is `claude`, or a file named by its version when started from where the installer keeps them
+claude_sessions() {
+    docker top "$1" -eo pid,args |
+        awk '$2 ~ /(^|\/)claude(\/versions\/[^\/]+)?$/ { n++ } END { print n + 0 }'
+}
+
+# Fails if this script runs in one of $1's containers (lines of `all_containers`), which it would stop under itself.
+# The current folder doesn't tell: a container can reach every worktree, and an agent's worktree has none of its own.
+refuse_own_containers() {
+    in_container || return 0
+    local self
+    self="$(docker inspect --type container --format '{{.Id}}' "$(cat /etc/hostname)" 2>/dev/null)" ||
+        die "can't tell which container this is, so it could be one of these: run it on the host"
+    case "$1" in
+    *"$self"*) die 'refusing to stop the container this runs in' ;;
+    esac
+}
+
+cmd_stop() {
+    local target='' force=false
+    while [ $# -gt 0 ]; do
+        case "$1" in
+        --force) force=true; shift ;;
+        -*) die "unknown option $1" ;;
+        *) [ -z "$target" ] || die 'only one worktree allowed'; target="$1"; shift ;;
+        esac
+    done
+    local path all containers
+    path="$(existing_worktree "$target")"
+    all="$(all_containers)" || die "can't list containers"
+    containers="$(printf '%s\n' "$all" | containers_of "$path")"
+    [ -n "$containers" ] || die "$path has no containers"
+    refuse_own_containers "$containers"
+
+    local ids id sessions
+    ids="$(printf '%s\n' "$containers" | awk -F '\t' '$2 != "exited" && $2 != "created" && $2 != "dead" { print $1 }')"
+    if [ -z "$ids" ]; then
+        echo "$path is already stopped"
+        return
+    fi
+    if [ "$force" = false ]; then
+        for id in $ids; do
+            sessions="$(claude_sessions "$id")" || die "can't tell whether Claude runs in $path: --force stops it anyway"
+            [ "$sessions" = 0 ] ||
+                die "Claude sessions running in $path: $sessions. End them first, or with --force"
+        done
+    fi
+
+    # The containers checked above, rather than whatever their compose project has
+    # shellcheck disable=SC2086 # An ID each
+    docker stop $ids >/dev/null
+    echo "Stopped $path"
+}
+
+# Removes the containers of the worktree $1
+remove_containers() {
+    local all containers project
     if ! command -v docker >/dev/null; then
         echo "warning: docker not found, skipping devcontainer cleanup" >&2
         return
     fi
-    local project
-    project="$(docker ps -aq --filter "label=devcontainer.local_folder=$path" |
-        xargs -r docker inspect --format '{{ index .Config.Labels "com.docker.compose.project" }}' |
-        sort -u)"
-    if [ -n "$project" ]; then
-        echo "Stopping devcontainer ($project)"
-        docker compose -p "$project" down
-    fi
+    all="$(all_containers)" || die "can't list containers"
+    containers="$(printf '%s\n' "$all" | containers_of "$1")"
+    [ -n "$containers" ] || return 0
+    refuse_own_containers "$containers"
+    project="$(printf '%s\n' "$containers" | cut -f 3 | sort -u)"
+    echo "Removing containers ($project)"
+    docker compose -p "$project" down
 }
 
 cmd_rm() {
@@ -227,7 +309,7 @@ cmd_rm() {
         --delete-branch) delete_branch=true; shift ;;
         --force) force=true; shift ;;
         -*) die "unknown option $1" ;;
-        *) target="$1"; shift ;;
+        *) [ -z "$target" ] || die 'only one worktree allowed'; target="$1"; shift ;;
         esac
     done
     local path
@@ -246,7 +328,7 @@ cmd_rm() {
     local branch
     branch="$(git -C "$path" branch --show-current)"
 
-    stop_devcontainer "$path"
+    remove_containers "$path"
 
     if [ "$force" = true ]; then
         git worktree remove --force "$path"
@@ -263,13 +345,153 @@ cmd_rm() {
     fi
 }
 
+# Describes the containers on stdin (lines of `all_containers`), given `docker stats` lines of "<id> <used> / <limit>" in
+# $1: their state, how many of them run, and the memory those use, `?` if any has no line. The state is the workspace container's, as the
+# others restart with Docker and it doesn't
+describe_containers() {
+    stats="$1" awk -F '\t' '
+        BEGIN {
+            unit["B"] = 1; unit["KiB"] = 1024; unit["MiB"] = 1024 ^ 2; unit["GiB"] = 1024 ^ 3; unit["TiB"] = 1024 ^ 4
+            count = split(ENVIRON["stats"], lines, "\n")
+            for (i = 1; i <= count; i++) {
+                split(lines[i], fields, " ")
+                match(fields[2], /[A-Za-z]+$/)
+                used[fields[1]] = substr(fields[2], 1, RSTART - 1) * unit[substr(fields[2], RSTART)]
+            }
+        }
+        { total++ }
+        $2 == "running" {
+            running++
+            if ($1 in used) bytes += used[$1]
+            else unknown = 1
+            if ($5 != "") workspace = 1
+        }
+        END {
+            if (!total) { print "none\t-"; exit }
+            if (!running) { print "stopped\t-"; exit }
+            printf "%s %d/%d\t", workspace ? "running" : "sidecars only", running, total
+            if (unknown) print "?"
+            else if (bytes < unit["GiB"]) printf "%.0f MiB\n", bytes / unit["MiB"]
+            else printf "%.1f GiB\n", bytes / unit["GiB"]
+        }'
+}
+
+# Commits of $2 that $1 lacks, and the reverse
+drift() {
+    local counts
+    if counts="$(git rev-list --left-right --count "$1...$2" -- 2>/dev/null)"; then
+        printf '%s' "$counts" | awk '{ printf "+%d -%d", $2, $1 }'
+    else
+        printf '?'
+    fi
+}
+
+# Aligns tab-separated columns
+align() {
+    awk -F '\t' '
+        { for (i = 1; i <= NF; i++) { cell[NR, i] = $i; if (length($i) > width[i]) width[i] = length($i) } columns = NF }
+        END {
+            for (row = 1; row <= NR; row++) {
+                for (i = 1; i < columns; i++) printf "%-" width[i] "s  ", cell[row, i]
+                print cell[row, columns]
+            }
+        }'
+}
+
+cmd_list() {
+    [ $# -eq 0 ] || die 'usage: scripts/worktree list'
+
+    local all='' stats='' has_docker=true running
+    if ! all="$(all_containers)"; then
+        has_docker=false
+        echo "warning: can't reach docker, so containers are unknown" >&2
+    fi
+    # Only this repository's: without IDs, `docker stats` measures every container on the machine
+    running="$(printf '%s\n' "$all" | main="$main_checkout/" others="$worktrees_dir/" awk -F '\t' '
+        $2 == "running" && (index($4, ENVIRON["main"]) == 1 || index($4, ENVIRON["others"]) == 1) { print $1 }')"
+    if [ -n "$running" ]; then
+        # shellcheck disable=SC2086 # An ID each
+        stats="$(docker stats --no-stream --no-trunc --format '{{.ID}} {{.MemUsage}}' $running)" ||
+            echo "warning: can't measure containers, so their memory is unknown" >&2
+    fi
+
+    local full='' other='' up=0 others=0 known='' path='' head='' branch=''
+    local base changes containers state sessions id line
+    # The blank line after each worktree ends it
+    while IFS= read -r line; do
+        case "$line" in
+        'worktree '*) path="${line#worktree }"; head=''; branch='(detached)'; continue ;;
+        'HEAD '*) head="${line#HEAD }"; continue ;;
+        'branch '*) branch="${line#branch refs/heads/}"; continue ;;
+        '') ;;
+        *) continue ;;
+        esac
+
+        base=refs/heads/main
+        [ "$path" != "$main_checkout" ] || base=refs/remotes/origin/main
+        if [ -d "$path" ]; then
+            # Without the lock a plain `status` takes, which fails a commit made at the same time
+            changes="$(git --no-optional-locks -C "$path" status --porcelain | awk 'END { print NR }')" || changes='?'
+        else
+            changes='folder missing'
+        fi
+        line="$(drift "$base" "$head")"$'\t'"$changes"
+
+        if [ "$path" != "$main_checkout" ] && [ "$(dirname "$path")" != "$worktrees_dir" ]; then
+            others=$((others + 1))
+            other="$other$path"$'\t'"$line"$'\n'
+            continue
+        fi
+
+        # Git lists a worktree until it's pruned, but nothing can be done with one whose folder is gone
+        [ ! -d "$path" ] || known="$known$path/.devcontainer"$'\n'
+        state=$'?\t?'
+        sessions='?'
+        if [ "$has_docker" = true ]; then
+            containers="$(printf '%s\n' "$all" | containers_of "$path")"
+            state="$(printf '%s' "$containers" | describe_containers "$stats")"
+            sessions=-
+            id="$(printf '%s\n' "$containers" | awk -F '\t' '$2 == "running" && $5 != "" { print $1; exit }')"
+            if [ -n "$id" ]; then
+                up=$((up + 1))
+                # It may have stopped since it was listed
+                sessions="$(claude_sessions "$id")" || sessions='?'
+            fi
+        fi
+        if [ "$path" = "$main_checkout" ]; then path=main; else path="$(basename "$path")"; fi
+        full="$full$path"$'\t'"$branch"$'\t'"$state"$'\t'"$sessions"$'\t'"$line"$'\n'
+    done < <(git worktree list --porcelain)
+
+    printf '%s\n%s' $'WORKTREE\tBRANCH\tCONTAINERS\tMEMORY\tCLAUDE\tVS MAIN\tUNCOMMITTED' "$full" | align
+    if [ -n "$other" ]; then
+        printf '\nWithout containers of their own, such as agents'"'"':\n'
+        printf '%s\n%s' $'WORKTREE\tVS MAIN\tUNCOMMITTED' "$other" | align
+    fi
+
+    local orphans project
+    orphans="$(printf '%s\n' "$all" | known="$known" main="$main_checkout/" others="$worktrees_dir/" awk -F '\t' '
+        BEGIN { count = split(ENVIRON["known"], dirs, "\n"); for (i = 1; i <= count; i++) listed[dirs[i]] = 1 }
+        !($4 in listed) && $4 ~ /\/\.devcontainer$/ &&
+            (index($4, ENVIRON["main"]) == 1 || index($4, ENVIRON["others"]) == 1) { print $3 }' | sort -u)"
+    if [ -n "$orphans" ]; then
+        printf '\nContainers whose worktree is gone. Remove them with:\n'
+        while IFS= read -r project; do
+            echo "docker compose -p $project down"
+        done <<<"$orphans"
+    fi
+
+    [ "$has_docker" = true ] || up='?'
+    printf '\nWith a running devcontainer: %s. Worktrees without containers of their own: %s.\n' "$up" "$others"
+}
+
 case "${1:-}" in
 new) shift; cmd_new "$@" ;;
 open) shift; cmd_open "$@" ;;
 up) shift; cmd_up "$@" ;;
 shell) shift; cmd_shell "$@" ;;
 rm) shift; cmd_rm "$@" ;;
-list) git worktree list ;;
+stop) shift; cmd_stop "$@" ;;
+list) shift; cmd_list "$@" ;;
 -h | --help | help | '') usage ;;
 *) usage >&2; exit 1 ;;
 esac

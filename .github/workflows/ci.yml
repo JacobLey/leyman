@@ -76,6 +76,10 @@ jobs:
       - name: Test Nx cache server
         run: node --test leyman/main/test/nx-cache-server.test.mjs
 
+      # Here because the toolchain Dagger tests with has no `git`
+      - name: Test worktree script
+        run: node --test leyman/main/test/worktree.test.mjs
+
       # Here because the toolchain Dagger tests with has neither `git` nor `jq`
       - name: Test CI's scripts
         run: node --test leyman/main/test/report-scheduled-run.test.mjs leyman/main/test/tag-releases.test.mjs

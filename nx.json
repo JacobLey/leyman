@@ -1124,6 +1124,7 @@
         "{projectRoot}/test/**/*",
         "{projectRoot}/package.json",
         "{workspaceRoot}/.devcontainer/nx-cache-server.mjs",
+        "{workspaceRoot}/scripts/worktree",
         {
           "externalDependencies": [
             "ignore",

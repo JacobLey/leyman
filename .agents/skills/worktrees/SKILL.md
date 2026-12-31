@@ -75,13 +75,17 @@ Run these from a VS Code window opened **locally** on the main checkout (dismiss
 |--------|--------------|-----|
 | Start work | `Worktree: new` | `scripts/worktree new feat/x [--from main]` |
 | Reopen later | `Worktree: open` | `scripts/worktree open feat/x [--local] [--print]` |
+| Free its memory | | `scripts/worktree stop feat/x [--force]` |
 | Clean up | `Worktree: remove` | `scripts/worktree rm feat/x [--delete-branch] [--force]` |
 | Container without an editor | | `scripts/worktree up feat/x` / `scripts/worktree shell feat/x [cmd...]` |
-| List | | `scripts/worktree list` |
+| See what's up | | `scripts/worktree list` |
 
 - `new` creates `<repo>-worktrees/feat-x` (`/` in a branch name becomes `-`). It checks out `feat/x` if that branch exists. Otherwise it creates the branch: from `--from` if given, else from `origin/feat/x` as last fetched, tracking it, else from the current `HEAD`. It then opens the folder **directly in its devcontainer**.
 - With the default editor (`vscode`), `new` and `open` print a Cmd+clickable `vscode://` link and hand it to the OS (macOS `open`, Linux `xdg-open`). VS Code asks for confirmation ("An external application wants to open…"). Keep that prompt: turning it off lets any app or webpage open a dev container for any folder, which runs that folder's `initializeCommand` on the host. `--no-open` (for `new`) and `--print` (for `open`) only print the link. If the link opens the folder but not the container, use `open --local` and click **Reopen in Container**.
+- `list` shows each worktree's containers, the memory they use, the Claude sessions running in them, its commits ahead of and behind `main`, and its uncommitted files. `sidecars only` means the devcontainer itself isn't running but others of its stack are: they restart with Docker, and it doesn't. Worktrees without containers of their own, such as agents', are listed apart, and so are containers whose worktree was removed without `rm`.
+- `stop` keeps the worktree and its containers, so `open` starts them again without a rebuild. It ends every process in them and empties what they hold in memory: `/tmp` and the test databases. It refuses while a Claude session runs there, unless `--force` ends it.
 - `rm` runs `docker compose down` on the worktree's devcontainer, which would otherwise keep running, and then `git worktree remove`. It refuses to remove the main checkout or the worktree you're running it from, and, before it stops anything, a worktree with uncommitted changes, unless `--force` discards them.
+- `stop` and `rm` refuse the containers they run in, whichever folder they're run from. Run them on the host, or from another worktree's container.
 - Git won't check out the same branch in two worktrees. With the main checkout on `main`, worktrees branch from `main` rather than checking it out.
 
 The tasks in `.vscode/tasks.json` are meant for a local window. In a container window, nothing launches automatically, but the printed links should still work when clicked.
