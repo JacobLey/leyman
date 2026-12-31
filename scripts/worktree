@@ -345,18 +345,31 @@ cmd_rm() {
     fi
 }
 
-# Describes the containers on stdin (lines of `all_containers`), given `docker stats` lines of "<id> <used> / <limit>" in
-# $1: their state, how many of them run, and the memory those use, `?` if any has no line. The state is the workspace container's, as the
+# Prints "<id> <bytes>" for each container given, all read at once. This is the memory `docker stats` shows, without the
+# files the kernel can drop, but that takes two seconds, to sample the CPU as well. One that can't be read has no line
+measure_memory() {
+    local id
+    for id in "$@"; do
+        docker exec "$id" cat /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.stat | awk -v id="$id" '
+            NR == 1 { used = $1 }
+            $1 == "inactive_file" { files = $2 }
+            END { if (used ~ /^[0-9]+$/ && files != "") printf "%s %.0f\n", id, used - files }' &
+    done
+    wait
+}
+
+# Describes the containers on stdin (lines of `all_containers`), given the lines of `measure_memory` in $1: their state,
+# how many of them run, and the memory those use, `?` if any has no line. The state is the workspace container's, as the
 # others restart with Docker and it doesn't
 describe_containers() {
-    stats="$1" awk -F '\t' '
+    memory="$1" awk -F '\t' '
         BEGIN {
-            unit["B"] = 1; unit["KiB"] = 1024; unit["MiB"] = 1024 ^ 2; unit["GiB"] = 1024 ^ 3; unit["TiB"] = 1024 ^ 4
-            count = split(ENVIRON["stats"], lines, "\n")
+            MiB = 1024 ^ 2
+            GiB = 1024 ^ 3
+            count = split(ENVIRON["memory"], lines, "\n")
             for (i = 1; i <= count; i++) {
                 split(lines[i], fields, " ")
-                match(fields[2], /[A-Za-z]+$/)
-                used[fields[1]] = substr(fields[2], 1, RSTART - 1) * unit[substr(fields[2], RSTART)]
+                used[fields[1]] = fields[2]
             }
         }
         { total++ }
@@ -371,8 +384,8 @@ describe_containers() {
             if (!running) { print "stopped\t-"; exit }
             printf "%s %d/%d\t", workspace ? "running" : "sidecars only", running, total
             if (unknown) print "?"
-            else if (bytes < unit["GiB"]) printf "%.0f MiB\n", bytes / unit["MiB"]
-            else printf "%.1f GiB\n", bytes / unit["GiB"]
+            else if (bytes < GiB) printf "%.0f MiB\n", bytes / MiB
+            else printf "%.1f GiB\n", bytes / GiB
         }'
 }
 
@@ -401,19 +414,15 @@ align() {
 cmd_list() {
     [ $# -eq 0 ] || die 'usage: scripts/worktree list'
 
-    local all='' stats='' has_docker=true running
+    local all='' memory='' has_docker=true running
     if ! all="$(all_containers)"; then
         has_docker=false
         echo "warning: can't reach docker, so containers are unknown" >&2
     fi
-    # Only this repository's: without IDs, `docker stats` measures every container on the machine
     running="$(printf '%s\n' "$all" | main="$main_checkout/" others="$worktrees_dir/" awk -F '\t' '
         $2 == "running" && (index($4, ENVIRON["main"]) == 1 || index($4, ENVIRON["others"]) == 1) { print $1 }')"
-    if [ -n "$running" ]; then
-        # shellcheck disable=SC2086 # An ID each
-        stats="$(docker stats --no-stream --no-trunc --format '{{.ID}} {{.MemUsage}}' $running)" ||
-            echo "warning: can't measure containers, so their memory is unknown" >&2
-    fi
+    # shellcheck disable=SC2086 # An ID each
+    memory="$(measure_memory $running)"
 
     local full='' other='' up=0 others=0 known='' path='' head='' branch=''
     local base changes containers state sessions id line
@@ -449,7 +458,7 @@ cmd_list() {
         sessions='?'
         if [ "$has_docker" = true ]; then
             containers="$(printf '%s\n' "$all" | containers_of "$path")"
-            state="$(printf '%s' "$containers" | describe_containers "$stats")"
+            state="$(printf '%s' "$containers" | describe_containers "$memory")"
             sessions=-
             id="$(printf '%s\n' "$containers" | awk -F '\t' '$2 == "running" && $5 != "" { print $1; exit }')"
             if [ -n "$id" ]; then

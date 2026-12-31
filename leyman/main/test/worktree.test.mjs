@@ -22,7 +22,7 @@ const workspaceRoot = path.resolve(import.meta.dirname, '../../..');
 const script = path.join(workspaceRoot, 'scripts/worktree');
 
 // Fails on arguments whose answer would differ from what a test set: `ps` without stopped containers, whole IDs or the
-// labels read, `inspect` of another container, and `stats` without IDs, as it would then measure the whole machine
+// labels read, `inspect` of another container, or `exec` of another command
 const fakeDocker = `#!/usr/bin/env bash
 set -euo pipefail
 case "$1" in
@@ -42,14 +42,9 @@ inspect)
     [ "\${!#}" = "$(cat /etc/hostname)" ]
     cat "$FAKE_DOCKER/self"
     ;;
-stats)
-    [ "$2 $3 $4" = '--no-stream --no-trunc --format' ]
-    shift 5
-    [ $# -gt 0 ]
-    for id in "$@"; do
-        memory="$(cat "$FAKE_DOCKER/memory-$id")"
-        printf '%s %s\\n' "$id" "$memory"
-    done
+exec)
+    [ "$3 $4 $5" = 'cat /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.stat' ]
+    cat "$FAKE_DOCKER/memory-$2"
     ;;
 compose | stop) printf '%s\\n' "$*" >> "$FAKE_DOCKER/calls" ;;
 *) exit 1 ;;
@@ -94,6 +89,10 @@ const container = (id, folder, { state = 'running', workspace = false } = {}) =>
         `${folder}/.devcontainer`,
         workspace ? folder : '',
     ].join('\t');
+
+// What the kernel says a container uses, `files` of which it can drop, both in MiB
+const memory = (used, files) =>
+    `${used * 2 ** 20}\nanon 1\ninactive_file ${files * 2 ** 20}\nactive_file 2\n`;
 
 const options = {
     // Skipped where `git` isn't installed
@@ -169,8 +168,8 @@ suite('worktree', options, () => {
                 container('c', folder, { state: 'exited' }),
                 container('elsewhere', path.join(root, 'other-worktrees/y'), { workspace: true })
             );
-            await writeFile(path.join(fake, 'memory-a'), '1.25GiB / 16GiB');
-            await writeFile(path.join(fake, 'memory-b'), '256MiB / 16GiB');
+            await writeFile(path.join(fake, 'memory-a'), memory(1300, 20));
+            await writeFile(path.join(fake, 'memory-b'), memory(300, 44));
             await writeFile(
                 path.join(fake, 'top-a'),
                 '2 claude --resume x\n3 /home/me/.local/share/claude/versions/2.1.0\n4 claude-like\n5 vim claude\n'
@@ -195,7 +194,7 @@ suite('worktree', options, () => {
                 container('b', folder),
                 container('c', main, { workspace: true, state: 'exited' })
             );
-            await writeFile(path.join(fake, 'memory-b'), '80MiB / 16GiB');
+            await writeFile(path.join(fake, 'memory-b'), memory(90, 10));
 
             const { stdout } = run(['list']);
 
@@ -233,10 +232,9 @@ suite('worktree', options, () => {
             await writeFile(path.join(fake, 'exited-a'), '');
             await rm(path.join(folder, '.git'));
 
-            const { status, stdout, stderr } = run(['list']);
+            const { status, stdout } = run(['list']);
 
             assert.equal(status, 0);
-            assert.match(stderr, /can't measure containers/v);
             const table = rows(stdout);
             assert.deepEqual(table.get('main').slice(1), ['none', '-', '-', '?', '0']);
             assert.deepEqual(table.get('feat-x').slice(1), ['running 1/1', '?', '?', '+0 -0', '?']);
