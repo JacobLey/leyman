@@ -1,6 +1,6 @@
 {
   // Worktree tasks run on the HOST: use them from a window opened locally
-  // (not "Reopen in Container"). See .agents/skills/worktrees/SKILL.md.
+  // (not "Reopen in Container"), except list and stop, which work in both. See .agents/skills/worktrees/SKILL.md.
   "version": "2.0.0",
   "tasks": [
     {
@@ -21,6 +21,25 @@
       "command": "${workspaceFolder}/scripts/worktree",
       "args": [
         "open",
+        "${input:branch}"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Worktree: list",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/worktree",
+      "args": [
+        "list"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Worktree: stop",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/worktree",
+      "args": [
+        "stop",
         "${input:branch}"
       ],
       "problemMatcher": []

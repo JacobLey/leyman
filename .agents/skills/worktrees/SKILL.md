@@ -75,10 +75,10 @@ Run these from a VS Code window opened **locally** on the main checkout (dismiss
 |--------|--------------|-----|
 | Start work | `Worktree: new` | `scripts/worktree new feat/x [--from main]` |
 | Reopen later | `Worktree: open` | `scripts/worktree open feat/x [--local] [--print]` |
-| Free its memory | | `scripts/worktree stop feat/x [--force]` |
+| Free its memory | `Worktree: stop` | `scripts/worktree stop feat/x [--force]` |
 | Clean up | `Worktree: remove` | `scripts/worktree rm feat/x [--delete-branch] [--force]` |
 | Container without an editor | | `scripts/worktree up feat/x` / `scripts/worktree shell feat/x [cmd...]` |
-| See what's up | | `scripts/worktree list` |
+| See what's up | `Worktree: list` | `scripts/worktree list` |
 
 - `new` creates `<repo>-worktrees/feat-x` (`/` in a branch name becomes `-`). It checks out `feat/x` if that branch exists. Otherwise it creates the branch: from `--from` if given, else from `origin/feat/x` as last fetched, tracking it, else from the current `HEAD`. It then opens the folder **directly in its devcontainer**.
 - With the default editor (`vscode`), `new` and `open` print a Cmd+clickable `vscode://` link and hand it to the OS (macOS `open`, Linux `xdg-open`). VS Code asks for confirmation ("An external application wants to open…"). Keep that prompt: turning it off lets any app or webpage open a dev container for any folder, which runs that folder's `initializeCommand` on the host. `--no-open` (for `new`) and `--print` (for `open`) only print the link. If the link opens the folder but not the container, use `open --local` and click **Reopen in Container**.
@@ -88,7 +88,7 @@ Run these from a VS Code window opened **locally** on the main checkout (dismiss
 - `stop` and `rm` refuse the containers they run in, whichever folder they're run from. Run them on the host, or from another worktree's container.
 - Git won't check out the same branch in two worktrees. With the main checkout on `main`, worktrees branch from `main` rather than checking it out.
 
-The tasks in `.vscode/tasks.json` are meant for a local window. In a container window, nothing launches automatically, but the printed links should still work when clicked.
+The tasks in `.vscode/tasks.json` are meant for a local window, though `list` and `stop` work in a container window too. There, nothing launches automatically, but the printed links should still work when clicked.
 
 ### Other editors
 
