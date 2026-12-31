@@ -30,3 +30,8 @@
 /.nx/*
 !/.nx/installation
 /.devcontainer/.env
+# fork-manifest:when docs-site
+# VitePress's bundles while it builds, and its dev server's cache
+**/.vitepress/.temp
+**/.vitepress/cache
+# fork-manifest:end
