@@ -10,11 +10,11 @@ package main
 
 import (
 	"context"
-	"dagger/ci/internal/dagger"
 	"errors"
 	"fmt"
 	"time"
 
+	"dagger.io/dagger/core"
 	"github.com/JacobLey/leyman/dagger/release"
 	"golang.org/x/sync/errgroup"
 )
@@ -81,9 +81,9 @@ const (
 
 type Ci struct {
 	// Repository source, filtered by .gitignore
-	Source *dagger.Directory
+	Source *core.Directory
 	// The devcontainer's Dockerfile, whose `ci` stage is CI's toolchain
-	Dockerfile *dagger.File
+	Dockerfile *core.File
 }
 
 func New(
@@ -91,15 +91,15 @@ func New(
 	// +defaultPath="/"
 	// Skip uploading the largest ignored paths; .gitignore is applied in full below
 	// +ignore=["/.git", "/.claude-config", "**/node_modules", "/.pnpm-store", "/.nx/*", "!/.nx/installation", "/.coverage", "/.package-surface", "/target", "**/.terraform", "**/dist", "**/dist-test", "**/coverage"]
-	source *dagger.Directory,
+	source *core.Directory,
 	// The devcontainer's Dockerfile, for its `ci` stage (CI's toolchain) and its `node` stage. Passed apart from the
 	// source, which leaves `.devcontainer` out, so editing the rest of that directory never invalidates the cache.
 	// +defaultPath="/.devcontainer/Dockerfile"
-	dockerfile *dagger.File,
+	dockerfile *core.File,
 ) *Ci {
 	return &Ci{
 		Dockerfile: dockerfile,
-		Source: source.Filter(dagger.DirectoryFilterOpts{
+		Source: source.Filter(core.DirectoryFilterOpts{
 			Gitignore: true,
 			// Version controlled, but irrelevant to CI. Excluding them keeps unrelated edits from invalidating the cache.
 			// The docs build skips its existence check for registry paths in these directories (`ciExcluded` in
@@ -124,14 +124,14 @@ func New(
 
 // Options for every exec: without access to the engine, which a container has unless told otherwise. What runs here
 // includes code from the registry, and none of it needs to start containers or read this session.
-func sealed() dagger.ContainerWithExecOpts {
-	return dagger.ContainerWithExecOpts{DisableDaggerInDagger: true}
+func sealed() core.ContainerWithExecOpts {
+	return core.ContainerWithExecOpts{DisableDaggerInDagger: true}
 }
 
 // CI's environment, to inspect it: the toolchain (the `ci` stage of `.devcontainer/Dockerfile`) with this pipeline's
 // settings, before any source is added. For example `dagger api call toolchain terminal`, or
 // `dagger api call toolchain with-exec --args=node,--version stdout`.
-func (m *Ci) Toolchain() *dagger.Container {
+func (m *Ci) Toolchain() *core.Container {
 	return m.base()
 }
 
@@ -144,11 +144,11 @@ func (m *Ci) ForkManifestAudit(
 	// Repository root
 	// +defaultPath="/"
 	// +ignore=["/.git", "/.claude-config", "**/node_modules", "/.pnpm-store", "/.nx/*", "!/.nx/installation", "/.coverage", "/.package-surface", "/target", "**/.terraform", "**/dist", "**/dist-test", "**/coverage"]
-	source *dagger.Directory,
+	source *core.Directory,
 ) error {
 	_, err := m.base().
 		// In a worktree, `.git` is a file that the ignore above doesn't reach, naming a directory that isn't here
-		WithDirectory(workdir, source.Filter(dagger.DirectoryFilterOpts{Gitignore: true, Exclude: []string{".git"}})).
+		WithDirectory(workdir, source.Filter(core.DirectoryFilterOpts{Gitignore: true, Exclude: []string{".git"}})).
 		WithExec([]string{"sh", "-c", "apt-get update && apt-get install --yes --no-install-recommends git"}, sealed()).
 		// The script lists what Git would commit, which only needs the ignore rules, and records the commit it copied from
 		WithExec([]string{"sh", "-c", "git init --quiet && git add --all && git -c user.name=audit -c user.email=audit@localhost commit --quiet --message snapshot"}, sealed()).
@@ -168,7 +168,7 @@ func (m *Ci) StarterAudit(
 	// Repository root
 	// +defaultPath="/"
 	// +ignore=["/.git", "/.claude-config", "**/node_modules", "/.pnpm-store", "/.nx/*", "!/.nx/installation", "/.coverage", "/.package-surface", "/target", "**/.terraform", "**/dist", "**/dist-test", "**/coverage"]
-	source *dagger.Directory,
+	source *core.Directory,
 ) error {
 	_, err := m.base().
 		// Only the page and the script: the workspace it makes installs everything else from the registry
@@ -193,14 +193,14 @@ func (m *Ci) Test(
 	// Nx remote cache server to share task results with (e.g. `tcp://localhost:3000`, see `.devcontainer/nx-cache-server.mjs`).
 	// Omitted, every task runs.
 	// +optional
-	nxCache *dagger.Service,
+	nxCache *core.Service,
 	// The files `docs/scripts/populate-docs.mjs` generates in the paths `New` leaves out of the source (its
 	// `ciExcluded`), and the skills `AGENTS.md`'s table is generated from (whose Nx commands are checked too), and only
 	// those, so editing anything else there never invalidates this call. A file it generates there that is missing from
 	// this list fails the check as out of date, as does a missing skill, so the list can't fall behind silently.
 	// +defaultPath="/"
 	// +ignore=["*", "!AGENTS.md", "!README.md", "!.agents/skills/*/SKILL.md", "!.github/ISSUE_TEMPLATE/bug_report.yml", "!.github/ISSUE_TEMPLATE/feature_request.yml"]
-	generated *dagger.Directory,
+	generated *core.Directory,
 ) error {
 	built := m.built(nxCache)
 
@@ -240,7 +240,7 @@ func (m *Ci) Floors(
 	// Nx remote cache server to share task results with (e.g. `tcp://localhost:3000`, see `.devcontainer/nx-cache-server.mjs`).
 	// Omitted, every task runs.
 	// +optional
-	nxCache *dagger.Service,
+	nxCache *core.Service,
 ) error {
 	built := m.built(nxCache)
 
@@ -277,7 +277,7 @@ func (m *Ci) Floors(
 }
 
 // Binds the services tests run against beyond Postgres, at the same hostnames as the devcontainer's sidecars.
-func withTestServices(ctr *dagger.Container) *dagger.Container {
+func withTestServices(ctr *core.Container) *core.Container {
 	return ctr.
 		WithServiceBinding("valkey", valkeyService()).
 		// Browser tests connect to it rather than launching their own, so `playwright-install` downloads none
@@ -287,11 +287,11 @@ func withTestServices(ctr *dagger.Container) *dagger.Container {
 
 // Adds the `node` binary of each support floor in `nodeFloorImages` at `/opt/node-floors/<version>/bin/node`, and
 // that directory at `NODE_FLOORS`.
-func withNodeFloors(ctr *dagger.Container) *dagger.Container {
+func withNodeFloors(ctr *core.Container) *core.Container {
 	for _, floor := range nodeFloorImages() {
 		ctr = ctr.WithFile(
 			"/opt/node-floors/"+floor.version+"/bin/node",
-			dag.Container().From(floor.image).File("/usr/local/bin/node"),
+			core.NewContainer().From(floor.image).File("/usr/local/bin/node"),
 		)
 	}
 
@@ -300,9 +300,9 @@ func withNodeFloors(ctr *dagger.Container) *dagger.Container {
 
 // Adds the Go toolchain of each support floor in `goFloorImages` at `/opt/go-floors/<minor>`, and that directory at
 // `GO_FLOORS`.
-func withGoFloors(ctr *dagger.Container) *dagger.Container {
+func withGoFloors(ctr *core.Container) *core.Container {
 	for _, floor := range goFloorImages() {
-		ctr = ctr.WithDirectory("/opt/go-floors/"+floor.version, dag.Container().From(floor.image).Directory(goRoot))
+		ctr = ctr.WithDirectory("/opt/go-floors/"+floor.version, core.NewContainer().From(floor.image).Directory(goRoot))
 	}
 
 	return ctr.WithEnvVariable("GO_FLOORS", "/opt/go-floors")
@@ -336,8 +336,8 @@ done`
 func (m *Ci) Docs(
 	// Nx remote cache server to share task results with, as for `test`. Omitted, every task runs.
 	// +optional
-	nxCache *dagger.Service,
-) *dagger.Directory {
+	nxCache *core.Service,
+) *core.Directory {
 	return withPostgres(withNxCache(m.installed(m.Source.WithoutDirectory(".changeset")), nxCache)).
 		WithExec([]string{"nx", "run", "@leyman/docs:build"}, sealed()).
 		Directory(workdir + "/docs/dist")
@@ -356,8 +356,8 @@ func (m *Ci) ComparisonReport(
 	commit string,
 	// Nx remote cache server to share task results with, as for `test`. Omitted, every task runs.
 	// +optional
-	nxCache *dagger.Service,
-) *dagger.Directory {
+	nxCache *core.Service,
+) *core.Directory {
 	ran := withPostgres(withNxCache(m.installed(m.Source.WithoutDirectory(".changeset")), nxCache)).
 		WithServiceBinding("valkey", valkeyService()).
 		WithServiceBinding("openfga", openfgaService()).
@@ -373,7 +373,7 @@ func (m *Ci) ComparisonReport(
 			"@leyman/e2e-lease-cache-comparison", "@leyman/e2e-juniper-comparison", "@leyman/e2e-lamassu-comparison",
 		}, sealed())
 
-	return dag.Directory().
+	return core.NewDirectory().
 		WithFile("genever.json", ran.File(workdir+"/e2e/genever-comparison/report/genever.json")).
 		WithFile("genever-go.json", ran.File(workdir+"/e2e/genever-go-comparison/report/genever-go.json")).
 		WithFile("xenever.json", ran.File(workdir+"/e2e/xenever-comparison/report/xenever.json")).
@@ -388,7 +388,7 @@ func (m *Ci) ComparisonReport(
 func (m *Ci) DeployNxCache(
 	ctx context.Context,
 	// Cloudflare API token that may deploy Workers
-	apiToken *dagger.Secret,
+	apiToken *core.Secret,
 	// Cloudflare account to deploy to
 	accountID string,
 ) (string, error) {
@@ -408,9 +408,9 @@ func (m *Ci) DeployNxCache(
 func (m *Ci) Version(
 	// Repository with full history; changelogs reference the commit that added each changeset
 	// +defaultPath="/"
-	repo *dagger.GitRepository,
-) *dagger.Changeset {
-	tree := repo.Head().Tree(dagger.GitRefTreeOpts{Depth: -1})
+	repo *core.GitRepository,
+) *core.Changeset {
+	tree := repo.Head().Tree(core.GitRefTreeOpts{Depth: -1})
 	source := tree.WithoutDirectory(".git")
 
 	versioned := m.installed(source).
@@ -420,7 +420,7 @@ func (m *Ci) Version(
 		// `changeset version` fails without pending changesets, which leaves nothing to change (and no version PR)
 		WithExec([]string{"sh", "-c", "if ls .changeset/*.md >/dev/null 2>&1; then changeset version; fi"}, sealed()).
 		Directory(workdir).
-		Filter(dagger.DirectoryFilterOpts{
+		Filter(core.DirectoryFilterOpts{
 			Gitignore: true,
 			Exclude:   []string{".git", "**/node_modules"},
 		})
@@ -434,7 +434,7 @@ func (m *Ci) VersionNotes(
 	ctx context.Context,
 	// Repository with full history, as for `version`
 	// +defaultPath="/"
-	repo *dagger.GitRepository,
+	repo *core.GitRepository,
 ) (string, error) {
 	changes := m.Version(repo)
 
@@ -478,7 +478,7 @@ func (m *Ci) Publish(
 	// GitHub Actions environment (GITHUB_*, RUNNER_*, ACTIONS_ID_TOKEN_REQUEST_*) as a file bash can source.
 	// Lets npm authenticate with trusted publishing (OIDC) and attach provenance.
 	// +optional
-	githubEnv *dagger.Secret,
+	githubEnv *core.Secret,
 ) (string, error) {
 	if githubEnv == nil && !dryRun {
 		return "", errors.New("publishing requires --github-env for npm trusted publishing (or use --dry-run)")
@@ -515,12 +515,12 @@ func (m *Ci) Publish(
 // Publishes the tarballs of the unpublished packages with npm, which handles trusted publishing (OIDC) with provenance, up to the first failure.
 func publishTarballs(
 	ctx context.Context,
-	dockerfile *dagger.File,
+	dockerfile *core.File,
 	registry release.Registry,
 	versions release.Versions,
-	tarballs *dagger.Directory,
+	tarballs *core.Directory,
 	dryRun bool,
-	githubEnv *dagger.Secret,
+	githubEnv *core.Secret,
 ) string {
 	// The Node image of the toolchain, with npm
 	publisher := dockerStage(dockerfile, "node").
@@ -547,7 +547,7 @@ func publishTarballs(
 
 // What a failed exec printed to its standard error, where npm says why it refused a publish.
 func execStderr(err error) string {
-	if execErr, ok := errors.AsType[*dagger.ExecError](err); ok {
+	if execErr, ok := errors.AsType[*core.ExecError](err); ok {
 		return execErr.Stderr
 	}
 
@@ -560,7 +560,7 @@ func tarballPath(i int) string {
 }
 
 // The workspace installed and built, all but the docs site, with Postgres bound, as `Test` and `Floors` start from.
-func (m *Ci) built(nxCache *dagger.Service) *dagger.Container {
+func (m *Ci) built(nxCache *core.Service) *core.Container {
 	// Pending changesets don't affect tests, so keep them from invalidating the cache
 	ctr := withNxCache(m.installed(m.Source.WithoutDirectory(".changeset")), nxCache)
 
@@ -576,7 +576,7 @@ func buildPackages() []string {
 }
 
 // The public workspace packages at their current versions, by whether the registry has that version.
-func packageVersions(ctx context.Context, registry release.Registry, ctr *dagger.Container) (release.Versions, error) {
+func packageVersions(ctx context.Context, registry release.Registry, ctr *core.Container) (release.Versions, error) {
 	out, err := ctr.WithExec([]string{"pnpm", "ls", "--recursive", "--depth", "-1", "--json"}, sealed()).Stdout(ctx)
 	if err != nil {
 		return release.Versions{}, err
@@ -594,18 +594,18 @@ func packageVersions(ctx context.Context, registry release.Registry, ctr *dagger
 
 // Binds Postgres at the devcontainer's hostname, with `DATABASE_URL` pointing at it. Every build needs it, not only
 // tests: `prepare` (which the build runs) snapshots schemas from migrations.
-func withPostgres(ctr *dagger.Container) *dagger.Container {
+func withPostgres(ctr *core.Container) *core.Container {
 	return ctr.
 		WithServiceBinding("postgres", postgresService()).
 		WithEnvVariable("DATABASE_URL", databaseURL)
 }
 
 // Valkey for tests, with nothing persisted, matching the devcontainer's `valkey` sidecar.
-func valkeyService() *dagger.Service {
-	return dag.Container().
+func valkeyService() *core.Service {
+	return core.NewContainer().
 		From(valkeyImage).
 		WithExposedPort(6379).
-		AsService(dagger.ContainerAsServiceOpts{
+		AsService(core.ContainerAsServiceOpts{
 			DisableDaggerInDagger: true,
 			Args:                  []string{"valkey-server", "--save", "", "--appendonly", "no"},
 		})
@@ -613,11 +613,11 @@ func valkeyService() *dagger.Service {
 
 // OpenFGA for lamassu's comparison report, with an in-memory datastore and the server's default limits, which the
 // report describes (`ListObjects` returns at most 1,000 objects).
-func openfgaService() *dagger.Service {
-	return dag.Container().
+func openfgaService() *core.Service {
+	return core.NewContainer().
 		From(openfgaImage).
 		WithExposedPort(8080).
-		AsService(dagger.ContainerAsServiceOpts{
+		AsService(core.ContainerAsServiceOpts{
 			DisableDaggerInDagger: true,
 			UseEntrypoint:         true,
 			Args:                  []string{"run", "--datastore-engine", "memory"},
@@ -626,12 +626,12 @@ func openfgaService() *dagger.Service {
 
 // Cerbos's PDP for lamassu's comparison report, loading the policies and schema in `e2e/lamassu-comparison/cerbos`
 // before it serves, with schema enforcement set to reject, so a request whose attributes break the schema is denied.
-func cerbosService(policies *dagger.Directory) *dagger.Service {
-	return dag.Container().
+func cerbosService(policies *core.Directory) *core.Service {
+	return core.NewContainer().
 		From(cerbosImage).
 		WithDirectory("/policies", policies).
 		WithExposedPort(3592).
-		AsService(dagger.ContainerAsServiceOpts{
+		AsService(core.ContainerAsServiceOpts{
 			DisableDaggerInDagger: true,
 			UseEntrypoint:         true,
 			Args: []string{
@@ -646,13 +646,13 @@ func cerbosService(policies *dagger.Directory) *dagger.Service {
 
 // A Playwright server, which launches whichever browser a test connects for (chromium, firefox or webkit). The image
 // has every browser and the system libraries they need, so the tests' container needs neither.
-func playwrightService() *dagger.Service {
-	return dag.Container().
+func playwrightService() *core.Service {
+	return core.NewContainer().
 		From(playwrightImage).
 		WithUser("pwuser").
 		WithWorkdir("/home/pwuser").
 		WithExposedPort(3000).
-		AsService(dagger.ContainerAsServiceOpts{
+		AsService(core.ContainerAsServiceOpts{
 			DisableDaggerInDagger: true,
 			// The server exits once its stdin closes, and a service's is closed from the start, so it reads a FIFO that it
 			// also holds open for writing, which never ends:
@@ -663,13 +663,13 @@ func playwrightService() *dagger.Service {
 }
 
 // Postgres for tests, with nothing persisted and durability off, matching the devcontainer's `postgres` sidecar.
-func postgresService() *dagger.Service {
-	return dag.Container().
+func postgresService() *core.Service {
+	return core.NewContainer().
 		From(postgresImage).
 		WithEnvVariable("POSTGRES_PASSWORD", "postgres").
 		WithMountedTemp("/var/lib/postgresql").
 		WithExposedPort(5432).
-		AsService(dagger.ContainerAsServiceOpts{
+		AsService(core.ContainerAsServiceOpts{
 			DisableDaggerInDagger: true,
 			// The image's entrypoint creates the cluster before starting the server
 			UseEntrypoint: true,
@@ -684,7 +684,7 @@ func postgresService() *dagger.Service {
 }
 
 // Points Nx at a remote cache server, if there is one.
-func withNxCache(ctr *dagger.Container, nxCache *dagger.Service) *dagger.Container {
+func withNxCache(ctr *core.Container, nxCache *core.Service) *core.Container {
 	if nxCache == nil {
 		return ctr
 	}
@@ -695,14 +695,14 @@ func withNxCache(ctr *dagger.Container, nxCache *dagger.Service) *dagger.Contain
 }
 
 // A stage of the devcontainer's Dockerfile, built with nothing else in its context: the stages download what they need.
-func dockerStage(dockerfile *dagger.File, target string) *dagger.Container {
-	return dag.Directory().
+func dockerStage(dockerfile *core.File, target string) *core.Container {
+	return core.NewDirectory().
 		WithFile("Dockerfile", dockerfile).
-		DockerBuild(dagger.DirectoryDockerBuildOpts{Target: target})
+		DockerBuild(core.DirectoryDockerBuildOpts{Target: target})
 }
 
 // The toolchain, with the settings that are this pipeline's rather than the toolchain's.
-func (m *Ci) base() *dagger.Container {
+func (m *Ci) base() *core.Container {
 	return dockerStage(m.Dockerfile, "ci").
 		WithEnvVariable("CI", "1").
 		// A test here takes several times what it does on a developer's machine, and by how much depends on what else
@@ -723,8 +723,8 @@ func (m *Ci) base() *dagger.Container {
 // Workspace with dependencies installed.
 //
 // Dependencies are fetched from the lockfile alone, so source-only changes reuse the cached fetch layer.
-func (m *Ci) installed(source *dagger.Directory) *dagger.Container {
-	lockfiles := source.Filter(dagger.DirectoryFilterOpts{
+func (m *Ci) installed(source *core.Directory) *core.Container {
+	lockfiles := source.Filter(core.DirectoryFilterOpts{
 		// `pnpm fetch` applies `patchedDependencies` too
 		Include: []string{"pnpm-lock.yaml", "pnpm-workspace.yaml", "patches/**"},
 	})
@@ -742,7 +742,7 @@ func (m *Ci) installed(source *dagger.Directory) *dagger.Container {
 
 	// As with pnpm, crates are fetched from the lockfile alone. Cargo also reads every manifest of the workspace, each of
 	// which needs a library to be valid: empty files satisfy it, keeping this layer independent of the source.
-	cargoFiles := source.Filter(dagger.DirectoryFilterOpts{
+	cargoFiles := source.Filter(core.DirectoryFilterOpts{
 		Include: []string{"Cargo.lock", "**/Cargo.toml"},
 	})
 	crates := m.base().
@@ -754,7 +754,7 @@ func (m *Ci) installed(source *dagger.Directory) *dagger.Container {
 	// And Go modules, for each module with a `go.sum` (the others download nothing). Every `go.mod` is kept, for the
 	// `replace` directives that point at sibling modules.
 	goModules := m.base().
-		WithDirectory(workdir, source.Filter(dagger.DirectoryFilterOpts{
+		WithDirectory(workdir, source.Filter(core.DirectoryFilterOpts{
 			Include: []string{"**/go.mod", "**/go.sum"},
 			Exclude: []string{"**/node_modules/**"},
 		})).
@@ -768,7 +768,7 @@ func (m *Ci) installed(source *dagger.Directory) *dagger.Container {
 		WithDirectory(cargoHome+"/registry", crates.Directory(cargoHome+"/registry")).
 		WithDirectory(workdir, source).
 		WithExec([]string{"pnpm", "install", "--frozen-lockfile", "--offline"}, sealed()).
-		WithEnvVariable("PATH", "${PATH}:"+workdir+"/leyman/main/node_modules/.bin:"+workdir+"/scripts/commands", dagger.ContainerWithEnvVariableOpts{Expand: true}).
+		WithEnvVariable("PATH", "${PATH}:"+workdir+"/leyman/main/node_modules/.bin:"+workdir+"/scripts/commands", core.ContainerWithEnvVariableOpts{Expand: true}).
 		// One Nx task per CPU. More runs `verify` faster (6 was 14% ahead of Nx's default of 3), but on a cold run starves
 		// tests past their timeouts
 		WithEnvVariable("NX_PARALLEL", "4")

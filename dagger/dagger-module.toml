@@ -1,5 +1,5 @@
 name = "ci"
-engineVersion = "v1.0.0"
 
-[runtime]
-source = "go"
+[entrypoint]
+kind = "dang"
+source = "./internal/dagger/entrypoint"

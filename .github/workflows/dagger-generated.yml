@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 env:
-  # `engineVersion` in `dagger/dagger-module.toml`, written by `populate-versions`
+  # `targetVersion` in `dagger.toml`, written by `populate-versions`
   DAGGER_VERSION: 1.0.0
 
 jobs:

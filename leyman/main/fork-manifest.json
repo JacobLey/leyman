@@ -267,7 +267,7 @@
     {
       "path": "leyman/main/scripts/populate-versions.mjs",
       "when": "dagger",
-      "why": "the populate-versions target, which writes the Dagger version from dagger/dagger-module.toml into the Dockerfile and workflows"
+      "why": "the populate-versions target, which writes the Dagger version from dagger.toml into the Dockerfile and workflows"
     },
     {
       "path": "scripts/nx/drizzle-kit-check.sh",
@@ -435,7 +435,7 @@
     {
       "path": "dagger.toml",
       "when": "dagger",
-      "why": "makes the CI module the one `dagger api call` runs, and names the SDK that generates its code"
+      "why": "makes the CI module the one `dagger api call` runs, names the SDK that generates its code, and holds the Dagger version"
     },
     {
       "path": "nx.json",

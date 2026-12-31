@@ -11,3 +11,12 @@ module = "go-sdk"
 [sdks.go.scopes.dagger]
 is-module = true
 name = "ci"
+
+[sdks.go.scopes.dagger.settings]
+# The one source of Dagger's version, which `populate-versions` writes everywhere else. `dagger generate` pins the
+# module's `dagger.io/dagger` to it
+targetVersion = "v1.0.0"
+# The engine reads the module's types from generated code, without running it
+dangEntrypoint = true
+# The core API is imported from `dagger.io/dagger`, rather than generated here
+unifiedClients = true

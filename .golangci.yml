@@ -43,8 +43,7 @@ linters:
       ignore-package-globs:
         # fork-manifest:when dagger
         # The engine's errors already name the query that failed
-        - dagger/ci/internal/dagger
-        - dagger/ci/internal/dagger/core
+        - dagger.io/dagger/core
         # Its errors already say what failed, and the CLI prints them as they are
         - github.com/JacobLey/leyman/dagger/release
         # fork-manifest:end
@@ -78,7 +77,7 @@ linters:
         linters:
           - goconst
       # The SDK's `*Opts` structs are optional arguments: a missing field means the default
-      - text: dagger\.\w+Opts is missing
+      - text: core\.\w+Opts is missing
         linters:
           - exhaustruct_v5
       # A port number is named by the function it is passed to

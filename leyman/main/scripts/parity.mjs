@@ -118,7 +118,7 @@ const daggerServiceArgs = name => ({
     file: daggerModule,
     what: `the \`Args\` of \`${name}\``,
     read: text => {
-        const body = block(text, `\nfunc ${name}() *dagger.Service {\n`);
+        const body = block(text, `\nfunc ${name}() *core.Service {\n`);
         const args = /Args:\s+\[\]string\{(?<args>[^\}]*)\}/v.exec(body)?.groups.args;
         return args === undefined
             ? undefined

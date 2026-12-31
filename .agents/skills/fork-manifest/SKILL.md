@@ -157,11 +157,11 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | `.agents/skills/dagger-ci` | running CI locally and releasing |
 | `scripts/commands/dagger-test` | runs CI locally |
 | `scripts/nx/dagger-generate.sh` | the dagger-generate target |
-| `leyman/main/scripts/populate-versions.mjs` | the populate-versions target, which writes the Dagger version from dagger/dagger-module.toml into the Dockerfile and workflows |
+| `leyman/main/scripts/populate-versions.mjs` | the populate-versions target, which writes the Dagger version from dagger.toml into the Dockerfile and workflows |
 | `leyman/main/scripts/dagger-source.mjs` | tells populate-versions it runs in the source Dagger tests, which has nothing to write |
 | `dagger` | the CI module, to copy and adapt |
 | `dagger.lock` | the versions dagger.toml's modules resolved to |
-| `dagger.toml` | makes the CI module the one `dagger api call` runs, and names the SDK that generates its code |
+| `dagger.toml` | makes the CI module the one `dagger api call` runs, names the SDK that generates its code, and holds the Dagger version |
 
 ### `drizzle`: has packages with Drizzle migrations
 

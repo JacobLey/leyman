@@ -300,7 +300,7 @@ RUN arch="$(dpkg --print-architecture)" \
 # The Dagger CLI, checked against a pinned checksum for each architecture, from
 # https://dl.dagger.io/dagger/releases/<version>/checksums.txt
 FROM base AS dagger
-# `engineVersion` in `dagger/dagger-module.toml`, written by `populate-versions`, which leaves the checksums to change by hand
+# `targetVersion` in `dagger.toml`, written by `populate-versions`, which leaves the checksums to change by hand
 ARG DAGGER_VERSION=1.0.0
 ARG DAGGER_AMD64_SHA256=c904337c5b2bb118dfbb56531a36e927bc32310211a13550c2c23bcb2de7db9d
 ARG DAGGER_ARM64_SHA256=3bd21392876d756babee16db158187a142f774a9c30f74a6cd04f4c5994053b0
