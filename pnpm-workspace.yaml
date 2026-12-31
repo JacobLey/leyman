@@ -133,6 +133,12 @@ overrides:
   # @openfga/sdk (lamassu's comparison report) pins axios exactly at 1.21.1, below the fix for a base URL bypass in
   # 1.22.0 (GHSA-26pv-57r2-4g6r). Remove once it allows 1.22.
   '@openfga/sdk>axios': ^1.22.0
+  # @redocly/openapi-core 1 (genever's comparison report, via openapi-typescript) pins js-yaml exactly at 4.3.2, below
+  # the resource consumption fix in 4.3.3 (GHSA-2xrw-5p2q-h55j). Remove once it allows 4.3.3.
+  '@redocly/openapi-core>js-yaml': ^4.3.3
+  # miniflare pins ws exactly at 8.23.1, below the DoS fixes in 8.23.4 (GHSA-8862-65x6-997w). Remove once it pins a
+  # fixed one.
+  miniflare>ws: ^8.23.4
   # fork-manifest:end
   # eslint, nx, mocha, test-exclude, typescript-estree, sonarjs and @swc/cli allow minimatch 10 (or 9) at most, below
   # the pattern amplification fix in 11.0.1, and @nx/devkit pins 11.0.8, below the fix in 11.0.10
