@@ -136,10 +136,10 @@ overrides:
   # fork-manifest:end
   # eslint, nx, mocha, test-exclude, typescript-estree, sonarjs and @swc/cli allow minimatch 10 (or 9) at most, below
   # the pattern amplification fix in 11.0.1, and @nx/devkit pins 11.0.8, below the fix in 11.0.10
-  # (GHSA-3924-r96c-gp9w); mocha and test-exclude allow glob 13 at most, below the abort fix in 14.0.2. They only call
-  # APIs both majors share. Remove each once none of them allows a version below its fix.
+  # (GHSA-3924-r96c-gp9w); mocha and test-exclude allow glob 13 at most, below the ignore fixes in 14.0.9. They only
+  # call APIs both majors share. Remove each once none of them allows a version below its fix.
   minimatch@>=7 <11.0.10: ^11.0.10
-  glob@>=9 <14.0.2: ^14.0.2
+  glob@>=9 <14.0.9: ^14.0.9
   # fork-manifest:when docs-site
   # Optional peer of @vueuse/integrations (via vitepress) for its `useAxios` composable, which the docs site never uses.
   # pnpm still resolves it, so remove it outright.
